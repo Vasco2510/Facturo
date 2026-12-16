@@ -173,4 +173,3 @@ delete from storage.objects where bucket_id = 'products';
 reset role;
 select t.eq((select count(*) from storage.objects where bucket_id = 'products'), 0::bigint, 'quien edita productos borra');
 
-\echo 'TODAS LAS PRUEBAS SQL PASARON'

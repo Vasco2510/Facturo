@@ -464,7 +464,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 146. [hecho 2026-12-16] **Versiones de la apariencia.** Cada «Guardar» deja una versión (últimas 15, con quién y cuándo) para volver a
     una anterior; exportar e importar la apariencia en .json para pasarla a otra tienda. Queda en la bitácora.
     Terminado: pruebas del historial y de la validación al importar.
-147. [todo] **SQL de la apariencia.** La siguiente migración libre: columnas nuevas de apariencia en `settings` (o jsonb
+147. [hecho 2026-12-16] **SQL de la apariencia.** La siguiente migración libre: columnas nuevas de apariencia en `settings` (o jsonb
     validado), historial de versiones y bucket para los íconos. Pruebas en el siguiente `tests/NN_*.sql`.
 
 ### Sprint 3 — Etapa C: Caja móvil
