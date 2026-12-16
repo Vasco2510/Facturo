@@ -212,3 +212,22 @@ small.block { display: block; }
 .heatmap td.heat-3 { background: color-mix(in srgb, var(--accent) 75%, transparent); color: #fff; }
 .heatmap td.heat-4 { background: var(--accent); color: #fff; font-weight: 600; }
 .sale-search { width: 100%; margin: 0.25rem 0 0.5rem; }
+/* Equipo (bloque 108): casillas grandes con su explicación, cómodas en el celular. */
+.team-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.team-user { gap: 0.35rem; }
+.team-user.inactive { opacity: 0.65; }
+.team-user-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.team-form { max-width: 640px; margin: 0 auto; }
+.team-form legend { font-weight: 600; padding: 0 0.25rem; }
+.team-perms-title { margin: 0.25rem 0 0; font-size: 1.05rem; }
+.team-roles { display: flex; flex-direction: column; gap: 0.4rem; }
+.team-role, .team-perm { display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.6rem; border-radius: 8px; border: 1px solid var(--border-soft); cursor: pointer; min-height: 44px; }
+.team-role.selected { border-color: var(--accent); }
+.team-role input, .team-perm input { width: 1.4rem; height: 1.4rem; min-width: 1.4rem; margin: 0.1rem 0 0; padding: 0; accent-color: var(--accent); }
+.team-role span, .team-perm span { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.team-perm small { color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
+.team-perm small.team-note { color: var(--err); }
+.team-perm.disabled { cursor: default; opacity: 0.6; }
+.team-actions { position: sticky; bottom: 0; background: var(--card); padding: 0.5rem 0; }
+.team-actions button { flex: 1 1 auto; }
+@media (min-width: 700px) { .team-actions button { flex: 0 0 auto; } }

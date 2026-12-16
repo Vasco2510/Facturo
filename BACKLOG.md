@@ -405,7 +405,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     `sessionStorage`, «Cambiar de usuario», bloqueo de 1 minuto tras 5 PIN errados, poner PIN la primera vez. Reemplaza el
     selector de cajero (las ventas guardan el nombre del usuario) y la puerta de Admin. Terminado: pruebas del bloqueo y la
     sesión; la prueba de humo dibuja la pantalla de ingreso.
-108. [todo] **Pantalla Equipo.** El owner crea y edita usuarios: nombre, rol, PIN inicial y la lista de casillas de permisos
+108. [hecho 2026-12-16] **Pantalla Equipo.** El owner crea y edita usuarios: nombre, rol, PIN inicial y la lista de casillas de permisos
     agrupadas por módulo, cada una con su explicación; «Volver a los permisos del rol»; desactivar. Un admin con «gestionar
     equipo» solo maneja vendedores. Terminado: pruebas de qué casillas puede tocar cada rol.
 109. [todo] **Permisos en toda la app.** Menús, pestañas y botones según `can`: anular/devolver, descuentos, precios, stock,

@@ -57,6 +57,8 @@ describe('pantallas (render en servidor)', () => {
     const { repo } = await import('./data');
     const { writeSession } = await import('./domain/login');
     const { LoginView } = await import('./components/LoginView');
+    const { TeamView, TeamForm } = await import('./components/admin/TeamView');
+    const { newDraft } = await import('./domain/team');
     const users = await repo.listUsers();
     // Sin sesión en la pestaña se dibuja la pantalla de ingreso con el Dueño (instalación nueva: sin PIN).
     const login = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
@@ -79,6 +81,17 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(HistoryView))).toBeTruthy();
     expect(wrap(createElement(ClosingView))).toContain('Cierre');
     expect(wrap(createElement(AdminView, { user: users[0], onExit: () => {} }))).toBeTruthy();
+    expect(wrap(createElement(AdminView, { user: users[0], onExit: () => {} }))).toContain('Equipo');
+    // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.
+    expect(wrap(createElement(TeamView, { actorId: users[0].id }))).toContain('Cargando');
+    const teamList = wrap(createElement(TeamView, { actorId: users[0].id, initialUsers: users }));
+    expect(teamList).toContain('Nuevo usuario');
+    expect(teamList).toContain('Todos los permisos');
+    expect(wrap(createElement(TeamView, { actorId: 'nadie', initialUsers: users }))).toContain('No tienes permiso');
+    const teamForm = wrap(createElement(TeamForm, { actor: users[0], users, initial: newDraft(users[0]), onCancel: () => {}, onSaved: () => {} }));
+    for (const text of ['Nuevo usuario', 'PIN inicial', 'Volver a los permisos del rol', 'Vitrina', 'Gestionar el equipo', 'Escanear productos, cobrar']) {
+      expect(teamForm).toContain(text);
+    }
     expect(wrap(createElement(ReportsView))).toContain('Para el contador');
     expect(wrap(createElement(AccountingReport))).toContain('Exportar CSV');
     expect(wrap(createElement(SuppliersView, { user: 'Admin' }))).toContain('Cargando');

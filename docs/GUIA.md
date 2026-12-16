@@ -25,6 +25,8 @@ npm run dev                  # abre http://localhost:5173
 - **Entrar:** al abrir, elige tu usuario y escribe tu PIN. Si el usuario aún no tiene PIN (por ejemplo «Dueño» en una
   instalación nueva o si nunca cambiaste el 0000), lo creas ahí mismo: hazlo tú primero. «Cambiar de usuario» está
   arriba. Admin solo aparece para quien tiene permiso.
+- **Tu equipo:** en Admin › Equipo creas usuarios (nombre, rol y PIN inicial opcional) y marcas qué puede hacer cada uno;
+  cada casilla explica lo que permite. «Volver a los permisos del rol» deshace tus cambios de casillas.
 - **Productos de prueba:** la app trae 10; sus códigos están en Productos (por ejemplo `2000000000015`).
 - Los datos viven en el navegador. Para empezar de cero: borra los datos del sitio en el navegador.
 

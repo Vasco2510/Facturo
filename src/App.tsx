@@ -49,6 +49,13 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
     };
   }, [current?.id]);
 
+  // Tras un cambio en Equipo: nombres y permisos nuevos (también los propios) sin volver a entrar.
+  const refreshUsers = () => {
+    void repo.listUsers().then((list) => {
+      setUsers(list);
+      setCurrent((c) => (c ? sessionUser({ userId: c.id, at: '' }, list) : c));
+    });
+  };
   const login = (u: User) => {
     writeSession(store, { userId: u.id, at: new Date().toISOString() });
     setCurrent(u);
@@ -107,7 +114,7 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
         {tab === 'caja' && <CheckoutView cashier={cashier} />}
         {tab === 'historial' && <HistoryView />}
         {tab === 'cierre' && <ClosingView cashier={cashier} />}
-        {tab === 'admin' && admin && <AdminView user={current} onExit={() => setTab('caja')} />}
+        {tab === 'admin' && admin && <AdminView user={current} onExit={() => setTab('caja')} onTeamChanged={refreshUsers} />}
       </main>
     </div>
   );
