@@ -3,10 +3,9 @@ import { parsePEN } from '../../domain/money';
 import { useEffect, useState } from 'react';
 import { settingsProblem, type Settings } from '../../domain/settings';
 import { useSettings } from '../../settings/SettingsContext';
-import { AppearanceEditor } from './AppearanceEditor';
 import { ScaleEditor } from './ScaleEditor';
 
-/** Admin › Configuración: datos del negocio que salen en la cabecera y en el ticket. */
+/** Equipo › Configuración: datos del negocio que salen en la cabecera y en el ticket. */
 export function SettingsView() {
   const { settings, save } = useSettings();
   const [form, setForm] = useState<Settings>(settings);
@@ -70,9 +69,7 @@ export function SettingsView() {
       <h2>Teclas rápidas de la caja</h2>
       <QuickKeysEditor value={form.quickKeys} onChange={(quickKeys) => setForm({ ...form, quickKeys })} />
 
-      <h2>Apariencia</h2>
-      <p className="muted">Los cambios se ven en la vista previa y se aplican a toda la app al guardar.</p>
-      <AppearanceEditor theme={form.theme} businessName={form.businessName || 'Mi Tienda'} onChange={(theme) => setForm({ ...form, theme })} logo={form.logo} onLogoChange={(logo) => setForm({ ...form, logo })} typography={form.typography} onTypographyChange={(typography) => setForm({ ...form, typography })} />
+      <p className="muted">El logo, los colores y las letras se cambian en Vitrina › Apariencia.</p>
 
       <h2>Balanza</h2>
       <ScaleEditor value={form.scale} onChange={(scale) => setForm({ ...form, scale })} />

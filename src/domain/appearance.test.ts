@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import {
+  APPEARANCE_SECTIONS,
+  appearanceChanges,
+  appearanceOf,
+  discardAppearance,
+  restoredAppearance,
+  sameAppearance,
+  sampleSale,
+  withAppearance,
+} from './appearance';
+import { DEFAULT_SETTINGS, settingsProblem, type Settings } from './settings';
+import { DEFAULT_THEME } from './theme';
+import { DEFAULT_TYPOGRAPHY } from './typography';
+import { ticketModel } from './ticket';
+
+const saved: Settings = {
+  ...DEFAULT_SETTINGS,
+  businessName: 'Bodega Rosita',
+  ruc: '20123456786',
+  logo: 'data:image/png;base64,AAAA',
+  theme: { ...DEFAULT_THEME, primary: '#1d4ed8' },
+  typography: { font: 'serif', size: 'large' },
+  ticketFooter: 'Vuelva pronto',
+  dailyGoalCents: 150000,
+};
+
+describe('Apariencia (bloque 140)', () => {
+  it('tiene las seis secciones en orden', () => {
+    expect(APPEARANCE_SECTIONS.map((s) => s.label)).toEqual(['Marca', 'Colores', 'Letras', 'Estilo', 'Textos', 'Ícono']);
+  });
+
+  it('separa la apariencia y la vuelve a poner sin tocar el resto de la configuración', () => {
+    const a = appearanceOf(saved);
+    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, typography: saved.typography, ticketFooter: 'Vuelva pronto' });
+    const next = withAppearance(saved, { ...a, theme: { ...a.theme, text: '#000000' } });
+    expect(next.ruc).toBe('20123456786');
+    expect(next.dailyGoalCents).toBe(150000);
+    expect(next.theme.text).toBe('#000000');
+    expect(saved.theme.text).toBe(DEFAULT_THEME.text); // no muta lo guardado
+  });
+
+  it('dice qué cambió respecto de lo guardado', () => {
+    const a = appearanceOf(saved);
+    expect(appearanceChanges(a, a)).toEqual([]);
+    expect(sameAppearance(a, appearanceOf(saved))).toBe(true);
+    const draft = { ...a, logo: null, theme: { ...a.theme, accent: '#000000' }, typography: { ...a.typography, size: 'small' as const }, ticketFooter: 'Gracias' };
+    expect(appearanceChanges(a, draft)).toEqual(['logo', 'colores', 'letras', 'textos']);
+    expect(appearanceChanges(a, { ...a, businessName: 'Otra' })).toEqual(['nombre']);
+  });
+
+  it('«Descartar cambios» vuelve exactamente a lo guardado', () => {
+    const a = appearanceOf(saved);
+    const draft = { ...a, logo: null, theme: { ...DEFAULT_THEME, primary: '#ff0000' }, businessName: 'X' };
+    expect(appearanceChanges(a, draft).length).toBeGreaterThan(0);
+    const back = discardAppearance(saved);
+    expect(back).toEqual(a);
+    expect(appearanceChanges(a, back)).toEqual([]);
+  });
+
+  it('«Restaurar todo» pone la apariencia de fábrica, conserva el nombre y solo es borrador', () => {
+    const r = restoredAppearance(appearanceOf(saved));
+    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, typography: DEFAULT_TYPOGRAPHY, ticketFooter: DEFAULT_SETTINGS.ticketFooter });
+    expect(appearanceChanges(appearanceOf(saved), r)).toEqual(['logo', 'colores', 'letras', 'textos']);
+    expect(saved.logo).not.toBeNull(); // lo guardado no cambia hasta «Guardar»
+    // Restaurar sobre algo que ya es de fábrica no deja cambios pendientes.
+    expect(appearanceChanges(appearanceOf(DEFAULT_SETTINGS), restoredAppearance(appearanceOf(DEFAULT_SETTINGS)))).toEqual([]);
+    // El objeto de fábrica no se comparte (editar el borrador no ensucia DEFAULT_THEME).
+    r.theme.primary = '#000000';
+    expect(DEFAULT_THEME.primary).not.toBe('#000000');
+  });
+
+  it('guardar valida como la configuración: el nombre no puede quedar vacío', () => {
+    expect(settingsProblem(withAppearance(saved, { ...appearanceOf(saved), businessName: '  ' }))).toMatch(/obligatorio/);
+    expect(settingsProblem(withAppearance(saved, restoredAppearance(appearanceOf(saved))))).toBeNull();
+  });
+
+  it('la venta de muestra arma un ticket con la marca del borrador', () => {
+    const sale = sampleSale();
+    expect(sale.lines.reduce((x, l) => x + l.lineTotalCents, 0)).toBe(sale.totalCents);
+    expect(sale.subtotalCents + sale.taxCents).toBe(sale.totalCents);
+    const t = ticketModel(sale, withAppearance(saved, { ...appearanceOf(saved), ticketFooter: 'Hasta mañana' }), () => 'hoy');
+    expect(t.header[0]).toBe('Bodega Rosita');
+    expect(t.logo).toBe(saved.logo);
+    expect(t.footer.join(' ')).toContain('Hasta mañana');
+  });
+});

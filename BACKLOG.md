@@ -443,7 +443,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 ### Sprint 2b — Vitrina › Apariencia (CMS de la marca, sin programar)
 Ya existe (bloques 5–7): logo, 4 colores con aviso de contraste, tipografía, tamaño de letra y vista previa en
 Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel completo para cambiar la cara del sistema.
-140. [todo] **Panel Apariencia en Vitrina.** Mover Apariencia a Vitrina › Apariencia (con el permiso «configuración») con
+140. [hecho 2026-12-16] **Panel Apariencia en Vitrina.** Mover Apariencia a Vitrina › Apariencia (con el permiso «configuración») con
     secciones claras: Marca (nombre visible y logo), Colores, Letras, Estilo, Textos, Ícono; vista previa en vivo de la
     Caja, un ticket y una tarjeta de producto lado a lado; «Guardar», «Descartar cambios» y «Restaurar todo».
     Terminado: prueba de humo y pruebas de descartar/restaurar.

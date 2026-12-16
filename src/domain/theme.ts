@@ -1,4 +1,4 @@
-/** Colores de la marca, editables desde Admin › Configuración › Apariencia. */
+/** Colores de la marca, editables desde Vitrina › Apariencia. */
 export interface Theme {
   primary: string; // botones principales y pestaña activa
   accent: string; // mensajes de éxito y avisos de venta registrada

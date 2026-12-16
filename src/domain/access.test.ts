@@ -12,7 +12,7 @@ const ids = <T extends { id: string }>(xs: T[]) => xs.map((x) => x.id);
 describe('módulos de la cabecera', () => {
   const all = {
     caja: ['vender'],
-    vitrina: ['productos', 'promociones', 'etiquetas', 'importar'],
+    vitrina: ['productos', 'promociones', 'etiquetas', 'importar', 'apariencia'],
     cuentas: ['historial', 'cierre', 'turnos', 'inventario', 'clientes'],
     finanzas: ['reportes', 'contador', 'flujo'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
@@ -37,7 +37,7 @@ describe('módulos de la cabecera', () => {
 
   it('cada permiso abre solo sus pantallas; un módulo sin pantallas no aparece', () => {
     expect(tree(user('vendedor', ['ver_reportes']))).toEqual({ cuentas: ['turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'] });
-    expect(tree(user('vendedor', ['configuracion']))).toEqual({ equipo: ['configuracion'] });
+    expect(tree(user('vendedor', ['configuracion']))).toEqual({ vitrina: ['apariencia'], equipo: ['configuracion'] });
     expect(tree(user('vendedor', ['respaldo']))).toEqual({ equipo: ['respaldo'] });
     expect(tree(user('vendedor', ['ajustar_stock']))).toEqual({ cuentas: ['inventario'] });
     expect(tree(user('vendedor', ['cambiar_precios']))).toEqual({ vitrina: ['productos', 'promociones', 'etiquetas'] });
@@ -61,6 +61,7 @@ describe('módulos de la cabecera', () => {
     expect(moduleOf('historial')).toBe('cuentas');
     expect(moduleOf('contador')).toBe('finanzas');
     expect(moduleOf('importar')).toBe('vitrina');
+    expect(moduleOf('apariencia')).toBe('vitrina');
   });
 });
 

@@ -109,7 +109,18 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
     expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
-    expect(screen(byId('equipo'), 'configuracion')).toContain('Apariencia');
+    expect(screen(byId('equipo'), 'configuracion')).toContain('Vitrina › Apariencia');
+    expect(screen(byId('equipo'), 'configuracion')).not.toContain('Restaurar colores');
+    // Bloque 140: Vitrina › Apariencia por secciones, con vista previa de Caja, ticket y tarjeta, y sus tres botones.
+    const look = screen(byId('vitrina'), 'apariencia');
+    for (const text of ['Marca', 'Colores', 'Letras', 'Estilo', 'Textos', 'Ícono', 'Nombre visible', 'Subir logo', 'Vista previa', 'Ticket N° 000012', 'Tarjeta de producto', 'Cobrar', 'Guardar', 'Descartar cambios', 'Restaurar todo']) {
+      expect(look, text).toContain(text);
+    }
+    const { AppearanceView } = await import('./components/admin/AppearanceEditor');
+    const sections = { colores: 'Color principal', letras: 'Tamaño de letra', estilo: 'Pronto', textos: 'Mensaje al pie del ticket', icono: 'ícono de la pestaña' } as const;
+    for (const [id, text] of Object.entries(sections)) {
+      expect(wrap(createElement(AppearanceView, { initialSection: id as keyof typeof sections })), id).toContain(text);
+    }
     expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
     expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');
     // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.

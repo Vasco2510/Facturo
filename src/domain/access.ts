@@ -25,6 +25,7 @@ export type ModuleSection =
   | 'promociones'
   | 'etiquetas'
   | 'importar'
+  | 'apariencia'
   | 'historial'
   | 'cierre'
   | 'turnos'
@@ -68,6 +69,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'promociones', label: 'Promociones', anyOf: ['cambiar_precios'] },
       { id: 'etiquetas', label: 'Etiquetas', anyOf: ['productos', 'cambiar_precios'] },
       { id: 'importar', label: 'Importar', anyOf: ['importar_lote'] },
+      // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
+      { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },
     ],
   },
   {
@@ -103,7 +106,7 @@ export const APP_MODULES: readonly ModuleDef[] = [
     sections: [
       { id: 'usuarios', label: 'Usuarios', anyOf: ['gestionar_equipo'] },
       { id: 'actividad', label: 'Actividad', anyOf: ['ver_reportes'] },
-      // Ajustes del negocio (incluida la Apariencia, que el bloque 140 lleva a Vitrina › Apariencia).
+      // Ajustes del negocio (la Apariencia está en Vitrina › Apariencia desde el bloque 140).
       { id: 'configuracion', label: 'Configuración', anyOf: ['configuracion'] },
       { id: 'respaldo', label: 'Respaldo', anyOf: ['respaldo'] },
     ],
