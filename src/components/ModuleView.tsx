@@ -7,6 +7,7 @@ import { can } from '../domain/permissions';
 import type { User } from '../domain/users';
 import { CheckoutView } from './CheckoutView';
 import { ClosingView } from './ClosingView';
+import { DayMovementView } from './DayMovementView';
 import { HistoryView } from './HistoryView';
 import { AccountingReport } from './admin/AccountingReport';
 import { AppearanceView } from './admin/AppearanceEditor';
@@ -85,6 +86,7 @@ export function ModuleView({
       {section === 'etiquetas' && <LabelsView />}
       {section === 'importar' && <ImportView user={name} />}
       {section === 'apariencia' && <AppearanceView />}
+      {section === 'movimiento' && <DayMovementView />}
       {section === 'historial' && <HistoryView />}
       {section === 'cierre' && <ClosingView cashier={name} showDay={can(user, 'ver_movimiento_dia')} />}
       {section === 'turnos' && <ShiftsReport />}

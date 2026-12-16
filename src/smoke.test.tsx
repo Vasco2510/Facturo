@@ -105,6 +105,10 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('vitrina'), 'productos')).toContain('Nuevo producto');
     expect(screen(byId('vitrina'), 'importar')).toContain('Cargando');
     expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
+    // Bloque 122: el inicio de Cuentas es el Movimiento del día.
+    expect(byId('cuentas').sections[0].id).toBe('movimiento');
+    const dayView = screen(byId('cuentas'), 'movimiento');
+    for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
     expect(screen(byId('cuentas'), 'inventario')).toContain('Proveedores');
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');

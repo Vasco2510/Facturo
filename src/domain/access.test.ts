@@ -13,7 +13,7 @@ describe('módulos de la cabecera', () => {
   const all = {
     caja: ['vender'],
     vitrina: ['productos', 'promociones', 'etiquetas', 'importar', 'apariencia'],
-    cuentas: ['historial', 'cierre', 'turnos', 'inventario', 'clientes'],
+    cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'inventario', 'clientes'],
     finanzas: ['reportes', 'contador', 'flujo'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
   };
@@ -32,7 +32,7 @@ describe('módulos de la cabecera', () => {
   it('sin «ver historial» no hay Historial; solo consultar precios deja la Caja', () => {
     expect(tree(user('vendedor', ['vender']))).toEqual({ caja: ['vender'], cuentas: ['cierre'] });
     expect(tree(user('vendedor', ['consultar_precios']))).toEqual({ caja: ['vender'] });
-    expect(tree(user('vendedor', ['ver_movimiento_dia']))).toEqual({ cuentas: ['cierre', 'clientes'] });
+    expect(tree(user('vendedor', ['ver_movimiento_dia']))).toEqual({ cuentas: ['movimiento', 'cierre', 'clientes'] });
   });
 
   it('cada permiso abre solo sus pantallas; un módulo sin pantallas no aparece', () => {
@@ -74,6 +74,9 @@ describe('qué se muestra (resolveNav)', () => {
 
   it('sin pantalla pedida, la primera del módulo', () => {
     expect(resolveNav(user('admin'), 'finanzas')?.section).toBe('reportes');
+    // Bloque 122: Cuentas empieza en el Movimiento del día para quien lo puede ver.
+    expect(resolveNav(user('admin'), 'cuentas')?.section).toBe('movimiento');
+    expect(moduleOf('movimiento')).toBe('cuentas');
   });
 
   it('si le quitaron el permiso, la primera pantalla del módulo o el primer módulo que tenga', () => {

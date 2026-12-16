@@ -27,6 +27,7 @@ export type ModuleSection =
   | 'etiquetas'
   | 'importar'
   | 'apariencia'
+  | 'movimiento'
   | 'historial'
   | 'cierre'
   | 'turnos'
@@ -79,6 +80,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
     label: 'Cuentas',
     icon: '📒',
     sections: [
+      // Inicio de Cuentas (bloque 122): el tablero del día contra ayer y la semana pasada.
+      { id: 'movimiento', label: 'Movimiento del día', anyOf: ['ver_movimiento_dia'] },
       { id: 'historial', label: 'Historial', anyOf: ['ver_historial'] },
       // Quien vende abre y cierra su turno; el resumen del día pide «ver el movimiento del día».
       { id: 'cierre', label: 'Cierre', anyOf: ['vender', 'ver_movimiento_dia'] },
