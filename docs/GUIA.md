@@ -46,6 +46,10 @@ npm run dev                  # abre http://localhost:5173
 - **Ícono de la app:** en Apariencia › Ícono ves cómo queda la app instalada en el celular (192 y 512 px). Sale del
   logo de Marca o, sin logo, de la inicial del negocio sobre el color principal; el nombre bajo el ícono es el de
   Textos › Nombre en la cabecera. Si ya la instalaste, quítala y vuelve a instalarla para ver el ícono nuevo.
+- **Versiones de la apariencia:** en Apariencia › Versiones y archivo está la lista de las últimas 15 veces que se
+  guardó (quién y cuándo, y qué cambió). «Volver a esta» pone esa versión; el nombre y los datos del negocio no cambian.
+  Para copiar la apariencia a otra tienda: «Exportar apariencia (.json)» aquí e «Importar apariencia (.json)» allá; se
+  ve en la vista previa y se usa al tocar «Guardar».
 - **Temas y modo oscuro:** en Apariencia › Colores toca uno de los 6 temas listos (cada uno trae colores claros y
   oscuros que se leen bien) y ajústalo si quieres. Elige el modo Claro, Oscuro o Automático (sigue al celular); con
   «Colores claros» / «Colores oscuros» editas cada juego y la vista previa lo muestra.

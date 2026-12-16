@@ -273,6 +273,9 @@ small.block { display: block; }
 .appearance-editor { display: flex; flex-direction: column; gap: 0.5rem; }
 .appearance-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.5rem; align-items: start; }
 .appearance-preview figure { margin: 0; }
+.appearance-versions { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.appearance-version-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.appearance-version-list li { justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-soft); padding-bottom: 0.35rem; }
 .preview-modules { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .preview-modules span { padding: 0.15rem 0.45rem; border-radius: var(--radius, 6px); font-size: 0.8rem; opacity: 0.8; }
 .preview-modules span.selected { opacity: 1; font-weight: 600; text-decoration: underline; }

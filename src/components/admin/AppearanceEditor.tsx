@@ -23,6 +23,22 @@ import { renderAppIcons } from '../../settings/appIcon';
 import { APP_ICON_SIZES, SHORT_NAME_MAX, appIconSource, iconInitial, letterIconSpec, type AppIconSize } from '../../domain/appIcon';
 import { prefersDark } from '../../settings/applyTheme';
 import { useSettings } from '../../settings/SettingsContext';
+import { useSession } from '../../session/SessionContext';
+import { repo } from '../../data';
+import { downloadText } from '../../export/download';
+import {
+  APPEARANCE_REASON_LABEL,
+  MAX_APPEARANCE_VERSIONS,
+  appearanceDataOf,
+  appearanceDiff,
+  appearanceFileName,
+  appearanceFileText,
+  formatVersionDate,
+  readAppearanceFile,
+  sameAppearanceData,
+  withAppearanceData,
+  type AppearanceVersion,
+} from '../../domain/appearanceVersions';
 
 /**
  * Vitrina › Apariencia (bloque 140): la cara del sistema por secciones (Marca, Colores, Letras, Estilo, Textos, Ícono)
@@ -31,6 +47,9 @@ import { useSettings } from '../../settings/SettingsContext';
  */
 export function AppearanceView({ initialSection = 'marca' }: { initialSection?: AppearanceSectionId }) {
   const { settings, save } = useSettings();
+  const me = useSession().user;
+  // El borrador viene de un archivo importado: al guardar queda así en la bitácora y en las versiones (bloque 146).
+  const [imported, setImported] = useState(false);
   const [draft, setDraft] = useState<Appearance>(() => appearanceOf(settings));
   const [section, setSection] = useState<AppearanceSectionId>(initialSection);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +74,8 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
     if (problem) return setError(problem);
     setBusy(true);
     try {
-      await save(next);
+      await save(next, me?.name, imported ? { reason: 'importada' } : undefined);
+      setImported(false);
       setError(null);
       setNotice('Apariencia guardada: ya se ve en toda la app');
     } catch (err) {
@@ -102,14 +122,134 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
         >
           Restaurar todo
         </button>
-        <button type="button" disabled={changes.length === 0} onClick={() => { setDraft(discardAppearance(settings)); setError(null); }}>
+        <button type="button" disabled={changes.length === 0} onClick={() => { setDraft(discardAppearance(settings)); setImported(false); setError(null); }}>
           Descartar cambios
         </button>
         <button type="button" className="primary" disabled={busy || changes.length === 0} onClick={onSave}>
           Guardar
         </button>
       </div>
+      <VersionsPanel
+        hasDraft={changes.length > 0}
+        onImported={(data) => {
+          setDraft(appearanceOf(withAppearanceData(settings, data)));
+          setImported(true);
+          setError(null);
+          setNotice('Apariencia importada como borrador: mira la vista previa y toca «Guardar» para usarla');
+        }}
+      />
     </section>
+  );
+}
+
+/**
+ * Versiones y archivo (bloque 146): las últimas 15 versiones guardadas (quién y cuándo) para volver a una, y
+ * exportar o importar la apariencia en .json para pasarla a otra tienda. Nunca toca el nombre ni los datos del negocio.
+ */
+function VersionsPanel({ hasDraft, onImported }: { hasDraft: boolean; onImported: (data: ReturnType<typeof appearanceDataOf>) => void }) {
+  const { settings, save } = useSettings();
+  const me = useSession().user;
+  const [versions, setVersions] = useState<AppearanceVersion[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    repo.listAppearanceVersions().then((v) => alive && setVersions(v)).catch(() => alive && setVersions([]));
+    return () => {
+      alive = false;
+    };
+  }, [settings]);
+  const current = appearanceDataOf(settings);
+
+  async function restore(v: AppearanceVersion) {
+    const when = formatVersionDate(v.at);
+    const extra = hasDraft ? ' Los cambios sin guardar se pierden.' : '';
+    if (!window.confirm(`¿Volver a la apariencia del ${when} (${v.user})? Se guarda como una versión nueva y queda en la bitácora; el nombre y los datos del negocio no cambian.${extra}`)) return;
+    setBusy(true);
+    try {
+      await save(withAppearanceData(settings, v.appearance), me?.name, { reason: 'restaurada', from: v.at });
+      setError(null);
+      setNotice(`Listo: volviste a la apariencia del ${when}`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card appearance-versions">
+      <h3>Versiones y archivo</h3>
+      <small className="muted">
+        Cada «Guardar» deja una versión (las últimas {MAX_APPEARANCE_VERSIONS}). Volver a una es un guardado más. El archivo .json sirve para pasar la apariencia a otra
+        tienda: no lleva el nombre, el RUC ni ningún dato del negocio.
+      </small>
+      <div className="row">
+        <button
+          type="button"
+          onClick={() => {
+            const now = new Date().toISOString();
+            downloadText(appearanceFileName(settings.businessName, now.slice(0, 10)), appearanceFileText(settings, now), 'application/json;charset=utf-8');
+            setNotice('Apariencia exportada');
+            setError(null);
+          }}
+        >
+          Exportar apariencia (.json)
+        </button>
+        <label className="button-like">
+          Importar apariencia (.json)
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              const res = readAppearanceFile(await file.text(), settings);
+              if ('error' in res) {
+                setError(res.error);
+                setNotice(null);
+                return;
+              }
+              setError(null);
+              setNotice(null);
+              onImported(res.appearance);
+            }}
+          />
+        </label>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {notice && !error && <p className="ok">{notice}</p>}
+      {versions.length === 0 ? (
+        <p className="muted">Aún no hay versiones: la primera queda al tocar «Guardar».</p>
+      ) : (
+        <ul className="appearance-version-list">
+          {versions.map((v, i) => {
+            const older = versions[i + 1];
+            const diff = older ? appearanceDiff(older.appearance, v.appearance) : [];
+            const isCurrent = sameAppearanceData(v.appearance, current);
+            return (
+              <li key={v.id} className="row">
+                <span>
+                  <strong>{formatVersionDate(v.at)}</strong> · {v.user} · {APPEARANCE_REASON_LABEL[v.reason]}
+                  {v.reason === 'restaurada' && v.from ? ` (del ${formatVersionDate(v.from)})` : ''}
+                  {diff.length > 0 && <small className="muted"> · cambió: {diff.join(', ')}</small>}
+                </span>
+                {isCurrent ? (
+                  <span className="badge">En uso</span>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => restore(v)}>
+                    Volver a esta
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

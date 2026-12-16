@@ -3,11 +3,13 @@ import { parsePEN } from '../../domain/money';
 import { useEffect, useState } from 'react';
 import { settingsProblem, type Settings } from '../../domain/settings';
 import { useSettings } from '../../settings/SettingsContext';
+import { useSession } from '../../session/SessionContext';
 import { ScaleEditor } from './ScaleEditor';
 
 /** Equipo › Configuración: datos del negocio que salen en la cabecera y en el ticket. */
 export function SettingsView() {
   const { settings, save } = useSettings();
+  const me = useSession().user;
   const [form, setForm] = useState<Settings>(settings);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export function SettingsView() {
         const problem = settingsProblem(next);
         if (problem) return setError(problem);
         try {
-          await save(next);
+          await save(next, me?.name);
           setError(null);
           setNotice('Configuración guardada');
         } catch (err) {

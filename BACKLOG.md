@@ -461,7 +461,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 145. [hecho 2026-12-16] **Ícono de la app.** Desde el logo (o un ícono con la inicial y el color principal), generar los íconos
     192 y 512 px con canvas y un manifest propio, para que al instalar la app en el celular se vea la marca del negocio.
     Terminado: pruebas del armado del manifest.
-146. [todo] **Versiones de la apariencia.** Cada «Guardar» deja una versión (últimas 15, con quién y cuándo) para volver a
+146. [hecho 2026-12-16] **Versiones de la apariencia.** Cada «Guardar» deja una versión (últimas 15, con quién y cuándo) para volver a
     una anterior; exportar e importar la apariencia en .json para pasarla a otra tienda. Queda en la bitácora.
     Terminado: pruebas del historial y de la validación al importar.
 147. [todo] **SQL de la apariencia.** La siguiente migración libre: columnas nuevas de apariencia en `settings` (o jsonb

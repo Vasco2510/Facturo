@@ -125,6 +125,8 @@ describe('pantallas (render en servidor)', () => {
     const icon = wrap(createElement(AppearanceView, { initialSection: 'icono' }));
     for (const text of ['192 × 192 px', '512 × 512 px', 'Agregar a la pantalla de inicio', 'sin internet']) expect(icon, text).toContain(text);
     expect(icon).not.toContain('Pronto');
+    // Bloque 146: versiones de la apariencia y archivo .json.
+    for (const text of ['Versiones y archivo', 'Exportar apariencia (.json)', 'Importar apariencia (.json)', 'Cada «Guardar» deja una versión']) expect(look, text).toContain(text);
     // Bloque 141: temas listos y modo claro / oscuro / automático.
     const colors = wrap(createElement(AppearanceView, { initialSection: 'colores' }));
     for (const text of ['Temas listos', 'Verde Facturo', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {

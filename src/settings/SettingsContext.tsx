@@ -6,11 +6,13 @@ import { applyStyle, applyTheme, applyTypography, prefersDark, watchPrefersDark 
 import { applyFavicon } from './resizeLogo';
 import { applyAppIcon } from './appIcon';
 import { headerNameOf } from '../domain/texts';
+import type { AppearanceSaveOptions } from '../domain/appearanceVersions';
 
 interface Ctx {
   settings: Settings;
   loaded: boolean;
-  save: (s: Settings) => Promise<Settings>;
+  /** `user` firma el cambio en la bitácora y en las versiones de la apariencia (bloque 146). */
+  save: (s: Settings, user?: string, opts?: AppearanceSaveOptions) => Promise<Settings>;
 }
 
 const SettingsCtx = createContext<Ctx>({ settings: DEFAULT_SETTINGS, loaded: false, save: async (s) => s });
@@ -49,8 +51,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!loaded) return;
     void applyAppIcon({ logo: settings.logo, businessName: settings.businessName, shortName, theme: settings.theme });
   }, [loaded, settings.logo, settings.businessName, shortName, settings.theme]);
-  const save = useCallback(async (s: Settings) => {
-    const saved = await repo.saveSettings(s);
+  const save = useCallback(async (s: Settings, user?: string, opts?: AppearanceSaveOptions) => {
+    const saved = await repo.saveSettings(s, user, opts);
     setSettings(saved);
     return saved;
   }, []);

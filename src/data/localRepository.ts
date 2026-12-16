@@ -33,9 +33,10 @@ import { wasteNote, wasteProblem, type WasteReason } from '../domain/waste';
 import { categoryCountNote, categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
 import { deactivateProblem, userChangeProblem } from '../domain/permissions';
 import { MIGRATED_OWNER_ID, buildUser, isPinHash, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
+import { addAppearanceVersion, appearanceDataOf, appearanceSaveNote, formatVersionDate, normalizeAppearanceVersions, type AppearanceSaveOptions, type AppearanceVersion } from '../domain/appearanceVersions';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export interface State {
   version: number;
@@ -56,6 +57,8 @@ export interface State {
   scheduledPrices: ScheduledPrice[];
   /** Usuarios del equipo con PIN (bloque 106). */
   users: User[];
+  /** Versiones de la apariencia, la más nueva primero (bloque 146). */
+  appearanceVersions: AppearanceVersion[];
 }
 
 /**
@@ -114,6 +117,11 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, Array.isArray(s.sales) ? (s.sales as { cashier?: unknown; createdAt?: unknown }[]) : [], now);
     v = 13;
   }
+  if (v < 14) {
+    // Versiones de la apariencia (bloque 146): empieza vacío; el primer guardado deja también cómo estaba.
+    v = 14;
+  }
+  s.appearanceVersions = normalizeAppearanceVersions(s.appearanceVersions);
   if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, [], now);
   s.users = (s.users as unknown[]).map((u) => normalizeUser(u, now)).filter((u): u is User => u != null);
   if (!Array.isArray(s.scheduledPrices)) s.scheduledPrices = [];
@@ -256,6 +264,7 @@ export class LocalRepository implements PosRepository {
       cashMoves: [],
       scheduledPrices: [],
       users: usersFromLegacy(null, [], this.opts.now().toISOString()),
+      appearanceVersions: [],
     };
     this.save(fresh);
     return fresh;
@@ -1218,16 +1227,22 @@ export class LocalRepository implements PosRepository {
     return this.load().settings;
   }
 
-  async saveSettings(settings: Settings, user = 'Admin') {
+  async saveSettings(settings: Settings, user = 'Admin', opts?: AppearanceSaveOptions) {
     const clean = trimSettings(normalizeSettings(settings));
     const problem = settingsProblem(clean);
     if (problem) throw new PosError(problem);
     const s = this.load();
     const changed = settingsChangeText(s.settings, clean);
-    if (changed) this.note(s, 'configuracion', user, changed);
+    const how = appearanceSaveNote(opts, formatVersionDate);
+    if (changed) this.note(s, 'configuracion', user, how ? `${how} · ${changed}` : changed);
+    s.appearanceVersions = addAppearanceVersion(s.appearanceVersions, appearanceDataOf(s.settings), appearanceDataOf(clean), { at: this.opts.now().toISOString(), user, newId: this.opts.newId, ...opts });
     s.settings = clean;
     this.save(s);
     return clean;
+  }
+
+  async listAppearanceVersions() {
+    return structuredClone(this.load().appearanceVersions);
   }
 
   async getOpenShift() {

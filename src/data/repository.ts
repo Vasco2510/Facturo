@@ -3,6 +3,7 @@ import type { User, UserInput } from '../domain/users';
 import type { CashCount } from '../domain/cashCount';
 import type { CashShift } from '../domain/shifts';
 import type { Settings } from '../domain/settings';
+import type { AppearanceSaveOptions, AppearanceVersion } from '../domain/appearanceVersions';
 import type { Promotion, PromotionInput } from '../domain/promotions';
 import type { Supplier, SupplierInput } from '../domain/suppliers';
 import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
@@ -112,8 +113,13 @@ export interface PosRepository {
   deactivateUser(userId: string, actorId: string): Promise<User>;
   /** Configuración del negocio y de la marca (siempre completa, con valores por defecto). */
   getSettings(): Promise<Settings>;
-  /** Valida y guarda; devuelve lo guardado. */
-  saveSettings(settings: Settings, user?: string): Promise<Settings>;
+  /**
+   * Valida y guarda; devuelve lo guardado. Si cambia la apariencia, deja una versión (bloque 146); `opts` dice si es
+   * volver a una versión anterior o una importación (queda así en la bitácora).
+   */
+  saveSettings(settings: Settings, user?: string, opts?: AppearanceSaveOptions): Promise<Settings>;
+  /** Versiones de la apariencia, la más nueva primero (las últimas 15). */
+  listAppearanceVersions(): Promise<AppearanceVersion[]>;
   /** Bitácora: quién hizo qué y cuándo (precios, stock, anulaciones, devoluciones, descuentos, promociones, turnos, configuración, PIN, restauraciones). */
   listActivity(): Promise<ActivityEntry[]>;
   /** Turno de caja abierto, si hay uno (solo uno a la vez). */
