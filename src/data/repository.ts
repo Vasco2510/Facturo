@@ -11,6 +11,8 @@ import type { BulkPriceInput, BulkPricePlan } from '../domain/bulkPrice';
 import type { ScheduledPrice } from '../domain/scheduledPrices';
 import type { CategoryCountEntry, CategoryCountPlan } from '../domain/categoryCount';
 import type { CashMove } from '../domain/cashMoves';
+import type { ImportRow } from '../domain/csvImport';
+import type { ImportAccess, ImportPlan, ImportStockMode } from '../domain/importPlan';
 import type { SupplierReturnInput } from '../domain/supplierReturns';
 import type { Cents, Customer, DocType, PaymentMethod, NewSaleInput, PriceChange, Product, Sale, StockMovement } from '../domain/types';
 
@@ -30,6 +32,12 @@ export interface PosRepository {
   saveProduct(product: ProductInput, user: string): Promise<Product>;
   /** Alta masiva de productos nuevos (importación CSV): todo o nada. */
   importProducts(products: ProductInput[], user: string): Promise<Product[]>;
+  /**
+   * Importar que crea y actualiza (bloque 114): vuelve a calcular `planImport` con los productos de ahora y, si
+   * ninguna fila tiene error, crea los nuevos, cambia los campos (precio con historial) y deja el stock como
+   * movimiento (ajuste o ingreso según `mode`). Todo o nada, una sola escritura. Devuelve el plan aplicado.
+   */
+  applyImport(input: { rows: ImportRow[]; mode: ImportStockMode; access: ImportAccess; user: string }): Promise<ImportPlan>;
   /** Foto del producto (bloque 112) o null. Se guarda aparte de los datos del producto. */
   getProductPhoto(productId: string): Promise<string | null>;
   /** Pone (data URL ya reducido) o quita (null) la foto de un producto; queda en la bitácora. */

@@ -30,7 +30,7 @@ describe('exportar catálogo', () => {
   });
 
   it('se puede volver a importar en una tienda vacía', () => {
-    const r = parseProductCsv(catalogToCsv([products[1], products[2]], []), new Set());
+    const r = parseProductCsv(catalogToCsv([products[1], products[2]], []));
     if ('error' in r) throw new Error(r.error);
     expect(r.rows.map((x) => [x.barcode, x.priceCents, x.stock, x.errors.length])).toEqual([
       ['c2', 480, 20, 0],

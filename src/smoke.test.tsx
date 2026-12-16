@@ -232,7 +232,9 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Edición rápida', 'Ficha', 'Ajuste']) expect(viewOnly).not.toContain(text);
     // Importar ya no está en Productos: es Vitrina › Importar.
     expect(full).not.toContain('Importar productos desde Excel');
-    expect(wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }))).toContain('Importar productos desde Excel');
+    const importHtml = wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }));
+    expect(importHtml).toContain('Importar productos desde Excel');
+    for (const text of ['Es lo que hay (ajuste)', 'Llegó (ingreso)', 'Una celda vacía no cambia nada']) expect(importHtml).toContain(text);
     // Con el permiso, ella misma autoriza el descuento sin volver a escribir su PIN.
     const own = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} })));
     expect(own).toContain('autorizas tú');

@@ -13,6 +13,8 @@ import { localDayKey } from '../domain/closing';
 import { promotionProblem, withPromotions, type Promotion, type PromotionInput } from '../domain/promotions';
 import { DEFAULT_SETTINGS, normalizeSettings, settingsProblem, trimSettings, type Settings } from '../domain/settings';
 import type { Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale, SaleLine, SaleReturn, StockMovement } from '../domain/types';
+import type { ImportRow } from '../domain/csvImport';
+import { importMovementNote, importPlanProblem, importSummaryText, planImport, type ImportAccess, type ImportPlan, type ImportStockMode } from '../domain/importPlan';
 import { PosError, type PosRepository, type ProductInput } from './repository';
 import { SEED_PRODUCTS } from './seed';
 import { isQuotaError } from './storageUsage';
@@ -515,6 +517,37 @@ export class LocalRepository implements PosRepository {
     if (out.length) this.note(s, 'producto', user, `Importó ${out.length} productos desde CSV`);
     this.save(s);
     return out;
+  }
+
+  /** Importar que crea y actualiza (bloque 114): todo o nada, una sola escritura. */
+  async applyImport(input: { rows: ImportRow[]; mode: ImportStockMode; access: ImportAccess; user: string }): Promise<ImportPlan> {
+    const s = this.load();
+    const plan = planImport(input.rows, s.products, input.mode, input.access);
+    const problem = importPlanProblem(plan);
+    if (problem) throw new PosError(problem);
+    const note = importMovementNote(input.mode);
+    for (const l of plan.lines) {
+      try {
+        if (l.create) {
+          this.applyProduct(s, { ...l.create, unit: 'und', active: true }, input.user, 'Stock inicial (importación)');
+        } else if (l.update) {
+          const { productId, movement, ...fields } = l.update;
+          const prev = s.products.find((x) => x.id === productId)!;
+          if (Object.keys(fields).length) this.applyProduct(s, { ...prev, ...fields }, input.user);
+          if (movement) {
+            const p = s.products.find((x) => x.id === productId)!;
+            noCombo(p);
+            p.stock = roundQty(p.stock + movement.quantity);
+            s.movements.push(this.movement(p.id, movement.type, movement.quantity, p.stock, input.user, undefined, note));
+          }
+        }
+      } catch (e) {
+        throw new PosError(`Fila ${l.line} (${l.barcode}): ${(e as Error).message}`);
+      }
+    }
+    this.note(s, 'producto', input.user, importSummaryText(plan, input.mode));
+    this.save(s);
+    return plan;
   }
 
   /** Valida y aplica un alta o edición sobre el estado en memoria (no guarda). */

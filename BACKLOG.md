@@ -427,7 +427,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 113. [hecho 2026-12-16] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y
     búsqueda; edición rápida en la tarjeta: nombre, precio (con historial) y stock (con motivo, como movimiento de ajuste).
     Terminado: pruebas de la edición rápida (stock solo por movimiento, precio con historial).
-114. [todo] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con
+114. [hecho 2026-12-16] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con
     nuevo / cambia (qué campo, antes → después) / igual / error; el stock elige «es lo que hay» (ajuste) o «llegó» (ingreso).
     Todo o nada. Terminado: pruebas del cálculo de diferencias y del aplicar.
 115. [todo] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
