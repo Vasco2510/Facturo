@@ -20,7 +20,7 @@ y un **módulo de finanzas** (flujo de caja, pagos, IGV y renta).
 | Módulo | Para quién | Qué hace |
 |---|---|---|
 | **Caja** | Vendedor | Escanear, consultar precio, apilar productos, cobrar, ticket. Pensada para el celular. |
-| **Vitrina** | Dueño / Admin | El catálogo (CMS): fotos, nombres, precios, stock, categorías; carga en lote desde Excel o CSV. Se llama Vitrina porque es donde el negocio muestra y ordena lo que vende. |
+| **Vitrina** | Dueño / Admin | El CMS del negocio. **Catálogo:** fotos, nombres, precios, stock, categorías; carga en lote desde Excel o CSV. **Apariencia:** logo, colores del sitio y de las letras, tipografía, temas y modo oscuro, estilo de botones, textos de la cabecera y del ticket, ícono de la app; con vista previa y versiones para volver atrás. Se llama Vitrina porque es donde el negocio muestra lo que vende y cómo se ve. |
 | **Cuentas** | Dueño / Admin | El movimiento del día y las **compras**: registrar la boleta o factura del proveedor con una foto, revisar que los datos estén bien y, al aplicarla, subir stock y costos. |
 | **Finanzas** | Dueño / Admin | Flujo de caja: ingresos, compras, sueldos, alquiler del local, servicios, IGV, renta y pagos extraordinarios. Ver, añadir y corregir registros, pagos que se repiten y lo que toca pagar. |
 | **Equipo** | Dueño | Usuarios, roles y permisos. |
@@ -49,6 +49,7 @@ Cada etapa deja la app funcionando y termina con su bloque SQL para Supabase.
 |---|---|---|
 | **A. Equipo y permisos** | Usuarios con PIN, roles OWNER/ADMIN/VENDEDOR, casillas de permisos, ingreso por usuario, navegación por módulos | 105–111 |
 | **B. Vitrina** | Fotos de productos, tarjetas con edición rápida, importación que crea y actualiza, Excel (.xlsx) sin paquetes, plantilla | 112–117 |
+| **B2. Vitrina › Apariencia** | Panel de marca: temas y modo oscuro, colores de cabecera y botones, esquinas y densidad, letras por parte, textos editables, ícono de la app, versiones | 140–147 |
 | **C. Caja móvil** | Consultar precio, caja táctil para el celular con cámara y productos apilados, fotos en la caja | 118–121 |
 | **D. Cuentas** | Movimiento del día, comprobantes de compra con foto, revisión, aplicar a stock y costos, lectura del texto de la boleta, cuentas por pagar | 122–129 |
 | **E. Finanzas** | Registros de ingresos y egresos, flujo de caja mensual, pagos recurrentes y calendario, IGV del mes, renta estimada, resumen del dueño | 130–137 |

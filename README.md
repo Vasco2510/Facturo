@@ -3,7 +3,7 @@
 App web (PWA) de caja para tienda: escaneo continuo de códigos de barras, carrito, total con IGV, medios
 de pago, documento del cliente y registro de cada venta y movimiento de stock (kardex).
 
-Hoja de ruta: [docs/ROADMAP.md](docs/ROADMAP.md) · Especificación y decisiones: [docs/SPEC.md](docs/SPEC.md) · Plan de trabajo: [BACKLOG.md](BACKLOG.md) ·
+Guía rápida (ver avance y ejecutar): [docs/GUIA.md](docs/GUIA.md) · Hoja de ruta: [docs/ROADMAP.md](docs/ROADMAP.md) · Especificación y decisiones: [docs/SPEC.md](docs/SPEC.md) · Plan de trabajo: [BACKLOG.md](BACKLOG.md) ·
 Bitácora: [PROGRESS.md](PROGRESS.md)
 
 ## Requisitos

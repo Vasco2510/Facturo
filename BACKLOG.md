@@ -440,6 +440,33 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     personal, escribe quien edita productos), `import_products(jsonb, modo)` que crea y actualiza con las mismas reglas.
     Pruebas en `tests/17_*.sql`.
 
+### Sprint 2b — Vitrina › Apariencia (CMS de la marca, sin programar)
+Ya existe (bloques 5–7): logo, 4 colores con aviso de contraste, tipografía, tamaño de letra y vista previa en
+Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel completo para cambiar la cara del sistema.
+140. [todo] **Panel Apariencia en Vitrina.** Mover Apariencia a Vitrina › Apariencia (con el permiso «configuración») con
+    secciones claras: Marca (nombre visible y logo), Colores, Letras, Estilo, Textos, Ícono; vista previa en vivo de la
+    Caja, un ticket y una tarjeta de producto lado a lado; «Guardar», «Descartar cambios» y «Restaurar todo».
+    Terminado: prueba de humo y pruebas de descartar/restaurar.
+141. [todo] **Temas listos y modo oscuro.** 6 temas de partida (paletas que pasan WCAG AA) para elegir con un toque y luego
+    ajustar; modo claro, oscuro o automático (según el celular), cada uno con sus colores. Terminado: pruebas de contraste
+    de todos los temas y del modo automático.
+142. [todo] **Más colores y estilo.** Color de la cabecera, de los botones y de los avisos (éxito, alerta, error), texto
+    sobre botones elegido solo para que se lea, esquinas (rectas, suaves, redondas), densidad (compacta, normal, amplia) y
+    tamaño de los botones de la Caja; todo como variables CSS. Terminado: pruebas del mapeo opción → CSS y del texto legible.
+143. [todo] **Letras por parte.** Fuente para títulos y otra para el texto (de las pilas sin internet), grosor de títulos,
+    tamaño del total en la Caja; dejar listo el lugar para Google Fonts (bloque 32). Terminado: pruebas del mapeo.
+144. [todo] **Textos editables.** Nombre que se ve en la cabecera, saludo de la Caja, encabezado y pie del ticket, mensaje
+    de agradecimiento, redes o WhatsApp en el ticket, y los nombres de los módulos (Caja, Vitrina, Cuentas, Finanzas,
+    Equipo) con largo máximo y vuelta al nombre por defecto. Terminado: pruebas de valores por defecto y validación.
+145. [todo] **Ícono de la app.** Desde el logo (o un ícono con la inicial y el color principal), generar los íconos
+    192 y 512 px con canvas y un manifest propio, para que al instalar la app en el celular se vea la marca del negocio.
+    Terminado: pruebas del armado del manifest.
+146. [todo] **Versiones de la apariencia.** Cada «Guardar» deja una versión (últimas 15, con quién y cuándo) para volver a
+    una anterior; exportar e importar la apariencia en .json para pasarla a otra tienda. Queda en la bitácora.
+    Terminado: pruebas del historial y de la validación al importar.
+147. [todo] **SQL de la apariencia.** La siguiente migración libre: columnas nuevas de apariencia en `settings` (o jsonb
+    validado), historial de versiones y bucket para los íconos. Pruebas en el siguiente `tests/NN_*.sql`.
+
 ### Sprint 3 — Etapa C: Caja móvil
 118. [todo] **Consultar precio.** En la Caja, un modo «Consultar» que al escanear muestra foto, nombre, precio, precio por
     mayor, promoción vigente y stock, sin tocar el carrito; un toque lo agrega. Terminado: pruebas de la ficha del producto.
@@ -472,8 +499,8 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     del turno), saldo por proveedor y aviso de vencidos y por vencer. Terminado: pruebas de saldos y avisos.
 128. [todo] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
     contador (con base e IGV). Terminado: pruebas del filtro y del CSV.
-129. [todo] **SQL Etapa D.** Migración `0020_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
-    pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/18_*.sql`.
+129. [todo] **SQL Etapa D.** Migración `0021_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
+    pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/19_*.sql`.
 
 ### Sprint 5 — Etapa E: Finanzas
 130. [todo] **Registros financieros (modelo).** `FinanceEntry`: fecha, ingreso o egreso, categoría (ventas, otros ingresos,
@@ -494,8 +521,8 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     editables; pago a cuenta del mes estimado, con aviso de que es una estimación para el contador. Terminado: pruebas.
 136. [todo] **Resumen del dueño.** Inicio de Finanzas: caja y banco disponibles, utilidad del mes (ventas − costo − gastos),
     próximos pagos, IGV y renta estimados. Terminado: pruebas del resumen.
-137. [todo] **SQL Etapa E.** Migración `0021_*.sql`: registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
-    del mes. Pruebas en `tests/19_*.sql`.
+137. [todo] **SQL Etapa E.** Migración `0022_*.sql`: registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
+    del mes. Pruebas en `tests/20_*.sql`.
 
 ### Sprint 6 — Calidad
 138. [todo] **Revisión de calidad de los módulos nuevos.** Textos, accesibilidad, foco, celular, rendimiento con 20 000

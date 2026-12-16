@@ -1,0 +1,56 @@
+# Guía rápida — ver el avance y trabajar por tu cuenta
+
+## 1. Ver el avance sin abrir nada
+- **En GitHub:** https://github.com/Vasco2510/Facturo
+  - Rama **`desarrollo`** → «Commits»: un commit por bloque terminado («Bloque 106: …»).
+  - Pestaña **Pull requests** → «Facturo: trabajo automático de sprints»: todo lo nuevo frente a `main`, archivo
+    por archivo. Cuando te guste, «Merge» lo pasa a `main` (eso lo decides tú; los agentes nunca lo unen).
+- **En los archivos del proyecto:**
+  - [`BACKLOG.md`](../BACKLOG.md): cada bloque con su estado: `[hecho …]`, `[en curso desde …]`, `[todo]` o
+    `[necesita a V45C0: …]` (espera una decisión tuya).
+  - [`PROGRESS.md`](../PROGRESS.md): la bitácora; la entrada de arriba es la más nueva y dice qué se hizo y qué falta.
+  - [`docs/ROADMAP.md`](ROADMAP.md): las etapas y a dónde vamos.
+
+## 2. Probar la app en tu PC
+En una terminal (PowerShell o Git Bash) dentro de `z:\27-0\Facturo\code`:
+```bash
+git switch desarrollo        # la versión con lo último (main = lo ya revisado)
+git pull                     # trae lo que subieron los agentes
+npm install                  # solo si cambió package.json o es la primera vez
+npm run dev                  # abre http://localhost:5173
+```
+- **En el celular** (misma red wifi que la PC): `npm run dev:phone`, abre la dirección «Network» (`https://192.168.x.x:5173`)
+  y acepta el aviso del certificado. Así funciona la cámara para escanear.
+- **Versión como en la tienda** (sin internet, instalable): `npm run build` y luego `npm run preview`.
+- **Para entrar a Admin:** el PIN inicial es `0000` (te pide cambiarlo). Cuando terminen los bloques 106–108 se entra
+  con usuario y PIN; el primer usuario es «Dueño» con el mismo PIN que tenías.
+- **Productos de prueba:** la app trae 10; sus códigos están en Productos (por ejemplo `2000000000015`).
+- Los datos viven en el navegador. Para empezar de cero: borra los datos del sitio en el navegador.
+
+## 3. Revisar que todo esté bien
+```bash
+npm test                     # todas las pruebas
+npm run build                # que compile
+bash scripts/sql-test.sh     # pruebas de la base de datos (Postgres temporal, no toca el tuyo)
+```
+Si `npm test` falla en Git Bash con «reading 'config'», córrelo en PowerShell.
+
+## 4. Seguir trabajando con Claude por tu cuenta
+Abre Claude Code en la carpeta `z:\27-0\Facturo\code` (en la terminal: `claude`, o el panel de Claude en VS Code).
+
+- **Un bloque a la vez:** escribe
+  `Lee CLAUDE.md, BACKLOG.md y PROGRESS.md y haz el siguiente bloque pendiente.`
+- **En automático (scheduler):** pega esto (cambia la hora de término y los números de hora si hace falta):
+  ```
+  /loop 10m Tick del scheduler de Facturo: si ya son las 19:00 de Lima, detén el loop. Si el bloque en curso de
+  BACKLOG.md tiene su agente corriendo, déjalo. Si no hay bloque en curso, marca el primer [todo] como
+  [en curso desde AAAA-MM-DD HH:MM UTC] y lanza un agente en segundo plano que haga SOLO ese bloque según las reglas de
+  BACKLOG.md (pruebas, build, commit 'Bloque N: título' y push a desarrollo). Si no quedan [todo], detén el loop.
+  ```
+  El loop vive mientras la sesión de Claude esté abierta: no cierres la ventana.
+- **Retomar una conversación:** `claude --continue` (la última de esta carpeta) o `claude --resume` (elegir de una lista).
+  Al retomar, el loop no vuelve solo: pídeselo de nuevo con el texto de arriba.
+- **Parar el loop:** dile a Claude «detén el scheduler».
+- **Cambiar el plan:** edita `BACKLOG.md` (el orden de los bloques es el orden en que se hacen) o pídeselo a Claude
+  («agrega un bloque para…», «pasa el sprint de Finanzas antes que Cuentas»).
+- **Destrabar un bloque `[necesita a V45C0: …]`:** contesta la decisión en el chat; Claude lo cambia a `[todo]`.
