@@ -6,6 +6,7 @@
  * reglas se aplicarán en la base.
  */
 import { can, type PermissionId, type PermissionSubject } from './permissions';
+import { moduleLabel, type Texts } from './texts';
 
 /** ¿Tiene al menos uno de estos permisos? (lista vacía = cualquiera que haya entrado y esté activo). */
 export function canAny(user: PermissionSubject | null | undefined, perms: readonly PermissionId[]): boolean {
@@ -15,7 +16,7 @@ export function canAny(user: PermissionSubject | null | undefined, perms: readon
 
 // ---- Módulos de la cabecera (bloque 110) ----
 
-/** Los cinco módulos de Facturo (docs/ROADMAP.md), en el orden de la cabecera. */
+/** Los cinco módulos de Facturo (docs/ROADMAP.md), en el orden de la cabecera. Sus nombres de fábrica están en texts.ts. */
 export type AppModule = 'caja' | 'vitrina' | 'cuentas' | 'finanzas' | 'equipo';
 
 /** Cada pantalla dentro de un módulo. */
@@ -120,11 +121,14 @@ export interface VisibleModule {
   sections: { id: ModuleSection; label: string }[];
 }
 
-/** Módulos que ve el usuario, cada uno solo con sus pantallas permitidas; un módulo sin pantallas no aparece. */
-export function visibleModules(user: PermissionSubject | null | undefined): VisibleModule[] {
+/**
+ * Módulos que ve el usuario, cada uno solo con sus pantallas permitidas; un módulo sin pantallas no aparece.
+ * Con `texts`, cada módulo lleva el nombre que el negocio le puso en Vitrina › Apariencia › Textos (bloque 144).
+ */
+export function visibleModules(user: PermissionSubject | null | undefined, texts?: Pick<Texts, 'moduleNames'>): VisibleModule[] {
   return APP_MODULES.map((m) => ({
     id: m.id,
-    label: m.label,
+    label: moduleLabel(m.id, texts),
     icon: m.icon,
     sections: m.sections.filter((s) => canAny(user, s.anyOf)).map(({ id, label }) => ({ id, label })),
   })).filter((m) => m.sections.length > 0);
@@ -145,8 +149,9 @@ export function resolveNav(
   user: PermissionSubject | null | undefined,
   wanted: AppModule,
   wantedSection?: ModuleSection,
+  texts?: Pick<Texts, 'moduleNames'>,
 ): { module: VisibleModule; section: ModuleSection } | null {
-  const mods = visibleModules(user);
+  const mods = visibleModules(user, texts);
   const mod = mods.find((m) => m.id === wanted) ?? mods[0];
   if (!mod) return null;
   const section = mod.sections.find((s) => s.id === wantedSection)?.id ?? mod.sections[0].id;

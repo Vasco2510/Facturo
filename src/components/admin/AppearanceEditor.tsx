@@ -11,10 +11,11 @@ import {
   type AppearanceSectionId,
 } from '../../domain/appearance';
 import { formatPEN } from '../../domain/money';
-import { settingsProblem } from '../../domain/settings';
+import { DEFAULT_SETTINGS, settingsProblem } from '../../domain/settings';
 import { COLOR_MODES, DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_LABELS, THEME_PRESETS, normalizeHex, presetOf, resolveColorMode, themeToCssVars, themeWarnings, type Theme } from '../../domain/theme';
 import { CASH_BUTTON_OPTIONS, CORNER_OPTIONS, DENSITY_OPTIONS, DEFAULT_STYLE, styleToCssVars, type Style } from '../../domain/style';
 import { ticketModel } from '../../domain/ticket';
+import { DEFAULT_MODULE_NAMES, DEFAULT_TEXTS, MODULE_IDS, TEXT_FIELDS, TEXT_LIMITS, cashGreetingOf, headerNameOf, moduleLabel, textsProblem, type Texts } from '../../domain/texts';
 import { DEFAULT_TYPOGRAPHY, FONT_OPTIONS, HEADING_WEIGHT_OPTIONS, SIZE_OPTIONS, TOTAL_SIZE_OPTIONS, typographyToCssVars, type FontId, type Typography } from '../../domain/typography';
 import { Ticket } from '../../print/Ticket';
 import { resizeLogo } from '../../settings/resizeLogo';
@@ -81,15 +82,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
           {section === 'colores' && <ColorsSection draft={draft} onChange={edit} palette={palette} onPalette={setPalette} />}
           {section === 'letras' && <LettersSection draft={draft} onChange={edit} />}
           {section === 'estilo' && <StyleSection draft={draft} onChange={edit} />}
-          {section === 'textos' && (
-            <>
-              <label className="field">
-                <span>Mensaje al pie del ticket</span>
-                <input value={draft.ticketFooter} maxLength={200} onChange={(e) => edit({ ticketFooter: e.target.value })} />
-              </label>
-              <Soon text="Saludo de la Caja, encabezado del ticket, redes o WhatsApp y los nombres de los módulos." />
-            </>
-          )}
+          {section === 'textos' && <TextsSection draft={draft} onChange={edit} />}
           {section === 'icono' && (
             <>
               <p>Hoy el logo de la Marca también es el ícono de la pestaña del navegador.</p>
@@ -107,7 +100,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
         <button
           type="button"
           onClick={() => {
-            if (!window.confirm('¿Restaurar la apariencia de fábrica? Se quitan el logo, los colores (claros y oscuros), el modo, las letras y el estilo elegidos (el nombre del negocio queda). No se guarda hasta que toques «Guardar».')) return;
+            if (!window.confirm('¿Restaurar la apariencia de fábrica? Se quitan el logo, los colores (claros y oscuros), el modo, las letras, el estilo y los textos propios (el nombre del negocio queda). No se guarda hasta que toques «Guardar».')) return;
             edit(restoredAppearance(draft));
           }}
         >
@@ -138,9 +131,10 @@ function BrandSection({ draft, onChange }: { draft: Appearance; onChange: (p: Pa
   return (
     <>
       <label className="field">
-        <span>Nombre visible (cabecera y ticket)</span>
+        <span>Nombre del negocio (ticket y cabecera)</span>
         <input value={draft.businessName} maxLength={60} onChange={(e) => onChange({ businessName: e.target.value })} />
       </label>
+      <small className="muted">Es el mismo dato de Equipo › Configuración. Para un nombre más corto solo en la cabecera, usa Textos › Nombre en la cabecera.</small>
       <span className="muted">Logo</span>
       <div className="row logo-row">
         {logo ? <img src={logo} alt="Logo actual" className="logo big" /> : <span className="muted">Sin logo</span>}
@@ -172,6 +166,60 @@ function BrandSection({ draft, onChange }: { draft: Appearance; onChange: (p: Pa
       <small className="muted">PNG, JPG, WebP o SVG de hasta 1 MB. Se reduce a 256 px y también se usa como ícono de la pestaña.</small>
       {logoError && <p className="error">{logoError}</p>}
     </>
+  );
+}
+
+function TextsSection({ draft, onChange }: { draft: Appearance; onChange: (p: Partial<Appearance>) => void }) {
+  const texts = draft.texts;
+  const set = (patch: Partial<Texts>) => onChange({ texts: { ...texts, ...patch } });
+  const problem = textsProblem(texts);
+  return (
+    <>
+      {TEXT_FIELDS.slice(0, 3).map((f) => (
+        <TextField key={f.key} label={f.label} help={f.help} placeholder={f.placeholder} max={TEXT_LIMITS[f.key]} value={texts[f.key]} onChange={(v) => set({ [f.key]: v })} />
+      ))}
+      <TextField
+        label="Agradecimiento del ticket"
+        help="Va al final del ticket. Vacío = no sale."
+        placeholder={DEFAULT_SETTINGS.ticketFooter}
+        max={200}
+        value={draft.ticketFooter}
+        onChange={(ticketFooter) => onChange({ ticketFooter })}
+      />
+      {TEXT_FIELDS.slice(3).map((f) => (
+        <TextField key={f.key} label={f.label} help={f.help} placeholder={f.placeholder} max={TEXT_LIMITS[f.key]} value={texts[f.key]} onChange={(v) => set({ [f.key]: v })} />
+      ))}
+      <span className="muted">Nombres de los módulos (hasta {TEXT_LIMITS.moduleName} letras; vacío = el de fábrica)</span>
+      <div className="colors">
+        {MODULE_IDS.map((id) => (
+          <label key={id} className="field">
+            <span>{DEFAULT_MODULE_NAMES[id]}</span>
+            <input
+              value={texts.moduleNames[id] ?? ''}
+              placeholder={DEFAULT_MODULE_NAMES[id]}
+              maxLength={TEXT_LIMITS.moduleName}
+              onChange={(e) => set({ moduleNames: { ...texts.moduleNames, [id]: e.target.value } })}
+            />
+          </label>
+        ))}
+      </div>
+      {problem && <p className="error">{problem}</p>}
+      <div className="row end">
+        <button type="button" onClick={() => onChange({ texts: { ...DEFAULT_TEXTS, moduleNames: {} }, ticketFooter: DEFAULT_SETTINGS.ticketFooter })}>Textos por defecto</button>
+      </div>
+    </>
+  );
+}
+
+function TextField({ label, help, placeholder, max, value, onChange }: { label: string; help: string; placeholder: string; max: number; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="field">
+      <span>
+        {label} <small className="muted">({value.trim().length}/{max})</small>
+      </span>
+      <input value={value} placeholder={placeholder} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+      <small className="muted">{help}</small>
+    </label>
   );
 }
 
@@ -342,6 +390,7 @@ export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appeara
   const vars = { ...themeToCssVars(theme), colorScheme: palette === 'oscuro' ? 'dark' : 'light', ...typographyToCssVars(draft.typography), ...styleToCssVars(draft.style), fontFamily: 'var(--font)', fontSize: 'var(--font-size)' } as CSSProperties;
   const sale = sampleSale();
   const name = draft.businessName.trim() || 'Mi Tienda';
+  const headerName = headerNameOf({ businessName: name, texts: draft.texts });
   const ticket = ticketModel(sale, withAppearance(settings, { ...draft, businessName: name }), () => '16/12/26 10:30');
   return (
     <div className="appearance-preview" aria-label="Vista previa">
@@ -350,9 +399,15 @@ export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appeara
         <header>
           <div className="brand">
             {draft.logo && <img src={draft.logo} alt="" className="logo" />}
-            <strong>{name}</strong>
+            <strong>{headerName}</strong>
           </div>
+          <nav className="tabs modules preview-modules" aria-label="Módulos (vista previa)">
+            {MODULE_IDS.map((id) => (
+              <span key={id} className={id === 'caja' ? 'selected' : ''}>{moduleLabel(id, draft.texts)}</span>
+            ))}
+          </nav>
         </header>
+        <p className="muted preview-greeting">{cashGreetingOf(draft.texts)}</p>
         <div className="card">
           <h2>Venta actual</h2>
           {sale.lines.map((l) => (

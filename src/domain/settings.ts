@@ -6,6 +6,7 @@ import { normalizeLogo } from './logo';
 import { DEFAULT_SCALE, normalizeScale, type ScaleConfig } from './scale';
 import { DEFAULT_TYPOGRAPHY, normalizeTypography, type Typography } from './typography';
 import { DEFAULT_STYLE, normalizeStyle, type Style } from './style';
+import { DEFAULT_TEXTS, normalizeTexts, textsProblem, trimTexts, type Texts } from './texts';
 import { DEFAULT_DARK_THEME, DEFAULT_THEME, normalizeColorMode, normalizeTheme, type ColorMode, type Theme } from './theme';
 
 /**
@@ -36,6 +37,8 @@ export interface Settings {
   quickKeys: QuickKey[];
   /** Margen mínimo en % para el aviso de margen bajo, o null (bloque 76). */
   minMarginPct: number | null;
+  /** Textos editables: cabecera, saludo de la Caja, ticket y nombres de módulos (bloque 144). */
+  texts: Texts;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyGoalCents: null,
   quickKeys: [],
   minMarginPct: null,
+  texts: DEFAULT_TEXTS,
 };
 
 /** Completa con valores por defecto lo que falte (datos viejos o parciales) y descarta campos desconocidos. */
@@ -78,11 +82,12 @@ export function normalizeSettings(raw: unknown): Settings {
     dailyGoalCents: normalizeGoal(r.dailyGoalCents),
     quickKeys: normalizeQuickKeys(r.quickKeys),
     minMarginPct: normalizeMinMargin(r.minMarginPct),
+    texts: normalizeTexts(r.texts),
   };
 }
 
 export function trimSettings(s: Settings): Settings {
-  return { ...s, businessName: s.businessName.trim(), ruc: s.ruc.trim(), address: s.address.trim(), phone: s.phone.trim(), ticketFooter: s.ticketFooter.trim(), quickKeys: s.quickKeys.map((k) => (k.label?.trim() ? { productId: k.productId, label: k.label.trim() } : { productId: k.productId })) };
+  return { ...s, businessName: s.businessName.trim(), ruc: s.ruc.trim(), address: s.address.trim(), phone: s.phone.trim(), ticketFooter: s.ticketFooter.trim(), texts: trimTexts(s.texts), quickKeys: s.quickKeys.map((k) => (k.label?.trim() ? { productId: k.productId, label: k.label.trim() } : { productId: k.productId })) };
 }
 
 export function settingsProblem(s: Settings): string | null {
@@ -91,7 +96,9 @@ export function settingsProblem(s: Settings): string | null {
   if (t.businessName.length > 60) return 'El nombre del negocio puede tener hasta 60 caracteres';
   if (t.ruc && !isValidRUC(t.ruc)) return 'RUC inválido (11 dígitos, empieza en 10, 15, 17 o 20)';
   if (t.phone && !/^\+?[\d\s-]{6,20}$/.test(t.phone)) return 'Teléfono inválido';
-  if (t.ticketFooter.length > 200) return 'El pie del ticket puede tener hasta 200 caracteres';
+  if (t.ticketFooter.length > 200) return 'El agradecimiento del ticket puede tener hasta 200 caracteres';
+  const texts = textsProblem(t.texts);
+  if (texts) return texts;
   const goal = goalProblem(t.dailyGoalCents);
   if (goal) return goal;
   const keys = quickKeysProblem(t.quickKeys);

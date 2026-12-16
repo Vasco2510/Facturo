@@ -6,12 +6,13 @@
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import { DEFAULT_DARK_THEME, DEFAULT_THEME, sameTheme, type ColorMode, type Theme } from './theme';
 import { DEFAULT_STYLE, sameStyle, type Style } from './style';
+import { DEFAULT_TEXTS, sameTexts, type Texts } from './texts';
 import { DEFAULT_TYPOGRAPHY, sameTypography, type Typography } from './typography';
 import type { Sale } from './types';
 
 /** Lo que se edita en Apariencia. */
 export interface Appearance {
-  /** Nombre visible en la cabecera y en el ticket (el mismo de Equipo › Configuración). */
+  /** Nombre del negocio: sale en el ticket y en la cabecera (es el mismo dato de Equipo › Configuración). */
   businessName: string;
   logo: string | null;
   /** Colores del modo claro. */
@@ -22,8 +23,10 @@ export interface Appearance {
   typography: Typography;
   /** Esquinas, densidad y botones de la Caja (bloque 142). */
   style: Style;
-  /** Mensaje al pie del ticket. */
+  /** Mensaje de agradecimiento del ticket. */
   ticketFooter: string;
+  /** Nombre en la cabecera, saludo de la Caja, encabezado, redes y pie del ticket, nombres de módulos (bloque 144). */
+  texts: Texts;
 }
 
 export type AppearanceSectionId = 'marca' | 'colores' | 'letras' | 'estilo' | 'textos' | 'icono';
@@ -38,21 +41,23 @@ export interface AppearanceSection {
 }
 
 export const APPEARANCE_SECTIONS: readonly AppearanceSection[] = [
-  { id: 'marca', label: 'Marca', help: 'Nombre visible y logo del negocio.' },
+  { id: 'marca', label: 'Marca', help: 'Nombre del negocio y logo.' },
   { id: 'colores', label: 'Colores', help: 'Temas listos, modo claro u oscuro, y cada color (cabecera, botones, avisos) a tu gusto.' },
   { id: 'letras', label: 'Letras', help: 'Letra del texto y de los títulos, tamaño, grosor de los títulos y tamaño del total en la Caja.' },
   { id: 'estilo', label: 'Estilo', help: 'Esquinas, densidad y tamaño de los botones de la Caja.' },
-  { id: 'textos', label: 'Textos', help: 'Mensajes del ticket y de la Caja.', pendingBlock: 144 },
+  { id: 'textos', label: 'Textos', help: 'Nombre en la cabecera, saludo de la Caja, textos del ticket y nombres de los módulos.' },
   { id: 'icono', label: 'Ícono', help: 'Ícono de la pestaña y de la app instalada en el celular.', pendingBlock: 145 },
 ];
 
+const copyTexts = (t: Texts): Texts => ({ ...t, moduleNames: { ...t.moduleNames } });
+
 export function appearanceOf(s: Settings): Appearance {
-  return { businessName: s.businessName, logo: s.logo, theme: { ...s.theme }, themeDark: { ...s.themeDark }, colorMode: s.colorMode, typography: { ...s.typography }, style: { ...s.style }, ticketFooter: s.ticketFooter };
+  return { businessName: s.businessName, logo: s.logo, theme: { ...s.theme }, themeDark: { ...s.themeDark }, colorMode: s.colorMode, typography: { ...s.typography }, style: { ...s.style }, ticketFooter: s.ticketFooter, texts: copyTexts(s.texts) };
 }
 
 /** La configuración con esta apariencia; el resto (RUC, balanza, teclas rápidas…) queda igual. */
 export function withAppearance(s: Settings, a: Appearance): Settings {
-  return { ...s, businessName: a.businessName, logo: a.logo, theme: { ...a.theme }, themeDark: { ...a.themeDark }, colorMode: a.colorMode, typography: { ...a.typography }, style: { ...a.style }, ticketFooter: a.ticketFooter };
+  return { ...s, businessName: a.businessName, logo: a.logo, theme: { ...a.theme }, themeDark: { ...a.themeDark }, colorMode: a.colorMode, typography: { ...a.typography }, style: { ...a.style }, ticketFooter: a.ticketFooter, texts: copyTexts(a.texts) };
 }
 
 /** Qué partes cambiaron respecto de lo guardado (para el aviso «Sin guardar: …»). Vacío = nada. */
@@ -64,7 +69,7 @@ export function appearanceChanges(saved: Appearance, draft: Appearance): string[
   if (saved.colorMode !== draft.colorMode) out.push('modo');
   if (!sameTypography(saved.typography, draft.typography)) out.push('letras');
   if (!sameStyle(saved.style, draft.style)) out.push('estilo');
-  if (saved.ticketFooter !== draft.ticketFooter) out.push('textos');
+  if (saved.ticketFooter !== draft.ticketFooter || !sameTexts(saved.texts, draft.texts)) out.push('textos');
   return out;
 }
 
@@ -78,7 +83,7 @@ export function discardAppearance(saved: Settings): Appearance {
 }
 
 /**
- * «Restaurar todo»: la apariencia de fábrica (colores claros y oscuros, modo claro, letras, estilo, sin logo, pie del ticket por defecto).
+ * «Restaurar todo»: la apariencia de fábrica (colores claros y oscuros, modo claro, letras, estilo, sin logo, textos por defecto: cabecera, saludo, ticket y nombres de módulos).
  * El nombre del negocio se conserva: es un dato del negocio, no un adorno. Queda como borrador hasta «Guardar».
  */
 export function restoredAppearance(current: Appearance): Appearance {
@@ -91,6 +96,7 @@ export function restoredAppearance(current: Appearance): Appearance {
     typography: { ...DEFAULT_TYPOGRAPHY },
     style: { ...DEFAULT_STYLE },
     ticketFooter: DEFAULT_SETTINGS.ticketFooter,
+    texts: copyTexts(DEFAULT_TEXTS),
   };
 }
 

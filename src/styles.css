@@ -273,6 +273,10 @@ small.block { display: block; }
 .appearance-editor { display: flex; flex-direction: column; gap: 0.5rem; }
 .appearance-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.5rem; align-items: start; }
 .appearance-preview figure { margin: 0; }
+.preview-modules { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.preview-modules span { padding: 0.15rem 0.45rem; border-radius: var(--radius, 6px); font-size: 0.8rem; opacity: 0.8; }
+.preview-modules span.selected { opacity: 1; font-weight: 600; text-decoration: underline; }
+.preview-greeting { margin: 0; }
 .preview-ticket { background: #eee; align-items: center; overflow-x: auto; }
 .preview-ticket .ticket { width: auto; max-width: 72mm; padding: 6px; }
 .preview-totals { position: static; box-shadow: none; padding: 0; background: transparent; }

@@ -10,6 +10,7 @@ import type { User } from './domain/users';
 import { useSettings } from './settings/SettingsContext';
 import { SessionProvider } from './session/SessionContext';
 import { resolveNav, visibleModules, type AppModule, type ModuleSection } from './domain/access';
+import { headerNameOf } from './domain/texts';
 
 /** La sesión vive en sessionStorage: se pierde al cerrar la pestaña. Sin él (pruebas), una memoria de paso. */
 function sessionStore(): KeyValueStore {
@@ -65,7 +66,7 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
   const brand = (
     <div className="brand">
       {settings.logo && <img src={settings.logo} alt="" className="logo" />}
-      <strong>{settings.businessName}</strong>
+      <strong>{headerNameOf(settings)}</strong>
     </div>
   );
 
@@ -82,8 +83,8 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
   }
 
   // Módulos y pantallas según los permisos (access.ts); si lo elegido ya no le corresponde, lo primero que tenga.
-  const modules = visibleModules(current);
-  const nav = resolveNav(current, mod, lastSection[mod]);
+  const modules = visibleModules(current, settings.texts);
+  const nav = resolveNav(current, mod, lastSection[mod], settings.texts);
   const go = (m: AppModule, section: ModuleSection) => {
     setMod(m);
     setLastSection((prev) => ({ ...prev, [m]: section }));

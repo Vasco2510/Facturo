@@ -6,6 +6,7 @@ import { formatPEN } from '../domain/money';
 import { isValidQty, parseQty, parseScaleBarcode, scaleQuantity } from '../domain/scale';
 import { printTicket } from '../print/printTicket';
 import { useSettings } from '../settings/SettingsContext';
+import { cashGreetingOf } from '../domain/texts';
 import { DailyGoal } from './DailyGoal';
 import { QuickKeysBar } from './QuickKeysBar';
 import { SHORTCUT_HELP, keyContext, shortcutFor } from '../domain/shortcuts';
@@ -327,7 +328,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           }
         }}
       >
-        {lines.length === 0 && <li className="muted">Carrito vacío. Escanea un producto para empezar.</li>}
+        {lines.length === 0 && <li className="muted">{cashGreetingOf(settings.texts)}</li>}
         {shown.map((l, idx) => (
           <li key={l.productId} className={l.quantity > l.stock ? 'warn' : ''}>
             <div className="name">

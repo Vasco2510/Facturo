@@ -455,7 +455,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     tamaño de los botones de la Caja; todo como variables CSS. Terminado: pruebas del mapeo opción → CSS y del texto legible.
 143. [hecho 2026-12-16] **Letras por parte.** Fuente para títulos y otra para el texto (de las pilas sin internet), grosor de títulos,
     tamaño del total en la Caja; dejar listo el lugar para Google Fonts (bloque 32). Terminado: pruebas del mapeo.
-144. [todo] **Textos editables.** Nombre que se ve en la cabecera, saludo de la Caja, encabezado y pie del ticket, mensaje
+144. [hecho 2026-12-16] **Textos editables.** Nombre que se ve en la cabecera, saludo de la Caja, encabezado y pie del ticket, mensaje
     de agradecimiento, redes o WhatsApp en el ticket, y los nombres de los módulos (Caja, Vitrina, Cuentas, Finanzas,
     Equipo) con largo máximo y vuelta al nombre por defecto. Terminado: pruebas de valores por defecto y validación.
 145. [todo] **Ícono de la app.** Desde el logo (o un ícono con la inicial y el color principal), generar los íconos

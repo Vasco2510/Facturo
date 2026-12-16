@@ -53,6 +53,11 @@ npm run dev                  # abre http://localhost:5173
   de las alertas y de los errores (en los dos juegos); el texto encima se pone blanco u oscuro solo, para que se lea.
   En Apariencia › Estilo elige las esquinas (rectas, suaves, redondas), la densidad (compacta, normal, amplia) y el
   tamaño de los botones de la Caja (normales, grandes, enormes).
+- **Textos:** en Apariencia › Textos pon un nombre corto para la cabecera, el saludo que se lee con el carrito vacío,
+  una línea bajo los datos del ticket (lema u horario), el agradecimiento, tus redes o WhatsApp y un pie (cambios,
+  condiciones). También puedes renombrar los módulos (por ejemplo Caja → «Vender»). Lo que dejes vacío vuelve a su
+  valor de fábrica; «Textos por defecto» los vuelve todos. El nombre del negocio (el del ticket) se edita en Marca o
+  en Equipo › Configuración: es el mismo dato.
 - **Productos de prueba:** la app trae 10; sus códigos están en Vitrina › Productos (por ejemplo `2000000000015`).
 - Los datos viven en el navegador. Para empezar de cero: borra los datos del sitio en el navegador.
 

@@ -14,6 +14,7 @@ import { DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_PRESETS, activeTheme, presetOf
 import { DEFAULT_TYPOGRAPHY } from './typography';
 import { DEFAULT_STYLE, type Style } from './style';
 import { ticketModel } from './ticket';
+import { DEFAULT_TEXTS } from './texts';
 
 const saved: Settings = {
   ...DEFAULT_SETTINGS,
@@ -33,7 +34,7 @@ describe('Apariencia (bloque 140)', () => {
 
   it('separa la apariencia y la vuelve a poner sin tocar el resto de la configuración', () => {
     const a = appearanceOf(saved);
-    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: saved.typography, style: DEFAULT_STYLE, ticketFooter: 'Vuelva pronto' });
+    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: saved.typography, style: DEFAULT_STYLE, ticketFooter: 'Vuelva pronto', texts: DEFAULT_TEXTS });
     const next = withAppearance(saved, { ...a, theme: { ...a.theme, text: '#000000' } });
     expect(next.ruc).toBe('20123456786');
     expect(next.dailyGoalCents).toBe(150000);
@@ -65,7 +66,7 @@ describe('Apariencia (bloque 140)', () => {
 
   it('«Restaurar todo» pone la apariencia de fábrica, conserva el nombre y solo es borrador', () => {
     const r = restoredAppearance(appearanceOf(saved));
-    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: DEFAULT_TYPOGRAPHY, style: DEFAULT_STYLE, ticketFooter: DEFAULT_SETTINGS.ticketFooter });
+    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: DEFAULT_TYPOGRAPHY, style: DEFAULT_STYLE, ticketFooter: DEFAULT_SETTINGS.ticketFooter, texts: DEFAULT_TEXTS });
     expect(appearanceChanges(appearanceOf(saved), r)).toEqual(['logo', 'colores', 'letras', 'textos']);
     expect(appearanceChanges(appearanceOf({ ...saved, colorMode: 'auto' }), r)).toContain('modo');
     expect(saved.logo).not.toBeNull(); // lo guardado no cambia hasta «Guardar»
@@ -123,5 +124,21 @@ describe('Apariencia (bloque 140)', () => {
     expect(appearanceChanges(appearanceOf(next), r)).toContain('estilo');
     // Cambiar un color nuevo (cabecera) cuenta como «colores».
     expect(appearanceChanges(a, { ...a, themeDark: { ...a.themeDark, header: '#000000' } })).toEqual(['colores']);
+  });
+
+  it('los textos editables cuentan como «textos», «Restaurar todo» los vuelve por defecto y se validan (bloque 144)', () => {
+    const withTexts: Settings = { ...saved, texts: { ...DEFAULT_TEXTS, headerName: 'Rosita', moduleNames: { caja: 'Vender' } } };
+    const a = appearanceOf(withTexts);
+    expect(a.texts.moduleNames).toEqual({ caja: 'Vender' });
+    expect(appearanceChanges(a, { ...a, texts: { ...a.texts, cashGreeting: 'Hola' } })).toEqual(['textos']);
+    // Espacios de más o un nombre igual al de fábrica no cuentan como cambio.
+    expect(appearanceChanges(a, { ...a, texts: { ...a.texts, headerName: ' Rosita ', moduleNames: { caja: 'Vender', vitrina: 'Vitrina' } } })).toEqual([]);
+    // Editar el borrador no ensucia lo guardado.
+    a.texts.moduleNames.equipo = 'Gente';
+    expect(withTexts.texts.moduleNames.equipo).toBeUndefined();
+    const r = restoredAppearance(a);
+    expect(r.texts).toEqual(DEFAULT_TEXTS);
+    expect(r.texts.moduleNames).not.toBe(DEFAULT_TEXTS.moduleNames);
+    expect(settingsProblem(withAppearance(withTexts, { ...a, texts: { ...a.texts, moduleNames: { caja: 'Equipo' } } }))).toMatch(/no pueden llamarse igual/);
   });
 });

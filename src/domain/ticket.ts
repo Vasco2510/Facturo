@@ -10,7 +10,7 @@ import type { Sale } from './types';
 export const TICKET_DISCLAIMER = 'Ticket interno. No es comprobante de pago.';
 
 export interface TicketModel {
-  header: string[]; // nombre, RUC, dirección, teléfono (los que existan)
+  header: string[]; // nombre, RUC, dirección, teléfono (los que existan) y el encabezado propio
   logo: string | null;
   title: string; // "Ticket N° 000007"
   meta: string[]; // fecha, cajero, cliente
@@ -21,10 +21,15 @@ export interface TicketModel {
   footer: string[];
 }
 
+/** Nombre del negocio (el legal, no el corto de la cabecera), RUC, dirección y teléfono: los que existan. */
+function businessHeader(settings: Settings): string[] {
+  return [settings.businessName, settings.ruc && `RUC ${settings.ruc}`, settings.address, settings.phone && `Tel. ${settings.phone}`].filter(Boolean) as string[];
+}
+
 const qtyText = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(3).replace(/0+$/, ''));
 
 export function ticketModel(sale: Sale, settings: Settings, formatDate = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })): TicketModel {
-  const header = [settings.businessName, settings.ruc && `RUC ${settings.ruc}`, settings.address, settings.phone && `Tel. ${settings.phone}`].filter(Boolean) as string[];
+  const header = [...businessHeader(settings), settings.texts.ticketHeader.trim()].filter(Boolean);
   const c = sale.customer;
   const meta = [`Fecha: ${formatDate(sale.createdAt)}`, `Cajero: ${sale.cashier}`, c ? `Cliente: ${c.docType} ${c.docNumber}${c.name ? ' · ' + c.name : ''}` : 'Cliente: sin documento'];
   const payments = sale.payments.flatMap((p) => {
@@ -65,7 +70,8 @@ export function ticketModel(sale: Sale, settings: Settings, formatDate = (iso: s
     ],
     payments,
     notes,
-    footer: [settings.ticketFooter, TICKET_DISCLAIMER].filter(Boolean),
+    // Agradecimiento, redes o WhatsApp y pie propio (bloque 144); los vacíos no salen. El aviso fijo va siempre al final.
+    footer: [settings.ticketFooter.trim(), settings.texts.ticketSocial.trim(), settings.texts.ticketNote.trim(), TICKET_DISCLAIMER].filter(Boolean),
   };
 }
 
@@ -77,7 +83,7 @@ export function creditReceiptModel(
   settings: Settings,
   formatDate = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }),
 ): TicketModel {
-  const header = [settings.businessName, settings.ruc && `RUC ${settings.ruc}`, settings.address, settings.phone && `Tel. ${settings.phone}`].filter(Boolean) as string[];
+  const header = businessHeader(settings);
   return {
     header,
     logo: settings.logo,

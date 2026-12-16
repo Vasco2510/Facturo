@@ -113,11 +113,11 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('equipo'), 'configuracion')).not.toContain('Restaurar colores');
     // Bloque 140: Vitrina › Apariencia por secciones, con vista previa de Caja, ticket y tarjeta, y sus tres botones.
     const look = screen(byId('vitrina'), 'apariencia');
-    for (const text of ['Marca', 'Colores', 'Letras', 'Estilo', 'Textos', 'Ícono', 'Nombre visible', 'Subir logo', 'Vista previa', 'Ticket N° 000012', 'Tarjeta de producto', 'Cobrar', 'Guardar', 'Descartar cambios', 'Restaurar todo']) {
+    for (const text of ['Marca', 'Colores', 'Letras', 'Estilo', 'Textos', 'Ícono', 'Nombre del negocio', 'Subir logo', 'Vista previa', 'Ticket N° 000012', 'Tarjeta de producto', 'Cobrar', 'Guardar', 'Descartar cambios', 'Restaurar todo']) {
       expect(look, text).toContain(text);
     }
     const { AppearanceView } = await import('./components/admin/AppearanceEditor');
-    const sections = { colores: 'Color principal', letras: 'Tamaño de letra', estilo: 'Botones de la Caja', textos: 'Mensaje al pie del ticket', icono: 'ícono de la pestaña' } as const;
+    const sections = { colores: 'Color principal', letras: 'Tamaño de letra', estilo: 'Botones de la Caja', textos: 'Saludo de la Caja', icono: 'ícono de la pestaña' } as const;
     for (const [id, text] of Object.entries(sections)) {
       expect(wrap(createElement(AppearanceView, { initialSection: id as keyof typeof sections })), id).toContain(text);
     }
@@ -138,6 +138,12 @@ describe('pantallas (render en servidor)', () => {
       expect(letters, text).toContain(text);
     }
     expect(letters).not.toContain('Una letra para títulos y otra para el texto');
+    // Bloque 144: textos editables y la vista previa muestra los módulos y el saludo.
+    const textsView = wrap(createElement(AppearanceView, { initialSection: 'textos' }));
+    for (const text of ['Nombre en la cabecera', 'Saludo de la Caja', 'Encabezado del ticket', 'Agradecimiento del ticket', 'Redes o WhatsApp', 'Pie del ticket', 'Nombres de los módulos', 'Finanzas', 'Textos por defecto', 'Carrito vacío']) {
+      expect(textsView, text).toContain(text);
+    }
+    expect(textsView).not.toContain('Pronto.</strong> Saludo');
     expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
     expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');
     // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.
