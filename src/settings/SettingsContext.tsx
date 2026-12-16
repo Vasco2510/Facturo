@@ -4,6 +4,8 @@ import { repo } from '../data';
 import { activeTheme } from '../domain/theme';
 import { applyStyle, applyTheme, applyTypography, prefersDark, watchPrefersDark } from './applyTheme';
 import { applyFavicon } from './resizeLogo';
+import { applyAppIcon } from './appIcon';
+import { headerNameOf } from '../domain/texts';
 
 interface Ctx {
   settings: Settings;
@@ -41,6 +43,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyFavicon(settings.logo);
   }, [settings.logo]);
+  // Ícono y manifest propios para instalar la app con la marca del negocio (bloque 145).
+  const shortName = headerNameOf(settings);
+  useEffect(() => {
+    if (!loaded) return;
+    void applyAppIcon({ logo: settings.logo, businessName: settings.businessName, shortName, theme: settings.theme });
+  }, [loaded, settings.logo, settings.businessName, shortName, settings.theme]);
   const save = useCallback(async (s: Settings) => {
     const saved = await repo.saveSettings(s);
     setSettings(saved);

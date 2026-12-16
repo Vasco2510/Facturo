@@ -19,6 +19,8 @@ import { DEFAULT_MODULE_NAMES, DEFAULT_TEXTS, MODULE_IDS, TEXT_FIELDS, TEXT_LIMI
 import { DEFAULT_TYPOGRAPHY, FONT_OPTIONS, HEADING_WEIGHT_OPTIONS, SIZE_OPTIONS, TOTAL_SIZE_OPTIONS, typographyToCssVars, type FontId, type Typography } from '../../domain/typography';
 import { Ticket } from '../../print/Ticket';
 import { resizeLogo } from '../../settings/resizeLogo';
+import { renderAppIcons } from '../../settings/appIcon';
+import { APP_ICON_SIZES, SHORT_NAME_MAX, appIconSource, iconInitial, letterIconSpec, type AppIconSize } from '../../domain/appIcon';
 import { prefersDark } from '../../settings/applyTheme';
 import { useSettings } from '../../settings/SettingsContext';
 
@@ -83,13 +85,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
           {section === 'letras' && <LettersSection draft={draft} onChange={edit} />}
           {section === 'estilo' && <StyleSection draft={draft} onChange={edit} />}
           {section === 'textos' && <TextsSection draft={draft} onChange={edit} />}
-          {section === 'icono' && (
-            <>
-              <p>Hoy el logo de la Marca también es el ícono de la pestaña del navegador.</p>
-              {draft.logo ? <img src={draft.logo} alt="Ícono actual" className="logo big" /> : <span className="muted">Sin logo: se usa el ícono de Facturo.</span>}
-              <Soon text="Íconos de 192 y 512 px para instalar la app en el celular con la marca del negocio." />
-            </>
-          )}
+          {section === 'icono' && <IconSection draft={draft} />}
         </div>
         <AppearancePreview draft={draft} palette={palette} />
       </div>
@@ -117,11 +113,50 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
   );
 }
 
-function Soon({ text }: { text: string }) {
+/** Ícono (bloque 145): cómo se verá la app instalada en el celular, con el borrador de la marca. */
+function IconSection({ draft }: { draft: Appearance }) {
+  const [icons, setIcons] = useState<Partial<Record<AppIconSize, string>>>({});
+  const name = headerNameOf(draft);
+  useEffect(() => {
+    let alive = true;
+    renderAppIcons({ logo: draft.logo, name: draft.businessName, theme: draft.theme })
+      .then((r) => alive && setIcons(r))
+      .catch(() => alive && setIcons({}));
+    return () => {
+      alive = false;
+    };
+  }, [draft.logo, draft.businessName, draft.theme]);
+  const source = appIconSource(draft.logo);
+  const spec = letterIconSpec(draft.businessName, draft.theme, 64);
   return (
-    <p className="muted">
-      <strong>Pronto.</strong> {text}
-    </p>
+    <>
+      <p>
+        El ícono de la pestaña del navegador y el de la app instalada en el celular («Agregar a la pantalla de inicio») salen de tu marca:
+        {source === 'logo' ? ' se usa tu logo, centrado sobre el color de fondo.' : ` como no hay logo, se usa la inicial «${iconInitial(draft.businessName)}» sobre el color principal.`}
+      </p>
+      <div className="row icon-row">
+        {APP_ICON_SIZES.map((size) => (
+          <figure key={size} className="app-icon-preview">
+            {icons[size] ? (
+              <img src={icons[size]} alt={`Ícono de ${size} px`} width={size === 192 ? 72 : 96} height={size === 192 ? 72 : 96} />
+            ) : (
+              <span className="app-icon-letter" style={{ background: spec.background, color: spec.foreground }} aria-label={`Ícono de ${size} px`}>
+                {spec.letter}
+              </span>
+            )}
+            <figcaption className="muted">{`${size} × ${size} px`}</figcaption>
+          </figure>
+        ))}
+        <figure className="app-icon-preview">
+          <span className="app-icon-home">{icons[192] ? <img src={icons[192]} alt="" width={48} height={48} /> : <span className="app-icon-letter small" style={{ background: spec.background, color: spec.foreground }}>{spec.letter}</span>}</span>
+          <figcaption>{name.length > SHORT_NAME_MAX ? name.slice(0, SHORT_NAME_MAX).trimEnd() + '…' : name}</figcaption>
+        </figure>
+      </div>
+      <small className="muted">
+        Se arma en el equipo, sin internet. Para cambiarlo, sube un logo en Marca o cambia el color principal en Colores. El nombre bajo el ícono es el de
+        Textos › Nombre en la cabecera (máx. {SHORT_NAME_MAX} letras se ven completas). Si ya instalaste la app, quítala y vuelve a instalarla para ver el ícono nuevo.
+      </small>
+    </>
   );
 }
 

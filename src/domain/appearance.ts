@@ -46,7 +46,7 @@ export const APPEARANCE_SECTIONS: readonly AppearanceSection[] = [
   { id: 'letras', label: 'Letras', help: 'Letra del texto y de los títulos, tamaño, grosor de los títulos y tamaño del total en la Caja.' },
   { id: 'estilo', label: 'Estilo', help: 'Esquinas, densidad y tamaño de los botones de la Caja.' },
   { id: 'textos', label: 'Textos', help: 'Nombre en la cabecera, saludo de la Caja, textos del ticket y nombres de los módulos.' },
-  { id: 'icono', label: 'Ícono', help: 'Ícono de la pestaña y de la app instalada en el celular.', pendingBlock: 145 },
+  { id: 'icono', label: 'Ícono', help: 'Ícono de la pestaña y de la app instalada en el celular (192 y 512 px), desde el logo o la inicial.' },
 ];
 
 const copyTexts = (t: Texts): Texts => ({ ...t, moduleNames: { ...t.moduleNames } });

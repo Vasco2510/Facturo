@@ -121,6 +121,10 @@ describe('pantallas (render en servidor)', () => {
     for (const [id, text] of Object.entries(sections)) {
       expect(wrap(createElement(AppearanceView, { initialSection: id as keyof typeof sections })), id).toContain(text);
     }
+    // Bloque 145: el ícono de la app en 192 y 512 px, con la inicial si no hay logo.
+    const icon = wrap(createElement(AppearanceView, { initialSection: 'icono' }));
+    for (const text of ['192 × 192 px', '512 × 512 px', 'Agregar a la pantalla de inicio', 'sin internet']) expect(icon, text).toContain(text);
+    expect(icon).not.toContain('Pronto');
     // Bloque 141: temas listos y modo claro / oscuro / automático.
     const colors = wrap(createElement(AppearanceView, { initialSection: 'colores' }));
     for (const text of ['Temas listos', 'Verde Facturo', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {

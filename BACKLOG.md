@@ -458,7 +458,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 144. [hecho 2026-12-16] **Textos editables.** Nombre que se ve en la cabecera, saludo de la Caja, encabezado y pie del ticket, mensaje
     de agradecimiento, redes o WhatsApp en el ticket, y los nombres de los módulos (Caja, Vitrina, Cuentas, Finanzas,
     Equipo) con largo máximo y vuelta al nombre por defecto. Terminado: pruebas de valores por defecto y validación.
-145. [todo] **Ícono de la app.** Desde el logo (o un ícono con la inicial y el color principal), generar los íconos
+145. [hecho 2026-12-16] **Ícono de la app.** Desde el logo (o un ícono con la inicial y el color principal), generar los íconos
     192 y 512 px con canvas y un manifest propio, para que al instalar la app en el celular se vea la marca del negocio.
     Terminado: pruebas del armado del manifest.
 146. [todo] **Versiones de la apariencia.** Cada «Guardar» deja una versión (últimas 15, con quién y cuándo) para volver a

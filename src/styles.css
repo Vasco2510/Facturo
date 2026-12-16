@@ -291,3 +291,12 @@ small.block { display: block; }
 .style-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.4rem; }
 .style-options button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.15rem; }
 .style-options button small { opacity: 0.85; }
+
+/* Ícono de la app (bloque 145) */
+.icon-row { justify-content: flex-start; align-items: flex-end; flex-wrap: wrap; gap: var(--gap, 12px); }
+.app-icon-preview { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.app-icon-preview img { border-radius: 22%; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+.app-icon-letter { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22%; font-weight: 700; font-size: 36px; }
+.app-icon-letter.small { width: 48px; height: 48px; font-size: 24px; }
+.app-icon-home { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 12px; background: #334155; }
+.app-icon-home + figcaption { font-size: 0.8rem; }
