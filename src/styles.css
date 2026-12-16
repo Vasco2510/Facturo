@@ -81,6 +81,15 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .cart li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 0.5rem; align-items: center; background: var(--card); padding: 0.5rem; border-radius: 8px; margin-bottom: 0.35rem; }
 .cart li.warn, tr.warn { background: var(--warn); }
 .cart .name small { display: block; color: var(--muted); }
+.cart li > .name { display: flex; gap: 0.5rem; align-items: flex-start; }
+.cart .name-text { min-width: 0; flex: 1; }
+/* Miniaturas de la Caja (bloque 121): carrito, búsqueda y teclas rápidas. Cuadradas, sin deformar la foto. */
+.product-thumb { flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg); border-radius: calc(var(--radius, 8px) * 0.75); }
+.product-thumb-md { width: 2.75rem; height: 2.75rem; }
+.product-thumb-sm { width: 2.25rem; height: 2.25rem; }
+.product-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.product-thumb-empty { font-size: 1.1rem; opacity: 0.45; }
+.quick-keys .product-thumb { display: flex; margin: 0 auto 0.25em; }
 .qty { display: flex; align-items: center; gap: 0.25rem; }
 .qty input { width: 3.5rem; text-align: center; padding: 0.5rem 0.25rem; }
 .line-total { font-weight: 600; min-width: 5.5rem; text-align: right; }
@@ -159,6 +168,8 @@ input.ret-qty { width: 4.5rem; }
 .search-panel input[type='search'] { flex: 1; }
 ul.results { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.25rem; }
 ul.results button { width: 100%; display: flex; justify-content: space-between; gap: 0.5rem; text-align: left; }
+ul.results button { align-items: center; }
+ul.results .result-name { flex: 1; min-width: 0; }
 .shortcuts { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.75rem; margin: 0.4rem 0 0; }
 kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; font-family: inherit; font-size: 0.75rem; }
 @media (pointer: coarse) { .shortcuts { display: none; } }

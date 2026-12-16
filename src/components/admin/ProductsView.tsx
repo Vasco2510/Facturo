@@ -4,7 +4,7 @@ import { isValidQty, parseQty } from '../../domain/scale';
 import { parsePEN } from '../../domain/money';
 import type { PriceChange, Product } from '../../domain/types';
 import { applyQuickEdit, filterShowcase, planQuickEdit, SHOWCASE_STATUS_LABEL, type QuickEditDraft, type ShowcaseStatus } from '../../domain/showcase';
-import { repo } from '../../data';
+import { productPhotos, repo } from '../../data';
 import { BulkPrices } from './BulkPrices';
 import { ScheduledPrices } from './ScheduledPrices';
 import { PriceChangesReport } from './PriceChangesReport';
@@ -139,7 +139,10 @@ export function ProductsView({ user }: { user: string }) {
           photoError = ` (la foto no se guardó: ${(err as Error).message})`;
         }
       }
-      if (photo.changed) loadPhoto(saved.id);
+      if (photo.changed) {
+        productPhotos.forget(saved.id); // la Caja vuelve a leerla (bloque 121)
+        loadPhoto(saved.id);
+      }
       setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${saved.name}${photoError}`);
       setForm(empty);
       setPhoto({ value: null, changed: false });

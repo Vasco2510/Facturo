@@ -476,7 +476,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 120. [hecho 2026-12-16] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
     con vibración y sonido, contador y total en vivo, «deshacer el último», y evita doble lectura del mismo código en
     1.5 s salvo que se confirme. Terminado: pruebas de la regla de doble lectura y del deshacer.
-121. [todo] **Fotos en la caja.** Miniatura en el carrito, la búsqueda por nombre y las teclas rápidas (carga perezosa).
+121. [hecho 2026-12-16] **Fotos en la caja.** Miniatura en el carrito, la búsqueda por nombre y las teclas rápidas (carga perezosa).
     Terminado: prueba de humo con un producto con foto.
 
 ### Sprint 4 — Etapa D: Cuentas

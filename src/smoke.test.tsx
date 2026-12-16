@@ -235,6 +235,25 @@ describe('pantallas (render en servidor)', () => {
     const camRepeat = renderToString(createElement(StackCamera, { ...camProps, repeat: '7750000000999', stack: [], onPay: undefined }));
     for (const text of ['¿Lleva otro igual?', 'Sumar otro', 'Apunta a un código']) expect(camRepeat).toContain(text);
     expect(camRepeat).not.toContain('>Cobrar<');
+    // Bloque 121: fotos en la Caja. Un producto con foto se ve en miniatura en el carrito; sin foto, 📦.
+    // La foto se lee de a una y queda en memoria (en el servidor no corren los efectos: la dejamos leída antes).
+    const { productPhotos } = await import('./data');
+    const { ProductThumb } = await import('./components/ProductThumb');
+    const conFoto = await repo.saveProduct({ barcode: '7750000000121', name: 'Galleta con foto', priceCents: 150, unit: 'und', active: true }, 'Admin');
+    const FOTO = 'data:image/jpeg;base64,/9j/AAAA';
+    await repo.setProductPhoto(conFoto.id, FOTO, 'Admin');
+    expect(productPhotos.peek(conFoto.id)).toBeUndefined(); // nada se lee hasta que se pide
+    expect(await productPhotos.load(conFoto.id)).toBe(FOTO);
+    const cartBefore = storage.getItem('pos-app/cart');
+    storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: conFoto.id, barcode: conFoto.barcode, name: conFoto.name, unitPriceCents: 150, quantity: 3, stock: 0 }] }));
+    const cajaConFoto = wrap(createElement(CheckoutView, { cashier: 'Caja 1' }));
+    for (const text of ['product-thumb', FOTO, 'alt="Foto de Galleta con foto"', 'name-text']) expect(cajaConFoto).toContain(text);
+    if (cartBefore === null) storage.removeItem('pos-app/cart');
+    else storage.setItem('pos-app/cart', cartBefore);
+    expect(renderToString(createElement(ProductThumb, { productId: conFoto.id, name: 'Galleta', size: 'sm' }))).toContain('product-thumb-sm');
+    const sinFoto = renderToString(createElement(ProductThumb, { productId: 'sin-foto', name: 'Pan' }));
+    expect(sinFoto).toContain('📦');
+    expect(sinFoto).not.toContain('<img');
     const anaUser = team.find((u) => u.id === ana.id)!;
     const asAna = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: anaUser, users: team } }, el));
     // Historial sin exportar (no ve reportes); Cierre solo con su turno.

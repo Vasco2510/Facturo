@@ -1,6 +1,7 @@
 import { IdbStore, SwitchableStore, openStorage, type IdbFactoryLike, type OpenedStorage, type StorageKind } from './idbStore';
 import { LocalRepository } from './localRepository';
 import type { PosRepository } from './repository';
+import { PhotoCache } from '../domain/photoCache';
 import { STORAGE_LIMIT_CHARS, usedChars } from './storageUsage';
 
 // Arranca sobre localStorage; `initData()` lo cambia a IndexedDB antes de mostrar la app (bloque 44).
@@ -11,6 +12,9 @@ export const localRepo = new LocalRepository(switchable);
 
 /** Punto único para elegir el backend. Cambiar aquí a SupabaseRepository cuando exista (ver BACKLOG). */
 export const repo: PosRepository = localRepo;
+
+/** Fotos de productos ya leídas (bloque 121): la Caja las pide de a una y quedan en memoria. */
+export const productPhotos = new PhotoCache((id) => repo.getProductPhoto(id));
 
 let opened: OpenedStorage = { store: window.localStorage, kind: 'localStorage', migrated: false };
 let quotaBytes = STORAGE_LIMIT_CHARS;

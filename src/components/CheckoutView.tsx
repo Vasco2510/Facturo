@@ -19,6 +19,7 @@ import { tiersSummary } from '../domain/wholesale';
 import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
 import { repo } from '../data';
 import { StackCamera } from './StackCamera';
+import { ProductThumb } from './ProductThumb';
 import { pushScan, undoLastScan, type ScanEntry } from '../domain/stackScan';
 import { ScanInput } from '../scanner/ScanInput';
 import { scanFeedback } from '../scanner/feedback';
@@ -461,6 +462,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         {shown.map((l, idx) => (
           <li key={l.productId} className={l.quantity > l.stock ? 'warn' : ''}>
             <div className="name">
+              <ProductThumb productId={l.productId} name={l.name} />
+              <div className="name-text">
               {l.name}
               <small>
                 {formatPEN(l.unitPriceCents)} {l.unit === 'kg' ? 'por kg' : 'c/u'}{l.quantity > l.stock ? ` · stock registrado: ${l.stock}` : ''}
@@ -470,6 +473,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
                   ⚠ {w.productId === l.productId ? 'Quedarán' : `${w.name}: quedarán`} {w.remaining}{w.remaining < 0 ? ' (menos de cero)' : ''}, mínimo {w.minStock}: reponer
                 </small>
               ))}
+              </div>
             </div>
             {l.unit === 'kg' ? (
               <div className="qty">

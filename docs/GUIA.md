@@ -33,6 +33,8 @@ npm run dev                  # abre http://localhost:5173
     «📷 Cámara» abre la cámara a pantalla completa: apunta a los códigos uno tras otro y cada uno se suma con pitido y
     vibración, con el total arriba. Si lees el mismo código otra vez en menos de 1.5 s pregunta «¿Lleva otro igual?»;
     «↶ Deshacer el último» quita lo último que sumó; «Cobrar» o «Listo» la cierran.
+    El carrito, la búsqueda por nombre y las teclas rápidas muestran la foto de cada producto (la que subes en Vitrina ›
+    Productos); sin foto se ve 📦.
   - **Vitrina:** Productos, Promociones, Etiquetas, Importar (Excel .xlsx o CSV) y Apariencia.
   - **Cuentas:** Historial, Cierre, Turnos, Inventario (con compras y proveedores) y Clientes y fiado.
   - **Finanzas:** Reportes y Para el contador; Flujo de caja dice «Pronto» (llega en la Etapa E).
