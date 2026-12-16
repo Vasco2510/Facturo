@@ -486,7 +486,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     social del proveedor, serie-número, fecha, condición (contado/crédito con vencimiento), base, IGV, total, líneas
     (producto, cantidad, costo unitario), foto, estado (borrador, aplicado, anulado). Validaciones: RUC, base + IGV = total
     (±1 céntimo), suma de líneas, serie-número repetido del mismo proveedor. Repositorio con migración. Terminado: pruebas.
-124. [todo] **Registrar comprobante con foto.** Tomar o subir la foto y llenar la plantilla al lado (foto con zoom); líneas
+124. [hecho 2026-12-16] **Registrar comprobante con foto.** Tomar o subir la foto y llenar la plantilla al lado (foto con zoom); líneas
     con escaneo o búsqueda; guardar borrador. El respaldo incluye las fotos de los comprobantes (pendiente del 123).
     Terminado: pruebas del armado del borrador y del respaldo con fotos.
 125. [todo] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción

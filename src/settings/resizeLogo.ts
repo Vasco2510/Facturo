@@ -1,5 +1,6 @@
 import { fitWithin, logoFileProblem, normalizeLogo } from '../domain/logo';
 import { fitPhoto, normalizePhoto, photoFileProblem } from '../domain/productPhoto';
+import { PURCHASE_PHOTO_MAX_PX, normalizePurchasePhoto } from '../domain/purchaseDocs';
 
 interface ResizeOptions {
   problem: (file: File) => string | null;
@@ -51,6 +52,18 @@ export function resizeLogo(file: File): Promise<string> {
 /** Foto de producto (bloque 112): máx. 512 px, en JPG sobre fondo blanco para que pese poco. */
 export function resizeProductPhoto(file: File): Promise<string> {
   return resizeImage(file, { problem: photoFileProblem, fit: fitPhoto, mime: 'image/jpeg', quality: 0.82, background: '#ffffff', normalize: normalizePhoto });
+}
+
+/** Foto de un comprobante de compra (bloque 124): máx. 1600 px para poder leer las letras, en JPG. */
+export function resizePurchasePhoto(file: File): Promise<string> {
+  return resizeImage(file, {
+    problem: photoFileProblem,
+    fit: (w, h) => fitWithin(w, h, PURCHASE_PHOTO_MAX_PX),
+    mime: 'image/jpeg',
+    quality: 0.85,
+    background: '#ffffff',
+    normalize: normalizePurchasePhoto,
+  });
 }
 
 /** Usa el logo como ícono de la pestaña; sin logo vuelve al ícono de la app. */

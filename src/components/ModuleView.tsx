@@ -9,6 +9,7 @@ import { CheckoutView } from './CheckoutView';
 import { ClosingView } from './ClosingView';
 import { DayMovementView } from './DayMovementView';
 import { HistoryView } from './HistoryView';
+import { PurchaseDocsView } from './PurchaseDocsView';
 import { AccountingReport } from './admin/AccountingReport';
 import { AppearanceView } from './admin/AppearanceEditor';
 import { ActivityView } from './admin/ActivityView';
@@ -91,6 +92,7 @@ export function ModuleView({
       {section === 'cierre' && <ClosingView cashier={name} showDay={can(user, 'ver_movimiento_dia')} />}
       {section === 'turnos' && <ShiftsReport />}
       {section === 'inventario' && <InventoryView user={name} />}
+      {section === 'comprobantes' && <PurchaseDocsView user={name} />}
       {section === 'clientes' && <CustomersView user={name} />}
       {section === 'reportes' && <ReportsView />}
       {section === 'contador' && <AccountingReport />}

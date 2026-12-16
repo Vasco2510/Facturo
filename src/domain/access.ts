@@ -32,6 +32,7 @@ export type ModuleSection =
   | 'cierre'
   | 'turnos'
   | 'inventario'
+  | 'comprobantes'
   | 'clientes'
   | 'reportes'
   | 'contador'
@@ -88,6 +89,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'turnos', label: 'Turnos', anyOf: ['ver_reportes'] },
       // Inventario incluye compras y proveedores (sus pestañas dependen de los permisos).
       { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
+      // Boletas y facturas de la mercadería que llega, con su foto (bloques 123–125).
+      { id: 'comprobantes', label: 'Comprobantes', anyOf: ['registrar_compras'] },
       // Clientes incluye el fiado y los que dejaron de venir.
       { id: 'clientes', label: 'Clientes y fiado', anyOf: ['ver_movimiento_dia', 'ver_finanzas'] },
     ],

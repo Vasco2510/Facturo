@@ -25,7 +25,7 @@ export function BackupView() {
   const warning = usageText(usage);
 
   function download() {
-    const file = makeBackup(localRepo.exportState(), new Date(), localRepo.exportPhotos());
+    const file = makeBackup(localRepo.exportState(), new Date(), localRepo.exportPhotos(), localRepo.exportPurchasePhotos());
     downloadText(`respaldo-caja_${localDayKey(file.exportedAt)}.json`, JSON.stringify(file, null, 1), 'application/json');
     markBackupDone(new Date(file.exportedAt));
     setLast(readLastBackup());
@@ -40,6 +40,7 @@ export function BackupView() {
     if (!confirm(`Restaurar ${res.summary}?\n\nEsto REEMPLAZA todos los datos de este equipo (productos, ventas, kardex y configuración). El PIN de Admin y los PIN de los usuarios no cambian.`)) return;
     const undo = localRepo.replaceState(res.state);
     localRepo.importPhotos(res.photos);
+    localRepo.importPurchasePhotos(res.purchasePhotos);
     localStorage.removeItem('pos-app/cart');
     setCanUndo(undo);
     if (!(await saved())) return;
@@ -116,7 +117,7 @@ export function BackupView() {
     <section className="card narrow">
       <h2>Respaldo</h2>
       <p>Los datos viven solo en este navegador. Descarga un respaldo seguido (por ejemplo, al cerrar caja) y guárdalo fuera del equipo.</p>
-      <p className="warn-text">El archivo incluye datos de clientes (DNI y nombres): guárdalo en un lugar privado. No incluye el PIN de Admin.</p>
+      <p className="warn-text">El archivo incluye datos de clientes (DNI y nombres), las fotos de productos y las de los comprobantes de compra: guárdalo en un lugar privado. No incluye el PIN de Admin.</p>
       <p className="muted">
         {last && Number.isFinite(Date.parse(last))
           ? `Último respaldo descargado en este equipo: ${new Date(last).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' })}.`

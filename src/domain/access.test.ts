@@ -13,7 +13,7 @@ describe('módulos de la cabecera', () => {
   const all = {
     caja: ['vender'],
     vitrina: ['productos', 'promociones', 'etiquetas', 'importar', 'apariencia'],
-    cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'inventario', 'clientes'],
+    cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'inventario', 'comprobantes', 'clientes'],
     finanzas: ['reportes', 'contador', 'flujo'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
   };
@@ -40,6 +40,7 @@ describe('módulos de la cabecera', () => {
     expect(tree(user('vendedor', ['configuracion']))).toEqual({ vitrina: ['apariencia'], equipo: ['configuracion'] });
     expect(tree(user('vendedor', ['respaldo']))).toEqual({ equipo: ['respaldo'] });
     expect(tree(user('vendedor', ['ajustar_stock']))).toEqual({ cuentas: ['inventario'] });
+    expect(tree(user('vendedor', ['registrar_compras']))).toEqual({ cuentas: ['inventario', 'comprobantes'] });
     expect(tree(user('vendedor', ['cambiar_precios']))).toEqual({ vitrina: ['productos', 'promociones', 'etiquetas'] });
     expect(tree(user('vendedor', ['importar_lote']))).toEqual({ vitrina: ['importar'] });
     expect(tree(user('vendedor', ['ver_finanzas']))).toEqual({ cuentas: ['clientes'], finanzas: ['contador', 'flujo'] });

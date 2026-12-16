@@ -369,3 +369,18 @@ export function normalizePurchasePhoto(raw: unknown): string | null {
   if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(raw)) return null;
   return raw;
 }
+
+/**
+ * Fotos de comprobantes que vienen en un respaldo (bloque 124): solo las válidas y de comprobantes que existen en ese
+ * respaldo. Lo demás se descarta sin romper la restauración.
+ */
+export function cleanBackupPurchasePhotos(raw: unknown, docIds: Iterable<string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const ids = new Set(docIds);
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    const photo = normalizePurchasePhoto(v);
+    if (photo && ids.has(id)) out[id] = photo;
+  }
+  return out;
+}

@@ -381,3 +381,18 @@ small.block { display: block; }
   .dialog-full .dialog-actions button { flex: 1; }
   .dialog-full .methods button { flex: 1 1 40%; }
 }
+
+/* Cuentas › Comprobantes (bloque 124): foto con zoom a la izquierda y la plantilla al lado; en el celular, una debajo de otra. */
+.table-scroll { overflow-x: auto; }
+td.num, th.num { text-align: right; }
+.purchase-editor { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .purchase-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } .purchase-photo { position: sticky; top: 0.5rem; } }
+.purchase-photo { display: flex; flex-direction: column; gap: 0.5rem; }
+.purchase-photo-frame { max-height: 70vh; overflow: auto; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; background: #fff; }
+.purchase-photo-frame img { display: block; max-width: none; height: auto; }
+.purchase-photo-empty { padding: 2rem 1rem; border: 2px dashed rgba(0, 0, 0, 0.2); border-radius: 8px; text-align: center; }
+.purchase-form { display: flex; flex-direction: column; gap: 0.6rem; }
+.form-grid { display: grid; gap: 0.5rem 0.75rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.form-grid label { display: flex; flex-direction: column; gap: 0.2rem; }
+.purchase-lines input { width: 6.5rem; text-align: right; }
+.purchase-lines button { min-height: 44px; min-width: 44px; }

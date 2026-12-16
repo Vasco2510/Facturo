@@ -111,6 +111,8 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
     expect(screen(byId('cuentas'), 'inventario')).toContain('Proveedores');
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
+    // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
+    expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
     expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
     expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
     expect(screen(byId('equipo'), 'configuracion')).toContain('Vitrina › Apariencia');

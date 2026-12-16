@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { purchasePhotoKey } from '../domain/purchaseDocs';
+import { cleanBackupPurchasePhotos, purchasePhotoKey } from '../domain/purchaseDocs';
+import { makeBackup, readBackup } from './backup';
 import { LocalRepository, MemoryStore, SCHEMA_VERSION, migrateState } from './localRepository';
 import { mergeStates } from './merge';
 
@@ -73,5 +74,53 @@ describe('repositorio local: comprobantes de compra', () => {
     await b.savePurchaseDraft({ type: 'boleta', supplierName: 'Otro' }, 'Ana');
     const { state } = mergeStates(a.exportState(), b.exportState(), { now: new Date('2026-12-16T16:00:00Z'), newId: () => 'm1', user: 'Ana' });
     expect(state.purchaseDocs.map((d) => d.supplierName)).toEqual(['Otro']);
+  });
+});
+
+describe('respaldo con fotos de comprobantes (bloque 124)', () => {
+  const make = () => {
+    let i = 0;
+    return new LocalRepository(new MemoryStore(), { newId: () => `id${++i}`, now: () => new Date('2026-12-16T15:00:00Z') });
+  };
+
+  it('el respaldo lleva las fotos de los comprobantes y al restaurar vuelven', async () => {
+    const r = make();
+    const a = await r.savePurchaseDraft({ type: 'factura', supplierName: 'Distribuidora SAC' }, 'Ana');
+    const b = await r.savePurchaseDraft({ type: 'boleta' }, 'Ana');
+    await r.setPurchaseDocPhoto(a.id, PHOTO, 'Ana');
+    expect(r.exportPurchasePhotos()).toEqual({ [a.id]: PHOTO });
+    const file = makeBackup(r.exportState(), new Date('2026-12-16T16:00:00Z'), r.exportPhotos(), r.exportPurchasePhotos());
+    expect(file.purchasePhotos).toEqual({ [a.id]: PHOTO });
+    expect(JSON.stringify(file.state)).not.toContain('base64');
+
+    const res = readBackup(JSON.stringify(file), null);
+    if ('error' in res) throw new Error(res.error);
+    expect(res.purchasePhotos).toEqual({ [a.id]: PHOTO });
+    expect(res.summary).toContain('2 comprobantes de compra (1 con foto)');
+    const other = new LocalRepository(new MemoryStore());
+    other.replaceState(res.state);
+    expect(other.importPurchasePhotos(res.purchasePhotos)).toBe(1);
+    expect(await other.getPurchaseDocPhoto(a.id)).toBe(PHOTO);
+    expect(await other.getPurchaseDocPhoto(b.id)).toBeNull();
+    expect((await other.getPurchaseDoc(a.id))!.hasPhoto).toBe(true);
+  });
+
+  it('descarta fotos dañadas o de comprobantes que no están; sin fotos el archivo no lleva la lista', async () => {
+    const r = make();
+    const a = await r.savePurchaseDraft({ type: 'factura' }, 'Ana');
+    const plain = makeBackup(r.exportState());
+    expect('purchasePhotos' in plain).toBe(false);
+    const res0 = readBackup(JSON.stringify(plain), null);
+    if ('error' in res0) throw new Error(res0.error);
+    expect(res0.purchasePhotos).toEqual({});
+
+    const file = { ...plain, purchasePhotos: { [a.id]: 'no es foto', otro: PHOTO } };
+    const res = readBackup(JSON.stringify(file), null);
+    if ('error' in res) throw new Error(res.error);
+    expect(res.purchasePhotos).toEqual({});
+    expect(cleanBackupPurchasePhotos({ [a.id]: PHOTO, otro: PHOTO }, [a.id])).toEqual({ [a.id]: PHOTO });
+    expect(cleanBackupPurchasePhotos([PHOTO], [a.id])).toEqual({});
+    // Importar no inventa comprobantes.
+    expect(make().importPurchasePhotos({ nada: PHOTO })).toBe(0);
   });
 });

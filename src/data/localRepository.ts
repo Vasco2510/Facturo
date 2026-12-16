@@ -445,6 +445,36 @@ export class LocalRepository implements PosRepository {
     return n;
   }
 
+  /** Fotos de los comprobantes que existen y dicen tener foto (para el respaldo, bloque 124). Solo en el backend local. */
+  exportPurchasePhotos(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const d of this.load().purchaseDocs) {
+      if (!d.hasPhoto) continue;
+      const photo = normalizePurchasePhoto(this.store.getItem(purchasePhotoKey(d.id)));
+      if (photo) out[d.id] = photo;
+    }
+    return out;
+  }
+
+  /**
+   * Al restaurar un respaldo: guarda las fotos de sus comprobantes (ya revisadas con `cleanBackupPurchasePhotos`) y
+   * marca esos comprobantes con foto. Como con los productos, las que el respaldo no trae se dejan como están.
+   */
+  importPurchasePhotos(photos: Record<string, string>): number {
+    const s = this.load();
+    let n = 0;
+    for (const [id, raw] of Object.entries(photos)) {
+      const photo = normalizePurchasePhoto(raw);
+      const doc = s.purchaseDocs.find((d) => d.id === id);
+      if (!photo || !doc) continue;
+      this.store.setItem(purchasePhotoKey(id), photo);
+      doc.hasPhoto = true;
+      n++;
+    }
+    if (n) this.save(s);
+    return n;
+  }
+
   /** Comprobantes de compra (bloque 123), el más nuevo primero (por fecha de emisión y luego de registro). */
   async listPurchaseDocs(): Promise<PurchaseDoc[]> {
     return structuredClone(this.load().purchaseDocs).sort((a, b) => (b.issuedOn || '9999').localeCompare(a.issuedOn || '9999') || b.createdAt.localeCompare(a.createdAt));
