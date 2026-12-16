@@ -10,8 +10,11 @@ import { ShiftPanel } from './ShiftPanel';
 import { useSettings } from '../settings/SettingsContext';
 import { goalProgress, goalText } from '../domain/dailyGoal';
 
-/** Cierre de caja del día: lo vendido, por medio de pago y cajero, y el efectivo que debería haber. */
-export function ClosingView({ cashier = 'Caja 1' }: { cashier?: string }) {
+/**
+ * Cierre de caja del día: lo vendido, por medio de pago y cajero, y el efectivo que debería haber.
+ * Sin «ver el movimiento del día» (`showDay` = false, bloque 109) solo se ve el turno propio.
+ */
+export function ClosingView({ cashier = 'Caja 1', showDay = true }: { cashier?: string; showDay?: boolean }) {
   const { settings } = useSettings();
   const [sales, setSales] = useState<Sale[]>([]);
   const [day, setDay] = useState(() => localDayKey(new Date().toISOString()));
@@ -31,6 +34,16 @@ export function ClosingView({ cashier = 'Caja 1' }: { cashier?: string }) {
   const countedCents = counted ? parsePEN(counted) : null;
   const expectedInDrawer = r.expectedCashCents + (floatCents ?? 0);
   const diff = countedCents != null ? countedCents - expectedInDrawer : null;
+
+  if (!showDay) {
+    return (
+      <section className="closing">
+        <h2>Turno de caja</h2>
+        <ShiftPanel user={cashier} sales={sales} />
+        <p className="muted">El resumen del día lo ve quien tiene el permiso «Ver el movimiento del día».</p>
+      </section>
+    );
+  }
 
   return (
     <section className="closing">

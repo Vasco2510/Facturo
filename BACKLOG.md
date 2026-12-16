@@ -408,7 +408,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 108. [hecho 2026-12-16] **Pantalla Equipo.** El owner crea y edita usuarios: nombre, rol, PIN inicial y la lista de casillas de permisos
     agrupadas por módulo, cada una con su explicación; «Volver a los permisos del rol»; desactivar. Un admin con «gestionar
     equipo» solo maneja vendedores. Terminado: pruebas de qué casillas puede tocar cada rol.
-109. [todo] **Permisos en toda la app.** Menús, pestañas y botones según `can`: anular/devolver, descuentos, precios, stock,
+109. [hecho 2026-12-16] **Permisos en toda la app.** Menús, pestañas y botones según `can`: anular/devolver, descuentos, precios, stock,
     reportes, configuración, respaldo. Donde antes se pedía el PIN de admin (descuento, anulación, registrar producto en caja)
     ahora autoriza un usuario con ese permiso (elige usuario + su PIN) y queda quién autorizó. Terminado: pruebas de la
     autorización y la prueba de humo con un vendedor y un admin.

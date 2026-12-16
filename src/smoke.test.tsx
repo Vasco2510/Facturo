@@ -46,6 +46,7 @@ describe('pantallas (render en servidor)', () => {
     const { CreditView } = await import('./components/admin/CreditView');
     const { WasteReport } = await import('./components/admin/WasteReport');
     const { ShiftPanel } = await import('./components/ShiftPanel');
+    const { CheckoutView } = await import('./components/CheckoutView');
     const { LabelsSheet } = await import('./print/LabelsSheet');
     const { shelfLabel } = await import('./domain/labels');
     const { BackupView } = await import('./components/admin/BackupView');
@@ -114,5 +115,67 @@ describe('pantallas (render en servidor)', () => {
     const sheet = renderToString(createElement(LabelsSheet, { labels: [shelfLabel({ id: 'x', barcode: '7750182002363', name: 'Leche', priceCents: 450, stock: 1, unit: 'und', active: true, minStock: 0 })], businessName: 'Tienda' }));
     expect(sheet).toContain('Leche');
     expect(sheet).toContain('<svg');
+
+    // Bloque 109: permisos en toda la app, con un vendedor y un administrador.
+    const { hashPin } = await import('./domain/pin');
+    const { SessionProvider } = await import('./session/SessionContext');
+    const { DiscountForm } = await import('./components/DiscountForm');
+    const owner = users[0];
+    const ana = await repo.saveUser({ name: 'Ana', role: 'vendedor' }, owner.id);
+    await repo.setUserPin(ana.id, await hashPin('3333'), ana.id);
+    const mia = await repo.saveUser({ name: 'Mía', role: 'admin', permissions: ['vender', 'ver_historial', 'descuentos', 'anular_devolver', 'productos', 'ver_reportes'] }, owner.id);
+    await repo.setUserPin(mia.id, await hashPin('2222'), mia.id);
+    let team = await repo.listUsers();
+    const asUser = (id: string) => {
+      writeSession(globalThis.sessionStorage, { userId: id, at: '2026-12-16T15:00:00Z' });
+      return wrap(createElement(App, { initialUsers: team }));
+    };
+    // Vendedor: Caja, Historial y su turno; sin Admin. El dueño aún no tiene PIN, pero Mía sí:
+    // ella puede autorizar descuentos, así que el botón se ve.
+    const vendor = asUser(ana.id);
+    expect(vendor).toContain('Cobrar');
+    expect(vendor).toContain('Historial');
+    expect(vendor).not.toContain('⚙ Admin');
+    expect(vendor).toContain('Descuento a la venta');
+    // Si nadie más que el vendedor tiene PIN, nadie puede autorizar: el botón no aparece.
+    const alone = team.filter((u) => u.id === ana.id || u.id === owner.id);
+    const vendorAlone = renderToString(createElement(SettingsProvider, null, createElement(SessionProvider, { value: { user: team.find((u) => u.id === ana.id)!, users: alone } }, createElement(CheckoutView, { cashier: 'Ana' }))));
+    expect(vendorAlone).toContain('Cobrar');
+    expect(vendorAlone).not.toContain('Descuento a la venta');
+    const anaUser = team.find((u) => u.id === ana.id)!;
+    const asAna = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: anaUser, users: team } }, el));
+    // Historial sin exportar (no ve reportes); Cierre solo con su turno.
+    expect(asAna(createElement(HistoryView))).not.toContain('Descargar ventas');
+    expect(wrap(createElement(HistoryView))).toContain('Descargar ventas');
+    const turn = asAna(createElement(ClosingView, { cashier: 'Ana', showDay: false }));
+    expect(turn).toContain('Turno de caja');
+    expect(turn).not.toContain('Por medio de pago');
+    // El descuento lo autoriza otro usuario con su PIN: se elige entre quienes tienen el permiso.
+    const discount = asAna(createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} }));
+    expect(discount).toContain('Autoriza (dar descuentos)');
+    expect(discount).toContain('Mía');
+    expect(discount).toContain('PIN de Mía');
+    expect(discount).not.toContain('PIN de administrador');
+
+    // Administrador sin configuración, respaldo ni equipo: entra a Admin y ve solo lo suyo.
+    team = await repo.listUsers();
+    const admin = asUser(mia.id);
+    expect(admin).toContain('⚙ Admin');
+    const miaUser = team.find((u) => u.id === mia.id)!;
+    const adminView = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(AdminView, { user: miaUser, onExit: () => {} })));
+    for (const text of ['Productos', 'Reportes', 'Actividad', 'Cambiar mi PIN']) expect(adminView).toContain(text);
+    for (const text of ['Configuración', 'Respaldo', 'Equipo', 'Inventario', 'Promociones']) expect(adminView).not.toContain(`>${text}</button>`);
+    // En Productos edita, pero sin «cambiar precios» ni «importar en lote».
+    const { ProductsView } = await import('./components/admin/ProductsView');
+    const products = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(ProductsView, { user: 'Mía' })));
+    expect(products).toContain('Nuevo producto');
+    expect(products).not.toContain('Cambiar precios en lote');
+    expect(products).not.toContain('Importar productos desde Excel');
+    const full = wrap(createElement(ProductsView, { user: 'Dueño' }));
+    expect(full).toContain('Cambiar precios en lote');
+    expect(full).toContain('Importar productos desde Excel');
+    // Con el permiso, ella misma autoriza el descuento sin volver a escribir su PIN.
+    const own = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} })));
+    expect(own).toContain('autorizas tú');
   });
 });

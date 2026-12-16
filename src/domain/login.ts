@@ -7,7 +7,7 @@
  */
 import type { KeyValueStore } from './cartStorage';
 import { hashPin, isValidPinFormat } from './pin';
-import { can, type PermissionId } from './permissions';
+import { canEnterAdminSections } from './access';
 import type { User } from './users';
 
 /** Sesión de la pestaña: se guarda en `sessionStorage` y se pierde al cerrar la pestaña. */
@@ -159,22 +159,7 @@ export async function tryLogin(user: User, pin: string, store: KeyValueStore, no
   return ms > 0 ? { kind: 'locked', ms } : { kind: 'wrong', left: attemptsLeft(after, now) };
 }
 
-/** Permisos que abren la sección Admin (hasta que el bloque 110 reparta Admin por módulos). */
-const ADMIN_PERMISSIONS: readonly PermissionId[] = [
-  'productos',
-  'cambiar_precios',
-  'ajustar_stock',
-  'importar_lote',
-  'registrar_compras',
-  'ver_finanzas',
-  'registrar_finanzas',
-  'ver_reportes',
-  'configuracion',
-  'respaldo',
-  'gestionar_equipo',
-];
-
-/** ¿Ve el botón Admin? Reemplaza la puerta con el PIN de Admin. */
+/** ¿Ve el botón Admin? Reemplaza la puerta con el PIN de Admin: entra si alguna sección le corresponde (access.ts). */
 export function canEnterAdmin(user: User | null): boolean {
-  return ADMIN_PERMISSIONS.some((p) => can(user, p));
+  return canEnterAdminSections(user);
 }

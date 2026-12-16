@@ -1,22 +1,23 @@
 import { useState } from 'react';
 import { isValidGS1 } from '../domain/barcode';
 import { parsePEN } from '../domain/money';
-import { requireAdminPin } from '../data/adminPin';
+import { useAuthorizer } from './Authorizer';
 import type { Product } from '../domain/types';
 import { repo } from '../data';
 
 /**
- * Registrar en la misma caja un código que no existe. Pide el PIN de administrador porque fija un precio.
+ * Registrar en la misma caja un código que no existe. Lo autoriza un usuario con «Ver y editar productos»
+ * (él mismo si lo tiene, o otro con su PIN) porque fija un precio; la bitácora guarda quién autorizó.
  * Al guardar, el producto entra al carrito.
  */
-export function QuickRegister({ barcode, user, onSaved, onCancel }: { barcode: string; user: string; onSaved: (p: Product) => void; onCancel: () => void }) {
+export function QuickRegister({ barcode, onSaved, onCancel }: { barcode: string; onSaved: (p: Product) => void; onCancel: () => void }) {
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
   const [category, setCategory] = useState('');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const authorizer = useAuthorizer('registrar_producto');
   const looksNumeric = /^\d{8}$|^\d{12,14}$/.test(barcode);
 
   async function save() {
@@ -28,8 +29,8 @@ export function QuickRegister({ barcode, user, onSaved, onCancel }: { barcode: s
     if (!Number.isInteger(initial) || initial < 0) return setError('Stock inicial inválido');
     setBusy(true);
     try {
-      await requireAdminPin(pin);
-      const p = await repo.saveProduct({ barcode, name, priceCents, stock: initial, unit: 'und', active: true, ...(category.trim() ? { category } : {}) }, user);
+      const auth = await authorizer.check();
+      const p = await repo.saveProduct({ barcode, name, priceCents, stock: initial, unit: 'und', active: true, ...(category.trim() ? { category } : {}) }, auth.by);
       onSaved(p);
     } catch (e) {
       setError((e as Error).message);
@@ -49,11 +50,11 @@ export function QuickRegister({ barcode, user, onSaved, onCancel }: { barcode: s
         <label className="field">Stock inicial <input inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" /></label>
       </div>
       <label className="field">Categoría (opcional) <input value={category} onChange={(e) => setCategory(e.target.value)} /></label>
-      <label className="field">PIN de administrador <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} /></label>
+      {authorizer.fields}
       {error && <p className="error">{error}</p>}
       <div className="row end">
         <button type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
-        <button type="button" className="primary" onClick={save} disabled={busy}>{busy ? 'Guardando…' : 'Guardar y agregar'}</button>
+        <button type="button" className="primary" onClick={save} disabled={busy || !authorizer.available}>{busy ? 'Guardando…' : 'Guardar y agregar'}</button>
       </div>
     </div>
   );

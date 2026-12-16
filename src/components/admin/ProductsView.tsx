@@ -22,6 +22,8 @@ import { PriceListSheet } from './PriceListSheet';
 import { CatalogReview } from './CatalogReview';
 import { catalogFileName, catalogToCsv } from '../../domain/catalogExport';
 import { downloadText } from '../../export/download';
+import { productsAccess, type ProductsAccess } from '../../domain/access';
+import { useSubject } from '../../session/SessionContext';
 
 interface Form {
   id: string;
@@ -73,6 +75,10 @@ export function ProductsView({ user }: { user: string }) {
   const [history, setHistory] = useState<{ productId: string; changes: PriceChange[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Qué partes puede usar (bloque 109): editar, precios, stock, importar e ingresos.
+  const access = productsAccess(useSubject());
+  // Sin «cambiar precios» el precio de un producto ya creado no se toca aquí.
+  const priceLocked = !!form.id && !access.prices;
   const reload = () => repo.listProducts().then(setProducts);
   useEffect(() => {
     reload();
@@ -162,12 +168,12 @@ export function ProductsView({ user }: { user: string }) {
 
   return (
     <section>
-      <ImportProducts products={products} user={user} onDone={(n) => { setNotice(`Importados ${n} productos`); reload(); }} />
-      <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />
-      <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />
+      {access.importBatch && <ImportProducts products={products} user={user} onDone={(n) => { setNotice(`Importados ${n} productos`); reload(); }} />}
+      {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
+      {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       <PriceChangesReport products={products} />
       <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setOnlyLowMargin(false); }} />
-      <form className="product-form" onSubmit={save}>
+      {access.edit && <form className="product-form" onSubmit={save}>
         <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
         <input aria-label="Código de barras (escanéalo aquí)" placeholder="Código de barras (escanéalo aquí)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
         <input
@@ -196,11 +202,12 @@ export function ProductsView({ user }: { user: string }) {
             <option value="und">Por unidad</option>
             <option value="kg">A granel (kg)</option>
           </select>
-          <input inputMode="decimal" aria-label="Precio con IGV" placeholder={form.unit === 'kg' ? 'Precio por kg con IGV (S/)' : 'Precio con IGV (S/)'} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+          <input inputMode="decimal" aria-label="Precio con IGV" disabled={priceLocked} title={priceLocked ? 'No tienes permiso para cambiar precios' : undefined} placeholder={form.unit === 'kg' ? 'Precio por kg con IGV (S/)' : 'Precio con IGV (S/)'} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
           <input inputMode="decimal" aria-label="Costo" placeholder="Costo (opcional)" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} />
         </div>
         <input
           aria-label="Precio por mayor (opcional)"
+          disabled={priceLocked}
           placeholder={form.unit === 'kg' ? 'Precio por mayor (opcional): 5 a 4.00 = desde 5 kg a S/ 4.00 el kg' : 'Precio por mayor (opcional): 12 a 4.20; 24 a 4.00'}
           value={form.wholesale}
           onChange={(e) => setForm({ ...form, wholesale: e.target.value })}
@@ -238,7 +245,7 @@ export function ProductsView({ user }: { user: string }) {
             Guardar
           </button>
         </div>
-      </form>
+      </form>}
 
       <div className="row filters">
         <input aria-label="Buscar por nombre o código" placeholder="Buscar por nombre o código" value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -294,6 +301,7 @@ export function ProductsView({ user }: { user: string }) {
         <tbody>
           {shown.map((p) => (
             <ProductRow
+              access={access}
               key={p.id}
               p={p}
               products={products}
@@ -322,7 +330,7 @@ export function ProductsView({ user }: { user: string }) {
   );
 }
 
-function ProductRow(props: { p: Product; products: Product[]; lowMargin?: MarginRow; minMarginPct: number | null; history: PriceChange[] | null; onEdit: () => void; onHistory: () => void; onToggle: () => void; onReceive: () => void; onAdjust: () => void }) {
+function ProductRow(props: { access: ProductsAccess; p: Product; products: Product[]; lowMargin?: MarginRow; minMarginPct: number | null; history: PriceChange[] | null; onEdit: () => void; onHistory: () => void; onToggle: () => void; onReceive: () => void; onAdjust: () => void }) {
   const { p, history } = props;
   const margin = p.costCents != null && p.priceCents > 0 ? Math.round(((p.priceCents - p.costCents) / p.priceCents) * 100) : null;
   return (
@@ -365,11 +373,11 @@ function ProductRow(props: { p: Product; products: Product[]; lowMargin?: Margin
           {p.minStock > 0 && <><br /><small className="muted">mín. {p.minStock}</small></>}
         </td>
         <td className="actions">
-          <button type="button" onClick={props.onEdit}>Editar</button>
+          {props.access.edit && <button type="button" onClick={props.onEdit}>Editar</button>}
           <button type="button" onClick={props.onHistory}>Precios</button>
-          {p.active && !p.combo?.length && <button type="button" onClick={props.onReceive}>+ Ingreso</button>}
-          {p.active && !p.combo?.length && <button type="button" onClick={props.onAdjust}>Ajuste</button>}
-          <button type="button" onClick={props.onToggle}>{p.active ? 'Desactivar' : 'Activar'}</button>
+          {props.access.receive && p.active && !p.combo?.length && <button type="button" onClick={props.onReceive}>+ Ingreso</button>}
+          {props.access.stock && p.active && !p.combo?.length && <button type="button" onClick={props.onAdjust}>Ajuste</button>}
+          {props.access.edit && <button type="button" onClick={props.onToggle}>{p.active ? 'Desactivar' : 'Activar'}</button>}
         </td>
       </tr>
       {history && (

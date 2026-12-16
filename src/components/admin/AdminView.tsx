@@ -14,19 +14,26 @@ import { PromotionsView } from './PromotionsView';
 import { ReportsView } from './ReportsView';
 import { SettingsView } from './SettingsView';
 import { TeamView } from './TeamView';
-import { canManageTeam } from '../../domain/team';
+import { visibleAdminSections, type AdminSection } from '../../domain/access';
+import { SessionProvider, useSession } from '../../session/SessionContext';
 
-type Section = 'productos' | 'inventario' | 'promociones' | 'reportes' | 'clientes' | 'etiquetas' | 'actividad' | 'configuracion' | 'respaldo' | 'equipo' | 'pin';
+type Section = AdminSection;
 
 /**
  * Sección Admin: productos, inventario, reportes, configuración y respaldo.
- * Equipo (bloque 108) aparece solo para quien puede gestionar el equipo.
+ * Cada sección aparece solo si el usuario tiene alguno de sus permisos (bloque 109, ver access.ts).
  * Desde el bloque 107 ya no pide el PIN de Admin: entra quien inició sesión con permisos de Admin (ver canEnterAdmin).
  */
 export function AdminView({ user: current, onExit, onTeamChanged }: { user: User; onExit: () => void; onTeamChanged?: () => void }) {
   const user = current.name;
-  const team = canManageTeam(current);
-  const [section, setSection] = useState<Section>('productos');
+  const sections = visibleAdminSections(current);
+  const [chosen, setSection] = useState<Section>(sections[0]?.id ?? 'pin');
+  // Si la elegida ya no le corresponde (le quitaron el permiso), la primera que tenga.
+  const section: Section = sections.some((s) => s.id === chosen) ? chosen : sections[0]?.id ?? 'pin';
+  const first: Section = sections[0]?.id ?? 'pin';
+  // Si se dibuja sin proveedor (pruebas), las pantallas internas ven a este usuario.
+  const session = useSession();
+  const sessionValue = session.user ? session : { user: current, users: [current] };
   // Se vuelve a calcular al cambiar de sección (por ejemplo, al volver de Respaldo).
   const reminder = useMemo(() => {
     const sales = localRepo.exportState().sales.length;
@@ -35,21 +42,8 @@ export function AdminView({ user: current, onExit, onTeamChanged }: { user: User
     return space ?? reminderText(backupReminder(readLastBackup(), sales));
   }, [section]);
 
-  const sections: { id: Section; label: string }[] = [
-    { id: 'productos', label: 'Productos' },
-    { id: 'inventario', label: 'Inventario' },
-    { id: 'promociones', label: 'Promociones' },
-    { id: 'reportes', label: 'Reportes' },
-    { id: 'clientes', label: 'Clientes' },
-    { id: 'etiquetas', label: 'Etiquetas' },
-    { id: 'actividad', label: 'Actividad' },
-    { id: 'configuracion', label: 'Configuración' },
-    { id: 'respaldo', label: 'Respaldo' },
-    ...(team ? [{ id: 'equipo' as const, label: 'Equipo' }] : []),
-    { id: 'pin', label: 'Cambiar mi PIN' },
-  ];
-
   return (
+    <SessionProvider value={sessionValue}>
     <section className="admin">
       <div className="row">
         <nav className="tabs small">
@@ -64,7 +58,7 @@ export function AdminView({ user: current, onExit, onTeamChanged }: { user: User
       {reminder && section !== 'respaldo' && (
         <div className="row backup-reminder" role="status">
           <span>⚠ {reminder}</span>
-          <button type="button" onClick={() => setSection('respaldo')}>Ir a Respaldo</button>
+          {sections.some((s) => s.id === 'respaldo') && <button type="button" onClick={() => setSection('respaldo')}>Ir a Respaldo</button>}
         </div>
       )}
       {section === 'productos' && <ProductsView user={user} />}
@@ -76,8 +70,9 @@ export function AdminView({ user: current, onExit, onTeamChanged }: { user: User
       {section === 'actividad' && <ActivityView />}
       {section === 'configuracion' && <SettingsView />}
       {section === 'respaldo' && <BackupView />}
-      {section === 'equipo' && team && <TeamView actorId={current.id} onChanged={onTeamChanged} />}
-      {section === 'pin' && <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setSection('productos')} onCancel={() => setSection('productos')} />}
+      {section === 'equipo' && <TeamView actorId={current.id} onChanged={onTeamChanged} />}
+      {section === 'pin' && <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setSection(first)} onCancel={() => setSection(first)} />}
     </section>
+    </SessionProvider>
   );
 }

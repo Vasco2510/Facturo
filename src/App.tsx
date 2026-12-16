@@ -11,14 +11,11 @@ import { canEnterAdmin, clearSession, readSession, sessionUser, writeSession } f
 import type { KeyValueStore } from './domain/cartStorage';
 import type { User } from './domain/users';
 import { useSettings } from './settings/SettingsContext';
+import { SessionProvider } from './session/SessionContext';
+import { visibleAppTabs, type AppTab } from './domain/access';
+import { can } from './domain/permissions';
 
-type Tab = 'caja' | 'historial' | 'cierre' | 'admin';
-
-const TABS: { id: Exclude<Tab, 'admin'>; label: string }[] = [
-  { id: 'caja', label: 'Caja' },
-  { id: 'historial', label: 'Historial' },
-  { id: 'cierre', label: 'Cierre' },
-];
+type Tab = AppTab | 'admin';
 
 /** La sesión vive en sessionStorage: se pierde al cerrar la pestaña. Sin él (pruebas), una memoria de paso. */
 function sessionStore(): KeyValueStore {
@@ -86,6 +83,9 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
   }
 
   const admin = canEnterAdmin(current);
+  // Pestañas según los permisos (bloque 109); si la elegida ya no le corresponde, la primera que tenga.
+  const tabs = visibleAppTabs(current);
+  const shown: Tab | null = tab === 'admin' ? (admin ? 'admin' : tabs[0]?.id ?? null) : tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id ?? (admin ? 'admin' : null);
   // Las ventas, turnos y cierres guardan el nombre del usuario que inició sesión.
   const cashier = current.name;
 
@@ -94,8 +94,8 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
       <header>
         {brand}
         <nav className="tabs">
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'selected' : ''} onClick={() => setTab(t.id)}>
+          {tabs.map((t) => (
+            <button key={t.id} className={shown === t.id ? 'selected' : ''} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
@@ -104,18 +104,21 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
           <span title="Usuario que inició sesión">👤 {current.name}</span>
           <button type="button" className="link" onClick={logout}>Cambiar de usuario</button>
           {admin && (
-            <button className={tab === 'admin' ? 'selected' : ''} onClick={() => setTab('admin')}>⚙ Admin</button>
+            <button className={shown === 'admin' ? 'selected' : ''} onClick={() => setTab('admin')}>⚙ Admin</button>
           )}
         </div>
       </header>
       <UpdateBanner />
       <StorageAlert />
-      <main>
-        {tab === 'caja' && <CheckoutView cashier={cashier} />}
-        {tab === 'historial' && <HistoryView />}
-        {tab === 'cierre' && <ClosingView cashier={cashier} />}
-        {tab === 'admin' && admin && <AdminView user={current} onExit={() => setTab('caja')} onTeamChanged={refreshUsers} />}
-      </main>
+      <SessionProvider value={{ user: current, users }}>
+        <main>
+          {shown === null && <p className="muted">Tu usuario no tiene permisos para ninguna pantalla. Pide al dueño que te los dé en Equipo.</p>}
+          {shown === 'caja' && <CheckoutView cashier={cashier} />}
+          {shown === 'historial' && <HistoryView />}
+          {shown === 'cierre' && <ClosingView cashier={cashier} showDay={can(current, 'ver_movimiento_dia')} />}
+          {shown === 'admin' && <AdminView user={current} onExit={() => setTab('caja')} onTeamChanged={refreshUsers} />}
+        </main>
+      </SessionProvider>
     </div>
   );
 }

@@ -58,7 +58,11 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   Backup/restore/merge (`backup.ts`, `merge.ts`) work on the full state. Tests use `src/data/testing/fakeIndexedDb.ts`.
 - **`src/components/`** — screens: Caja (checkout), Historial, Cierre; `components/admin/` is the Admin
   section, shown to users with admin permissions (`canEnterAdmin`). Login: `LoginView` + `domain/login.ts` (user + PIN,
-  session in `sessionStorage`, 1-minute lock after 5 wrong PINs); the PIN is only a local barrier until Supabase Auth. Settings/branding flow through
+  session in `sessionStorage`, 1-minute lock after 5 wrong PINs); the PIN is only a local barrier until Supabase Auth.
+  Permissions in the UI: `domain/access.ts` (tabs, Admin sections, inventory modes, product actions) and
+  `session/SessionContext.tsx` (`useSession`/`useSubject`/`useCan`; no provider = can everything, only in tests).
+  Sensitive cashier steps (discount, void, return, quick register) use `useAuthorizer` (`components/Authorizer.tsx`,
+  `domain/authorize.ts`): a user with the permission authorizes (self without PIN, or another with their PIN). Settings/branding flow through
   `src/settings/SettingsContext.tsx` and are applied as CSS variables (`applyTheme.ts`).
 - **Other dirs** — `src/scanner/` (USB scanner input + camera via `@zxing`), `src/print/` (80 mm ticket, labels,
   receipts via `window.print()`), `src/export/download.ts` (browser download), `src/pwa/` (own service worker; the

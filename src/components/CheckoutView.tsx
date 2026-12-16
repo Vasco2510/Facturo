@@ -24,6 +24,9 @@ import { CheckoutDialog } from './CheckoutDialog';
 import { DiscountForm } from './DiscountForm';
 import { ProductSearch } from './ProductSearch';
 import { QuickRegister } from './QuickRegister';
+import { canBeAuthorized } from '../domain/authorize';
+import { can } from '../domain/permissions';
+import { useSession } from '../session/SessionContext';
 
 export function CheckoutView({ cashier }: { cashier: string }) {
   // El carrito en curso se guarda en el navegador: si se recarga la página a media venta, vuelve.
@@ -31,6 +34,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const [camera, setCamera] = useState(false);
   const [searching, setSearching] = useState(false);
   const { settings } = useSettings();
+  // Permisos (bloque 109): sin sesión (pruebas) se puede todo, como antes del login.
+  const { user: me, users } = useSession();
+  const mayCharge = !me || can(me, 'vender');
+  const mayDiscount = !me || canBeAuthorized(users, 'descuentos', me);
+  const mayRegister = !me || canBeAuthorized(users, 'productos', me);
   const [unknown, setUnknown] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
   const [message, setMessage] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
@@ -195,7 +203,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       const last = current[0]; // el último escaneado va arriba
       switch (action) {
         case 'pay':
-          if (current.length) setPaying(true);
+          if (current.length && mayCharge) setPaying(true);
           break;
         case 'search':
           setSearching(true);
@@ -227,7 +235,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [paying, holdCurrent]);
+  }, [paying, holdCurrent, mayCharge]);
 
   return (
     <section className="checkout">
@@ -255,7 +263,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       {message && (
         <p className={message.kind === 'error' ? 'error' : 'ok'}>
           {message.text}
-          {unknown && message.kind === 'error' && !registering && (
+          {unknown && message.kind === 'error' && !registering && mayRegister && (
             <button type="button" className="link" onClick={() => setRegistering(true)}>Registrarlo ahora</button>
           )}
         </p>
@@ -264,7 +272,6 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         <QuickRegister
           key={unknown}
           barcode={unknown}
-          user={cashier}
           onSaved={(product) => {
             dispatch({ type: 'scan', product });
             setMessage({ text: `${product.name} registrado y agregado — ${formatPEN(product.priceCents)}`, kind: 'ok' });
@@ -366,7 +373,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
                   {l.wholesale?.length ? <small className="muted">Por mayor: {tiersSummary(l.wholesale, l.unit)}</small> : null}
                 </>
               )}
-              <button type="button" className="link" onClick={() => setDiscounting(l.productId)}>{l.discount && !isAutoDiscount(l.discount) ? 'Editar desc.' : 'Desc.'}</button>
+              {mayDiscount && <button type="button" className="link" onClick={() => setDiscounting(l.productId)}>{l.discount && !isAutoDiscount(l.discount) ? 'Editar desc.' : 'Desc.'}</button>}
             </div>
             <button type="button" className="link" aria-label="Quitar" onClick={() => dispatch({ type: 'remove', productId: l.productId })}>✕</button>
             {discounting === l.productId && (
@@ -432,18 +439,24 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           />
         )}
         <div className="row end">
-          <button type="button" disabled={!lines.length} onClick={() => setDiscounting('sale')}>
-            {saleDiscount ? 'Editar descuento' : 'Descuento a la venta'}
-          </button>
+          {mayDiscount && (
+            <button type="button" disabled={!lines.length} onClick={() => setDiscounting('sale')}>
+              {saleDiscount ? 'Editar descuento' : 'Descuento a la venta'}
+            </button>
+          )}
           <button type="button" disabled={!lines.length} onClick={() => confirm('¿Vaciar el carrito?') && dispatch({ type: 'clear' })}>
             Cancelar venta
           </button>
           <button type="button" disabled={!lines.length} onClick={holdCurrent}>
             Poner en espera
           </button>
-          <button type="button" className="primary big" disabled={!lines.length} onClick={() => setPaying(true)}>
-            Cobrar {formatPEN(totals.totalCents)}
-          </button>
+          {mayCharge ? (
+            <button type="button" className="primary big" disabled={!lines.length} onClick={() => setPaying(true)}>
+              Cobrar {formatPEN(totals.totalCents)}
+            </button>
+          ) : (
+            <small className="muted">Solo consultas precios: no tienes permiso para vender.</small>
+          )}
         </div>
         <p className="shortcuts muted">
           {SHORTCUT_HELP.map((h) => (

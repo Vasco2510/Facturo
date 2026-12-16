@@ -27,6 +27,9 @@ npm run dev                  # abre http://localhost:5173
   arriba. Admin solo aparece para quien tiene permiso.
 - **Tu equipo:** en Admin › Equipo creas usuarios (nombre, rol y PIN inicial opcional) y marcas qué puede hacer cada uno;
   cada casilla explica lo que permite. «Volver a los permisos del rol» deshace tus cambios de casillas.
+- **Permisos:** cada uno ve solo lo que puede usar. Si un vendedor necesita un descuento, anular, devolver o registrar un
+  producto nuevo en la caja, elige a quien lo autoriza (tú o un administrador) y esa persona escribe su PIN; queda
+  anotado quién autorizó.
 - **Productos de prueba:** la app trae 10; sus códigos están en Productos (por ejemplo `2000000000015`).
 - Los datos viven en el navegador. Para empezar de cero: borra los datos del sitio en el navegador.
 

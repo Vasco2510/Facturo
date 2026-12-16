@@ -21,25 +21,27 @@ import { formatPEN } from '../../domain/money';
 import { SuppliersView } from './SuppliersView';
 import { CategoryCount } from './CategoryCount';
 import { NegativeStock } from './NegativeStock';
+import { visibleInventoryModes, type InventoryMode } from '../../domain/access';
+import { useSubject } from '../../session/SessionContext';
 
-type Mode = 'recepcion' | 'conteo' | 'categoria' | 'mermas' | 'devolucion' | 'reponer' | 'vencimientos' | 'compras' | 'proveedores';
+type Mode = InventoryMode;
 
-/** Admin › Inventario: recepción de mercadería por escaneo y ajuste por conteo físico. */
+/**
+ * Admin › Inventario: recepción de mercadería por escaneo y ajuste por conteo físico.
+ * Cada pestaña aparece según los permisos (bloque 109): compras o ajustar stock.
+ */
 export function InventoryView({ user }: { user: string }) {
-  const [mode, setMode] = useState<Mode>('recepcion');
+  const modes = visibleInventoryModes(useSubject());
+  const [chosen, setMode] = useState<Mode>(modes[0]?.id ?? 'recepcion');
+  const mode: Mode | null = modes.some((m) => m.id === chosen) ? chosen : modes[0]?.id ?? null;
   return (
     <section>
       <div className="tabs small">
-        <button className={mode === 'recepcion' ? 'selected' : ''} onClick={() => setMode('recepcion')}>Recepción</button>
-        <button className={mode === 'conteo' ? 'selected' : ''} onClick={() => setMode('conteo')}>Conteo / ajuste</button>
-        <button className={mode === 'categoria' ? 'selected' : ''} onClick={() => setMode('categoria')}>Conteo por categoría</button>
-        <button className={mode === 'mermas' ? 'selected' : ''} onClick={() => setMode('mermas')}>Mermas</button>
-        <button className={mode === 'devolucion' ? 'selected' : ''} onClick={() => setMode('devolucion')}>Devolver a proveedor</button>
-        <button className={mode === 'reponer' ? 'selected' : ''} onClick={() => setMode('reponer')}>Por reponer</button>
-        <button className={mode === 'vencimientos' ? 'selected' : ''} onClick={() => setMode('vencimientos')}>Vencimientos</button>
-        <button className={mode === 'compras' ? 'selected' : ''} onClick={() => setMode('compras')}>Compras</button>
-        <button className={mode === 'proveedores' ? 'selected' : ''} onClick={() => setMode('proveedores')}>Proveedores</button>
+        {modes.map((m) => (
+          <button key={m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}>{m.label}</button>
+        ))}
       </div>
+      {mode === null && <p className="muted">No tienes permisos de inventario.</p>}
       {mode === 'recepcion' && <Receipt user={user} />}
       {mode === 'conteo' && <Count user={user} />}
       {mode === 'categoria' && <CategoryCount user={user} />}
