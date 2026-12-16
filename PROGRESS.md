@@ -3,6 +3,19 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 00:00 UTC — Resumen del día (scheduler automático, 13:40–19:00 de Lima)
+- Hechos 29 bloques con un agente por bloque, revisados cada 10 minutos: Sprint 1 Equipo y permisos (105–111), Sprint 2
+  Vitrina (112–117), Sprint 2b Apariencia (140–147), Sprint 3 Caja móvil (118–121) y el inicio del Sprint 4 Cuentas
+  (122–125). Antes, en la misma sesión: 103, 104, CLAUDE.md, docs/ROADMAP.md, docs/GUIA.md y el repo en GitHub.
+- Pruebas de la app: de 335 a 641; pruebas SQL con las migraciones 0017–0020 (bash scripts/sql-test.sh). Todo en la rama
+  `desarrollo`, PR #1 abierto hacia `main` (sin unir: lo revisa el dueño).
+- Corte: de 16:05 a 16:40 el límite de uso de 5 horas detuvo al agente del 141; se reanudó al reiniciarse.
+- Sigue: 126 (leer el texto de la boleta), 127 (cuentas por pagar), 128, 129 (SQL de Cuentas) y el Sprint 5 Finanzas.
+- Decisiones para que el dueño revise (detalle en cada entrada): inactivo no puede nada aunque sea owner (105); el primero
+  que abre la app crea el PIN del Dueño si no tiene (107); importar es todo o nada (114); retiros del dueño no son gasto
+  (122); anular un comprobante puede dejar stock negativo y el costo no tiene historial propio (125).
+- Esperan al dueño: Supabase (27, 28), OCR/IA para la foto (139), régimen tributario (135), prueba en celular real (26).
+
 ## 2026-12-16 23:59 UTC — Bloque 125: Revisar y aplicar
 - `src/domain/purchaseDocs.ts`: `purchaseDocReference` («Factura F001-7», el documento de la recepción), `costUpdateOffers(doc, productos)` (costo por unidad con IGV de cada producto del comprobante, promedio ponderado si viene en varias líneas, el importe impreso manda; sin guía ni líneas a costo 0; `changed` si difiere del costo actual), `costChangeText`, `voidPurchaseProblem` (solo un aplicado y con motivo de hasta 200) y `purchaseVoidNote`.
 - Repositorio: la recepción pasa a un `receive` privado que usan `registerReceipt` (igual que antes) y `applyPurchaseDoc({ id, updateCosts, user })`: exige que no haya chequeos de nivel `error` (también el serie-número repetido), registra la recepción con proveedor y documento (`receipt.purchaseDocId`), cambia el costo de los productos elegidos (bitácora «Costo de X: S/ a → S/ b (Factura F001-7)»), deja `applied` con los ids de los movimientos y el estado aplicado, todo en una sola escritura; aplicado o anulado no se vuelve a aplicar. `voidPurchaseDoc({ id, reason, user })`: un ajuste por cada ingreso («Anulación de Factura F001-7 · motivo»), los ingresos siguen en el kardex, los costos no se tocan, `voided` con quién y motivo. Contrato `PosRepository` actualizado. `StockMovement.receipt.purchaseDocId` opcional (sin migración).
