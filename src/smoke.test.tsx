@@ -226,6 +226,15 @@ describe('pantallas (render en servidor)', () => {
     const fichaProduct = { id: 'f1', barcode: '7750000000999', name: 'Gaseosa 500 ml', priceCents: 300, unit: 'und' as const, stock: 2, minStock: 5, active: true, wholesale: [{ minQty: 12, priceCents: 280 }] };
     const ficha = renderToString(createElement(PriceCardView, { card: priceCard(fichaProduct, { day: '2026-12-16', photo: 'data:image/jpeg;base64,AAAA', promotions: [{ id: 'pr', productId: 'f1', kind: 'nxm', n: 3, m: 2, active: true, createdBy: 'Admin', createdAt: '2026-12-01T00:00:00Z' }] }), onAdd: () => {}, onClose: () => {} }));
     for (const text of ['Gaseosa 500 ml', 'data:image/jpeg;base64,AAAA', 'Por mayor: ', 'desde 12 a', 'Lleva 3, paga 2', 'mínimo 5: reponer', 'Agregar al carrito']) expect(ficha).toContain(text);
+    // Cámara con productos apilados (bloque 120): contador y total en vivo, deshacer y la pregunta por el código repetido.
+    const { StackCamera } = await import('./components/StackCamera');
+    const noop = () => {};
+    const camProps = { summary: '3 productos · S/ 12.50', stack: [{ productId: 'p1', name: 'Arroz', quantity: 1 }, { productId: 'p2', name: 'Azúcar', quantity: 2 }], message: { text: 'Azúcar — S/ 4.20', kind: 'ok' as const }, repeat: null, onCode: noop, onRepeat: noop, onConfirmRepeat: noop, onDismissRepeat: noop, onUndo: noop, onClose: noop, onPay: noop };
+    const cam = renderToString(createElement(StackCamera, camProps));
+    for (const text of ['stack-camera', '3 productos · S/ 12.50', '2 lecturas', 'Azúcar — S/ 4.20', 'Deshacer el último', 'Cobrar', 'Listo', '<video']) expect(cam).toContain(text);
+    const camRepeat = renderToString(createElement(StackCamera, { ...camProps, repeat: '7750000000999', stack: [], onPay: undefined }));
+    for (const text of ['¿Lleva otro igual?', 'Sumar otro', 'Apunta a un código']) expect(camRepeat).toContain(text);
+    expect(camRepeat).not.toContain('>Cobrar<');
     const anaUser = team.find((u) => u.id === ana.id)!;
     const asAna = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: anaUser, users: team } }, el));
     // Historial sin exportar (no ve reportes); Cierre solo con su turno.

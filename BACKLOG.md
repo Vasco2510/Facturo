@@ -473,7 +473,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 119. [hecho 2026-12-16] **Caja táctil para el celular.** En pantallas angostas: botón Cobrar fijo abajo con total y cantidad de
     productos, carrito compacto con +/− grandes, búsqueda a un toque, diálogo de cobro a pantalla completa. Terminado: prueba
     de humo y revisión de tamaños táctiles (mín. 44 px) anotada.
-120. [todo] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
+120. [hecho 2026-12-16] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
     con vibración y sonido, contador y total en vivo, «deshacer el último», y evita doble lectura del mismo código en
     1.5 s salvo que se confirme. Terminado: pruebas de la regla de doble lectura y del deshacer.
 121. [todo] **Fotos en la caja.** Miniatura en el carrito, la búsqueda por nombre y las teclas rápidas (carga perezosa).

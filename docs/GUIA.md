@@ -30,6 +30,9 @@ npm run dev                  # abre http://localhost:5173
   - **Caja:** vender. Con «🏷 Consultar» escaneas un producto y ves su foto, precio, por mayor, promoción y stock sin
     agregarlo al carrito; «Agregar al carrito» lo suma con un toque. En el celular, «Cobrar» queda fijo abajo con la
     cantidad de productos y el total, 🔍 al lado busca por nombre, los + y − son grandes y el cobro ocupa toda la pantalla.
+    «📷 Cámara» abre la cámara a pantalla completa: apunta a los códigos uno tras otro y cada uno se suma con pitido y
+    vibración, con el total arriba. Si lees el mismo código otra vez en menos de 1.5 s pregunta «¿Lleva otro igual?»;
+    «↶ Deshacer el último» quita lo último que sumó; «Cobrar» o «Listo» la cierran.
   - **Vitrina:** Productos, Promociones, Etiquetas, Importar (Excel .xlsx o CSV) y Apariencia.
   - **Cuentas:** Historial, Cierre, Turnos, Inventario (con compras y proveedores) y Clientes y fiado.
   - **Finanzas:** Reportes y Para el contador; Flujo de caja dice «Pronto» (llega en la Etapa E).

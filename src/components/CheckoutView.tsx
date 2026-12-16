@@ -18,7 +18,8 @@ import { withPromotions, type Promotion } from '../domain/promotions';
 import { tiersSummary } from '../domain/wholesale';
 import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
 import { repo } from '../data';
-import { CameraScanner } from '../scanner/CameraScanner';
+import { StackCamera } from './StackCamera';
+import { pushScan, undoLastScan, type ScanEntry } from '../domain/stackScan';
 import { ScanInput } from '../scanner/ScanInput';
 import { scanFeedback } from '../scanner/feedback';
 import { CheckoutDialog } from './CheckoutDialog';
@@ -35,6 +36,9 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   // El carrito en curso se guarda en el navegador: si se recarga la página a media venta, vuelve.
   const [lines, dispatch] = useReducer(cartReducer, undefined, () => loadCart(window.localStorage));
   const [camera, setCamera] = useState(false);
+  // Cámara con productos apilados (bloque 120): lecturas para «deshacer el último» y código repetido por confirmar.
+  const [scans, setScans] = useState<ScanEntry[]>([]);
+  const [repeat, setRepeat] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const { settings } = useSettings();
   // Permisos (bloque 109): sin sesión (pruebas) se puede todo, como antes del login.
@@ -172,7 +176,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     setUnknown(null);
   }, []);
 
-  const handleCode = useCallback(async (code: string, qtyIn?: number) => {
+  /** Suma el código al carrito (o muestra su ficha en modo Consultar). Devuelve lo que se sumó, para deshacerlo. */
+  const handleCode = useCallback(async (code: string, qtyIn?: number): Promise<ScanEntry | null> => {
     setLastSale(null);
     if (consultingRef.current) {
       let found = await repo.findProductByBarcode(code);
@@ -183,11 +188,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         setCard(null);
         setUnknown(null);
         setMessage({ text: `Código ${code} no registrado.`, kind: 'error' });
-        return;
+        return null;
       }
       scanFeedback(true);
       await showCard(found);
-      return;
+      return null;
     }
     let qty = qtyIn ?? 1;
     let product = await repo.findProductByBarcode(code);
@@ -201,24 +206,24 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           scanFeedback(false);
           setMessage({ text: `Etiqueta de balanza con PLU ${read.plu}, pero ningún producto a granel tiene ese PLU. Asígnalo en Vitrina › Productos.`, kind: 'error' });
           setUnknown(null);
-          return;
+          return null;
         }
       }
     } else if (product.unit === 'kg' && qtyIn == null) {
       const answer = window.prompt(`Peso de ${product.name} en kg (ej. 0,750)`);
-      if (answer == null) return;
+      if (answer == null) return null;
       qty = parseQty(answer);
       if (!isValidQty(qty, 'kg')) {
         scanFeedback(false);
         setMessage({ text: 'Peso inválido', kind: 'error' });
-        return;
+        return null;
       }
     }
     if (!product) {
       scanFeedback(false);
       setMessage({ text: `Código ${code} no registrado.`, kind: 'error' });
       setUnknown(code);
-      return;
+      return null;
     }
     setUnknown(null);
     setRegistering(false);
@@ -229,7 +234,36 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       kind: 'ok',
     });
     inputRef.current?.focus();
+    return { productId: product.id, name: product.name, quantity: qty };
   }, [scaleCfg, showCard]);
+
+  /** Lectura de la cámara apilada: suma y guarda la lectura para poder deshacerla. */
+  const cameraCode = useCallback(async (code: string) => {
+    setRepeat(null);
+    const entry = await handleCode(code);
+    if (entry) setScans((s) => pushScan(s, entry));
+  }, [handleCode]);
+
+  function openCamera() {
+    setScans([]);
+    setRepeat(null);
+    setCamera(true);
+  }
+
+  function closeCamera() {
+    setCamera(false);
+    setRepeat(null);
+    inputRef.current?.focus();
+  }
+
+  function undoScan() {
+    const r = undoLastScan(linesRef.current, scans);
+    setScans(r.stack);
+    setRepeat(null);
+    if (!r.undone) return;
+    dispatch({ type: 'replace', lines: r.lines });
+    setMessage({ text: `Se quitó ${r.undone.quantity > 1 ? r.undone.quantity + ' × ' : ''}${r.undone.name}.`, kind: 'ok' });
+  }
 
   /** Un toque en la ficha agrega el producto al carrito (a granel pide el peso). */
   function addFromCard(product: Product) {
@@ -279,6 +313,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           setCard(null);
           setSearching(false);
           setCamera(false);
+          setRepeat(null);
           setDiscounting(null);
           inputRef.current?.focus();
           break;
@@ -296,7 +331,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
       <div className="scan-bar">
         <ScanInput ref={inputRef} onCode={handleCode} />
-        <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
+        <button type="button" onClick={() => (camera ? closeCamera() : openCamera())}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
         <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}>🔍 Buscar</button>
         {mayConsult && (
           <button
@@ -331,7 +366,30 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           }}
         />
       )}
-      {camera && <CameraScanner onCode={(c) => handleCode(c)} />}
+      {camera && (
+        <StackCamera
+          summary={cashBarSummary(lines, totals.totalCents)}
+          stack={scans}
+          message={message}
+          repeat={repeat}
+          onCode={(c) => void cameraCode(c)}
+          onRepeat={(c) => {
+            if (consultingRef.current) return; // en Consultar no se suma nada
+            scanFeedback(false);
+            setRepeat(c);
+          }}
+          onConfirmRepeat={() => {
+            if (repeat) void cameraCode(repeat);
+          }}
+          onDismissRepeat={() => setRepeat(null)}
+          onUndo={undoScan}
+          onClose={closeCamera}
+          onPay={mayCharge && lines.length ? () => {
+            closeCamera();
+            setPaying(true);
+          } : undefined}
+        />
+      )}
       {message && (
         <p className={message.kind === 'error' ? 'error' : 'ok'}>
           {message.text}
