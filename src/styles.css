@@ -318,3 +318,40 @@ small.block { display: block; }
   .price-card { flex-direction: column; align-items: stretch; }
   .price-card img, .price-card-nophoto { width: 100%; height: 180px; }
 }
+
+/* Caja táctil para el celular (bloque 119). Las medidas salen de las variables del estilo (bloque 142) con las mismas
+   fórmulas que src/domain/touchCash.ts (`cashTouchSizes`): ningún control de la Caja baja de 44 px. */
+.cash-bar { display: none; }
+@media (max-width: 640px) {
+  .checkout { --touch: max(44px, var(--tap), var(--cash-btn-height)); --touch-qty: max(48px, var(--cash-btn-height)); }
+  .checkout.has-cash-bar { padding-bottom: calc(max(56px, var(--cash-btn-height)) + 1.5rem + env(safe-area-inset-bottom, 0px)); }
+  .checkout button { min-height: var(--touch); min-width: var(--touch); }
+  .scan-bar { flex-wrap: wrap; }
+  .scan-bar .scan-input { flex-basis: 100%; }
+  .scan-bar > button { flex: 1 1 0; }
+  /* Carrito compacto: nombre y ✕ arriba; + − grandes y el importe abajo. */
+  .cart li { grid-template-columns: 1fr auto; grid-template-areas: 'name remove' 'qty total'; gap: 0.35rem 0.5rem; padding: 0.45rem 0.5rem; }
+  .cart li > .name { grid-area: name; min-width: 0; overflow-wrap: anywhere; }
+  .cart li > .qty { grid-area: qty; }
+  .cart li > .line-total { grid-area: total; }
+  .cart li > .line-remove { grid-area: remove; align-self: start; }
+  .cart li > .muted { grid-column: 1 / -1; }
+  .cart .qty button { min-width: var(--touch-qty); min-height: var(--touch-qty); font-size: 1.4rem; font-weight: 700; padding: 0; }
+  .cart .qty input { width: 4rem; min-height: var(--touch-qty); font-size: 1.1rem; }
+  .totals { position: static; box-shadow: none; }
+  .totals .totals-pay { display: none; }
+  .totals .row.end { flex-wrap: wrap; }
+  .totals .row.end > button { flex: 1 1 auto; }
+  .shortcuts { display: none; }
+  .cash-bar { display: flex; gap: 0.5rem; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px)); background: var(--card); box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12); }
+  .cash-bar button { min-height: max(56px, var(--cash-btn-height)); }
+  .cash-bar .cash-bar-search { flex: none; min-width: max(56px, var(--cash-btn-height)); font-size: 1.4rem; padding: 0; }
+  .cash-bar .cash-bar-pay { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.15; }
+  .cash-bar .cash-bar-pay small { font-size: 0.85em; font-weight: 500; }
+  /* Cobro a pantalla completa, con Volver y Confirmar siempre visibles abajo. */
+  .dialog-backdrop .dialog-full { max-width: none; height: 100%; max-height: 100dvh; border-radius: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .dialog-full button { min-height: max(44px, var(--tap), var(--cash-btn-height)); }
+  .dialog-full .dialog-actions { position: sticky; bottom: 0; margin-top: auto; background: var(--card); padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom, 0px)); }
+  .dialog-full .dialog-actions button { flex: 1; }
+  .dialog-full .methods button { flex: 1 1 40%; }
+}

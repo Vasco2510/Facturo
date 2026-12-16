@@ -215,6 +215,12 @@ describe('pantallas (render en servidor)', () => {
     expect(vendorAlone).not.toContain('Descuento a la venta');
     // Bloque 118: el vendedor tiene «consultar precios»: ve el botón Consultar. La ficha se dibuja con foto, por mayor, promo y stock.
     expect(vendorAlone).toContain('Consultar');
+    // Bloque 119: en el celular, Cobrar fijo abajo con cantidad y total, Buscar a un toque y carrito compacto.
+    for (const text of ['class="cash-bar"', 'cash-bar-pay', 'Buscar producto por nombre', 'has-cash-bar', 'line-remove', 'totals-pay']) expect(vendorAlone).toContain(text);
+    expect(vendorAlone).toMatch(/\d+ productos? · S\//);
+    const { CheckoutDialog } = await import('./components/CheckoutDialog');
+    const cobro = wrap(createElement(CheckoutDialog, { totalCents: 1250, onCancel: () => {}, onConfirm: async () => {} }));
+    for (const text of ['dialog dialog-full', 'dialog-actions', 'Confirmar venta']) expect(cobro).toContain(text);
     const { PriceCardView } = await import('./components/CheckoutView');
     const { priceCard } = await import('./domain/priceCheck');
     const fichaProduct = { id: 'f1', barcode: '7750000000999', name: 'Gaseosa 500 ml', priceCents: 300, unit: 'und' as const, stock: 2, minStock: 5, active: true, wholesale: [{ minQty: 12, priceCents: 280 }] };

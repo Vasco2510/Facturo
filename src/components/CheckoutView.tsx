@@ -28,6 +28,7 @@ import { QuickRegister } from './QuickRegister';
 import { canBeAuthorized } from '../domain/authorize';
 import { can } from '../domain/permissions';
 import { priceCard, type PriceCard } from '../domain/priceCheck';
+import { cashBarSummary } from '../domain/touchCash';
 import { useSession } from '../session/SessionContext';
 
 export function CheckoutView({ cashier }: { cashier: string }) {
@@ -291,7 +292,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   }, [paying, holdCurrent, mayCharge]);
 
   return (
-    <section className="checkout">
+    <section className={mayCharge ? 'checkout has-cash-bar' : 'checkout'}>
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
       <div className="scan-bar">
         <ScanInput ref={inputRef} onCode={handleCode} />
@@ -446,7 +447,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               )}
               {mayDiscount && <button type="button" className="link" onClick={() => setDiscounting(l.productId)}>{l.discount && !isAutoDiscount(l.discount) ? 'Editar desc.' : 'Desc.'}</button>}
             </div>
-            <button type="button" className="link" aria-label="Quitar" onClick={() => dispatch({ type: 'remove', productId: l.productId })}>✕</button>
+            <button type="button" className="link line-remove" aria-label="Quitar" onClick={() => dispatch({ type: 'remove', productId: l.productId })}>✕</button>
             {discounting === l.productId && (
               <DiscountForm
                 title={`Descuento en ${l.name}`}
@@ -522,7 +523,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             Poner en espera
           </button>
           {mayCharge ? (
-            <button type="button" className="primary big" disabled={!lines.length} onClick={() => setPaying(true)}>
+            <button type="button" className="primary big totals-pay" disabled={!lines.length} onClick={() => setPaying(true)}>
               Cobrar {formatPEN(totals.totalCents)}
             </button>
           ) : (
@@ -535,6 +536,27 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           ))}
         </p>
       </footer>
+
+      {/* Celular (bloque 119): Cobrar fijo abajo con cantidad y total, y Buscar a un toque. En pantallas anchas no se ve (styles.css). */}
+      {mayCharge && (
+        <div className="cash-bar" role="group" aria-label="Cobrar la venta">
+          <button
+            type="button"
+            className="cash-bar-search"
+            aria-label="Buscar producto por nombre"
+            onClick={() => {
+              setSearching(true);
+              window.scrollTo?.({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            🔍
+          </button>
+          <button type="button" className="primary big cash-bar-pay" disabled={!lines.length} onClick={() => setPaying(true)}>
+            <span>Cobrar</span>
+            <small>{cashBarSummary(lines, totals.totalCents)}</small>
+          </button>
+        </div>
+      )}
 
       {paying && (
         <CheckoutDialog

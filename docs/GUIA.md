@@ -28,7 +28,8 @@ npm run dev                  # abre http://localhost:5173
 - **Menú por módulos:** arriba están **Caja · Vitrina · Cuentas · Finanzas · Equipo**; cada uno ve solo los módulos y
   pantallas que sus permisos le dan (un vendedor ve Caja y, en Cuentas, su historial y su turno).
   - **Caja:** vender. Con «🏷 Consultar» escaneas un producto y ves su foto, precio, por mayor, promoción y stock sin
-    agregarlo al carrito; «Agregar al carrito» lo suma con un toque.
+    agregarlo al carrito; «Agregar al carrito» lo suma con un toque. En el celular, «Cobrar» queda fijo abajo con la
+    cantidad de productos y el total, 🔍 al lado busca por nombre, los + y − son grandes y el cobro ocupa toda la pantalla.
   - **Vitrina:** Productos, Promociones, Etiquetas, Importar (Excel .xlsx o CSV) y Apariencia.
   - **Cuentas:** Historial, Cierre, Turnos, Inventario (con compras y proveedores) y Clientes y fiado.
   - **Finanzas:** Reportes y Para el contador; Flujo de caja dice «Pronto» (llega en la Etapa E).

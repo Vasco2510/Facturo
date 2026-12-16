@@ -470,7 +470,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 ### Sprint 3 — Etapa C: Caja móvil
 118. [hecho 2026-12-16] **Consultar precio.** En la Caja, un modo «Consultar» que al escanear muestra foto, nombre, precio, precio por
     mayor, promoción vigente y stock, sin tocar el carrito; un toque lo agrega. Terminado: pruebas de la ficha del producto.
-119. [todo] **Caja táctil para el celular.** En pantallas angostas: botón Cobrar fijo abajo con total y cantidad de
+119. [hecho 2026-12-16] **Caja táctil para el celular.** En pantallas angostas: botón Cobrar fijo abajo con total y cantidad de
     productos, carrito compacto con +/− grandes, búsqueda a un toque, diálogo de cobro a pantalla completa. Terminado: prueba
     de humo y revisión de tamaños táctiles (mín. 44 px) anotada.
 120. [todo] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
