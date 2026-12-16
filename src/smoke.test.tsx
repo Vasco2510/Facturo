@@ -215,6 +215,10 @@ describe('pantallas (render en servidor)', () => {
     expect(products).not.toContain('Cambiar precios en lote');
     const full = wrap(createElement(ProductsView, { user: 'Dueño' }));
     expect(full).toContain('Cambiar precios en lote');
+    // Foto del producto (bloque 112): subir o tomar con la cámara.
+    expect(full).toContain('Subir foto');
+    expect(full).toContain('Tomar foto');
+    expect(full).toContain('capture="environment"');
     // Importar ya no está en Productos: es Vitrina › Importar.
     expect(full).not.toContain('Importar productos desde Excel');
     expect(wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }))).toContain('Importar productos desde Excel');

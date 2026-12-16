@@ -37,6 +37,7 @@ npm run dev                  # abre http://localhost:5173
 - **Permisos:** cada uno ve solo lo que puede usar. Si un vendedor necesita un descuento, anular, devolver o registrar un
   producto nuevo en la caja, elige a quien lo autoriza (tú o un administrador) y esa persona escribe su PIN; queda
   anotado quién autorizó.
+- **Foto del producto:** en Vitrina › Productos, al crear o editar, «Subir foto» o «📷 Tomar foto» con el celular; luego «Guardar». «Quitar foto» la borra. El respaldo lleva las fotos.
 - **Productos de prueba:** la app trae 10; sus códigos están en Vitrina › Productos (por ejemplo `2000000000015`).
 - Los datos viven en el navegador. Para empezar de cero: borra los datos del sitio en el navegador.
 

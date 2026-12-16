@@ -421,7 +421,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     usando permisos donde hoy dice admin (sin romper las pruebas anteriores). Pruebas en `tests/16_*.sql`.
 
 ### Sprint 2 — Etapa B: Vitrina
-112. [todo] **Fotos de productos.** Subir o tomar foto (input con `capture`), reducir a máx. 512 px (reusar
+112. [hecho 2026-12-16] **Fotos de productos.** Subir o tomar foto (input con `capture`), reducir a máx. 512 px (reusar
     `resizeLogo`), validar tipo y tamaño, guardar aparte del estado (clave `pos-app/photos/<id>` en IndexedDB) para no
     agrandar cada guardado; quitar foto; el respaldo incluye las fotos. Terminado: pruebas de validación y del guardado aparte.
 113. [todo] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y

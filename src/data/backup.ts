@@ -1,4 +1,5 @@
 import type { User } from '../domain/users';
+import { cleanBackupPhotos } from '../domain/productPhoto';
 import { SCHEMA_VERSION, migrateState, type State } from './localRepository';
 
 /** Archivo de respaldo: todo el estado local menos los PIN (el de Admin y los de los usuarios no viajan en el archivo). */
@@ -7,12 +8,16 @@ export interface BackupFile {
   kind: 'backup';
   exportedAt: string;
   state: Omit<State, 'adminPinHash'>;
+  /** Fotos de productos por id (bloque 112). Viven aparte del estado; los respaldos viejos no las traen. */
+  photos?: Record<string, string>;
 }
 
-export function makeBackup(state: State, now = new Date()): BackupFile {
+export function makeBackup(state: State, now = new Date(), photos: Record<string, string> = {}): BackupFile {
   const { adminPinHash: _pin, ...rest } = state;
   const users = (rest.users ?? []).map((u) => ({ ...u, pinHash: null }));
-  return { app: 'pos-app', kind: 'backup', exportedAt: now.toISOString(), state: { ...rest, users } };
+  const file: BackupFile = { app: 'pos-app', kind: 'backup', exportedAt: now.toISOString(), state: { ...rest, users } };
+  if (Object.keys(photos).length) file.photos = photos;
+  return file;
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -23,7 +28,7 @@ const arr = (x: unknown) => Array.isArray(x);
  * actual) con el PIN que ya tiene este equipo, o un mensaje de error. Los usuarios del respaldo recuperan
  * el PIN que tienen en este equipo (mismo id); los demás quedan sin PIN y lo ponen al entrar.
  */
-export function readBackup(text: string, currentPinHash: string | null, currentUsers: readonly User[] = []): { state: State; summary: string } | { error: string } {
+export function readBackup(text: string, currentPinHash: string | null, currentUsers: readonly User[] = []): { state: State; photos: Record<string, string>; summary: string } | { error: string } {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -47,6 +52,11 @@ export function readBackup(text: string, currentPinHash: string | null, currentU
   const state = migrateState({ ...s, adminPinHash: currentPinHash });
   const pins = new Map(currentUsers.map((u) => [u.id, u.pinHash]));
   state.users = state.users.map((u) => ({ ...u, pinHash: pins.get(u.id) ?? null }));
-  const summary = `${state.products.length} productos, ${state.sales.length} ventas, ${state.movements.length} movimientos` + (typeof data.exportedAt === 'string' ? `, respaldo del ${data.exportedAt.slice(0, 10)}` : '');
-  return { state, summary };
+  const photos = cleanBackupPhotos(data.photos, state.products.map((p) => p.id));
+  const nPhotos = Object.keys(photos).length;
+  const summary =
+    `${state.products.length} productos, ${state.sales.length} ventas, ${state.movements.length} movimientos` +
+    (nPhotos ? `, ${nPhotos === 1 ? '1 foto' : `${nPhotos} fotos`}` : '') +
+    (typeof data.exportedAt === 'string' ? `, respaldo del ${data.exportedAt.slice(0, 10)}` : '');
+  return { state, photos, summary };
 }

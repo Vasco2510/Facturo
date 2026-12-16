@@ -25,7 +25,7 @@ export function BackupView() {
   const warning = usageText(usage);
 
   function download() {
-    const file = makeBackup(localRepo.exportState());
+    const file = makeBackup(localRepo.exportState(), new Date(), localRepo.exportPhotos());
     downloadText(`respaldo-caja_${localDayKey(file.exportedAt)}.json`, JSON.stringify(file, null, 1), 'application/json');
     markBackupDone(new Date(file.exportedAt));
     setLast(readLastBackup());
@@ -39,6 +39,7 @@ export function BackupView() {
     if ('error' in res) return setMessage({ text: res.error, kind: 'error' });
     if (!confirm(`Restaurar ${res.summary}?\n\nEsto REEMPLAZA todos los datos de este equipo (productos, ventas, kardex y configuración). El PIN de Admin y los PIN de los usuarios no cambian.`)) return;
     const undo = localRepo.replaceState(res.state);
+    localRepo.importPhotos(res.photos);
     localStorage.removeItem('pos-app/cart');
     setCanUndo(undo);
     if (!(await saved())) return;

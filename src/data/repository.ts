@@ -30,6 +30,10 @@ export interface PosRepository {
   saveProduct(product: ProductInput, user: string): Promise<Product>;
   /** Alta masiva de productos nuevos (importación CSV): todo o nada. */
   importProducts(products: ProductInput[], user: string): Promise<Product[]>;
+  /** Foto del producto (bloque 112) o null. Se guarda aparte de los datos del producto. */
+  getProductPhoto(productId: string): Promise<string | null>;
+  /** Pone (data URL ya reducido) o quita (null) la foto de un producto; queda en la bitácora. */
+  setProductPhoto(productId: string, photo: string | null, user: string): Promise<void>;
   /** Cambios de precio, el más reciente primero. */
   listPriceChanges(productId: string): Promise<PriceChange[]>;
   /** Todos los cambios de precio, el más nuevo primero (bloque 83). */

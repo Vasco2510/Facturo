@@ -1,8 +1,20 @@
 import { fitWithin, logoFileProblem, normalizeLogo } from '../domain/logo';
+import { fitPhoto, normalizePhoto, photoFileProblem } from '../domain/productPhoto';
 
-/** Lee la imagen elegida, la reduce a máx. 256 px y la devuelve como PNG en data URL. */
-export async function resizeLogo(file: File): Promise<string> {
-  const problem = logoFileProblem(file);
+interface ResizeOptions {
+  problem: (file: File) => string | null;
+  fit: (width: number, height: number) => { width: number; height: number };
+  /** Formato de salida del canvas. */
+  mime: 'image/png' | 'image/jpeg';
+  quality?: number;
+  /** Fondo antes de dibujar (el JPG no tiene transparencia). */
+  background?: string;
+  normalize: (dataUrl: string) => string | null;
+}
+
+/** Lee la imagen elegida, la reduce y la devuelve como data URL ya revisado. */
+async function resizeImage(file: File, o: ResizeOptions): Promise<string> {
+  const problem = o.problem(file);
   if (problem) throw new Error(problem);
   const url = URL.createObjectURL(file);
   try {
@@ -10,14 +22,18 @@ export async function resizeLogo(file: File): Promise<string> {
     img.decoding = 'async';
     img.src = url;
     await img.decode();
-    const { width, height } = fitWithin(img.naturalWidth, img.naturalHeight);
+    const { width, height } = o.fit(img.naturalWidth, img.naturalHeight);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('No se pudo procesar la imagen');
+    if (o.background) {
+      ctx.fillStyle = o.background;
+      ctx.fillRect(0, 0, width, height);
+    }
     ctx.drawImage(img, 0, 0, width, height);
-    const out = normalizeLogo(canvas.toDataURL('image/png'));
+    const out = o.normalize(canvas.toDataURL(o.mime, o.quality));
     if (!out) throw new Error('La imagen quedó demasiado pesada; prueba con una más simple');
     return out;
   } catch (e) {
@@ -25,6 +41,16 @@ export async function resizeLogo(file: File): Promise<string> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Lee la imagen elegida, la reduce a máx. 256 px y la devuelve como PNG en data URL. */
+export function resizeLogo(file: File): Promise<string> {
+  return resizeImage(file, { problem: logoFileProblem, fit: fitWithin, mime: 'image/png', normalize: normalizeLogo });
+}
+
+/** Foto de producto (bloque 112): máx. 512 px, en JPG sobre fondo blanco para que pese poco. */
+export function resizeProductPhoto(file: File): Promise<string> {
+  return resizeImage(file, { problem: photoFileProblem, fit: fitPhoto, mime: 'image/jpeg', quality: 0.82, background: '#ffffff', normalize: normalizePhoto });
 }
 
 /** Usa el logo como ícono de la pestaña; sin logo vuelve al ícono de la app. */

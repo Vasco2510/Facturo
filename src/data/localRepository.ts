@@ -16,6 +16,7 @@ import type { Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Produ
 import { PosError, type PosRepository, type ProductInput } from './repository';
 import { SEED_PRODUCTS } from './seed';
 import { isQuotaError } from './storageUsage';
+import { normalizePhoto, photoKey } from '../domain/productPhoto';
 import { cleanAltCodes, codeClash, findByCode } from '../domain/productCodes';
 import { formatPEN } from '../domain/money';
 import { mergeStates, type MergeReport } from './merge';
@@ -368,6 +369,60 @@ export class LocalRepository implements PosRepository {
     this.parts.clear();
     this.save(state);
     return report;
+  }
+
+  /** Foto de un producto (bloque 112): vive en su propia clave, fuera del estado. */
+  async getProductPhoto(productId: string): Promise<string | null> {
+    return normalizePhoto(this.store.getItem(photoKey(productId)));
+  }
+
+  async setProductPhoto(productId: string, photo: string | null, user: string): Promise<void> {
+    const s = this.load();
+    const p = s.products.find((x) => x.id === productId);
+    if (!p) throw new PosError('Producto no encontrado');
+    const had = this.store.getItem(photoKey(productId)) != null;
+    if (photo === null) {
+      if (!had) return;
+      this.store.removeItem?.(photoKey(productId));
+      this.note(s, 'producto', user, `Quitó la foto de "${p.name}"`);
+      this.save(s);
+      return;
+    }
+    const clean = normalizePhoto(photo);
+    if (!clean) throw new PosError('La foto no es válida o pesa demasiado');
+    try {
+      this.store.setItem(photoKey(productId), clean);
+    } catch (e) {
+      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador para la foto. Descarga un respaldo en Equipo › Respaldo y avisa al administrador.');
+      throw e;
+    }
+    this.note(s, 'producto', user, `${had ? 'Cambió' : 'Puso'} la foto de "${p.name}"`);
+    this.save(s);
+  }
+
+  /** Todas las fotos de los productos que existen (para el respaldo). Solo en el backend local. */
+  exportPhotos(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const p of this.load().products) {
+      const photo = normalizePhoto(this.store.getItem(photoKey(p.id)));
+      if (photo) out[p.id] = photo;
+    }
+    return out;
+  }
+
+  /**
+   * Al restaurar un respaldo: guarda sus fotos (ya revisadas con `cleanBackupPhotos`). Las fotos que este
+   * equipo tenía y el respaldo no trae se dejan como están (no se pierde nada si luego se deshace).
+   */
+  importPhotos(photos: Record<string, string>): number {
+    let n = 0;
+    for (const [id, raw] of Object.entries(photos)) {
+      const photo = normalizePhoto(raw);
+      if (!photo) continue;
+      this.store.setItem(photoKey(id), photo);
+      n++;
+    }
+    return n;
   }
 
   /** Bitácora de actividad: quién hizo qué y cuándo, lo más reciente primero. */

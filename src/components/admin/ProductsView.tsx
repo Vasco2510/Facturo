@@ -23,6 +23,7 @@ import { catalogFileName, catalogToCsv } from '../../domain/catalogExport';
 import { downloadText } from '../../export/download';
 import { productsAccess, type ProductsAccess } from '../../domain/access';
 import { useSubject } from '../../session/SessionContext';
+import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 
 interface Form {
   id: string;
@@ -66,6 +67,7 @@ export function ProductsView({ user }: { user: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [form, setForm] = useState<Form>(empty);
+  const [photo, setPhoto] = useState<PhotoDraft>({ value: null, changed: false });
   const [filter, setFilter] = useState('');
   const [category, setCategory] = useState('');
   const [showInactive, setShowInactive] = useState(false);
@@ -121,8 +123,17 @@ export function ProductsView({ user }: { user: string }) {
         },
         user,
       );
-      setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${saved.name}`);
+      let photoError = '';
+      if (photo.changed) {
+        try {
+          await repo.setProductPhoto(saved.id, photo.value, user);
+        } catch (err) {
+          photoError = ` (la foto no se guardó: ${(err as Error).message})`;
+        }
+      }
+      setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${saved.name}${photoError}`);
       setForm(empty);
+      setPhoto({ value: null, changed: false });
       if (history?.productId === saved.id) showHistory(saved.id);
       reload();
     } catch (err) {
@@ -181,6 +192,7 @@ export function ProductsView({ user }: { user: string }) {
           onChange={(e) => setForm({ ...form, altCodes: e.target.value })}
         />
         <input aria-label="Nombre" placeholder="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <ProductPhotoField draft={photo} onChange={setPhoto} />
         <input list="categories" aria-label="Categoría (opcional)" placeholder="Categoría (opcional)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
         <datalist id="categories">
           {categories.map((c) => (
@@ -235,7 +247,7 @@ export function ProductsView({ user }: { user: string }) {
         {notice && !error && <p className="ok">{notice}</p>}
         <div className="row end">
           {form.id && (
-            <button type="button" onClick={() => setForm(empty)}>
+            <button type="button" onClick={() => { setForm(empty); setPhoto({ value: null, changed: false }); }}>
               Cancelar
             </button>
           )}
@@ -308,6 +320,8 @@ export function ProductsView({ user }: { user: string }) {
               history={history?.productId === p.id ? history.changes : null}
               onEdit={() => {
                 setForm(toForm(p, products));
+                setPhoto({ value: null, changed: false, forId: p.id });
+                repo.getProductPhoto(p.id).then((value) => setPhoto((d) => (d.forId === p.id && !d.changed ? { ...d, value } : d)));
                 setNotice(null);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
