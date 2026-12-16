@@ -234,7 +234,7 @@ describe('pantallas (render en servidor)', () => {
     expect(full).not.toContain('Importar productos desde Excel');
     const importHtml = wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }));
     expect(importHtml).toContain('Importar productos desde Excel');
-    for (const text of ['Es lo que hay (ajuste)', 'Llegó (ingreso)', 'Una celda vacía no cambia nada', 'Elegir archivo (.xlsx o .csv)', 'accept=".xlsx,.csv']) expect(importHtml).toContain(text);
+    for (const text of ['Es lo que hay (ajuste)', 'Llegó (ingreso)', 'Una celda vacía no cambia nada', 'Elegir archivo (.xlsx o .csv)', 'Descargar plantilla (Excel)', 'Descargar plantilla (CSV)', '¿Qué va en cada columna?', 'accept=".xlsx,.csv']) expect(importHtml).toContain(text);
     // Con el permiso, ella misma autoriza el descuento sin volver a escribir su PIN.
     const own = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} })));
     expect(own).toContain('autorizas tú');

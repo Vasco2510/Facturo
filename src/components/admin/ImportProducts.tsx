@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { BOM } from '../../domain/csv';
 import { isXlsxName, parseProductCsv, parseProductXlsx, type ImportRow } from '../../domain/csvImport';
 import {
   IMPORT_FIELD_LABEL,
@@ -12,17 +11,16 @@ import {
   type ImportStockMode,
 } from '../../domain/importPlan';
 import { productsAccess } from '../../domain/access';
+import { TEMPLATE_COLUMNS, TEMPLATE_CSV_NAME, TEMPLATE_NOTE, TEMPLATE_XLSX_NAME, XLSX_MIME, templateCsv, templateXlsx } from '../../domain/importTemplate';
 import type { Product } from '../../domain/types';
 import { repo } from '../../data';
-import { downloadText } from '../../export/download';
+import { downloadBytes, downloadText } from '../../export/download';
 import { useSubject } from '../../session/SessionContext';
-
-const TEMPLATE = BOM + 'codigo;nombre;precio;stock;categoria;costo;minimo\r\n7750000000001;Ejemplo arroz 1 kg;4.80;20;Abarrotes;3.90;5\r\n';
 
 const STATUS_ORDER: ImportStatus[] = ['error', 'nuevo', 'cambia', 'igual'];
 
 /**
- * Importar desde Excel (.xlsx, bloque 115) o CSV (bloque 114): crea los productos nuevos y actualiza los que ya existen (por
+ * Importar desde Excel (.xlsx, bloque 115) o CSV (bloque 114), con plantilla para descargar en los dos (bloque 116): crea los productos nuevos y actualiza los que ya existen (por
  * código). Vista previa con nuevo / cambia / igual / error antes de guardar; se aplica todo o nada.
  */
 export function ImportProducts({ products, user, onDone }: { products: Product[]; user: string; onDone: (summary: string) => void }) {
@@ -83,12 +81,25 @@ export function ImportProducts({ products, user, onDone }: { products: Product[]
       </fieldset>
       <p className="muted">{IMPORT_STOCK_MODE_HELP[mode]} En un producto nuevo es su stock inicial.</p>
       <div className="row wrap">
-        <button type="button" onClick={() => downloadText('plantilla-productos.csv', TEMPLATE)}>Descargar plantilla</button>
+        <button type="button" onClick={() => downloadBytes(TEMPLATE_XLSX_NAME, templateXlsx(), XLSX_MIME)}>Descargar plantilla (Excel)</button>
+        <button type="button" onClick={() => downloadText(TEMPLATE_CSV_NAME, templateCsv())}>Descargar plantilla (CSV)</button>
         <label className="button-like">
           Elegir archivo (.xlsx o .csv)…
           <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void load(f); }} />
         </label>
       </div>
+      <details>
+        <summary>¿Qué va en cada columna?</summary>
+        <dl className="template-help">
+          {TEMPLATE_COLUMNS.map((c) => (
+            <div key={c.key}>
+              <dt><code>{c.key}</code> <span className="muted">(ej.: {c.example})</span></dt>
+              <dd>{c.help}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="muted">{TEMPLATE_NOTE}</p>
+      </details>
       {error && <p className="error">{error}</p>}
       {plan && (
         <>

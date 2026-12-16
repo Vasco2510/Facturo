@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-16 20:37 UTC — Bloque 116: Plantilla de importación
+- `src/domain/zipWrite.ts` (nuevo): `crc32` propio (tabla 0xEDB88320) y `storedZip(archivos)`, ZIP con entradas almacenadas, nombres UTF-8 y fecha fija (mismos bytes cada vez).
+- `src/domain/importTemplate.ts` (nuevo): `TEMPLATE_COLUMNS` (codigo, nombre, precio, stock, categoria, costo, minimo con ejemplo y ayuda corta), `TEMPLATE_NOTE`, `templateCsv()` (BOM, `;`, encabezado + fila de ejemplo) y `templateXlsx()` (hoja «Productos» con encabezado en negrita, código como texto para que no salga 7.75E+12, panel fijo; hoja «Ayuda» con columna / qué poner / ejemplo). Se importa solo la primera hoja, así la ayuda no estorba.
+- Vitrina › Importar: «Descargar plantilla (Excel)» y «Descargar plantilla (CSV)», y un desplegable «¿Qué va en cada columna?». `export/download.ts` suma `downloadBytes`.
+- Pruebas: domain/importTemplate.test.ts (CRC-32 con valores conocidos, ZIP que se vuelve a leer con CRC correcto en cada entrada, la plantilla CSV y la .xlsx se leen sin errores con `parseProductCsv` / `readXlsxTable` / `parseProductXlsx`, dan las mismas filas y la fila de ejemplo crea un producto en `planImport`; la hoja Ayuda trae cada columna); la prueba de humo ve los botones nuevos. 483 pruebas pasan; tsc y build OK. README y GUIA actualizados. Sin cambios en supabase/.
+
 ## 2026-12-16 20:28 UTC — Bloque 115: Leer Excel (.xlsx) sin paquetes
 - `src/domain/xlsx.ts` (nuevo): `readXlsxTable(bytes)` lee el ZIP a mano (directorio central, entradas almacenadas o deflate con `DecompressionStream('deflate-raw')`, tope de 30 MB por archivo interno, sin ZIP64 ni contraseña) y del XML, con expresiones acotadas, el libro (primera hoja por `workbook.xml` + `.rels`, si no `sheet1.xml`), textos compartidos (con formato, sin guía fonética), estilos (qué números son fechas) y la hoja. Devuelve la misma tabla de textos que el CSV: números sin ruido de decimales (4.7999… → 4.8; códigos largos enteros), fechas AAAA-MM-DD (también 1904), textos en línea y de fórmula, celdas y filas que faltan como vacías. Errores en español: no es .xlsx, Excel antiguo .xls, con contraseña, muy grande.
 - `csvImport.ts`: `parseProductXlsx(bytes)` y `isXlsxName(nombre)`; las filas pasan por `parseProductTable` y `planImport` igual que el CSV.

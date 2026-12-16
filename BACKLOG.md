@@ -433,7 +433,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 115. [hecho 2026-12-16] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
     hoja, textos compartidos, números y fechas; filas al mismo flujo de importación. Terminado: pruebas con un .xlsx mínimo
     armado en la prueba (texto, número, celda vacía, tildes).
-116. [todo] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con
+116. [hecho 2026-12-16] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con
     las columnas y una fila de ejemplo, y una ayuda corta de cada columna. Terminado: pruebas de que la plantilla se vuelve a
     leer sin errores.
 117. [todo] **SQL Etapa B.** Migración `0019_*.sql`: `products.photo_path` y bucket `products` en Storage (lee el
