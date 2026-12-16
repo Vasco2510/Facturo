@@ -28,9 +28,11 @@ import { duePrices, scheduledPriceProblem, scheduledPriceText, wholesaleConflict
 import { bulkPricePlan, bulkPriceProblem, bulkPriceText, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { wasteNote, wasteProblem, type WasteReason } from '../domain/waste';
 import { categoryCountNote, categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
+import { deactivateProblem, userChangeProblem } from '../domain/permissions';
+import { MIGRATED_OWNER_ID, buildUser, isPinHash, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export interface State {
   version: number;
@@ -49,13 +51,15 @@ export interface State {
   creditPayments: CreditPayment[];
   cashMoves: CashMove[];
   scheduledPrices: ScheduledPrice[];
+  /** Usuarios del equipo con PIN (bloque 106). */
+  users: User[];
 }
 
 /**
  * Lleva datos guardados con versiones anteriores a la forma actual.
  * Cada bloque que agregue campos debe sumar un paso aquí y una prueba.
  */
-export function migrateState(raw: Record<string, unknown>): State {
+export function migrateState(raw: Record<string, unknown>, now = new Date().toISOString()): State {
   const s = { ...raw } as Record<string, unknown>;
   let v = typeof s.version === 'number' ? s.version : 1;
   if (v < 2) {
@@ -102,6 +106,13 @@ export function migrateState(raw: Record<string, unknown>): State {
     // Precios programados (bloque 72).
     v = 12;
   }
+  if (v < 13) {
+    // Usuarios con PIN (bloque 106): el PIN de Admin pasa a un owner «Dueño» y los cajeros de las ventas a vendedores sin PIN.
+    if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, Array.isArray(s.sales) ? (s.sales as { cashier?: unknown; createdAt?: unknown }[]) : [], now);
+    v = 13;
+  }
+  if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, [], now);
+  s.users = (s.users as unknown[]).map((u) => normalizeUser(u, now)).filter((u): u is User => u != null);
   if (!Array.isArray(s.scheduledPrices)) s.scheduledPrices = [];
   if (!Array.isArray(s.cashMoves)) s.cashMoves = [];
   if (!Array.isArray(s.creditPayments)) s.creditPayments = [];
@@ -218,7 +229,7 @@ export class LocalRepository implements PosRepository {
         const { parts, ...core } = parsed as Record<string, unknown> & { parts: Record<PartKind, unknown> };
         full = { ...core, sales: this.readParts('sales', parts?.sales), movements: this.readParts('movements', parts?.movements) };
       }
-      const migrated = migrateState(full);
+      const migrated = migrateState(full, this.opts.now().toISOString());
       // Datos de antes (todo en una clave) pasan a partes la primera vez, si el almacenamiento lo permite.
       const applied = this.applyDuePrices(migrated);
       if (applied || parsed.version !== migrated.version || (!split && this.store.writeMany)) this.save(migrated);
@@ -241,6 +252,7 @@ export class LocalRepository implements PosRepository {
       creditPayments: [],
       cashMoves: [],
       scheduledPrices: [],
+      users: usersFromLegacy(null, [], this.opts.now().toISOString()),
     };
     this.save(fresh);
     return fresh;
@@ -1036,7 +1048,82 @@ export class LocalRepository implements PosRepository {
     const s = this.load();
     this.note(s, 'seguridad', 'Admin', s.adminPinHash ? 'Cambió el PIN de Admin' : 'Creó el PIN de Admin');
     s.adminPinHash = hash;
+    // Mientras la puerta de Admin siga con este PIN (hasta el bloque 107), el dueño migrado lo comparte.
+    const owner = s.users.find((u) => u.id === MIGRATED_OWNER_ID);
+    if (owner) owner.pinHash = hash;
     this.save(s);
+  }
+
+  /** Usuarios del equipo, en el orden en que se crearon (bloque 106). */
+  async listUsers() {
+    return this.load().users.map((u) => ({ ...u, permissions: [...u.permissions] }));
+  }
+
+  /** Quién hace el cambio: debe existir y estar activo. */
+  private actor(s: State, actorId: string): User {
+    const a = s.users.find((u) => u.id === actorId);
+    if (!a || !a.active) throw new PosError('Usuario no válido o desactivado');
+    return a;
+  }
+
+  async saveUser(input: UserInput, actorId: string) {
+    const s = this.load();
+    const actor = this.actor(s, actorId);
+    const before = input.id ? s.users.find((u) => u.id === input.id) ?? null : null;
+    if (input.id && !before) throw new PosError('No existe ese usuario');
+    let next: User;
+    try {
+      next = buildUser(input, before, { id: this.opts.newId(), now: this.opts.now().toISOString() });
+    } catch (e) {
+      throw new PosError((e as Error).message);
+    }
+    const nameProblem = userNameProblem(next.name, s.users, next.id);
+    if (nameProblem) throw new PosError(nameProblem);
+    const problem = userChangeProblem(actor, s.users, next);
+    if (problem) throw new PosError(problem);
+    const text = userChangeText(before, next);
+    if (!text) return { ...next };
+    if (before) s.users = s.users.map((u) => (u.id === next.id ? next : u));
+    else s.users.push(next);
+    this.note(s, 'equipo', actor.name, text);
+    this.save(s);
+    return { ...next };
+  }
+
+  /**
+   * Pone o cambia el PIN (ya en hash). Cada uno puede poner el suyo; el de otro lo cambia quien puede
+   * editar a ese usuario (mismas reglas que al guardarlo).
+   */
+  async setUserPin(userId: string, pinHash: string, actorId: string) {
+    if (!isPinHash(pinHash)) throw new PosError('Hash de PIN inválido');
+    const s = this.load();
+    const actor = this.actor(s, actorId);
+    const target = s.users.find((u) => u.id === userId);
+    if (!target) throw new PosError('No existe ese usuario');
+    if (!target.active) throw new PosError('El usuario está desactivado');
+    if (actor.id !== target.id) {
+      const problem = userChangeProblem(actor, s.users, target);
+      if (problem) throw new PosError(problem);
+    }
+    const self = actor.id === target.id;
+    const what = target.pinHash ? 'Cambió el PIN' : 'Puso el PIN';
+    this.note(s, 'equipo', actor.name, self ? `${what} propio` : `${what} de ${target.name}`);
+    target.pinHash = pinHash;
+    if (target.id === MIGRATED_OWNER_ID) s.adminPinHash = pinHash;
+    this.save(s);
+  }
+
+  async deactivateUser(userId: string, actorId: string) {
+    const s = this.load();
+    const actor = this.actor(s, actorId);
+    const problem = deactivateProblem(actor, s.users, userId);
+    if (problem) throw new PosError(problem);
+    const target = s.users.find((u) => u.id === userId)!;
+    if (!target.active) return { ...target };
+    target.active = false;
+    this.note(s, 'equipo', actor.name, `Desactivó el usuario ${target.name}`);
+    this.save(s);
+    return { ...target };
   }
 
   async getSettings() {

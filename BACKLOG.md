@@ -397,7 +397,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     cada rol (admin = todos; vendedor = vender, consultar precios, ver historial); `can(user, permiso)` (owner siempre sí).
     Reglas: siempre queda un owner activo; solo un owner crea o cambia admins; nadie da permisos que no tiene.
     Terminado: pruebas de los valores por defecto, de `can` y de cada regla.
-106. [todo] **Usuarios con PIN.** `User` {id, nombre, rol, permisos, pinHash, activo, creado}. `listUsers`, `saveUser`,
+106. [hecho 2026-12-16] **Usuarios con PIN.** `User` {id, nombre, rol, permisos, pinHash, activo, creado}. `listUsers`, `saveUser`,
     `setUserPin`, `deactivateUser` en `PosRepository` y `LocalRepository`, con bitácora. Migración: el PIN de admin
     guardado pasa a un usuario owner «Dueño» con ese mismo hash; los nombres de cajero ya usados en ventas pasan a
     vendedores sin PIN (deben ponerlo al entrar). Terminado: pruebas de la migración y de las reglas al guardar.

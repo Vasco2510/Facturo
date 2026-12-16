@@ -34,10 +34,10 @@ export function BackupView() {
 
   async function restore(file: File) {
     setMessage(null);
-    const pin = localRepo.exportState().adminPinHash;
-    const res = readBackup(await file.text(), pin);
+    const current = localRepo.exportState();
+    const res = readBackup(await file.text(), current.adminPinHash, current.users);
     if ('error' in res) return setMessage({ text: res.error, kind: 'error' });
-    if (!confirm(`Restaurar ${res.summary}?\n\nEsto REEMPLAZA todos los datos de este equipo (productos, ventas, kardex y configuración). El PIN de Admin no cambia.`)) return;
+    if (!confirm(`Restaurar ${res.summary}?\n\nEsto REEMPLAZA todos los datos de este equipo (productos, ventas, kardex y configuración). El PIN de Admin y los PIN de los usuarios no cambian.`)) return;
     const undo = localRepo.replaceState(res.state);
     localStorage.removeItem('pos-app/cart');
     setCanUndo(undo);

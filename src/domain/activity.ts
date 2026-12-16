@@ -17,7 +17,7 @@ import { cashMoveText, type CashMove } from './cashMoves';
 import type { Settings } from './settings';
 import type { PriceChange, Product, Sale, StockMovement } from './types';
 
-export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado';
+export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
 
 export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   precio: 'Precio',
@@ -32,6 +32,7 @@ export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   seguridad: 'PIN de Admin',
   respaldo: 'Restauración',
   fiado: 'Fiado',
+  equipo: 'Equipo',
 };
 
 /** Lo que se anota cuando no hay otro registro de donde sacarlo. */
@@ -39,7 +40,7 @@ export interface ActivityRecord {
   id: string;
   at: string; // ISO
   user: string;
-  kind: 'producto' | 'promocion' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado';
+  kind: 'producto' | 'promocion' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
   detail: string;
 }
 

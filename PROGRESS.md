@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-16 18:58 UTC — Bloque 106: Usuarios con PIN
+- `src/domain/users.ts`: `User` {id, nombre, rol, permisos, pinHash, activo, creado}, limpieza y revisión del nombre (2–40 letras, sin repetir), `buildUser` (sin permisos toma los del rol), texto de bitácora y `usersFromLegacy` para la migración.
+- `PosRepository`/`LocalRepository`: `listUsers`, `saveUser(input, actorId)`, `setUserPin(userId, hash, actorId)` y `deactivateUser(userId, actorId)`, con las reglas de `permissions.ts` (gestionar equipo, solo el dueño toca admins/dueños, nadie da lo que no tiene, siempre un dueño activo). Cada uno puede poner su propio PIN. Todo queda en la bitácora con el tipo nuevo «Equipo».
+- Migración a la versión 13: el PIN de Admin guardado pasa al owner «Dueño» (id fijo `dueno`, mismo hash; sin PIN si nunca se cambió el 0000) y cada nombre de cajero usado en ventas pasa a vendedor sin PIN (ids `vendedor-<nombre>`). Instalación nueva: solo el Dueño sin PIN. Hasta el bloque 107 el PIN de Admin y el del Dueño se mantienen iguales.
+- Respaldo: los PIN de usuarios no viajan en el archivo; al restaurar se conservan los de este equipo (por id). Unir datos no agrega usuarios (manda la base principal).
+- Pruebas: domain/users.test.ts y data/users.test.ts. 378 pruebas pasan; tsc y build OK. Aún no hay pantallas (llegan en 107 y 108).
+
 ## 2026-12-16 18:45 UTC — Bloque 105: Roles y permisos (dominio)
 - `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor` (con etiquetas), catálogo de 17 permisos (id, módulo, etiqueta y explicación corta) agrupable por módulo, permisos por defecto (owner y admin = todos; vendedor = vender, consultar precios, ver historial), `can(usuario, permiso)` (owner siempre sí; desactivado nunca) y `effectivePermissions`.
 - Reglas en `userChangeProblem(actor, usuarios, siguiente)` y `deactivateProblem`: hace falta «gestionar el equipo»; solo un owner crea o cambia admins y owners; nadie da permisos que no tiene (se miran solo los que se agregan); siempre queda un owner activo; permisos desconocidos se rechazan. Aún no se usa en pantallas (llega con 106–108).

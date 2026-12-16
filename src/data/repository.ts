@@ -1,4 +1,5 @@
 import type { ActivityEntry } from '../domain/activity';
+import type { User, UserInput } from '../domain/users';
 import type { CashCount } from '../domain/cashCount';
 import type { CashShift } from '../domain/shifts';
 import type { Settings } from '../domain/settings';
@@ -86,6 +87,17 @@ export interface PosRepository {
   /** Hash del PIN de Admin; null = aún tiene el PIN inicial. */
   getAdminPinHash(): Promise<string | null>;
   setAdminPinHash(hash: string): Promise<void>;
+  /**
+   * Usuarios del equipo con PIN (bloque 106). `actorId` es quien hace el cambio; se aplican las reglas de
+   * `domain/permissions` (gestionar equipo, solo el dueño toca admins, nadie da lo que no tiene, siempre un
+   * dueño activo) y cada cambio queda en la bitácora. Los usuarios no se borran: se desactivan.
+   */
+  listUsers(): Promise<User[]>;
+  /** Crea o edita (nombre, rol, permisos, activo). El PIN no cambia aquí. */
+  saveUser(input: UserInput, actorId: string): Promise<User>;
+  /** Pone o cambia el PIN (hash SHA-256). Cada uno puede poner el suyo. */
+  setUserPin(userId: string, pinHash: string, actorId: string): Promise<void>;
+  deactivateUser(userId: string, actorId: string): Promise<User>;
   /** Configuración del negocio y de la marca (siempre completa, con valores por defecto). */
   getSettings(): Promise<Settings>;
   /** Valida y guarda; devuelve lo guardado. */
