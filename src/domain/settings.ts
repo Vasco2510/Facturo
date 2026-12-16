@@ -5,7 +5,7 @@ import { isValidRUC } from './customer';
 import { normalizeLogo } from './logo';
 import { DEFAULT_SCALE, normalizeScale, type ScaleConfig } from './scale';
 import { DEFAULT_TYPOGRAPHY, normalizeTypography, type Typography } from './typography';
-import { DEFAULT_THEME, normalizeTheme, type Theme } from './theme';
+import { DEFAULT_DARK_THEME, DEFAULT_THEME, normalizeColorMode, normalizeTheme, type ColorMode, type Theme } from './theme';
 
 /**
  * Configuración del negocio, editable desde Admin › Configuración sin tocar código.
@@ -18,7 +18,12 @@ export interface Settings {
   phone: string;
   ticketFooter: string;
   currency: 'PEN';
+  /** Colores del modo claro. */
   theme: Theme;
+  /** Colores del modo oscuro (bloque 141). */
+  themeDark: Theme;
+  /** Claro, oscuro o automático según el celular (bloque 141). Los datos de antes quedan en «claro». */
+  colorMode: ColorMode;
   scale: ScaleConfig;
   typography: Typography;
   logo: string | null; // PNG reducido en data URL; en Supabase será una URL de Storage
@@ -38,6 +43,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ticketFooter: '¡Gracias por su compra!',
   currency: 'PEN',
   theme: DEFAULT_THEME,
+  themeDark: DEFAULT_DARK_THEME,
+  colorMode: 'claro',
   scale: DEFAULT_SCALE,
   typography: DEFAULT_TYPOGRAPHY,
   logo: null,
@@ -58,6 +65,8 @@ export function normalizeSettings(raw: unknown): Settings {
     ticketFooter: str('ticketFooter'),
     currency: 'PEN',
     theme: normalizeTheme(r.theme),
+    themeDark: normalizeTheme(r.themeDark, DEFAULT_DARK_THEME),
+    colorMode: normalizeColorMode(r.colorMode),
     scale: normalizeScale(r.scale),
     typography: normalizeTypography(r.typography),
     logo: normalizeLogo(r.logo),

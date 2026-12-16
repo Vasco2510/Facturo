@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_THEME, contrastRatio, mix, normalizeHex, normalizeTheme, readableOn, themeToCssVars, themeWarnings } from './theme';
+import { DEFAULT_DARK_THEME, DEFAULT_THEME, MIN_CONTRAST, THEME_PRESETS, activeTheme, contrastRatio, isDarkTheme, mix, normalizeColorMode, normalizeHex, normalizeTheme, presetOf, readableOn, resolveColorMode, themeToCssVars, themeWarnings } from './theme';
 
 describe('colores de la marca', () => {
   it('normaliza hex', () => {
@@ -31,5 +31,64 @@ describe('colores de la marca', () => {
     expect(v['--accent']).toBe(DEFAULT_THEME.primary);
     expect(v['--on-accent']).toBe('#ffffff');
     expect(Object.values(v).every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+  });
+});
+
+describe('temas listos y modo oscuro (bloque 141)', () => {
+  it('hay seis temas con ids únicos y colores válidos', () => {
+    expect(THEME_PRESETS).toHaveLength(6);
+    expect(new Set(THEME_PRESETS.map((p) => p.id)).size).toBe(6);
+    for (const p of THEME_PRESETS) {
+      expect(normalizeTheme(p.light)).toEqual(p.light);
+      expect(normalizeTheme(p.dark)).toEqual(p.dark);
+    }
+    expect(THEME_PRESETS[0].light).toEqual(DEFAULT_THEME);
+    expect(THEME_PRESETS[0].dark).toEqual(DEFAULT_DARK_THEME);
+  });
+
+  for (const p of THEME_PRESETS) {
+    for (const [mode, t] of [['claro', p.light], ['oscuro', p.dark]] as const) {
+      it(`${p.label} (${mode}) pasa WCAG AA`, () => {
+        expect(themeWarnings(t)).toEqual([]);
+        const v = themeToCssVars(t);
+        expect(contrastRatio(t.text, t.background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrastRatio(t.text, t.surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrastRatio(v['--on-accent'], t.primary)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrastRatio(t.accent, t.surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrastRatio(v['--err'], t.surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrastRatio(t.text, v['--warn'])).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrastRatio(v['--ok'], v['--ok-bg'])).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(v['--muted'], t.surface)).toBeGreaterThanOrEqual(3);
+        expect(isDarkTheme(t)).toBe(mode === 'oscuro');
+      });
+    }
+  }
+
+  it('modo automático sigue al celular', () => {
+    expect(resolveColorMode('auto', true)).toBe('oscuro');
+    expect(resolveColorMode('auto', false)).toBe('claro');
+    expect(resolveColorMode('claro', true)).toBe('claro');
+    expect(resolveColorMode('oscuro', false)).toBe('oscuro');
+    const c = { theme: DEFAULT_THEME, themeDark: DEFAULT_DARK_THEME };
+    expect(activeTheme({ ...c, colorMode: 'auto' }, true)).toEqual(DEFAULT_DARK_THEME);
+    expect(activeTheme({ ...c, colorMode: 'auto' }, false)).toEqual(DEFAULT_THEME);
+    expect(activeTheme({ ...c, colorMode: 'claro' }, true)).toEqual(DEFAULT_THEME);
+    expect(activeTheme({ ...c, colorMode: 'oscuro' }, false)).toEqual(DEFAULT_DARK_THEME);
+  });
+
+  it('normaliza el modo y reconoce el tema elegido', () => {
+    expect(normalizeColorMode('auto')).toBe('auto');
+    expect(normalizeColorMode('oscuro')).toBe('oscuro');
+    expect(normalizeColorMode('noche')).toBe('claro');
+    expect(normalizeColorMode(undefined)).toBe('claro');
+    const uva = THEME_PRESETS.find((p) => p.id === 'uva')!;
+    expect(presetOf({ ...uva.light }, { ...uva.dark })?.id).toBe('uva');
+    expect(presetOf({ ...uva.light, primary: '#000000' }, uva.dark)).toBeNull();
+    expect(normalizeTheme({ primary: '#123' }, DEFAULT_DARK_THEME)).toEqual({ ...DEFAULT_DARK_THEME, primary: '#112233' });
+  });
+
+  it('en un tema oscuro los errores se aclaran para leerse', () => {
+    expect(themeToCssVars(DEFAULT_THEME)['--err']).toBe('#b91c1c');
+    expect(themeToCssVars(DEFAULT_DARK_THEME)['--err']).toBe('#fca5a5');
   });
 });

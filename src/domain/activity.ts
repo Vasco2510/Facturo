@@ -164,6 +164,8 @@ const SETTINGS_PARTS: [keyof Settings, string][] = [
   ['phone', 'teléfono'],
   ['ticketFooter', 'pie del ticket'],
   ['theme', 'colores'],
+  ['themeDark', 'colores oscuros'],
+  ['colorMode', 'modo claro u oscuro'],
   ['typography', 'tipografía'],
   ['logo', 'logo'],
   ['scale', 'balanza'],

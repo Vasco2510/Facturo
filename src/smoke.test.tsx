@@ -121,6 +121,11 @@ describe('pantallas (render en servidor)', () => {
     for (const [id, text] of Object.entries(sections)) {
       expect(wrap(createElement(AppearanceView, { initialSection: id as keyof typeof sections })), id).toContain(text);
     }
+    // Bloque 141: temas listos y modo claro / oscuro / automático.
+    const colors = wrap(createElement(AppearanceView, { initialSection: 'colores' }));
+    for (const text of ['Temas listos', 'Verde Facturo', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {
+      expect(colors, text).toContain(text);
+    }
     expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
     expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');
     // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.

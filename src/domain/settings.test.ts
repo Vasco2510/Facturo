@@ -12,6 +12,16 @@ describe('configuración del negocio', () => {
     expect(s.typography).toEqual({ font: 'system', size: 'normal' });
     expect(s.logo).toBeNull();
   });
+  it('los datos guardados antes del modo oscuro quedan en claro con los colores oscuros de fábrica (bloque 141)', () => {
+    const viejo = normalizeSettings({ businessName: 'Bodega', theme: { primary: '#1d4ed8' } });
+    expect(viejo.colorMode).toBe('claro');
+    expect(viejo.theme.primary).toBe('#1d4ed8');
+    expect(viejo.themeDark).toEqual(DEFAULT_SETTINGS.themeDark);
+    const nuevo = normalizeSettings({ colorMode: 'auto', themeDark: { primary: '#93c5fd', text: 'x' } });
+    expect(nuevo.colorMode).toBe('auto');
+    expect(nuevo.themeDark).toEqual({ ...DEFAULT_SETTINGS.themeDark, primary: '#93c5fd' });
+    expect(normalizeSettings({ colorMode: 'noche' }).colorMode).toBe('claro');
+  });
   it('valida nombre, RUC y teléfono', () => {
     expect(settingsProblem(DEFAULT_SETTINGS)).toBeNull();
     expect(settingsProblem({ ...DEFAULT_SETTINGS, businessName: '  ' })).toMatch(/obligatorio/);

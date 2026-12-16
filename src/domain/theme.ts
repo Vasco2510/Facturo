@@ -32,10 +32,11 @@ export function normalizeHex(input: unknown): string | null {
   return null;
 }
 
-export function normalizeTheme(raw: unknown): Theme {
+/** Completa con `fallback` lo que falte o no sea un color válido. */
+export function normalizeTheme(raw: unknown, fallback: Theme = DEFAULT_THEME): Theme {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const out = { ...DEFAULT_THEME };
-  for (const k of Object.keys(DEFAULT_THEME) as (keyof Theme)[]) out[k] = normalizeHex(r[k]) ?? DEFAULT_THEME[k];
+  const out = { ...fallback };
+  for (const k of Object.keys(DEFAULT_THEME) as (keyof Theme)[]) out[k] = normalizeHex(r[k]) ?? fallback[k];
   return out;
 }
 
@@ -90,8 +91,9 @@ export function themeWarnings(t: Theme): string[] {
   return w;
 }
 
-/** Variables CSS que usa styles.css. Se derivan bordes y texto secundario para que todo combine. */
+/** Variables CSS que usa styles.css. Se derivan bordes, texto secundario y avisos para que todo combine. */
 export function themeToCssVars(t: Theme): Record<string, string> {
+  const dark = isDarkTheme(t);
   return {
     '--accent': t.primary,
     '--on-accent': readableOn(t.primary),
@@ -103,5 +105,106 @@ export function themeToCssVars(t: Theme): Record<string, string> {
     '--muted': mix(t.text, t.surface, 0.45),
     '--border': mix(t.text, t.surface, 0.8),
     '--border-soft': mix(t.text, t.surface, 0.88),
+    // Avisos y errores: en un tema oscuro se aclaran o se oscurecen para que se lean sobre las tarjetas.
+    '--warn': mix('#f59e0b', t.surface, dark ? 0.75 : 0.8),
+    '--err': contrastRatio('#b91c1c', t.surface) >= MIN_CONTRAST ? '#b91c1c' : '#fca5a5',
   };
+}
+
+/** Un tema es oscuro si su fondo es más oscuro que su texto. */
+export function isDarkTheme(t: Theme): boolean {
+  return luminance(t.background) < luminance(t.text);
+}
+
+// ---- Modo claro / oscuro y temas listos (bloque 141) ----
+
+/** Claro, oscuro o automático (sigue lo que tenga elegido el celular o la computadora). */
+export type ColorMode = 'claro' | 'oscuro' | 'auto';
+
+export const COLOR_MODES: readonly { id: ColorMode; label: string; help: string }[] = [
+  { id: 'claro', label: 'Claro', help: 'Siempre los colores claros.' },
+  { id: 'oscuro', label: 'Oscuro', help: 'Siempre los colores oscuros: cansa menos la vista de noche.' },
+  { id: 'auto', label: 'Automático', help: 'Claro u oscuro según lo que tenga elegido el celular.' },
+];
+
+export function normalizeColorMode(raw: unknown): ColorMode {
+  return raw === 'oscuro' || raw === 'auto' ? raw : 'claro';
+}
+
+/** Qué colores van ahora: en «auto» manda la preferencia del equipo (`prefers-color-scheme: dark`). */
+export function resolveColorMode(mode: ColorMode, prefersDark: boolean): 'claro' | 'oscuro' {
+  if (mode === 'auto') return prefersDark ? 'oscuro' : 'claro';
+  return mode;
+}
+
+/** El tema que se aplica según el modo y la preferencia del equipo. */
+export function activeTheme(c: { theme: Theme; themeDark: Theme; colorMode: ColorMode }, prefersDark: boolean): Theme {
+  return resolveColorMode(c.colorMode, prefersDark) === 'oscuro' ? c.themeDark : c.theme;
+}
+
+export interface ThemePreset {
+  id: string;
+  label: string;
+  /** Para qué negocio queda bien, en pocas palabras. */
+  help: string;
+  light: Theme;
+  dark: Theme;
+}
+
+/** Los colores oscuros de fábrica (acompañan a DEFAULT_THEME). */
+export const DEFAULT_DARK_THEME: Theme = {
+  primary: '#2dd4bf',
+  accent: '#34d399',
+  background: '#0f172a',
+  surface: '#1e293b',
+  text: '#e2e8f0',
+};
+
+/** Seis temas de partida, cada uno con su versión clara y oscura; todos pasan WCAG AA (probado). */
+export const THEME_PRESETS: readonly ThemePreset[] = [
+  { id: 'facturo', label: 'Verde Facturo', help: 'El de fábrica: sobrio y fresco.', light: DEFAULT_THEME, dark: DEFAULT_DARK_THEME },
+  {
+    id: 'oceano',
+    label: 'Azul océano',
+    help: 'Confianza: farmacias, librerías, ferreterías.',
+    light: { primary: '#1d4ed8', accent: '#047857', background: '#f8fafc', surface: '#ffffff', text: '#0f172a' },
+    dark: { primary: '#60a5fa', accent: '#4ade80', background: '#0b1220', surface: '#172033', text: '#e5e7eb' },
+  },
+  {
+    id: 'bodega',
+    label: 'Rojo bodega',
+    help: 'Llamativo: bodegas, minimarkets, carnes.',
+    light: { primary: '#b91c1c', accent: '#15803d', background: '#fffbf5', surface: '#ffffff', text: '#1c1917' },
+    dark: { primary: '#f87171', accent: '#4ade80', background: '#1c1917', surface: '#292524', text: '#f5f5f4' },
+  },
+  {
+    id: 'mandarina',
+    label: 'Naranja mandarina',
+    help: 'Alegre: panaderías, juguerías, snacks.',
+    light: { primary: '#c2410c', accent: '#047857', background: '#fffbeb', surface: '#ffffff', text: '#1c1917' },
+    dark: { primary: '#fb923c', accent: '#34d399', background: '#18120b', surface: '#27201a', text: '#fafaf9' },
+  },
+  {
+    id: 'uva',
+    label: 'Morado uva',
+    help: 'Moderno: boutiques, regalos, cosméticos.',
+    light: { primary: '#6d28d9', accent: '#047857', background: '#faf5ff', surface: '#ffffff', text: '#1e1b4b' },
+    dark: { primary: '#a78bfa', accent: '#34d399', background: '#13111c', surface: '#1f1b2e', text: '#ede9fe' },
+  },
+  {
+    id: 'grafito',
+    label: 'Grafito',
+    help: 'Neutro: tecnología, repuestos, oficinas.',
+    light: { primary: '#334155', accent: '#047857', background: '#f1f5f9', surface: '#ffffff', text: '#0f172a' },
+    dark: { primary: '#cbd5e1', accent: '#4ade80', background: '#0a0a0a', surface: '#171717', text: '#f5f5f5' },
+  },
+];
+
+export function sameTheme(a: Theme, b: Theme): boolean {
+  return (Object.keys(DEFAULT_THEME) as (keyof Theme)[]).every((k) => a[k] === b[k]);
+}
+
+/** El tema listo que coincide con estos colores, o null si se ajustaron a mano. */
+export function presetOf(light: Theme, dark: Theme): ThemePreset | null {
+  return THEME_PRESETS.find((p) => sameTheme(p.light, light) && sameTheme(p.dark, dark)) ?? null;
 }

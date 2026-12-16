@@ -12,11 +12,12 @@ import {
 } from '../../domain/appearance';
 import { formatPEN } from '../../domain/money';
 import { settingsProblem } from '../../domain/settings';
-import { DEFAULT_THEME, THEME_LABELS, normalizeHex, themeToCssVars, themeWarnings, type Theme } from '../../domain/theme';
+import { COLOR_MODES, DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_LABELS, THEME_PRESETS, normalizeHex, presetOf, resolveColorMode, themeToCssVars, themeWarnings, type Theme } from '../../domain/theme';
 import { ticketModel } from '../../domain/ticket';
 import { DEFAULT_TYPOGRAPHY, FONT_OPTIONS, SIZE_OPTIONS, typographyToCssVars } from '../../domain/typography';
 import { Ticket } from '../../print/Ticket';
 import { resizeLogo } from '../../settings/resizeLogo';
+import { prefersDark } from '../../settings/applyTheme';
 import { useSettings } from '../../settings/SettingsContext';
 
 /**
@@ -31,6 +32,8 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Qué colores se editan y se ven en la vista previa: parte del modo que se ve ahora.
+  const [palette, setPalette] = useState<Palette>(() => resolveColorMode(settings.colorMode, prefersDark()));
   // Si la configuración se carga o cambia desde otra pantalla, el borrador parte de ella.
   useEffect(() => setDraft(appearanceOf(settings)), [settings]);
 
@@ -74,7 +77,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
           <h3>{current.label}</h3>
           <small className="muted">{current.help}</small>
           {section === 'marca' && <BrandSection draft={draft} onChange={edit} />}
-          {section === 'colores' && <ColorsSection theme={draft.theme} onChange={(theme) => edit({ theme })} />}
+          {section === 'colores' && <ColorsSection draft={draft} onChange={edit} palette={palette} onPalette={setPalette} />}
           {section === 'letras' && <LettersSection draft={draft} onChange={edit} />}
           {section === 'estilo' && <Soon text="Esquinas (rectas, suaves, redondas), densidad y tamaño de los botones de la Caja." />}
           {section === 'textos' && (
@@ -94,7 +97,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
             </>
           )}
         </div>
-        <AppearancePreview draft={draft} />
+        <AppearancePreview draft={draft} palette={palette} />
       </div>
       {error && <p className="error">{error}</p>}
       {notice && !error && <p className="ok">{notice}</p>}
@@ -103,7 +106,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
         <button
           type="button"
           onClick={() => {
-            if (!window.confirm('¿Restaurar la apariencia de fábrica? Se quitan el logo, los colores y las letras elegidos (el nombre del negocio queda). No se guarda hasta que toques «Guardar».')) return;
+            if (!window.confirm('¿Restaurar la apariencia de fábrica? Se quitan el logo, los colores (claros y oscuros), el modo y las letras elegidos (el nombre del negocio queda). No se guarda hasta que toques «Guardar».')) return;
             edit(restoredAppearance(draft));
           }}
         >
@@ -171,13 +174,69 @@ function BrandSection({ draft, onChange }: { draft: Appearance; onChange: (p: Pa
   );
 }
 
-function ColorsSection({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
+type Palette = 'claro' | 'oscuro';
+
+function ColorsSection({ draft, onChange, palette, onPalette }: { draft: Appearance; onChange: (p: Partial<Appearance>) => void; palette: Palette; onPalette: (p: Palette) => void }) {
+  const key = palette === 'oscuro' ? 'themeDark' : 'theme';
+  const theme = draft[key];
+  const setTheme = (t: Theme) => onChange({ [key]: t } as Partial<Appearance>);
   const warnings = themeWarnings(theme);
+  const chosen = presetOf(draft.theme, draft.themeDark);
+  const mode = COLOR_MODES.find((m) => m.id === draft.colorMode) ?? COLOR_MODES[0];
   return (
     <>
+      <span className="muted">Temas listos (claro y oscuro): elige uno con un toque y luego ajústalo si quieres</span>
+      <div className="theme-presets">
+        {THEME_PRESETS.map((p) => {
+          const t = palette === 'oscuro' ? p.dark : p.light;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={'theme-preset' + (chosen?.id === p.id ? ' selected' : '')}
+              aria-pressed={chosen?.id === p.id}
+              title={p.help}
+              onClick={() => onChange({ theme: { ...p.light }, themeDark: { ...p.dark } })}
+            >
+              <span className="theme-swatches" aria-hidden="true">
+                {[t.primary, t.accent, t.background, t.text].map((c, i) => (
+                  <span key={i} style={{ background: c }} />
+                ))}
+              </span>
+              <span>{p.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {!chosen && <small className="muted">Colores ajustados a mano.</small>}
+      <span className="muted">Modo</span>
+      <div className="methods" role="group" aria-label="Modo claro u oscuro">
+        {COLOR_MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            className={draft.colorMode === m.id ? 'selected' : ''}
+            aria-pressed={draft.colorMode === m.id}
+            onClick={() => {
+              onChange({ colorMode: m.id });
+              onPalette(resolveColorMode(m.id, prefersDark()));
+            }}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <small className="muted">{mode.help}</small>
+      <div className="tabs small" role="group" aria-label="Colores que editas">
+        {(['claro', 'oscuro'] as Palette[]).map((p) => (
+          <button key={p} type="button" className={palette === p ? 'selected' : ''} aria-pressed={palette === p} onClick={() => onPalette(p)}>
+            {p === 'claro' ? 'Colores claros' : 'Colores oscuros'}
+          </button>
+        ))}
+      </div>
       <div className="colors">
         {(Object.keys(THEME_LABELS) as (keyof Theme)[]).map((k) => (
-          <ColorField key={k} label={THEME_LABELS[k]} value={theme[k]} onChange={(v) => onChange({ ...theme, [k]: v })} />
+          <ColorField key={k} label={THEME_LABELS[k]} value={theme[k]} onChange={(v) => setTheme({ ...theme, [k]: v })} />
         ))}
       </div>
       {warnings.length > 0 && (
@@ -188,9 +247,10 @@ function ColorsSection({ theme, onChange }: { theme: Theme; onChange: (t: Theme)
         </ul>
       )}
       <div className="row end">
-        <button type="button" onClick={() => onChange({ ...DEFAULT_THEME })}>Colores de fábrica</button>
+        <button type="button" onClick={() => setTheme({ ...(palette === 'oscuro' ? DEFAULT_DARK_THEME : DEFAULT_THEME) })}>
+          {palette === 'oscuro' ? 'Colores oscuros de fábrica' : 'Colores claros de fábrica'}
+        </button>
       </div>
-      <Soon text="Temas listos con un toque y modo oscuro." />
     </>
   );
 }
@@ -222,16 +282,17 @@ function LettersSection({ draft, onChange }: { draft: Appearance; onChange: (p: 
 }
 
 /** Vista previa en vivo con el borrador: la Caja, un ticket y una tarjeta de producto, lado a lado. */
-export function AppearancePreview({ draft }: { draft: Appearance }) {
+export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appearance; palette?: Palette }) {
   const { settings } = useSettings();
-  const vars = { ...themeToCssVars(draft.theme), ...typographyToCssVars(draft.typography), fontFamily: 'var(--font)', fontSize: 'var(--font-size)' } as CSSProperties;
+  const theme = palette === 'oscuro' ? draft.themeDark : draft.theme;
+  const vars = { ...themeToCssVars(theme), colorScheme: palette === 'oscuro' ? 'dark' : 'light', ...typographyToCssVars(draft.typography), fontFamily: 'var(--font)', fontSize: 'var(--font-size)' } as CSSProperties;
   const sale = sampleSale();
   const name = draft.businessName.trim() || 'Mi Tienda';
   const ticket = ticketModel(sale, withAppearance(settings, { ...draft, businessName: name }), () => '16/12/26 10:30');
   return (
     <div className="appearance-preview" aria-label="Vista previa">
       <figure className="preview" style={vars}>
-        <figcaption className="muted">Caja</figcaption>
+        <figcaption className="muted">Caja ({palette === 'oscuro' ? 'colores oscuros' : 'colores claros'})</figcaption>
         <div className="brand">
           {draft.logo && <img src={draft.logo} alt="" className="logo" />}
           <strong>{name}</strong>

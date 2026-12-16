@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, type Settings } from '../domain/settings';
 import { repo } from '../data';
-import { applyTheme, applyTypography } from './applyTheme';
+import { activeTheme } from '../domain/theme';
+import { applyTheme, applyTypography, prefersDark, watchPrefersDark } from './applyTheme';
 import { applyFavicon } from './resizeLogo';
 
 interface Ctx {
@@ -25,9 +26,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.title = `${settings.businessName} · Caja`;
   }, [settings.businessName]);
+  // Modo automático: sigue al celular cuando cambia de claro a oscuro (o al revés).
+  const [dark, setDark] = useState(prefersDark);
+  useEffect(() => watchPrefersDark(setDark), []);
   useEffect(() => {
-    applyTheme(settings.theme);
-  }, [settings.theme]);
+    applyTheme(activeTheme(settings, dark));
+  }, [settings.theme, settings.themeDark, settings.colorMode, dark]);
   useEffect(() => {
     applyTypography(settings.typography);
   }, [settings.typography]);

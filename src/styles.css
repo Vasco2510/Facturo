@@ -257,4 +257,8 @@ small.block { display: block; }
 .appearance-preview figure { margin: 0; }
 .preview-ticket { background: #eee; align-items: center; overflow-x: auto; }
 .preview-ticket .ticket { width: auto; max-width: 72mm; padding: 6px; }
+.theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.4rem; }
+.theme-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; text-align: left; }
+.theme-swatches { display: flex; width: 100%; height: 18px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+.theme-swatches span { flex: 1; }
 @media (max-width: 720px) { .appearance-layout { grid-template-columns: 1fr; } }

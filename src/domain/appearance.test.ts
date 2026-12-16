@@ -10,7 +10,7 @@ import {
   withAppearance,
 } from './appearance';
 import { DEFAULT_SETTINGS, settingsProblem, type Settings } from './settings';
-import { DEFAULT_THEME } from './theme';
+import { DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_PRESETS, activeTheme, presetOf } from './theme';
 import { DEFAULT_TYPOGRAPHY } from './typography';
 import { ticketModel } from './ticket';
 
@@ -32,7 +32,7 @@ describe('Apariencia (bloque 140)', () => {
 
   it('separa la apariencia y la vuelve a poner sin tocar el resto de la configuración', () => {
     const a = appearanceOf(saved);
-    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, typography: saved.typography, ticketFooter: 'Vuelva pronto' });
+    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: saved.typography, ticketFooter: 'Vuelva pronto' });
     const next = withAppearance(saved, { ...a, theme: { ...a.theme, text: '#000000' } });
     expect(next.ruc).toBe('20123456786');
     expect(next.dailyGoalCents).toBe(150000);
@@ -60,8 +60,9 @@ describe('Apariencia (bloque 140)', () => {
 
   it('«Restaurar todo» pone la apariencia de fábrica, conserva el nombre y solo es borrador', () => {
     const r = restoredAppearance(appearanceOf(saved));
-    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, typography: DEFAULT_TYPOGRAPHY, ticketFooter: DEFAULT_SETTINGS.ticketFooter });
+    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: DEFAULT_TYPOGRAPHY, ticketFooter: DEFAULT_SETTINGS.ticketFooter });
     expect(appearanceChanges(appearanceOf(saved), r)).toEqual(['logo', 'colores', 'letras', 'textos']);
+    expect(appearanceChanges(appearanceOf({ ...saved, colorMode: 'auto' }), r)).toContain('modo');
     expect(saved.logo).not.toBeNull(); // lo guardado no cambia hasta «Guardar»
     // Restaurar sobre algo que ya es de fábrica no deja cambios pendientes.
     expect(appearanceChanges(appearanceOf(DEFAULT_SETTINGS), restoredAppearance(appearanceOf(DEFAULT_SETTINGS)))).toEqual([]);
@@ -83,5 +84,22 @@ describe('Apariencia (bloque 140)', () => {
     expect(t.header[0]).toBe('Bodega Rosita');
     expect(t.logo).toBe(saved.logo);
     expect(t.footer.join(' ')).toContain('Hasta mañana');
+  });
+
+  it('un tema listo se elige con un toque, se ajusta y el modo se guarda (bloque 141)', () => {
+    const a = appearanceOf(saved);
+    const oceano = THEME_PRESETS.find((p) => p.id === 'oceano')!;
+    const draft = { ...a, theme: { ...oceano.light }, themeDark: { ...oceano.dark }, colorMode: 'auto' as const };
+    expect(presetOf(draft.theme, draft.themeDark)?.id).toBe('oceano');
+    expect(appearanceChanges(a, draft)).toEqual(['colores', 'modo']);
+    // Ajustar un color después: ya no es el tema listo, pero se guarda igual.
+    const tuned = { ...draft, themeDark: { ...draft.themeDark, primary: '#93c5fd' } };
+    expect(presetOf(tuned.theme, tuned.themeDark)).toBeNull();
+    const next = withAppearance(saved, tuned);
+    expect(next.colorMode).toBe('auto');
+    expect(next.themeDark.primary).toBe('#93c5fd');
+    expect(activeTheme(next, true).primary).toBe('#93c5fd');
+    expect(activeTheme(next, false)).toEqual(oceano.light);
+    expect(settingsProblem(next)).toBeNull();
   });
 });

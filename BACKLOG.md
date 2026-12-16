@@ -447,7 +447,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     secciones claras: Marca (nombre visible y logo), Colores, Letras, Estilo, Textos, Ícono; vista previa en vivo de la
     Caja, un ticket y una tarjeta de producto lado a lado; «Guardar», «Descartar cambios» y «Restaurar todo».
     Terminado: prueba de humo y pruebas de descartar/restaurar.
-141. [todo] **Temas listos y modo oscuro.** 6 temas de partida (paletas que pasan WCAG AA) para elegir con un toque y luego
+141. [hecho 2026-12-16] **Temas listos y modo oscuro.** 6 temas de partida (paletas que pasan WCAG AA) para elegir con un toque y luego
     ajustar; modo claro, oscuro o automático (según el celular), cada uno con sus colores. Terminado: pruebas de contraste
     de todos los temas y del modo automático.
 142. [todo] **Más colores y estilo.** Color de la cabecera, de los botones y de los avisos (éxito, alerta, error), texto
