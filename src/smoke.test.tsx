@@ -213,6 +213,13 @@ describe('pantallas (render en servidor)', () => {
     const vendorAlone = renderToString(createElement(SettingsProvider, null, createElement(SessionProvider, { value: { user: team.find((u) => u.id === ana.id)!, users: alone } }, createElement(CheckoutView, { cashier: 'Ana' }))));
     expect(vendorAlone).toContain('Cobrar');
     expect(vendorAlone).not.toContain('Descuento a la venta');
+    // Bloque 118: el vendedor tiene «consultar precios»: ve el botón Consultar. La ficha se dibuja con foto, por mayor, promo y stock.
+    expect(vendorAlone).toContain('Consultar');
+    const { PriceCardView } = await import('./components/CheckoutView');
+    const { priceCard } = await import('./domain/priceCheck');
+    const fichaProduct = { id: 'f1', barcode: '7750000000999', name: 'Gaseosa 500 ml', priceCents: 300, unit: 'und' as const, stock: 2, minStock: 5, active: true, wholesale: [{ minQty: 12, priceCents: 280 }] };
+    const ficha = renderToString(createElement(PriceCardView, { card: priceCard(fichaProduct, { day: '2026-12-16', photo: 'data:image/jpeg;base64,AAAA', promotions: [{ id: 'pr', productId: 'f1', kind: 'nxm', n: 3, m: 2, active: true, createdBy: 'Admin', createdAt: '2026-12-01T00:00:00Z' }] }), onAdd: () => {}, onClose: () => {} }));
+    for (const text of ['Gaseosa 500 ml', 'data:image/jpeg;base64,AAAA', 'Por mayor: ', 'desde 12 a', 'Lleva 3, paga 2', 'mínimo 5: reponer', 'Agregar al carrito']) expect(ficha).toContain(text);
     const anaUser = team.find((u) => u.id === ana.id)!;
     const asAna = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: anaUser, users: team } }, el));
     // Historial sin exportar (no ve reportes); Cierre solo con su turno.
