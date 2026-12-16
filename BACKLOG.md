@@ -416,7 +416,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     puede ver). Repartir lo de Admin: Vitrina (productos, promociones, etiquetas, importar), Cuentas (historial, cierre,
     turnos, inventario, proveedores, clientes, fiado), Finanzas (por ahora reportes y contador), Configuración y Respaldo
     dentro de Equipo/ajustes. Finanzas sin contenido nuevo muestra «Pronto». Terminado: prueba de humo de cada módulo.
-111. [todo] **SQL Etapa A.** Migración `0018_*.sql`: rol `owner` y `vendedor` en `profiles`, permisos (jsonb) con
+111. [hecho 2026-12-16] **SQL Etapa A.** Migración `0018_*.sql`: rol `owner` y `vendedor` en `profiles`, permisos (jsonb) con
     `has_permission(perm)`, funciones para que el owner cree/cambie usuarios con las mismas reglas, y RLS de lo existente
     usando permisos donde hoy dice admin (sin romper las pruebas anteriores). Pruebas en `tests/16_*.sql`.
 

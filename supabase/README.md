@@ -22,10 +22,16 @@ guardando en el navegador; nada de esto se ha ejecutado en un proyecto real.
 | `migrations/0015_heatmap_lapsed_goal_history_reasons.sql` | Solo lectura y solo admin. `report_heatmap(desde, hasta)` (ventas y neto por día de la semana y hora de Lima), `report_lapsed_customers(días)` (2 o más compras y sin volver), `report_goal_history(desde, hasta)` (cada día frente a la meta, con mejor racha y racha actual), `report_reasons(desde, hasta)` y `report_returned_products(desde, hasta)` (motivos agrupados con `pos_reason_key` y productos más devueltos) |
 | `migrations/0016_sale_search_shifts_catalog_review_supplier_sales.sql` | `search_sales(texto, límite)` para todo el personal (ticket, documento, código, monto o texto, sin tildes), y solo admin: `report_shifts(desde, hasta)` (turnos cerrados por cajero con faltantes y sobrantes), la vista `catalog_review` (sin costo, sin categoría, dígito de control mal con `pos_gs1_valid`, nombre repetido) y `report_sales_by_supplier(desde, hasta)` (neto, cantidad y ganancia por proveedor habitual) |
 | `migrations/0017_sales_by_date_negative_stock_inventory_days.sql` | Solo lectura y solo admin. `report_sales_by_date(desde, hasta)` (cada día de Lima, también sin ventas, con tickets, neto, ticket promedio, unidades por ticket sin kg y ganancia, más una fila de total con `day` nulo; se corta a 366 días), la vista `negative_stock` (activos no combo bajo cero, cuánto falta y desde qué movimiento) y `report_inventory_days(días)` (por categoría: stock al costo, costo vendido por día con los combos por sus partes y cuántos días alcanza) |
+| `migrations/0018_team_roles_permissions.sql` | Etapa A: roles `owner` y `vendedor` (`cajero` queda como su nombre viejo), `profiles.permissions` (jsonb) y `profiles.active`, `permission_catalog()` y `has_permission(permiso)`; `save_team_member`, `deactivate_team_member` y `set_user_pin` con las reglas de la app (solo el dueño toca admins y dueños, nadie da permisos que no tiene, siempre un dueño activo, nombre sin repetir) y bitácora «equipo»; `authorize_action(quién, permiso, pin)` con bloqueo de 1 minuto tras 5 PIN errados; RLS, `add_stock_movement` y `pos_authorize` con permisos donde decía admin |
 | `seed.sql` | Los mismos productos de ejemplo de la app (se genera desde `src/data/seed.ts`) |
 | `tests/` | Simulador mínimo de Supabase y pruebas de las funciones y de RLS |
 
 ## Reglas que hace cumplir la base
+- **Equipo (0018):** owner, admin y vendedor con permisos por usuario (los de `src/domain/permissions.ts`). El owner
+  siempre puede todo; un usuario desactivado nada. Las tablas piden el permiso que corresponde (productos, precios,
+  configuración, proveedores, bitácora…); el admin de antes los tiene todos y el cajero los del vendedor. Mientras no
+  haya ningún owner (bases de antes) los roles se cambian como antes; desde el primer owner rigen las reglas del equipo
+  y los usuarios nuevos de Auth nacen vendedores desactivados.
 - **Cajero:** lee catálogo, ventas y configuración; vende solo con `register_sale`. No cambia precios ni stock.
 - **Admin:** edita productos y configuración, mueve stock con `add_stock_movement`, sube el logo.
 - **Descuento, devolución y anulación:** los hace un admin, o un cajero con el PIN de administrador
@@ -49,5 +55,6 @@ El script crea y borra una base `pos_sql_test`. `tests/00_supabase_stub.sql` imi
 
 ## Al crear el proyecto (con V45C0)
 1. `supabase link` y `supabase db push` para aplicar las migraciones.
-2. Crear el primer usuario en Auth y, en el editor SQL: `update profiles set role = 'admin' where id = '<id>';`
-3. Con ese admin, `select set_admin_pin('<pin>');`.
+2. Crear el primer usuario en Auth y, en el editor SQL: `update profiles set role = 'owner' where id = '<id>';`
+3. Con ese dueño, `select set_user_pin(auth.uid(), '<pin>');` (y, mientras la caja use el PIN de antes, `select set_admin_pin('<pin>');`).
+4. Los demás usuarios se invitan en Auth y el dueño los activa con `save_team_member`.
