@@ -450,7 +450,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 141. [hecho 2026-12-16] **Temas listos y modo oscuro.** 6 temas de partida (paletas que pasan WCAG AA) para elegir con un toque y luego
     ajustar; modo claro, oscuro o automático (según el celular), cada uno con sus colores. Terminado: pruebas de contraste
     de todos los temas y del modo automático.
-142. [todo] **Más colores y estilo.** Color de la cabecera, de los botones y de los avisos (éxito, alerta, error), texto
+142. [hecho 2026-12-16] **Más colores y estilo.** Color de la cabecera, de los botones y de los avisos (éxito, alerta, error), texto
     sobre botones elegido solo para que se lea, esquinas (rectas, suaves, redondas), densidad (compacta, normal, amplia) y
     tamaño de los botones de la Caja; todo como variables CSS. Terminado: pruebas del mapeo opción → CSS y del texto legible.
 143. [todo] **Letras por parte.** Fuente para títulos y otra para el texto (de las pilas sin internet), grosor de títulos,

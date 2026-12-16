@@ -5,6 +5,7 @@ import { isValidRUC } from './customer';
 import { normalizeLogo } from './logo';
 import { DEFAULT_SCALE, normalizeScale, type ScaleConfig } from './scale';
 import { DEFAULT_TYPOGRAPHY, normalizeTypography, type Typography } from './typography';
+import { DEFAULT_STYLE, normalizeStyle, type Style } from './style';
 import { DEFAULT_DARK_THEME, DEFAULT_THEME, normalizeColorMode, normalizeTheme, type ColorMode, type Theme } from './theme';
 
 /**
@@ -26,6 +27,8 @@ export interface Settings {
   colorMode: ColorMode;
   scale: ScaleConfig;
   typography: Typography;
+  /** Esquinas, densidad y botones de la Caja (bloque 142). */
+  style: Style;
   logo: string | null; // PNG reducido en data URL; en Supabase será una URL de Storage
   /** Meta de venta del día en céntimos, o null sin meta (bloque 73). */
   dailyGoalCents: number | null;
@@ -47,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colorMode: 'claro',
   scale: DEFAULT_SCALE,
   typography: DEFAULT_TYPOGRAPHY,
+  style: DEFAULT_STYLE,
   logo: null,
   dailyGoalCents: null,
   quickKeys: [],
@@ -69,6 +73,7 @@ export function normalizeSettings(raw: unknown): Settings {
     colorMode: normalizeColorMode(r.colorMode),
     scale: normalizeScale(r.scale),
     typography: normalizeTypography(r.typography),
+    style: normalizeStyle(r.style),
     logo: normalizeLogo(r.logo),
     dailyGoalCents: normalizeGoal(r.dailyGoalCents),
     quickKeys: normalizeQuickKeys(r.quickKeys),

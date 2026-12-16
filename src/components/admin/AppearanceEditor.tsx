@@ -13,6 +13,7 @@ import {
 import { formatPEN } from '../../domain/money';
 import { settingsProblem } from '../../domain/settings';
 import { COLOR_MODES, DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_LABELS, THEME_PRESETS, normalizeHex, presetOf, resolveColorMode, themeToCssVars, themeWarnings, type Theme } from '../../domain/theme';
+import { CASH_BUTTON_OPTIONS, CORNER_OPTIONS, DENSITY_OPTIONS, DEFAULT_STYLE, styleToCssVars, type Style } from '../../domain/style';
 import { ticketModel } from '../../domain/ticket';
 import { DEFAULT_TYPOGRAPHY, FONT_OPTIONS, SIZE_OPTIONS, typographyToCssVars } from '../../domain/typography';
 import { Ticket } from '../../print/Ticket';
@@ -79,7 +80,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
           {section === 'marca' && <BrandSection draft={draft} onChange={edit} />}
           {section === 'colores' && <ColorsSection draft={draft} onChange={edit} palette={palette} onPalette={setPalette} />}
           {section === 'letras' && <LettersSection draft={draft} onChange={edit} />}
-          {section === 'estilo' && <Soon text="Esquinas (rectas, suaves, redondas), densidad y tamaño de los botones de la Caja." />}
+          {section === 'estilo' && <StyleSection draft={draft} onChange={edit} />}
           {section === 'textos' && (
             <>
               <label className="field">
@@ -106,7 +107,7 @@ export function AppearanceView({ initialSection = 'marca' }: { initialSection?: 
         <button
           type="button"
           onClick={() => {
-            if (!window.confirm('¿Restaurar la apariencia de fábrica? Se quitan el logo, los colores (claros y oscuros), el modo y las letras elegidos (el nombre del negocio queda). No se guarda hasta que toques «Guardar».')) return;
+            if (!window.confirm('¿Restaurar la apariencia de fábrica? Se quitan el logo, los colores (claros y oscuros), el modo, las letras y el estilo elegidos (el nombre del negocio queda). No se guarda hasta que toques «Guardar».')) return;
             edit(restoredAppearance(draft));
           }}
         >
@@ -239,6 +240,7 @@ function ColorsSection({ draft, onChange, palette, onPalette }: { draft: Appeara
           <ColorField key={k} label={THEME_LABELS[k]} value={theme[k]} onChange={(v) => setTheme({ ...theme, [k]: v })} />
         ))}
       </div>
+      <small className="muted">El texto encima de la cabecera, los botones y los errores se elige solo (blanco u oscuro) para que siempre se lea.</small>
       {warnings.length > 0 && (
         <ul className="warn-text">
           {warnings.map((w) => (
@@ -250,6 +252,37 @@ function ColorsSection({ draft, onChange, palette, onPalette }: { draft: Appeara
         <button type="button" onClick={() => setTheme({ ...(palette === 'oscuro' ? DEFAULT_DARK_THEME : DEFAULT_THEME) })}>
           {palette === 'oscuro' ? 'Colores oscuros de fábrica' : 'Colores claros de fábrica'}
         </button>
+      </div>
+    </>
+  );
+}
+
+function StyleSection({ draft, onChange }: { draft: Appearance; onChange: (p: Partial<Appearance>) => void }) {
+  const style = draft.style;
+  const set = (patch: Partial<Style>) => onChange({ style: { ...style, ...patch } });
+  return (
+    <>
+      <StyleGroup title="Esquinas" options={CORNER_OPTIONS} value={style.corners} onPick={(corners) => set({ corners })} />
+      <StyleGroup title="Densidad" options={DENSITY_OPTIONS} value={style.density} onPick={(density) => set({ density })} />
+      <StyleGroup title="Botones de la Caja" options={CASH_BUTTON_OPTIONS} value={style.cashButtons} onPick={(cashButtons) => set({ cashButtons })} />
+      <div className="row end">
+        <button type="button" onClick={() => onChange({ style: { ...DEFAULT_STYLE } })}>Estilo de fábrica</button>
+      </div>
+    </>
+  );
+}
+
+function StyleGroup<T extends string>({ title, options, value, onPick }: { title: string; options: readonly { id: T; label: string; help: string }[]; value: T; onPick: (id: T) => void }) {
+  return (
+    <>
+      <span className="muted">{title}</span>
+      <div className="style-options" role="group" aria-label={title}>
+        {options.map((o) => (
+          <button key={o.id} type="button" className={value === o.id ? 'selected' : ''} aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
+            <span>{o.label}</span>
+            <small>{o.help}</small>
+          </button>
+        ))}
       </div>
     </>
   );
@@ -285,18 +318,20 @@ function LettersSection({ draft, onChange }: { draft: Appearance; onChange: (p: 
 export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appearance; palette?: Palette }) {
   const { settings } = useSettings();
   const theme = palette === 'oscuro' ? draft.themeDark : draft.theme;
-  const vars = { ...themeToCssVars(theme), colorScheme: palette === 'oscuro' ? 'dark' : 'light', ...typographyToCssVars(draft.typography), fontFamily: 'var(--font)', fontSize: 'var(--font-size)' } as CSSProperties;
+  const vars = { ...themeToCssVars(theme), colorScheme: palette === 'oscuro' ? 'dark' : 'light', ...typographyToCssVars(draft.typography), ...styleToCssVars(draft.style), fontFamily: 'var(--font)', fontSize: 'var(--font-size)' } as CSSProperties;
   const sale = sampleSale();
   const name = draft.businessName.trim() || 'Mi Tienda';
   const ticket = ticketModel(sale, withAppearance(settings, { ...draft, businessName: name }), () => '16/12/26 10:30');
   return (
     <div className="appearance-preview" aria-label="Vista previa">
-      <figure className="preview" style={vars}>
+      <figure className="preview cash-preview" style={vars}>
         <figcaption className="muted">Caja ({palette === 'oscuro' ? 'colores oscuros' : 'colores claros'})</figcaption>
-        <div className="brand">
-          {draft.logo && <img src={draft.logo} alt="" className="logo" />}
-          <strong>{name}</strong>
-        </div>
+        <header>
+          <div className="brand">
+            {draft.logo && <img src={draft.logo} alt="" className="logo" />}
+            <strong>{name}</strong>
+          </div>
+        </header>
         <div className="card">
           {sale.lines.map((l) => (
             <div key={l.productId} className="row">
@@ -306,9 +341,11 @@ export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appeara
           ))}
           <small className="muted">Texto secundario</small>
           <p className="ok" style={{ margin: 0 }}>Venta #12 registrada</p>
+          <p className="warn-text" style={{ margin: 0 }}>Quedan 2 de Aceite vegetal 1 L</p>
+          <p className="error" style={{ margin: 0 }}>Código no encontrado</p>
           <div className="row end">
             <button type="button">Cancelar</button>
-            <button type="button" className="primary">Cobrar {formatPEN(sale.totalCents)}</button>
+            <button type="button" className="primary big">Cobrar {formatPEN(sale.totalCents)}</button>
           </div>
         </div>
       </figure>

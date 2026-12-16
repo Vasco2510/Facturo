@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { DEFAULT_SETTINGS, type Settings } from '../domain/settings';
 import { repo } from '../data';
 import { activeTheme } from '../domain/theme';
-import { applyTheme, applyTypography, prefersDark, watchPrefersDark } from './applyTheme';
+import { applyStyle, applyTheme, applyTypography, prefersDark, watchPrefersDark } from './applyTheme';
 import { applyFavicon } from './resizeLogo';
 
 interface Ctx {
@@ -35,6 +35,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyTypography(settings.typography);
   }, [settings.typography]);
+  useEffect(() => {
+    applyStyle(settings.style);
+  }, [settings.style]);
   useEffect(() => {
     applyFavicon(settings.logo);
   }, [settings.logo]);

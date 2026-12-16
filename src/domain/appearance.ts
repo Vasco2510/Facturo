@@ -5,6 +5,7 @@
  */
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import { DEFAULT_DARK_THEME, DEFAULT_THEME, sameTheme, type ColorMode, type Theme } from './theme';
+import { DEFAULT_STYLE, sameStyle, type Style } from './style';
 import { DEFAULT_TYPOGRAPHY, type Typography } from './typography';
 import type { Sale } from './types';
 
@@ -19,6 +20,8 @@ export interface Appearance {
   themeDark: Theme;
   colorMode: ColorMode;
   typography: Typography;
+  /** Esquinas, densidad y botones de la Caja (bloque 142). */
+  style: Style;
   /** Mensaje al pie del ticket. */
   ticketFooter: string;
 }
@@ -36,20 +39,20 @@ export interface AppearanceSection {
 
 export const APPEARANCE_SECTIONS: readonly AppearanceSection[] = [
   { id: 'marca', label: 'Marca', help: 'Nombre visible y logo del negocio.' },
-  { id: 'colores', label: 'Colores', help: 'Temas listos, modo claro u oscuro, y cada color a tu gusto.' },
+  { id: 'colores', label: 'Colores', help: 'Temas listos, modo claro u oscuro, y cada color (cabecera, botones, avisos) a tu gusto.' },
   { id: 'letras', label: 'Letras', help: 'Tipo de letra y tamaño.', pendingBlock: 143 },
-  { id: 'estilo', label: 'Estilo', help: 'Esquinas, densidad y tamaño de los botones de la Caja.', pendingBlock: 142 },
+  { id: 'estilo', label: 'Estilo', help: 'Esquinas, densidad y tamaño de los botones de la Caja.' },
   { id: 'textos', label: 'Textos', help: 'Mensajes del ticket y de la Caja.', pendingBlock: 144 },
   { id: 'icono', label: 'Ícono', help: 'Ícono de la pestaña y de la app instalada en el celular.', pendingBlock: 145 },
 ];
 
 export function appearanceOf(s: Settings): Appearance {
-  return { businessName: s.businessName, logo: s.logo, theme: { ...s.theme }, themeDark: { ...s.themeDark }, colorMode: s.colorMode, typography: { ...s.typography }, ticketFooter: s.ticketFooter };
+  return { businessName: s.businessName, logo: s.logo, theme: { ...s.theme }, themeDark: { ...s.themeDark }, colorMode: s.colorMode, typography: { ...s.typography }, style: { ...s.style }, ticketFooter: s.ticketFooter };
 }
 
 /** La configuración con esta apariencia; el resto (RUC, balanza, teclas rápidas…) queda igual. */
 export function withAppearance(s: Settings, a: Appearance): Settings {
-  return { ...s, businessName: a.businessName, logo: a.logo, theme: { ...a.theme }, themeDark: { ...a.themeDark }, colorMode: a.colorMode, typography: { ...a.typography }, ticketFooter: a.ticketFooter };
+  return { ...s, businessName: a.businessName, logo: a.logo, theme: { ...a.theme }, themeDark: { ...a.themeDark }, colorMode: a.colorMode, typography: { ...a.typography }, style: { ...a.style }, ticketFooter: a.ticketFooter };
 }
 
 /** Qué partes cambiaron respecto de lo guardado (para el aviso «Sin guardar: …»). Vacío = nada. */
@@ -60,6 +63,7 @@ export function appearanceChanges(saved: Appearance, draft: Appearance): string[
   if (!sameTheme(saved.theme, draft.theme) || !sameTheme(saved.themeDark, draft.themeDark)) out.push('colores');
   if (saved.colorMode !== draft.colorMode) out.push('modo');
   if (saved.typography.font !== draft.typography.font || saved.typography.size !== draft.typography.size) out.push('letras');
+  if (!sameStyle(saved.style, draft.style)) out.push('estilo');
   if (saved.ticketFooter !== draft.ticketFooter) out.push('textos');
   return out;
 }
@@ -74,7 +78,7 @@ export function discardAppearance(saved: Settings): Appearance {
 }
 
 /**
- * «Restaurar todo»: la apariencia de fábrica (colores claros y oscuros, modo claro, letras, sin logo, pie del ticket por defecto).
+ * «Restaurar todo»: la apariencia de fábrica (colores claros y oscuros, modo claro, letras, estilo, sin logo, pie del ticket por defecto).
  * El nombre del negocio se conserva: es un dato del negocio, no un adorno. Queda como borrador hasta «Guardar».
  */
 export function restoredAppearance(current: Appearance): Appearance {
@@ -85,6 +89,7 @@ export function restoredAppearance(current: Appearance): Appearance {
     themeDark: { ...DEFAULT_DARK_THEME },
     colorMode: DEFAULT_SETTINGS.colorMode,
     typography: { ...DEFAULT_TYPOGRAPHY },
+    style: { ...DEFAULT_STYLE },
     ticketFooter: DEFAULT_SETTINGS.ticketFooter,
   };
 }

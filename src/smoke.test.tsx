@@ -117,7 +117,7 @@ describe('pantallas (render en servidor)', () => {
       expect(look, text).toContain(text);
     }
     const { AppearanceView } = await import('./components/admin/AppearanceEditor');
-    const sections = { colores: 'Color principal', letras: 'Tamaño de letra', estilo: 'Pronto', textos: 'Mensaje al pie del ticket', icono: 'ícono de la pestaña' } as const;
+    const sections = { colores: 'Color principal', letras: 'Tamaño de letra', estilo: 'Botones de la Caja', textos: 'Mensaje al pie del ticket', icono: 'ícono de la pestaña' } as const;
     for (const [id, text] of Object.entries(sections)) {
       expect(wrap(createElement(AppearanceView, { initialSection: id as keyof typeof sections })), id).toContain(text);
     }
@@ -125,6 +125,12 @@ describe('pantallas (render en servidor)', () => {
     const colors = wrap(createElement(AppearanceView, { initialSection: 'colores' }));
     for (const text of ['Temas listos', 'Verde Facturo', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {
       expect(colors, text).toContain(text);
+    }
+    // Bloque 142: colores de cabecera, botones y avisos; estilo con esquinas, densidad y botones de la Caja.
+    for (const text of ['Cabecera', 'Botones principales', 'Alertas', 'Errores', 'se elige solo']) expect(colors, text).toContain(text);
+    const style = wrap(createElement(AppearanceView, { initialSection: 'estilo' }));
+    for (const text of ['Esquinas', 'Rectas', 'Redondas', 'Densidad', 'Compacta', 'Amplia', 'Enormes', 'Estilo de fábrica', '--radius-btn', '--cash-btn-height']) {
+      expect(style, text).toContain(text);
     }
     expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
     expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');

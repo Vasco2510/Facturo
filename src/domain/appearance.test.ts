@@ -12,6 +12,7 @@ import {
 import { DEFAULT_SETTINGS, settingsProblem, type Settings } from './settings';
 import { DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_PRESETS, activeTheme, presetOf } from './theme';
 import { DEFAULT_TYPOGRAPHY } from './typography';
+import { DEFAULT_STYLE, type Style } from './style';
 import { ticketModel } from './ticket';
 
 const saved: Settings = {
@@ -32,7 +33,7 @@ describe('Apariencia (bloque 140)', () => {
 
   it('separa la apariencia y la vuelve a poner sin tocar el resto de la configuración', () => {
     const a = appearanceOf(saved);
-    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: saved.typography, ticketFooter: 'Vuelva pronto' });
+    expect(a).toEqual({ businessName: 'Bodega Rosita', logo: saved.logo, theme: saved.theme, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: saved.typography, style: DEFAULT_STYLE, ticketFooter: 'Vuelva pronto' });
     const next = withAppearance(saved, { ...a, theme: { ...a.theme, text: '#000000' } });
     expect(next.ruc).toBe('20123456786');
     expect(next.dailyGoalCents).toBe(150000);
@@ -60,7 +61,7 @@ describe('Apariencia (bloque 140)', () => {
 
   it('«Restaurar todo» pone la apariencia de fábrica, conserva el nombre y solo es borrador', () => {
     const r = restoredAppearance(appearanceOf(saved));
-    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: DEFAULT_TYPOGRAPHY, ticketFooter: DEFAULT_SETTINGS.ticketFooter });
+    expect(r).toEqual({ businessName: 'Bodega Rosita', logo: null, theme: DEFAULT_THEME, themeDark: DEFAULT_DARK_THEME, colorMode: 'claro', typography: DEFAULT_TYPOGRAPHY, style: DEFAULT_STYLE, ticketFooter: DEFAULT_SETTINGS.ticketFooter });
     expect(appearanceChanges(appearanceOf(saved), r)).toEqual(['logo', 'colores', 'letras', 'textos']);
     expect(appearanceChanges(appearanceOf({ ...saved, colorMode: 'auto' }), r)).toContain('modo');
     expect(saved.logo).not.toBeNull(); // lo guardado no cambia hasta «Guardar»
@@ -101,5 +102,22 @@ describe('Apariencia (bloque 140)', () => {
     expect(activeTheme(next, true).primary).toBe('#93c5fd');
     expect(activeTheme(next, false)).toEqual(oceano.light);
     expect(settingsProblem(next)).toBeNull();
+  });
+
+  it('el estilo cuenta como cambio, se guarda y «Restaurar todo» lo vuelve de fábrica (bloque 142)', () => {
+    const a = appearanceOf(saved);
+    const style: Style = { corners: 'redondas', density: 'amplia', cashButtons: 'enorme' };
+    const draft = { ...a, style };
+    expect(appearanceChanges(a, draft)).toEqual(['estilo']);
+    const next = withAppearance(saved, draft);
+    expect(next.style).toEqual(draft.style);
+    expect(next.ruc).toBe(saved.ruc);
+    draft.style.corners = 'rectas';
+    expect(next.style.corners).toBe('redondas'); // copia, no referencia
+    const r = restoredAppearance(appearanceOf(next));
+    expect(r.style).toEqual(DEFAULT_STYLE);
+    expect(appearanceChanges(appearanceOf(next), r)).toContain('estilo');
+    // Cambiar un color nuevo (cabecera) cuenta como «colores».
+    expect(appearanceChanges(a, { ...a, themeDark: { ...a.themeDark, header: '#000000' } })).toEqual(['colores']);
   });
 });

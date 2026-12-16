@@ -1,4 +1,5 @@
 import { isDarkTheme, themeToCssVars, type Theme } from '../domain/theme';
+import { styleToCssVars, type Style } from '../domain/style';
 import { typographyToCssVars, type Typography } from '../domain/typography';
 
 /** Aplica los colores de la marca a toda la app (variables CSS en :root) y al color de la barra del navegador. */
@@ -12,6 +13,11 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
 /** Aplica fuente y tamaño base a toda la app. */
 export function applyTypography(t: Typography, root: HTMLElement = document.documentElement) {
   for (const [k, v] of Object.entries(typographyToCssVars(t))) root.style.setProperty(k, v);
+}
+
+/** Aplica esquinas, densidad y tamaño de los botones de la Caja (bloque 142). */
+export function applyStyle(s: Style, root: HTMLElement = document.documentElement) {
+  for (const [k, v] of Object.entries(styleToCssVars(s))) root.style.setProperty(k, v);
 }
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
