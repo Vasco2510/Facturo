@@ -424,7 +424,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 112. [hecho 2026-12-16] **Fotos de productos.** Subir o tomar foto (input con `capture`), reducir a máx. 512 px (reusar
     `resizeLogo`), validar tipo y tamaño, guardar aparte del estado (clave `pos-app/photos/<id>` en IndexedDB) para no
     agrandar cada guardado; quitar foto; el respaldo incluye las fotos. Terminado: pruebas de validación y del guardado aparte.
-113. [todo] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y
+113. [hecho 2026-12-16] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y
     búsqueda; edición rápida en la tarjeta: nombre, precio (con historial) y stock (con motivo, como movimiento de ajuste).
     Terminado: pruebas de la edición rápida (stock solo por movimiento, precio con historial).
 114. [todo] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con

@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-16 20:08 UTC — Bloque 113: Vitrina en tarjetas
+- `src/domain/showcase.ts`: filtros de la Vitrina (`filterShowcase`: categoría, estado —activos, por reponer, sin stock, margen bajo, inactivos, todos— y búsqueda por nombre o cualquier código), avisos de cada tarjeta (`cardAlerts`: inactivo, stock negativo, agotado, reponer, margen) y la edición rápida: `quickEditFields`/`canQuickEdit` (nombre con «productos», precio con «productos» y «cambiar precios», stock con «ajustar stock»; un combo no tiene stock), `planQuickEdit` (cambiar algo sin permiso es error, no se ignora; el stock es lo contado y con `countAdjustment` se vuelve diferencia con motivo obligatorio) y `applyQuickEdit` (nombre y precio con `saveProduct`, que guarda el historial y no toca el stock; el stock solo como movimiento `adjustment`).
+- Pantalla: `admin/ProductCard.tsx` (foto, nombre, códigos, precio, stock, margen y avisos; «Edición rápida», «Ficha», «Precios», «+ Ingreso», «Ajuste», «Desactivar») y Vitrina › Productos pasa de tabla a grilla de tarjetas; el filtro de estado reemplaza las casillas «Inactivos» y «Margen bajo». Las fotos se cargan aparte por producto. La edición rápida se revisa contra el producto recién leído antes de aplicar.
+- Pruebas: domain/showcase.test.ts (filtros, avisos, permisos, qué cambia) y data/showcase.test.ts (precio con historial, stock solo por movimiento de ajuste, solo nombre sin historial ni movimiento, tarjeta vieja no pisa el stock); la prueba de humo dibuja la tarjeta con y sin permisos. 460 pruebas pasan; tsc y build OK. README y GUIA actualizados. Sin cambios en supabase/.
+
 ## 2026-12-16 19:58 UTC — Bloque 112: Fotos de productos
 - `src/domain/productPhoto.ts`: tipos admitidos (JPG, PNG, WebP), hasta 10 MB antes de reducir, máx. 512 px (`fitPhoto`), `normalizePhoto` (solo data URL en base64, tope de 300 000 caracteres), clave `pos-app/photos/<id>` (`photoKey`) y `cleanBackupPhotos` (solo fotos válidas de productos del respaldo).
 - `settings/resizeLogo.ts`: la reducción pasó a una función común; `resizeLogo` sigue igual (PNG 256 px) y `resizeProductPhoto` sale en JPG sobre fondo blanco.

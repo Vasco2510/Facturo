@@ -219,6 +219,17 @@ describe('pantallas (render en servidor)', () => {
     expect(full).toContain('Subir foto');
     expect(full).toContain('Tomar foto');
     expect(full).toContain('capture="environment"');
+    // Vitrina en tarjetas (bloque 113): filtro por estado y tarjeta con foto, avisos y edición rápida según permisos.
+    expect(full).toContain('Por reponer');
+    const { ProductCard } = await import('./components/admin/ProductCard');
+    const leche = { id: 'pc1', barcode: '7750000000011', name: 'Leche', category: 'Lácteos', priceCents: 450, stock: 0, minStock: 2, unit: 'und' as const, active: true };
+    const card = (access: { edit: boolean; prices: boolean; stock: boolean; importBatch: boolean; receive: boolean }, photo: string | null) =>
+      wrap(createElement(ProductCard, { access, p: leche, products: [leche], photo, minMarginPct: null, history: null, onQuickSave: async () => null, onEdit: () => {}, onHistory: () => {}, onToggle: () => {}, onReceive: () => {}, onAdjust: () => {} }));
+    const ownerCard = card({ edit: true, prices: true, stock: true, importBatch: true, receive: true }, 'data:image/jpeg;base64,AAAA');
+    for (const text of ['Leche', 'S/', 'Agotado', 'Edición rápida', 'Ficha', 'Ajuste', 'alt="Foto de Leche"']) expect(ownerCard).toContain(text);
+    const viewOnly = card({ edit: false, prices: false, stock: false, importBatch: false, receive: false }, null);
+    expect(viewOnly).toContain('Precios');
+    for (const text of ['Edición rápida', 'Ficha', 'Ajuste']) expect(viewOnly).not.toContain(text);
     // Importar ya no está en Productos: es Vitrina › Importar.
     expect(full).not.toContain('Importar productos desde Excel');
     expect(wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }))).toContain('Importar productos desde Excel');
