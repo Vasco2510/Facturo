@@ -430,7 +430,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 114. [hecho 2026-12-16] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con
     nuevo / cambia (qué campo, antes → después) / igual / error; el stock elige «es lo que hay» (ajuste) o «llegó» (ingreso).
     Todo o nada. Terminado: pruebas del cálculo de diferencias y del aplicar.
-115. [todo] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
+115. [hecho 2026-12-16] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
     hoja, textos compartidos, números y fechas; filas al mismo flujo de importación. Terminado: pruebas con un .xlsx mínimo
     armado en la prueba (texto, número, celda vacía, tildes).
 116. [todo] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con

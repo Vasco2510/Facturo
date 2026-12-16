@@ -3,7 +3,7 @@ import { repo } from '../../data';
 import type { Product } from '../../domain/types';
 import { ImportProducts } from './ImportProducts';
 
-/** Vitrina › Importar: crea y actualiza productos en lote desde un CSV (bloque 114). */
+/** Vitrina › Importar: crea y actualiza productos en lote desde Excel (.xlsx) o CSV (bloques 114 y 115). */
 export function ImportView({ user }: { user: string }) {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BOM } from '../../domain/csv';
-import { parseProductCsv, type ImportRow } from '../../domain/csvImport';
+import { isXlsxName, parseProductCsv, parseProductXlsx, type ImportRow } from '../../domain/csvImport';
 import {
   IMPORT_FIELD_LABEL,
   IMPORT_STATUS_LABEL,
@@ -22,7 +22,7 @@ const TEMPLATE = BOM + 'codigo;nombre;precio;stock;categoria;costo;minimo\r\n775
 const STATUS_ORDER: ImportStatus[] = ['error', 'nuevo', 'cambia', 'igual'];
 
 /**
- * Importar desde un CSV de Excel (bloque 114): crea los productos nuevos y actualiza los que ya existen (por
+ * Importar desde Excel (.xlsx, bloque 115) o CSV (bloque 114): crea los productos nuevos y actualiza los que ya existen (por
  * código). Vista previa con nuevo / cambia / igual / error antes de guardar; se aplica todo o nada.
  */
 export function ImportProducts({ products, user, onDone }: { products: Product[]; user: string; onDone: (summary: string) => void }) {
@@ -38,8 +38,8 @@ export function ImportProducts({ products, user, onDone }: { products: Product[]
     setError(null);
     setRows(null);
     setShow('todas');
-    if (file.size > 2_000_000) return setError('El archivo es muy grande (máx. 2 MB).');
-    const r = parseProductCsv(await file.text());
+    if (file.size > 5_000_000) return setError('El archivo es muy grande (máx. 5 MB).');
+    const r = isXlsxName(file.name) ? await parseProductXlsx(await file.arrayBuffer()) : parseProductCsv(await file.text());
     if ('error' in r) return setError(r.error);
     setRows(r.rows);
   }
@@ -68,10 +68,10 @@ export function ImportProducts({ products, user, onDone }: { products: Product[]
 
   return (
     <details className="card" open>
-      <summary>Importar productos desde Excel (CSV)</summary>
+      <summary>Importar productos desde Excel (.xlsx o CSV)</summary>
       <p className="muted">
         Crea los productos nuevos y actualiza los que ya existen (por código). Columnas: <code>codigo</code> y las que quieras
-        cambiar: <code>nombre;precio;stock;categoria;costo;minimo</code>. Una celda vacía no cambia nada. En Excel: Guardar como › CSV.
+        cambiar: <code>nombre;precio;stock;categoria;costo;minimo</code>. Una celda vacía no cambia nada. Del Excel se lee la primera hoja.
       </p>
       <fieldset className="row wrap">
         <legend>La columna stock de un producto que ya existe es…</legend>
@@ -85,8 +85,8 @@ export function ImportProducts({ products, user, onDone }: { products: Product[]
       <div className="row wrap">
         <button type="button" onClick={() => downloadText('plantilla-productos.csv', TEMPLATE)}>Descargar plantilla</button>
         <label className="button-like">
-          Elegir archivo CSV…
-          <input type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void load(f); }} />
+          Elegir archivo (.xlsx o .csv)…
+          <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void load(f); }} />
         </label>
       </div>
       {error && <p className="error">{error}</p>}

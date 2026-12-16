@@ -28,7 +28,7 @@ npm run dev                  # abre http://localhost:5173
 - **Menú por módulos:** arriba están **Caja · Vitrina · Cuentas · Finanzas · Equipo**; cada uno ve solo los módulos y
   pantallas que sus permisos le dan (un vendedor ve Caja y, en Cuentas, su historial y su turno).
   - **Caja:** vender.
-  - **Vitrina:** Productos, Promociones, Etiquetas e Importar (CSV).
+  - **Vitrina:** Productos, Promociones, Etiquetas e Importar (Excel .xlsx o CSV).
   - **Cuentas:** Historial, Cierre, Turnos, Inventario (con compras y proveedores) y Clientes y fiado.
   - **Finanzas:** Reportes y Para el contador; Flujo de caja dice «Pronto» (llega en la Etapa E).
   - **Equipo:** Usuarios, Actividad, Configuración (datos del negocio, ticket y Apariencia) y Respaldo.
@@ -37,7 +37,7 @@ npm run dev                  # abre http://localhost:5173
 - **Permisos:** cada uno ve solo lo que puede usar. Si un vendedor necesita un descuento, anular, devolver o registrar un
   producto nuevo en la caja, elige a quien lo autoriza (tú o un administrador) y esa persona escribe su PIN; queda
   anotado quién autorizó.
-- **Importar y actualizar productos:** en Vitrina › Importar elige qué significa la columna stock («Es lo que hay» si contaste, «Llegó» si es mercadería que entró) y carga el CSV. Revisa la vista previa: nuevo, cambia (antes → después), igual o error. Si hay errores corrige el archivo y vuelve a cargarlo: se guarda todo o nada. Una celda vacía deja el dato como está.
+- **Importar y actualizar productos:** en Vitrina › Importar elige qué significa la columna stock («Es lo que hay» si contaste, «Llegó» si es mercadería que entró) y carga el Excel (.xlsx; se lee la primera hoja) o el CSV. Revisa la vista previa: nuevo, cambia (antes → después), igual o error. Si hay errores corrige el archivo y vuelve a cargarlo: se guarda todo o nada. Una celda vacía deja el dato como está.
 - **Vitrina en tarjetas:** en Vitrina › Productos cada producto es una tarjeta. Toca «Edición rápida» para cambiar nombre, precio o stock sin abrir la ficha; si cambias el stock escribe lo que hay y el motivo (queda como ajuste). Usa el filtro de estado para ver los que hay que reponer o están sin stock.
 - **Foto del producto:** en Vitrina › Productos, al crear o editar, «Subir foto» o «📷 Tomar foto» con el celular; luego «Guardar». «Quitar foto» la borra. El respaldo lleva las fotos.
 - **Productos de prueba:** la app trae 10; sus códigos están en Vitrina › Productos (por ejemplo `2000000000015`).

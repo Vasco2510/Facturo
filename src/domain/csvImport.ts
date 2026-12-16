@@ -1,3 +1,4 @@
+import { readXlsxTable } from './xlsx';
 import { parsePEN } from './money';
 import { parseQty, roundQty } from './scale';
 import type { Cents } from './types';
@@ -132,4 +133,13 @@ export function parseProductTable(table: string[][]): { rows: ImportRow[] } | { 
 /** Lee el CSV y arma las filas (ver `parseProductTable`). */
 export function parseProductCsv(text: string): { rows: ImportRow[] } | { error: string } {
   return parseProductTable(parseCsvRows(text));
+}
+
+/** ¿El nombre del archivo es de Excel (.xlsx)? Lo demás se lee como CSV. */
+export const isXlsxName = (name: string) => /\.xlsx$/i.test(name.trim());
+
+/** Lee la primera hoja de un Excel (.xlsx) y arma las filas igual que el CSV (bloque 115). */
+export async function parseProductXlsx(data: Uint8Array | ArrayBuffer): Promise<{ rows: ImportRow[] } | { error: string }> {
+  const r = await readXlsxTable(data);
+  return 'error' in r ? r : parseProductTable(r.table);
 }
