@@ -9,7 +9,9 @@ describe('configuración del negocio', () => {
     expect(s.ruc).toBe('');
     expect('extra' in s).toBe(false);
     expect(s.theme.primary).toBe('#0f766e');
-    expect(s.typography).toEqual({ font: 'system', size: 'normal' });
+    expect(s.typography).toEqual({ font: 'system', size: 'normal', headingFont: 'system', headingWeight: 'bold', totalSize: 'normal' });
+    // Bloque 143: lo guardado antes (solo letra y tamaño) pone la misma letra en los títulos.
+    expect(normalizeSettings({ typography: { font: 'rounded', size: 'large' } }).typography).toEqual({ font: 'rounded', size: 'large', headingFont: 'rounded', headingWeight: 'bold', totalSize: 'normal' });
     expect(s.logo).toBeNull();
   });
   it('los datos guardados antes del modo oscuro quedan en claro con los colores oscuros de fábrica (bloque 141)', () => {

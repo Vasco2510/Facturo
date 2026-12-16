@@ -132,6 +132,12 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Esquinas', 'Rectas', 'Redondas', 'Densidad', 'Compacta', 'Amplia', 'Enormes', 'Estilo de fábrica', '--radius-btn', '--cash-btn-height']) {
       expect(style, text).toContain(text);
     }
+    // Bloque 143: letras por parte (texto, títulos, grosor y total de la Caja) y la vista previa las usa.
+    const letters = wrap(createElement(AppearanceView, { initialSection: 'letras' }));
+    for (const text of ['Letra del texto', 'Letra de los títulos', 'Grosor de los títulos', 'Extra negrita', 'Tamaño del total en la Caja', 'Enorme', 'Letras de fábrica', '--font-heading', '--heading-weight', '--total-size', 'Venta actual']) {
+      expect(letters, text).toContain(text);
+    }
+    expect(letters).not.toContain('Una letra para títulos y otra para el texto');
     expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
     expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');
     // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.

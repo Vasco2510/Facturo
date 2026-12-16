@@ -21,7 +21,7 @@ const saved: Settings = {
   ruc: '20123456786',
   logo: 'data:image/png;base64,AAAA',
   theme: { ...DEFAULT_THEME, primary: '#1d4ed8' },
-  typography: { font: 'serif', size: 'large' },
+  typography: { ...DEFAULT_TYPOGRAPHY, font: 'serif', size: 'large' },
   ticketFooter: 'Vuelva pronto',
   dailyGoalCents: 150000,
 };
@@ -48,6 +48,10 @@ describe('Apariencia (bloque 140)', () => {
     const draft = { ...a, logo: null, theme: { ...a.theme, accent: '#000000' }, typography: { ...a.typography, size: 'small' as const }, ticketFooter: 'Gracias' };
     expect(appearanceChanges(a, draft)).toEqual(['logo', 'colores', 'letras', 'textos']);
     expect(appearanceChanges(a, { ...a, businessName: 'Otra' })).toEqual(['nombre']);
+    // Bloque 143: cada parte de las letras cuenta como cambio.
+    for (const patch of [{ headingFont: 'mono' }, { headingWeight: 'black' }, { totalSize: 'enorme' }] as const) {
+      expect(appearanceChanges(a, { ...a, typography: { ...a.typography, ...patch } })).toEqual(['letras']);
+    }
   });
 
   it('«Descartar cambios» vuelve exactamente a lo guardado', () => {

@@ -453,7 +453,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 142. [hecho 2026-12-16] **Más colores y estilo.** Color de la cabecera, de los botones y de los avisos (éxito, alerta, error), texto
     sobre botones elegido solo para que se lea, esquinas (rectas, suaves, redondas), densidad (compacta, normal, amplia) y
     tamaño de los botones de la Caja; todo como variables CSS. Terminado: pruebas del mapeo opción → CSS y del texto legible.
-143. [todo] **Letras por parte.** Fuente para títulos y otra para el texto (de las pilas sin internet), grosor de títulos,
+143. [hecho 2026-12-16] **Letras por parte.** Fuente para títulos y otra para el texto (de las pilas sin internet), grosor de títulos,
     tamaño del total en la Caja; dejar listo el lugar para Google Fonts (bloque 32). Terminado: pruebas del mapeo.
 144. [todo] **Textos editables.** Nombre que se ve en la cabecera, saludo de la Caja, encabezado y pie del ticket, mensaje
     de agradecimiento, redes o WhatsApp en el ticket, y los nombres de los módulos (Caja, Vitrina, Cuentas, Finanzas,

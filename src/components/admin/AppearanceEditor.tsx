@@ -15,7 +15,7 @@ import { settingsProblem } from '../../domain/settings';
 import { COLOR_MODES, DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_LABELS, THEME_PRESETS, normalizeHex, presetOf, resolveColorMode, themeToCssVars, themeWarnings, type Theme } from '../../domain/theme';
 import { CASH_BUTTON_OPTIONS, CORNER_OPTIONS, DENSITY_OPTIONS, DEFAULT_STYLE, styleToCssVars, type Style } from '../../domain/style';
 import { ticketModel } from '../../domain/ticket';
-import { DEFAULT_TYPOGRAPHY, FONT_OPTIONS, SIZE_OPTIONS, typographyToCssVars } from '../../domain/typography';
+import { DEFAULT_TYPOGRAPHY, FONT_OPTIONS, HEADING_WEIGHT_OPTIONS, SIZE_OPTIONS, TOTAL_SIZE_OPTIONS, typographyToCssVars, type FontId, type Typography } from '../../domain/typography';
 import { Ticket } from '../../print/Ticket';
 import { resizeLogo } from '../../settings/resizeLogo';
 import { prefersDark } from '../../settings/applyTheme';
@@ -290,26 +290,47 @@ function StyleGroup<T extends string>({ title, options, value, onPick }: { title
 
 function LettersSection({ draft, onChange }: { draft: Appearance; onChange: (p: Partial<Appearance>) => void }) {
   const typography = draft.typography;
+  const set = (patch: Partial<Typography>) => onChange({ typography: { ...typography, ...patch } });
   return (
     <>
-      <div className="font-options">
-        {FONT_OPTIONS.map((f) => (
-          <button key={f.id} type="button" className={typography.font === f.id ? 'selected' : ''} style={{ fontFamily: f.stack }} onClick={() => onChange({ typography: { ...typography, font: f.id } })}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <FontGroup title="Letra del texto" value={typography.font} onPick={(font) => set({ font })} />
+      <span className="muted">Tamaño del texto</span>
       <div className="methods" role="group" aria-label="Tamaño de letra">
         {SIZE_OPTIONS.map((s) => (
-          <button key={s.id} type="button" className={typography.size === s.id ? 'selected' : ''} style={{ fontSize: s.px }} onClick={() => onChange({ typography: { ...typography, size: s.id } })}>
+          <button key={s.id} type="button" className={typography.size === s.id ? 'selected' : ''} aria-pressed={typography.size === s.id} style={{ fontSize: s.px }} onClick={() => set({ size: s.id })}>
             {s.label}
           </button>
         ))}
       </div>
+      <FontGroup title="Letra de los títulos" value={typography.headingFont} weight={HEADING_WEIGHT_OPTIONS.find((w) => w.id === typography.headingWeight)?.weight} onPick={(headingFont) => set({ headingFont })} />
+      <span className="muted">Grosor de los títulos</span>
+      <div className="methods" role="group" aria-label="Grosor de los títulos">
+        {HEADING_WEIGHT_OPTIONS.map((w) => (
+          <button key={w.id} type="button" className={typography.headingWeight === w.id ? 'selected' : ''} aria-pressed={typography.headingWeight === w.id} style={{ fontWeight: w.weight }} onClick={() => set({ headingWeight: w.id })}>
+            {w.label}
+          </button>
+        ))}
+      </div>
+      <StyleGroup title="Tamaño del total en la Caja" options={TOTAL_SIZE_OPTIONS} value={typography.totalSize} onPick={(totalSize) => set({ totalSize })} />
+      <small className="muted">Solo letras que ya vienen en el celular o la computadora: se ven igual sin internet.</small>
       <div className="row end">
         <button type="button" onClick={() => onChange({ typography: { ...DEFAULT_TYPOGRAPHY } })}>Letras de fábrica</button>
       </div>
-      <Soon text="Una letra para títulos y otra para el texto, grosor de títulos y tamaño del total en la Caja." />
+    </>
+  );
+}
+
+function FontGroup({ title, value, weight, onPick }: { title: string; value: FontId; weight?: number; onPick: (id: FontId) => void }) {
+  return (
+    <>
+      <span className="muted">{title}</span>
+      <div className="font-options" role="group" aria-label={title}>
+        {FONT_OPTIONS.map((f) => (
+          <button key={f.id} type="button" className={value === f.id ? 'selected' : ''} aria-pressed={value === f.id} style={{ fontFamily: f.stack, fontWeight: weight }} onClick={() => onPick(f.id)}>
+            {f.label}
+          </button>
+        ))}
+      </div>
     </>
   );
 }
@@ -333,12 +354,19 @@ export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appeara
           </div>
         </header>
         <div className="card">
+          <h2>Venta actual</h2>
           {sale.lines.map((l) => (
             <div key={l.productId} className="row">
               <span>{l.quantity} × {l.name}</span>
               <span>{formatPEN(l.lineTotalCents)}</span>
             </div>
           ))}
+          <div className="totals preview-totals">
+            <div className="grand">
+              <span>Total</span>
+              <span>{formatPEN(sale.totalCents)}</span>
+            </div>
+          </div>
           <small className="muted">Texto secundario</small>
           <p className="ok" style={{ margin: 0 }}>Venta #12 registrada</p>
           <p className="warn-text" style={{ margin: 0 }}>Quedan 2 de Aceite vegetal 1 L</p>

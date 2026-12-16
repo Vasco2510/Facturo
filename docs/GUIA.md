@@ -46,6 +46,9 @@ npm run dev                  # abre http://localhost:5173
 - **Temas y modo oscuro:** en Apariencia › Colores toca uno de los 6 temas listos (cada uno trae colores claros y
   oscuros que se leen bien) y ajústalo si quieres. Elige el modo Claro, Oscuro o Automático (sigue al celular); con
   «Colores claros» / «Colores oscuros» editas cada juego y la vista previa lo muestra.
+- **Letras:** en Apariencia › Letras elige la letra del texto y otra para los títulos (todas funcionan sin internet),
+  el tamaño del texto, el grosor de los títulos y el tamaño del total en la Caja (Normal, Grande o Enorme, para que el
+  cliente lo vea desde el mostrador). «Letras de fábrica» vuelve a como venía.
 - **Más colores y estilo:** en Apariencia › Colores también eliges el color de la cabecera, de los botones principales,
   de las alertas y de los errores (en los dos juegos); el texto encima se pone blanco u oscuro solo, para que se lea.
   En Apariencia › Estilo elige las esquinas (rectas, suaves, redondas), la densidad (compacta, normal, amplia) y el

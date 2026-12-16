@@ -36,6 +36,7 @@
   background: var(--bg);
 }
 * { box-sizing: border-box; }
+h1, h2, h3, .brand strong { font-family: var(--font-heading, var(--font)); font-weight: var(--heading-weight, 700); }
 body { margin: 0; }
 button, input, select { font: inherit; padding: var(--pad-y) var(--pad-x); border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); color: var(--text); }
 button { cursor: pointer; min-height: var(--tap); border-radius: var(--radius-btn); }
@@ -73,7 +74,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .cart li .discount-form { grid-column: 1 / -1; }
 .totals { position: sticky; bottom: 0; background: var(--card); padding: 0.75rem; border-radius: 10px; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06); }
 .totals > div:not(.row):not(.card) { display: flex; justify-content: space-between; }
-.totals .grand { font-size: 1.4rem; font-weight: 700; margin: 0.35rem 0; }
+.totals .grand { font-size: var(--total-size, 1.4rem); font-weight: 700; margin: 0.35rem 0; }
 .receipt { display: flex; flex-direction: column; background: var(--ok-bg); padding: 0.6rem; border-radius: 8px; }
 .dialog-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .dialog { background: var(--card); width: 100%; max-width: 520px; padding: 1rem; border-radius: 14px 14px 0 0; max-height: 95vh; overflow: auto; }
@@ -274,6 +275,7 @@ small.block { display: block; }
 .appearance-preview figure { margin: 0; }
 .preview-ticket { background: #eee; align-items: center; overflow-x: auto; }
 .preview-ticket .ticket { width: auto; max-width: 72mm; padding: 6px; }
+.preview-totals { position: static; box-shadow: none; padding: 0; background: transparent; }
 .theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.4rem; }
 .theme-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; text-align: left; }
 .theme-swatches { display: flex; width: 100%; height: 18px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }

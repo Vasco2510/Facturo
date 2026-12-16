@@ -6,7 +6,7 @@
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import { DEFAULT_DARK_THEME, DEFAULT_THEME, sameTheme, type ColorMode, type Theme } from './theme';
 import { DEFAULT_STYLE, sameStyle, type Style } from './style';
-import { DEFAULT_TYPOGRAPHY, type Typography } from './typography';
+import { DEFAULT_TYPOGRAPHY, sameTypography, type Typography } from './typography';
 import type { Sale } from './types';
 
 /** Lo que se edita en Apariencia. */
@@ -40,7 +40,7 @@ export interface AppearanceSection {
 export const APPEARANCE_SECTIONS: readonly AppearanceSection[] = [
   { id: 'marca', label: 'Marca', help: 'Nombre visible y logo del negocio.' },
   { id: 'colores', label: 'Colores', help: 'Temas listos, modo claro u oscuro, y cada color (cabecera, botones, avisos) a tu gusto.' },
-  { id: 'letras', label: 'Letras', help: 'Tipo de letra y tamaño.', pendingBlock: 143 },
+  { id: 'letras', label: 'Letras', help: 'Letra del texto y de los títulos, tamaño, grosor de los títulos y tamaño del total en la Caja.' },
   { id: 'estilo', label: 'Estilo', help: 'Esquinas, densidad y tamaño de los botones de la Caja.' },
   { id: 'textos', label: 'Textos', help: 'Mensajes del ticket y de la Caja.', pendingBlock: 144 },
   { id: 'icono', label: 'Ícono', help: 'Ícono de la pestaña y de la app instalada en el celular.', pendingBlock: 145 },
@@ -62,7 +62,7 @@ export function appearanceChanges(saved: Appearance, draft: Appearance): string[
   if (saved.logo !== draft.logo) out.push('logo');
   if (!sameTheme(saved.theme, draft.theme) || !sameTheme(saved.themeDark, draft.themeDark)) out.push('colores');
   if (saved.colorMode !== draft.colorMode) out.push('modo');
-  if (saved.typography.font !== draft.typography.font || saved.typography.size !== draft.typography.size) out.push('letras');
+  if (!sameTypography(saved.typography, draft.typography)) out.push('letras');
   if (!sameStyle(saved.style, draft.style)) out.push('estilo');
   if (saved.ticketFooter !== draft.ticketFooter) out.push('textos');
   return out;
