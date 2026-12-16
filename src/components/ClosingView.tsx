@@ -1,0 +1,135 @@
+import type { CashMove } from '../domain/cashMoves';
+import { useEffect, useMemo, useState } from 'react';
+import { dailySummary, localDayKey } from '../domain/closing';
+import { formatPEN, parsePEN } from '../domain/money';
+import { paymentLabel } from '../domain/payment';
+import type { Sale } from '../domain/types';
+import type { CreditPayment } from '../domain/credit';
+import { repo } from '../data';
+import { ShiftPanel } from './ShiftPanel';
+import { useSettings } from '../settings/SettingsContext';
+import { goalProgress, goalText } from '../domain/dailyGoal';
+
+/** Cierre de caja del día: lo vendido, por medio de pago y cajero, y el efectivo que debería haber. */
+export function ClosingView({ cashier = 'Caja 1' }: { cashier?: string }) {
+  const { settings } = useSettings();
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [day, setDay] = useState(() => localDayKey(new Date().toISOString()));
+  const [float, setFloat] = useState('');
+  const [counted, setCounted] = useState('');
+  const [creditPayments, setCreditPayments] = useState<CreditPayment[]>([]);
+  const [cashMoves, setCashMoves] = useState<CashMove[]>([]);
+
+  useEffect(() => {
+    repo.listSales(100000).then(setSales);
+    repo.listCreditPayments().then(setCreditPayments);
+    repo.listCashMoves().then(setCashMoves);
+  }, []);
+
+  const r = useMemo(() => dailySummary(sales, day, undefined, creditPayments, cashMoves), [sales, day, creditPayments, cashMoves]);
+  const floatCents = float ? parsePEN(float) : 0;
+  const countedCents = counted ? parsePEN(counted) : null;
+  const expectedInDrawer = r.expectedCashCents + (floatCents ?? 0);
+  const diff = countedCents != null ? countedCents - expectedInDrawer : null;
+
+  return (
+    <section className="closing">
+      <div className="row">
+        <h2>Cierre de caja</h2>
+        <input type="date" aria-label="Día" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+      </div>
+
+      <div className="stats">
+        <div className="card"><small>Ventas</small><strong>{r.count}</strong></div>
+        <div className="card"><small>Vendido</small><strong>{formatPEN(r.grossCents)}</strong></div>
+        <div className="card"><small>Devuelto</small><strong>{formatPEN(r.refundsCents)}</strong></div>
+        <div className="card"><small>Neto</small><strong>{formatPEN(r.netCents)}</strong></div>
+      </div>
+      {settings.dailyGoalCents != null && (() => {
+        const g = goalProgress(r.netCents, settings.dailyGoalCents);
+        return g ? <p className={g.reached ? 'ok' : 'muted'}>{goalText(g)}</p> : null;
+      })()}
+
+      <h3>Por medio de pago</h3>
+      <ShiftPanel user={cashier} sales={sales} />
+
+      {r.byMethod.length ? (
+        <table>
+          <thead>
+            <tr><th>Medio</th><th>Cobrado</th><th>Reembolsado</th><th>Neto</th></tr>
+          </thead>
+          <tbody>
+            {r.byMethod.map((m) => (
+              <tr key={m.method}>
+                <td>{paymentLabel(m.method)}{m.method === 'fiado' ? <small className="muted"> (no entra dinero)</small> : null}</td>
+                <td>{formatPEN(m.inCents)}</td>
+                <td>{m.refundCents ? formatPEN(m.refundCents) : '—'}</td>
+                <td><strong>{formatPEN(m.netCents)}</strong></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="muted">Sin ventas este día.</p>
+      )}
+
+      {(r.credit.soldCents !== 0 || r.credit.paidCount > 0) && (
+        <>
+          <h3>Fiado</h3>
+          <p>
+            Fiado hoy: <strong>{formatPEN(r.credit.soldCents)}</strong> · Abonos recibidos: <strong>{formatPEN(r.credit.paidCents)}</strong>
+            {r.credit.paidCount ? <small className="muted"> ({r.credit.paidByMethod.map((m) => `${paymentLabel(m.method)} ${formatPEN(m.cents)}`).join(', ')})</small> : null}
+          </p>
+          <p className="muted">Los abonos en efectivo ya están en lo que debería haber en caja.</p>
+        </>
+      )}
+
+      {r.cashMoves.count > 0 && (
+        <>
+          <h3>Dinero que entró o salió sin ser venta</h3>
+          <p>
+            Entradas: <strong>{formatPEN(r.cashMoves.inCents)}</strong> · Salidas: <strong>{formatPEN(r.cashMoves.outCents)}</strong>{' '}
+            <small className="muted">({r.cashMoves.count} movimiento{r.cashMoves.count === 1 ? '' : 's'}, ya en lo que debería haber en caja)</small>
+          </p>
+        </>
+      )}
+
+      <h3>Arqueo del día (sin turnos)</h3>
+      <div className="card inset">
+        <label className="field">
+          Fondo inicial (sencillo con que abrió la caja)
+          <input inputMode="decimal" placeholder="0.00" value={float} onChange={(e) => setFloat(e.target.value)} />
+        </label>
+        <p>Debería haber en caja: <strong>{formatPEN(expectedInDrawer)}</strong> <small className="muted">(fondo + efectivo neto{r.credit.paidByMethod.some((m) => m.method === 'efectivo') ? ' con abonos' : ''} {formatPEN(r.expectedCashCents)})</small></p>
+        <label className="field">
+          Contado en caja
+          <input inputMode="decimal" placeholder="0.00" value={counted} onChange={(e) => setCounted(e.target.value)} />
+        </label>
+        {(float && floatCents == null) || (counted && countedCents == null) ? <p className="error">Monto inválido</p> : null}
+        {diff != null && (
+          <p className={diff === 0 ? 'ok-text' : 'error'}>
+            {diff === 0 ? 'Cuadra exacto' : diff > 0 ? `Sobra ${formatPEN(diff)}` : `Falta ${formatPEN(-diff)}`}
+          </p>
+        )}
+      </div>
+
+      <h3>Por cajero</h3>
+      {r.byCashier.length ? (
+        <ul className="plain">
+          {r.byCashier.map((c) => (
+            <li key={c.cashier}>{c.cashier}: {c.count} ventas · {formatPEN(c.totalCents)}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">—</p>
+      )}
+
+      <p className="muted">
+        Con descuento: {r.discounts.count} {r.discounts.count ? `(se descontó ${formatPEN(r.discounts.totalCents)})` : ''}
+      </p>
+      <p className="muted">
+        Anuladas: {r.voided.count} {r.voided.count ? `(${formatPEN(r.voided.totalCents)}, no suman)` : ''}
+      </p>
+    </section>
+  );
+}

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+
+// Prueba de humo sin navegador: cada pantalla se dibuja una vez en el servidor sin lanzar errores.
+// No reemplaza la prueba en un navegador real (bloque 26), pero atrapa fallos de render tempranos.
+function fakeBrowser() {
+  const data = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  };
+  const g = globalThis as Record<string, unknown>;
+  g.localStorage = storage;
+  g.window = { localStorage: storage, matchMedia: () => ({ matches: false }), addEventListener: () => {}, removeEventListener: () => {} };
+  return storage;
+}
+
+describe('pantallas (render en servidor)', () => {
+  it('la caja, el historial, el cierre y el admin se dibujan', async () => {
+    const storage = fakeBrowser();
+    storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: 'p1', barcode: '2000000000015', name: 'Arroz', unitPriceCents: 480, quantity: 2, stock: 40, discount: { kind: 'percent', value: 10, reason: 'fecha' } }] }));
+    storage.setItem('pos-app/held-sales', JSON.stringify({ v: 1, held: [{ id: 'h1', at: '2026-12-16T15:00:00Z', cashier: 'Caja 1', note: 'fue por pan', lines: [{ productId: 'p2', barcode: '2000000000022', name: 'Azúcar', unitPriceCents: 420, quantity: 1, stock: 10 }] }] }));
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { App } = await import('./App');
+    const { SettingsProvider } = await import('./settings/SettingsContext');
+    const { HistoryView } = await import('./components/HistoryView');
+    const { ClosingView } = await import('./components/ClosingView');
+    const { AdminView } = await import('./components/admin/AdminView');
+    const { ReportsView } = await import('./components/admin/ReportsView');
+    const { LabelsView } = await import('./components/admin/LabelsView');
+    const { CustomersView } = await import('./components/admin/CustomersView');
+    const { PromotionsView } = await import('./components/admin/PromotionsView');
+    const { InventoryReport } = await import('./components/admin/InventoryReport');
+    const { AccountingReport } = await import('./components/admin/AccountingReport');
+    const { SuppliersView } = await import('./components/admin/SuppliersView');
+    const { InventoryView } = await import('./components/admin/InventoryView');
+    const { PurchasesView } = await import('./components/admin/PurchasesView');
+    const { ExpiryView } = await import('./components/admin/ExpiryView');
+    const { CreditView } = await import('./components/admin/CreditView');
+    const { WasteReport } = await import('./components/admin/WasteReport');
+    const { ShiftPanel } = await import('./components/ShiftPanel');
+    const { LabelsSheet } = await import('./print/LabelsSheet');
+    const { shelfLabel } = await import('./domain/labels');
+    const { BackupView } = await import('./components/admin/BackupView');
+    const { ActivityView } = await import('./components/admin/ActivityView');
+    const { StorageAlert } = await import('./components/StorageAlert');
+    const { initData } = await import('./data');
+    // Sin IndexedDB (como aquí) la app sigue con localStorage.
+    expect((await initData()).kind).toBe('localStorage');
+    const html = renderToString(createElement(SettingsProvider, null, createElement(App)));
+    expect(html).toContain('Arroz');
+    expect(html).toContain('Cobrar');
+    expect(html).toContain("fecha"); // el descuento de línea guardado se muestra
+    expect(html).toContain('fue por pan'); // venta en espera guardada
+    expect(html).toContain('Poner en espera');
+    const wrap = (el: ReturnType<typeof createElement>) => renderToString(createElement(SettingsProvider, null, el));
+    expect(wrap(createElement(HistoryView))).toBeTruthy();
+    expect(wrap(createElement(ClosingView))).toContain('Cierre');
+    expect(wrap(createElement(AdminView, { user: 'Admin', onExit: () => {} }))).toBeTruthy();
+    expect(wrap(createElement(ReportsView))).toContain('Para el contador');
+    expect(wrap(createElement(AccountingReport))).toContain('Exportar CSV');
+    expect(wrap(createElement(SuppliersView, { user: 'Admin' }))).toContain('Cargando');
+    expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Proveedores');
+    expect(wrap(createElement(InventoryReport))).toBe('');
+    expect(wrap(createElement(PurchasesView))).toContain('Exportar CSV');
+    expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Vencimientos');
+    expect(wrap(createElement(ExpiryView))).toContain('Avisar con');
+    expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Mermas');
+    expect(wrap(createElement(WasteReport, { refresh: 0 }))).toContain('Cargando');
+    expect(wrap(createElement(ShiftPanel, { user: 'Caja 1', sales: [] }))).toContain('Turno de caja');
+    expect(wrap(createElement(LabelsView))).toContain('Imprimir etiquetas');
+    expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Buscar cliente');
+    expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Fiado');
+    expect(wrap(createElement(CreditView, { user: 'Admin' }))).toContain('Nadie debe nada');
+    expect(wrap(createElement(PromotionsView, { user: 'Admin' }))).toContain('Crear promoción');
+    expect(wrap(createElement(BackupView))).toContain('localStorage');
+    expect(wrap(createElement(StorageAlert))).toBe('');
+    expect(wrap(createElement(ActivityView))).toContain('Exportar CSV');
+    const sheet = renderToString(createElement(LabelsSheet, { labels: [shelfLabel({ id: 'x', barcode: '7750182002363', name: 'Leche', priceCents: 450, stock: 1, unit: 'und', active: true, minStock: 0 })], businessName: 'Tienda' }));
+    expect(sheet).toContain('Leche');
+    expect(sheet).toContain('<svg');
+  });
+});

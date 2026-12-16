@@ -1,0 +1,47 @@
+import { SCHEMA_VERSION, migrateState, type State } from './localRepository';
+
+/** Archivo de respaldo: todo el estado local menos el PIN de Admin (no viaja en el archivo). */
+export interface BackupFile {
+  app: 'pos-app';
+  kind: 'backup';
+  exportedAt: string;
+  state: Omit<State, 'adminPinHash'>;
+}
+
+export function makeBackup(state: State, now = new Date()): BackupFile {
+  const { adminPinHash: _pin, ...rest } = state;
+  return { app: 'pos-app', kind: 'backup', exportedAt: now.toISOString(), state: rest };
+}
+
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const arr = (x: unknown) => Array.isArray(x);
+
+/**
+ * Revisa la forma del archivo antes de reemplazar nada. Devuelve el estado listo (migrado a la versión
+ * actual) con el PIN que ya tiene este equipo, o un mensaje de error.
+ */
+export function readBackup(text: string, currentPinHash: string | null): { state: State; summary: string } | { error: string } {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { error: 'El archivo no es un respaldo válido (no es JSON).' };
+  }
+  if (!isObj(data) || data.app !== 'pos-app' || data.kind !== 'backup' || !isObj(data.state)) return { error: 'El archivo no es un respaldo de esta app.' };
+  const s = data.state;
+  if (typeof s.version !== 'number' || s.version < 1) return { error: 'El respaldo no tiene versión.' };
+  if (s.version > SCHEMA_VERSION) return { error: 'El respaldo viene de una versión más nueva de la app. Actualiza la app primero.' };
+  for (const k of ['products', 'customers', 'sales', 'movements'] as const) if (!arr(s[k])) return { error: `Al respaldo le falta la lista "${k}".` };
+  if (typeof s.nextSaleNumber !== 'number') return { error: 'Al respaldo le falta el correlativo de ventas.' };
+  for (const p of s.products as unknown[]) {
+    if (!isObj(p) || typeof p.id !== 'string' || typeof p.barcode !== 'string' || typeof p.name !== 'string' || !Number.isInteger(p.priceCents) || typeof p.stock !== 'number') {
+      return { error: 'Hay un producto dañado en el respaldo.' };
+    }
+  }
+  for (const v of s.sales as unknown[]) {
+    if (!isObj(v) || typeof v.id !== 'string' || typeof v.number !== 'number' || !arr(v.lines) || !arr(v.payments)) return { error: 'Hay una venta dañada en el respaldo.' };
+  }
+  const state = migrateState({ ...s, adminPinHash: currentPinHash });
+  const summary = `${state.products.length} productos, ${state.sales.length} ventas, ${state.movements.length} movimientos` + (typeof data.exportedAt === 'string' ? `, respaldo del ${data.exportedAt.slice(0, 10)}` : '');
+  return { state, summary };
+}

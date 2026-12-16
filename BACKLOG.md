@@ -1,0 +1,532 @@
+# Backlog — bloques de trabajo
+
+Cada bloque dura entre 20 y 60 minutos y deja la app funcionando. Están en orden: se toma siempre el
+primero disponible.
+
+## Cómo tomar un bloque (para cada sesión o agente)
+1. Lee `CLAUDE.md`, `docs/ROADMAP.md`, este archivo y la entrada más nueva de `PROGRESS.md`.
+2. Elige el **primer** bloque con estado `[todo]`, o uno `[en curso desde …]` con más de 50 minutos sin
+   avance (la sesión anterior se cortó). Salta los `[hecho …]` y los `[necesita a V45C0 …]`.
+3. Cámbiale el estado a `[en curso desde AAAA-MM-DD HH:MM UTC]` **antes** de empezar (el scheduler puede
+   hacerlo por ti al lanzarte; si ya está en curso con tu bloque, sigue).
+4. Haz el bloque con su criterio de terminado. Agrega o ajusta pruebas en `src/**/*.test.ts`.
+5. Corre `npm test` y `npm run build` (y `bash scripts/sql-test.sh` si tocaste `supabase/`). Deben pasar.
+6. Marca `[hecho AAAA-MM-DD]`, agrega una entrada arriba en `PROGRESS.md` y actualiza README/ROADMAP si cambió
+   algo que el usuario ve.
+7. **Git:** trabaja en la rama `desarrollo`. Al terminar, un commit `Bloque N: título` con todo el bloque
+   (incluidos BACKLOG y PROGRESS) y `git push origin desarrollo`. Nunca a `main`, nunca `--force`, nunca merge:
+   el dueño revisa y une el PR `desarrollo → main`.
+8. Si un bloque necesita instalar un paquete nuevo, una cuenta, una clave o una decisión del dueño:
+   no lo hagas; márcalo `[necesita a V45C0: motivo]`, anótalo en `PROGRESS.md`, haz commit y pasa al siguiente.
+9. No crear cuentas ni publicar la app. Un bloque por agente: al terminarlo, detente (el scheduler lanza el siguiente).
+
+Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho AAAA-MM-DD]` · `[necesita a V45C0: …]`
+
+---
+
+0. [hecho 2026-12-16] **Base del proyecto.** Spec, esquema SQL, caja con escaneo, cobro, DNI, registro de ventas y kardex.
+
+1. [hecho 2026-12-16] **Sección Admin.** Botón "Admin" en la cabecera que abre una sección con su propio menú:
+   Productos, Inventario, Configuración del negocio (y luego Reportes). Mover ahí la pestaña Productos actual;
+   la caja queda solo con Caja e Historial. Mientras no haya login, proteger Admin con un PIN de 4 a 6 dígitos
+   guardado como hash SHA-256 en la configuración (PIN inicial `0000`, pedir cambiarlo la primera vez). Dejar
+   claro en el código que el PIN es solo una barrera local y que el control real llega con el login (bloque 28).
+   Terminado: pruebas del hash y la verificación del PIN.
+
+2. [hecho 2026-12-16] **Productos (ERP básico).** En Admin › Productos: crear, editar, desactivar (nunca borrar si tiene
+   ventas), categoría, costo opcional y búsqueda. Cada cambio de precio guarda un historial
+   (`priceChanges`: producto, precio anterior, nuevo, usuario, fecha) visible en la ficha. Añadir al contrato
+   `PosRepository` (`listPriceChanges`) e implementarlo en `LocalRepository`, con migración de datos guardados.
+   Terminado: pruebas del historial de precios y de la desactivación.
+
+3. [hecho 2026-12-16] **Inventario: ingreso y ajustes por escaneo.** En Admin › Inventario: una hoja de recepción donde se
+   escanean varios productos seguidos con su cantidad (como la caja, pero sumando stock), con proveedor y
+   número de guía/factura opcionales; al confirmar, un movimiento `purchase` por línea. También ajuste por
+   conteo físico con motivo obligatorio (movimiento `adjustment`). Reusar `ScanInput` y `CameraScanner`.
+   Terminado: función pura de la hoja de recepción con pruebas.
+
+4. [hecho 2026-12-16] **Configuración del negocio (datos).** Modelo `Settings` en `src/domain/settings.ts` con valores por
+   defecto: nombre del negocio, RUC, dirección, teléfono, pie del ticket, moneda. `getSettings` /
+   `saveSettings` en `PosRepository` y `LocalRepository` (con migración: datos viejos reciben los valores por
+   defecto). Formulario en Admin › Configuración. Terminado: pruebas de valores por defecto, validación (RUC)
+   y migración.
+
+5. [hecho 2026-12-16] **Marca: colores.** En Admin › Configuración › Apariencia: color principal, fondo, texto y acento,
+   aplicados en toda la app como variables CSS (`--accent`, `--bg`, `--text`…) al cargar y al guardar, con vista
+   previa en vivo, aviso si el contraste texto/fondo es bajo (WCAG AA, 4.5:1) y botón "Restaurar". También
+   actualizar `theme-color`. Terminado: pruebas de la función de contraste y de la conversión a variables CSS.
+
+6. [hecho 2026-12-16] **Marca: logo e íconos.** Subir el logo desde el celular o la PC; redimensionarlo con canvas a máx.
+   256 px y guardarlo como data URL en la configuración (en Supabase irá a Storage, bloque 27). Mostrarlo en la
+   cabecera y en el ticket, y usarlo como favicon. Validar tipo (PNG, JPG, SVG, WebP) y tamaño (máx. 1 MB antes
+   de reducir). Terminado: pruebas de la validación.
+
+7. [hecho 2026-12-16] **Marca: tipografía.** Elegir la fuente desde una lista de pilas seguras que no requieren internet
+   (sistema, serif, redondeada, monoespaciada) y el tamaño base (pequeño, normal, grande), aplicados en toda la
+   app. Dejar anotado como bloque futuro el uso opcional de Google Fonts. Terminado: pruebas del mapeo opción → CSS.
+
+8. [hecho 2026-12-16] **Carrito persistente.** Si se recarga o se cierra la pestaña a media venta, el carrito vuelve.
+   Guardar en `localStorage` (`pos-app/cart`), limpiar al confirmar o cancelar. Terminado: prueba del helper
+   de serialización + comportamiento descrito en PROGRESS.
+
+9. [hecho 2026-12-16] **Pagos mixtos.** En el diálogo de cobro, permitir varias líneas de pago (p. ej. S/ 20 efectivo +
+   resto Yape) con "Agregar otro medio"; el vuelto solo aplica al efectivo. El dominio ya acepta varios pagos
+   (`paymentsCover`). Terminado: helper `buildPayments` con pruebas (suma exacta, vuelto, error si falta o sobra).
+
+10. [hecho 2026-12-16] **Anular venta.** `voidSale(saleId, reason, user)` en `PosRepository` y `LocalRepository`: estado
+   `voided`, motivo, quién y cuándo, y un movimiento `void` (+cantidad) por línea que devuelve el stock.
+   Botón "Anular" en Historial con confirmación y motivo obligatorio. No se puede anular dos veces.
+   Terminado: pruebas de stock devuelto, kardex y doble anulación.
+
+11. [hecho 2026-12-16] **Devolución parcial.** Devolver algunas unidades de una venta: movimientos `return`, registro de
+   la devolución con monto a reembolsar, y no permitir devolver más de lo vendido. Terminado: pruebas.
+
+12. [hecho 2026-12-16] **Cierre de caja del día.** Pantalla "Cierre": número de ventas, total, total por medio de pago,
+   efectivo esperado (ventas en efectivo, sin vueltos), anuladas aparte, por cajero. Función pura
+   `dailySummary(sales, fecha)` con pruebas.
+
+13. [hecho 2026-12-16] **Exportar CSV.** Descargar ventas (una fila por línea vendida) y kardex por rango de fechas, en
+   CSV con `;` y UTF-8 con BOM para que abra bien en Excel. Funciones puras con pruebas.
+
+14. [hecho 2026-12-16] **Búsqueda por nombre en la caja.** Para productos sin código legible: buscar por nombre desde la
+   caja y agregar al carrito con un toque. Terminado: función de búsqueda (sin tildes, sin mayúsculas) con pruebas.
+
+15. [hecho 2026-12-16] **Producto no registrado → registrarlo ahí mismo.** Al escanear un código desconocido, ofrecer
+   "Registrar" con el código ya puesto (nombre, precio, stock inicial) y agregarlo al carrito al guardar.
+
+16. [hecho 2026-12-16] **Atajos de teclado en PC.** F2 = cobrar, Esc = cerrar diálogo, F4 = cantidad del último producto,
+   Supr = quitar el último, Enter en el diálogo = confirmar. Mostrar los atajos en un pie pequeño.
+
+17. [hecho 2026-12-16] **Ticket imprimible.** Vista de ticket de 80 mm (nombre de tienda, #, fecha, cajero, líneas,
+    op. gravada, IGV, total, pagos, vuelto, documento del cliente) con `window.print()` y CSS `@media print`.
+    Datos de la tienda en una configuración simple (`src/config.ts`).
+
+18. [hecho 2026-12-16] **Stock mínimo y reposición.** Campo `minStock` por producto, aviso en Productos y vista
+    "Por reponer". Migrar los datos guardados que no tengan el campo. Pruebas de la migración.
+
+19. [hecho 2026-12-16] **Respaldo y restauración.** Exportar todo el estado local a un `.json` e importarlo (con
+    confirmación y validación básica de la forma). Pruebas de validación.
+
+20. [hecho 2026-12-16] **Importar productos desde CSV.** Columnas `codigo;nombre;precio;stock`. Vista previa con
+    errores por fila (código duplicado, precio inválido) antes de guardar. Parser con pruebas. El stock
+    inicial entra como movimiento `purchase`.
+
+21. [hecho 2026-12-16] **Productos a granel y balanza.** Unidad `kg` con cantidades decimales; leer códigos de balanza
+    EAN-13 con prefijo 2x que traen el peso o el precio embebido (formato configurable). Pruebas del parser.
+
+22. [hecho 2026-12-16] **Descuentos con motivo.** Descuento por línea o por venta (monto o %), con motivo y usuario
+    guardados en la venta para auditoría; se recalcula IGV sobre el total final. Pruebas.
+
+23. [hecho 2026-12-16] **PWA sin conexión.** Service worker propio (sin paquetes nuevos) que guarde los archivos de la
+    app para abrir sin internet; registrar solo en producción. Verificar con `npm run build`.
+
+24. [hecho 2026-12-16] **Completar SQL de Supabase (sin ejecutar).** Políticas RLS por rol (cajero lee y vende solo con
+    `register_sale`; admin edita productos), funciones `add_stock_movement` y `void_sale`, vista de cierre
+    diario, tablas `settings` (una fila: nombre, colores, fuente, URL del logo) y `price_changes`, bucket de
+    Storage `branding` para el logo, y un `supabase/seed.sql` con los productos de ejemplo. Revisar `register_sale` contra RLS
+    (probablemente `security definer` con `search_path` fijo y chequeo de rol).
+
+25. [hecho 2026-12-16] **Revisión de calidad.** Repasar errores y textos, accesibilidad (etiquetas, foco tras cada
+    escaneo), tamaños táctiles en celular, y limpiar código duplicado. Sin cambiar comportamiento.
+
+---
+
+## Segunda tanda (agregada el 2026-12-16 al terminar los bloques 0 a 25; no necesitan a V45C0)
+
+33. [hecho 2026-12-16] **Reportes (Admin › Reportes).** Rango de fechas; ventas por producto y por categoría (unidades,
+    monto cobrado ya con descuentos y devoluciones, margen cuando hay costo), los 10 más vendidos y ventas por
+    hora del día. Botón para exportar a CSV. Terminado: pruebas de los cálculos (descuentos repartidos,
+    devoluciones restadas, anuladas fuera).
+
+34. [hecho 2026-12-16] **Turnos de caja.** Abrir turno con fondo inicial y cerrarlo con el conteo; se guarda el cierre
+    (esperado, contado, diferencia, usuario, hora) y queda en un historial de turnos dentro de Cierre. Migración
+    de datos guardados. Terminado: pruebas del cálculo y de la migración.
+
+35. [hecho 2026-12-16] **Etiquetas de góndola con código de barras.** Codificador EAN-13 propio que dibuja SVG (sin
+    paquetes), hoja A4 imprimible con nombre, precio y código; elegir productos o "los que cambiaron de precio
+    desde una fecha". Terminado: pruebas del codificador contra códigos conocidos.
+
+36. [hecho 2026-12-16] **Aviso de respaldo.** Guardar la fecha del último respaldo descargado y avisar en Admin si pasaron
+    más de 7 días o si nunca se hizo. Terminado: pruebas del aviso.
+
+37. [hecho 2026-12-16] **SQL de la segunda tanda.** Llevar a `supabase/migrations/0003_*.sql` lo de los bloques 33 y 34
+    (vistas de reportes, tabla de turnos con RLS) y probarlo con `supabase/tests/run_local.sh`.
+
+---
+
+## Tercera tanda (agregada el 2026-12-16 14:57 UTC al terminar la segunda; no necesitan a V45C0)
+
+38. [hecho 2026-12-16] **Clientes (Admin › Clientes).** Buscar por DNI, CE, RUC o nombre; ver sus compras (fecha, #, total,
+    estado) y lo que lleva gastado; corregir el nombre. Terminado: pruebas de la búsqueda y del historial.
+
+39. [hecho 2026-12-16] **Promociones por cantidad.** En Admin, reglas por producto: "lleva N, paga M" y "N por S/ X", con
+    fechas de vigencia. La caja las aplica sola como descuento de línea con motivo (se ve en el ticket) y no se
+    suman a un descuento manual. Terminado: pruebas del cálculo (varias unidades, granel excluido, vigencia).
+
+40. [hecho 2026-12-16] **Espacio del navegador.** Mostrar en Respaldo cuánto ocupan los datos y avisar al acercarse al límite
+    de `localStorage`, con el respaldo como salida. Medir cuánto ocupa cada venta y probar la caja con 20 000
+    ventas guardadas (tiempo de registrar una venta). Terminado: pruebas del cálculo y la medición anotada.
+
+41. [hecho 2026-12-16] **Inventario valorizado y sin rotación.** En Reportes: valor del stock al costo y a precio de venta,
+    productos sin ventas en N días y productos con stock negativo, exportable a CSV. Terminado: pruebas.
+
+42. [hecho 2026-12-16] **Compras por proveedor.** Historial de ingresos de mercadería agrupado por proveedor y documento
+    (fecha, productos, cantidades, costo cuando lo hay), desde el kardex. Terminado: pruebas del agrupado.
+
+43. [hecho 2026-12-16] **SQL de la tercera tanda.** Migración `0004_*.sql`: promociones aplicadas en `register_sale` (mismo
+    cálculo que la app), vistas de clientes, inventario valorizado y compras por proveedor, con pruebas en
+    `run_local.sh`.
+
+44. [hecho 2026-12-16] **Guardar en IndexedDB.** El bloque 40 midió que `localStorage` (≈5 MB) alcanza para unas 2 000
+    ventas. Pasar el almacenamiento local a IndexedDB (sin paquetes; cientos de MB) manteniendo el contrato
+    `PosRepository`: carga al abrir, escritura de una sola transacción por operación, migración automática
+    desde `localStorage` y vuelta atrás si falla. Terminado: pruebas con un IndexedDB falso en memoria y
+    la migración probada.
+
+## Cuarta tanda (agregada el 2026-12-16 15:14 UTC al terminar la tercera; no necesitan a V45C0)
+
+45. [hecho 2026-12-16] **Ventas en espera.** Dejar la venta actual "en espera" (por ejemplo, el cliente fue por otro
+    producto), atender a otro y retomarla después, como en una caja de supermercado. Varias a la vez, con
+    hora y una nota corta; sobreviven a recargar la página. Terminado: pruebas de guardar, retomar y descartar.
+
+46. [hecho 2026-12-16] **Varios códigos por producto.** Un producto puede tener códigos extra (por ejemplo, la unidad y
+    el empaque con otro código, o un código viejo del proveedor). Escanear cualquiera encuentra el producto;
+    no se permite el mismo código en dos productos. Terminado: pruebas de búsqueda y de choque de códigos.
+
+47. [hecho 2026-12-16] **Bitácora de actividad.** En Admin, una lista de quién hizo qué y cuándo: cambios de precio,
+    ajustes de stock, anulaciones, devoluciones, descuentos, promociones, restauraciones y cambios de
+    configuración, con filtros por fecha, usuario y tipo, exportable a CSV. Terminado: pruebas.
+
+48. [hecho 2026-12-16] **Unir ventas guardadas aparte.** Si un día la base del navegador no abrió y se vendió igual
+    (bloque 44), traer esas ventas y sus movimientos a la base principal sin duplicar (por id), con número
+    nuevo y el número original anotado, y recalcular el stock. Terminado: pruebas de la unión.
+
+49. [hecho 2026-12-16] **SQL de la cuarta tanda.** Migración `0005_*.sql`: códigos extra por producto (únicos) y la
+    bitácora como vista sobre las tablas existentes, con pruebas en `run_local.sh`.
+
+---
+
+## Quinta tanda (agregada el 2026-12-16 15:29 UTC al terminar la cuarta; no necesitan a V45C0)
+
+50. [hecho 2026-12-16] **Resumen para el contador.** En Admin > Reportes, un resumen por mes con una fila por día: ventas
+    válidas, base imponible, IGV, total, anuladas, devoluciones y cobros por medio de pago, más el total del mes.
+    Exportable a CSV. Es un resumen interno, no reemplaza la boleta electrónica (bloque 30). Terminado: pruebas
+    de los montos (que base + IGV = total y que las devoluciones restan).
+
+51. [hecho 2026-12-16] **Proveedores y pedido sugerido.** Una lista de proveedores (nombre, teléfono, nota) armada con los que
+    ya aparecen en las recepciones y editable en Admin. Cada producto puede tener un proveedor habitual. Desde
+    "Por reponer", un pedido sugerido por proveedor que se puede copiar como texto o bajar en CSV (no se envía
+    nada solo). Terminado: pruebas del pedido sugerido.
+
+52. [hecho 2026-12-16] **Precio por mayor.** Un producto puede tener precios por cantidad (por ejemplo, desde 12 unidades a
+    S/ 4.20 c/u). La caja lo aplica sola y lo muestra en la línea y el ticket. No se suma a una promoción: se
+    usa lo que le convenga más al cliente. Terminado: pruebas del carrito y del ticket.
+
+53. [hecho 2026-12-16] **Guardado por partes.** Con muchas ventas, cada cobro reescribe todo el estado (bloque 40 midió unos
+    420 ms con 20 000 ventas). Guardar las ventas y movimientos por mes en registros separados de la base del
+    navegador, para que un cobro solo escriba el mes en curso. Respaldos, restauración y unión siguen iguales.
+    Terminado: pruebas de que se lee lo mismo que antes, y la medición repetida.
+
+54. [hecho 2026-12-16] **SQL de la quinta tanda.** Migración `0006_*.sql`: proveedores, proveedor habitual del producto,
+    precios por mayor en `register_sale` y la vista del resumen para el contador, con pruebas en `run_local.sh`.
+
+## Sexta tanda (agregada el 2026-12-16 15:50 UTC al terminar la quinta; no necesitan a V45C0)
+
+55. [hecho 2026-12-16] **Arqueo por billetes y monedas.** Al cerrar un turno, contar el efectivo por denominación (billetes de 200, 100,
+    50, 20 y 10; monedas de 5, 2, 1, 0.50, 0.20 y 0.10) y que el total llene "contado". El conteo queda guardado con el turno
+    y sale en el reporte del turno. Terminado: pruebas del cálculo y de que el turno guarda el conteo.
+
+56. [hecho 2026-12-16] **Ganancia por producto.** En Admin › Reportes, por período: unidades vendidas, venta neta (sin IGV), costo y
+    ganancia por producto y por categoría, con el costo que tenía el producto al momento de vender (guardarlo en la línea
+    de la venta desde ahora). Los productos sin costo se muestran aparte. Exportar CSV. Terminado: pruebas del cálculo.
+
+57. [hecho 2026-12-16] **Vencimientos.** En la recepción de mercadería, fecha de vencimiento opcional por línea. En Inventario, una lista
+    "Vence pronto" (próximos 30 días, configurable) y "Vencidos", con el stock que podría quedar de esa recepción
+    (aproximado: lo recibido menos lo vendido después, primero lo más antiguo). Terminado: pruebas del cálculo.
+
+58. [hecho 2026-12-16] **Fiado (cuentas por cobrar).** Medio de pago "Fiado" que pide cliente con documento y nombre; el cliente
+    acumula saldo. En Admin › Clientes: quién debe y cuánto, registrar abonos (con medio de pago; el efectivo entra al turno)
+    y el estado de cuenta. Tope de fiado opcional por cliente. Terminado: pruebas de saldo, abonos y tope.
+
+59. [hecho 2026-12-16] **SQL de la sexta tanda.** Migración `0007_*.sql`: conteo por denominación del turno, costo en la línea de venta y
+    vista de ganancia, vencimientos de recepción y vista "vence pronto", fiado (saldos, abonos y tope), con pruebas en
+    `run_local.sh`.
+
+## Séptima tanda (agregada el 2026-12-16 16:07 UTC al terminar la sexta; no necesitan a V45C0)
+
+60. [hecho 2026-12-16] **Fiado en el cierre y comprobante de abono.** El cierre del día muestra lo fiado y los abonos del día (por medio
+    de pago), aparte de lo cobrado. Al registrar un abono se puede imprimir un comprobante simple con el saldo que queda.
+    Terminado: pruebas del cierre con fiado y abonos, y del texto del comprobante.
+
+61. [hecho 2026-12-16] **Antigüedad de lo fiado.** En Admin › Clientes › Fiado, cuántos días tiene la deuda más vieja de cada cliente (los
+    abonos pagan primero lo más antiguo), con filtro "más de 15 / 30 / 60 días" y orden por antigüedad. Terminado: pruebas
+    del reparto de abonos y de los días.
+
+62. [hecho 2026-12-16] **Mermas con motivo.** En Inventario, registrar salidas por merma con motivo fijo (vencido, roto, robo, consumo
+    interno, otro + nota) y un reporte por período con cantidad y costo perdido por motivo y producto, exportable a CSV.
+    Terminado: pruebas del registro y del reporte.
+
+63. [hecho 2026-12-16] **Cambio de precios en lote.** En Admin › Productos, subir o bajar precios de una categoría o proveedor en % o en
+    monto, redondeando a 10 céntimos, con vista previa antes de aplicar; cada cambio queda en el historial de precios.
+    No toca precios por mayor que dejarían de ser menores (los avisa). Terminado: pruebas del cálculo, del redondeo y del aviso.
+
+64. [hecho 2026-12-16] **SQL de la séptima tanda.** Migración `0009_*.sql`: motivo de merma en los movimientos y vista del reporte,
+    función de cambio de precios en lote (solo admin, todo o nada), antigüedad de lo fiado en `credit_accounts`, con
+    pruebas en `run_local.sh`.
+
+## Octava tanda (agregada el 2026-12-16 16:18 UTC al terminar la séptima; no necesitan a V45C0)
+
+65. [hecho 2026-12-16] **Entradas y salidas de efectivo del turno.** En el turno abierto se registra dinero que entra o sale sin ser venta
+    (pago a un proveedor en efectivo, compra menor, cambio que se trae del banco), con motivo y monto. El esperado del
+    turno y del cierre del día los suma o resta, y cada uno queda en la bitácora. Terminado: pruebas del esperado y del cierre.
+66. [hecho 2026-12-16] **Devolución a proveedor.** Desde Inventario se devuelve mercadería a un proveedor (vencida o fallada) con documento:
+    sale del stock con su costo, queda en las compras del proveedor como devolución y suma aparte en el reporte de mermas.
+    Terminado: pruebas del stock, del costo y del reporte.
+67. [hecho 2026-12-16] **Productos más importantes (ABC).** En Reportes, los productos del período ordenados por venta neta, con el % que
+    suman: A hasta el 80 %, B hasta el 95 %, C el resto; con margen si hay costo y exportable a CSV. Terminado: pruebas de los cortes.
+68. [hecho 2026-12-16] **Combos.** Un producto puede ser un combo de otros (por ejemplo, 1 gaseosa + 1 galleta): al venderlo descuenta el stock
+    de sus partes, no el suyo, y avisa si alguna parte no alcanza. Terminado: pruebas de la venta, la devolución y la anulación.
+69. [hecho 2026-12-16] **SQL de la octava tanda.** Migración `0010_*.sql`: movimientos de efectivo del turno en `close_shift`, devolución a
+    proveedor, vista ABC y combos en `register_sale`, con pruebas en `run_local.sh`.
+
+## Novena tanda (agregada el 2026-12-16 16:34 UTC al terminar la octava; no necesitan a V45C0)
+
+70. [hecho 2026-12-16] **Conteo por categoría.** En Inventario, un conteo de toda una categoría (inventario cíclico): la lista muestra el stock del
+    sistema, se escribe lo contado, la vista previa da las diferencias con su costo y se aplica todo junto con un motivo; lo que no se
+    contó no cambia. Terminado: pruebas de las diferencias y del ajuste en lote.
+71. [hecho 2026-12-16] **Comparar con el período anterior.** En Reportes, el período elegido contra el anterior del mismo largo: venta, tickets,
+    ticket promedio y ganancia, con el % de cambio. Terminado: pruebas de las fechas y los porcentajes.
+72. [hecho 2026-12-16] **Precio programado.** Un precio nuevo con fecha de inicio (hora de Lima): desde ese día la caja lo usa y queda en el
+    historial de precios; se puede cancelar antes. Terminado: pruebas del cambio en su fecha y de la cancelación.
+73. [hecho 2026-12-16] **Meta de venta del día.** En Configuración, una meta diaria opcional; la caja y el cierre muestran cuánto falta.
+    Terminado: pruebas del avance.
+74. [hecho 2026-12-16] **SQL de la novena tanda.** Migración `0011_*.sql`: conteo por categoría, precio programado y meta del día, con pruebas en
+    `run_local.sh`.
+
+## Décima tanda (agregada el 2026-12-16 16:43 UTC al terminar la novena; no necesitan a V45C0)
+
+75. [hecho 2026-12-16] **Teclas rápidas en la caja.** Una grilla de hasta 24 botones configurables en Admin (productos sin código, como pan o
+    bolsas, o los más vendidos) que agregan el producto al carrito con un toque; con kg pide el peso. Terminado: pruebas de la
+    configuración y del agregado.
+76. [hecho 2026-12-16] **Margen bajo.** En Admin › Productos, un aviso y un filtro para los productos con precio menor o igual al costo, o con
+    margen bajo un mínimo que se elige en Configuración. Terminado: pruebas de los cortes.
+77. [hecho 2026-12-16] **Ventas por cajero en Reportes.** Para un período: ventas, monto neto, ticket promedio, descuentos, anulaciones y
+    devoluciones de cada cajero, exportable a CSV. Terminado: pruebas de los totales.
+78. [hecho 2026-12-16] **Lista de precios imprimible.** Desde Admin › Productos, la lista de precios por categoría para imprimir o guardar en
+    PDF (nombre, código y precio; precio por mayor si hay), con filtro por categoría. Terminado: pruebas del armado de la lista.
+79. [hecho 2026-12-16] **SQL de la décima tanda.** Migración `0012_*.sql`: teclas rápidas, margen mínimo y vista de ventas por cajero, con
+    pruebas en `run_local.sh`.
+
+## Undécima tanda (agregada el 2026-12-16 16:55 UTC al terminar la décima; no necesitan a V45C0)
+
+80. [hecho 2026-12-16] **Pedido sugerido por ventas.** En Admin › Inventario, por proveedor, cuánto pedir para cubrir N días (7 por defecto) según
+    la venta diaria promedio de los últimos 28 días, sin bajar del stock mínimo; exportable a CSV e imprimible. Terminado: pruebas del
+    cálculo (sin ventas, combos fuera, por kg con 3 decimales).
+81. [hecho 2026-12-16] **Productos sin movimiento.** En Admin › Reportes › Inventario, los productos activos con stock que no se venden hace N días
+    (30 por defecto), con el valor del stock al costo, de mayor a menor. Terminado: pruebas del corte de días y del valor.
+82. [hecho 2026-12-16] **Ventas por día de la semana.** En Admin › Reportes › Ventas, una pestaña con ventas, neto y ticket promedio de cada día de
+    la semana del período, y el mejor día marcado. Terminado: pruebas de los totales y del orden lunes a domingo.
+83. [hecho 2026-12-16] **Reporte de cambios de precio.** En Admin › Productos, los cambios de precio de un período (producto, antes, después, % de
+    cambio, quién y cuándo), con filtro por producto y CSV. Terminado: pruebas del filtro y del CSV.
+84. [hecho 2026-12-16] **SQL de la undécima tanda.** Migración `0013_*.sql`: pedido sugerido, productos sin movimiento, ventas por día de la semana y
+    reporte de cambios de precio, con pruebas en `run_local.sh`.
+
+## Duodécima tanda (agregada el 2026-12-16 17:06 UTC al terminar la undécima; no necesitan a V45C0)
+
+85. [hecho 2026-12-16] **Cliente conocido en caja.** Al cobrar, tras escribir el DNI o RUC de un cliente que ya compró, se
+    ven sus compras previas, cuánto lleva gastado y su última visita. Terminado: pruebas del resumen de un cliente.
+86. [hecho 2026-12-16] **Exportar catálogo a CSV.** En Admin › Productos, un botón que baja todos los productos con las columnas de la importación primero
+    (codigo;nombre;precio;stock;categoria;costo;minimo) y luego unidad, activo, proveedor, códigos extra y margen. Terminado: pruebas del CSV.
+87. [hecho 2026-12-16] **Productos que se venden juntos.** En Admin › Reportes › Ventas, los pares de productos que más aparecen en el mismo ticket, con
+    cuántas veces y en qué % de los tickets; CSV. Terminado: pruebas del conteo (combos como un producto, anuladas fuera).
+88. [hecho 2026-12-16] **Aviso de stock bajo en caja.** En el carrito, una marca en la línea cuyo stock quedará en el mínimo o debajo tras la venta, para
+    reponer a tiempo. Terminado: pruebas del cálculo (por kg y combos).
+89. [hecho 2026-12-16] **SQL de la duodécima tanda.** Migración `0014_*.sql`: resumen de un cliente para la caja, productos que se venden juntos y vista del
+    catálogo para exportar, con pruebas en `run_local.sh`.
+
+## Decimotercera tanda (agregada el 2026-12-16 17:15 UTC al terminar la duodécima; no necesitan a V45C0)
+
+90. [hecho 2026-12-16] **Mapa de calor por día y hora.** En Admin › Reportes › Ventas, una tabla de lunes a domingo por hora con
+    el neto de cada casilla, más intensa donde más se vende, para planear turnos. Terminado: pruebas del cruce día × hora.
+91. [hecho 2026-12-16] **Clientes que dejaron de venir.** En Admin › Clientes, los que compraron 2 o más veces y no vuelven hace N días (30 por defecto), con lo
+    que gastaron y su última compra; CSV. Terminado: pruebas del corte de días.
+92. [hecho 2026-12-16] **Historial de la meta diaria.** En Admin › Reportes › Ventas, los días del período con su neto frente a la meta, cuántos la
+    alcanzaron y la mejor racha. Terminado: pruebas del conteo y la racha.
+93. [hecho 2026-12-16] **Devoluciones y anulaciones por motivo.** En Admin › Reportes, los motivos agrupados con cuántas veces y cuánto, y los productos más
+    devueltos; CSV. Terminado: pruebas del agrupado (mayúsculas y espacios no separan motivos).
+94. [hecho 2026-12-16] **SQL de la decimotercera tanda.** Migración `0015_*.sql`: mapa de calor, clientes que dejaron de venir, historial de la meta y
+    motivos de devoluciones y anulaciones, con pruebas en `run_local.sh`.
+
+## Decimocuarta tanda (agregada el 2026-12-16 17:23 UTC al terminar la decimotercera; no necesitan a V45C0)
+
+95. [hecho 2026-12-16] **Buscar ventas.** En Historial, un buscador por número de ticket, documento o nombre del cliente,
+    producto o monto, sobre todas las ventas (no solo las últimas 100). Terminado: pruebas de cada tipo de búsqueda.
+96. [hecho 2026-12-16] **Turnos y diferencias de caja.** En Admin › Reportes, los turnos cerrados del período con esperado, contado y diferencia, por
+    cajero, con el total que faltó y sobró; CSV. Terminado: pruebas de los totales por cajero.
+97. [hecho 2026-12-16] **Revisión del catálogo.** En Admin › Productos, la lista de productos activos con datos por completar: sin costo, sin categoría,
+    código EAN-13 con dígito de control mal, nombres repetidos. Terminado: pruebas de cada aviso.
+98. [hecho 2026-12-16] **Ventas por proveedor.** En Admin › Reportes › Ventas, el neto, la cantidad y la ganancia agrupados por el proveedor habitual de cada
+    producto (combos por sus partes no: cuentan como el combo); CSV. Terminado: pruebas del agrupado.
+99. [hecho 2026-12-16] **SQL de la decimocuarta tanda.** Migración `0016_*.sql`: búsqueda de ventas, reporte de turnos, revisión del catálogo y ventas por
+    proveedor, con pruebas en `run_local.sh`.
+
+---
+
+## Decimoquinta tanda (agregada el 2026-12-16 17:33 UTC al terminar la decimocuarta; no necesitan a V45C0)
+
+100. [hecho 2026-12-16] **Ventas por fecha.** En Admin › Reportes › Ventas, una pestaña con cada día del período: tickets, neto, ticket promedio, artículos por
+    ticket y ganancia (días sin ventas en cero); CSV. Terminado: pruebas de los totales por día.
+101. [hecho 2026-12-16] **Stock negativo.** En Admin › Inventario, la lista de productos con stock bajo cero (se vendió sin registrar el ingreso), con desde
+    cuándo y cuánto falta; tocar uno abre su ajuste. Terminado: pruebas de la lista y la fecha.
+102. [hecho 2026-12-16] **Días de inventario por categoría.** En Admin › Inventario, por categoría: valor del stock al costo, costo vendido por día en los
+    últimos 30 días y cuántos días alcanza; CSV. Terminado: pruebas del cálculo y de categorías sin ventas.
+103. [hecho 2026-12-16] **Exportar la búsqueda de ventas.** En Historial, un botón que exporta a CSV las ventas que muestra la búsqueda (mismo formato que el
+    CSV de ventas). Terminado: pruebas de que sale solo lo encontrado.
+104. [hecho 2026-12-16] **SQL de la decimoquinta tanda.** Migración `0017_*.sql`: ventas por fecha, stock negativo y días de inventario por categoría, con
+    pruebas en `run_local.sh`.
+
+---
+
+## Plan Facturo (agregado el 2026-12-16 18:45 UTC; ver docs/ROADMAP.md). Sprints en orden.
+
+### Sprint 1 — Etapa A: Equipo y permisos
+105. [todo] **Roles y permisos (dominio).** `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor`; catálogo de
+    permisos (id, módulo, etiqueta y explicación corta en español: vender, consultar precios, ver historial, anular y devolver,
+    descuentos, ver/editar productos, cambiar precios, ajustar stock, importar en lote, registrar compras, ver movimiento del
+    día, ver finanzas, registrar finanzas, ver reportes, configuración, respaldo, gestionar equipo); permisos por defecto de
+    cada rol (admin = todos; vendedor = vender, consultar precios, ver historial); `can(user, permiso)` (owner siempre sí).
+    Reglas: siempre queda un owner activo; solo un owner crea o cambia admins; nadie da permisos que no tiene.
+    Terminado: pruebas de los valores por defecto, de `can` y de cada regla.
+106. [todo] **Usuarios con PIN.** `User` {id, nombre, rol, permisos, pinHash, activo, creado}. `listUsers`, `saveUser`,
+    `setUserPin`, `deactivateUser` en `PosRepository` y `LocalRepository`, con bitácora. Migración: el PIN de admin
+    guardado pasa a un usuario owner «Dueño» con ese mismo hash; los nombres de cajero ya usados en ventas pasan a
+    vendedores sin PIN (deben ponerlo al entrar). Terminado: pruebas de la migración y de las reglas al guardar.
+107. [todo] **Entrar con usuario y PIN.** Pantalla de ingreso (elegir usuario con botones grandes y PIN), sesión en
+    `sessionStorage`, «Cambiar de usuario», bloqueo de 1 minuto tras 5 PIN errados, poner PIN la primera vez. Reemplaza el
+    selector de cajero (las ventas guardan el nombre del usuario) y la puerta de Admin. Terminado: pruebas del bloqueo y la
+    sesión; la prueba de humo dibuja la pantalla de ingreso.
+108. [todo] **Pantalla Equipo.** El owner crea y edita usuarios: nombre, rol, PIN inicial y la lista de casillas de permisos
+    agrupadas por módulo, cada una con su explicación; «Volver a los permisos del rol»; desactivar. Un admin con «gestionar
+    equipo» solo maneja vendedores. Terminado: pruebas de qué casillas puede tocar cada rol.
+109. [todo] **Permisos en toda la app.** Menús, pestañas y botones según `can`: anular/devolver, descuentos, precios, stock,
+    reportes, configuración, respaldo. Donde antes se pedía el PIN de admin (descuento, anulación, registrar producto en caja)
+    ahora autoriza un usuario con ese permiso (elige usuario + su PIN) y queda quién autorizó. Terminado: pruebas de la
+    autorización y la prueba de humo con un vendedor y un admin.
+110. [todo] **Navegación por módulos.** Cabecera con Caja · Vitrina · Cuentas · Finanzas · Equipo (solo lo que el usuario
+    puede ver). Repartir lo de Admin: Vitrina (productos, promociones, etiquetas, importar), Cuentas (historial, cierre,
+    turnos, inventario, proveedores, clientes, fiado), Finanzas (por ahora reportes y contador), Configuración y Respaldo
+    dentro de Equipo/ajustes. Finanzas sin contenido nuevo muestra «Pronto». Terminado: prueba de humo de cada módulo.
+111. [todo] **SQL Etapa A.** Migración `0018_*.sql`: rol `owner` y `vendedor` en `profiles`, permisos (jsonb) con
+    `has_permission(perm)`, funciones para que el owner cree/cambie usuarios con las mismas reglas, y RLS de lo existente
+    usando permisos donde hoy dice admin (sin romper las pruebas anteriores). Pruebas en `tests/16_*.sql`.
+
+### Sprint 2 — Etapa B: Vitrina
+112. [todo] **Fotos de productos.** Subir o tomar foto (input con `capture`), reducir a máx. 512 px (reusar
+    `resizeLogo`), validar tipo y tamaño, guardar aparte del estado (clave `pos-app/photos/<id>` en IndexedDB) para no
+    agrandar cada guardado; quitar foto; el respaldo incluye las fotos. Terminado: pruebas de validación y del guardado aparte.
+113. [todo] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y
+    búsqueda; edición rápida en la tarjeta: nombre, precio (con historial) y stock (con motivo, como movimiento de ajuste).
+    Terminado: pruebas de la edición rápida (stock solo por movimiento, precio con historial).
+114. [todo] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con
+    nuevo / cambia (qué campo, antes → después) / igual / error; el stock elige «es lo que hay» (ajuste) o «llegó» (ingreso).
+    Todo o nada. Terminado: pruebas del cálculo de diferencias y del aplicar.
+115. [todo] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
+    hoja, textos compartidos, números y fechas; filas al mismo flujo de importación. Terminado: pruebas con un .xlsx mínimo
+    armado en la prueba (texto, número, celda vacía, tildes).
+116. [todo] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con
+    las columnas y una fila de ejemplo, y una ayuda corta de cada columna. Terminado: pruebas de que la plantilla se vuelve a
+    leer sin errores.
+117. [todo] **SQL Etapa B.** Migración `0019_*.sql`: `products.photo_path` y bucket `products` en Storage (lee el
+    personal, escribe quien edita productos), `import_products(jsonb, modo)` que crea y actualiza con las mismas reglas.
+    Pruebas en `tests/17_*.sql`.
+
+### Sprint 3 — Etapa C: Caja móvil
+118. [todo] **Consultar precio.** En la Caja, un modo «Consultar» que al escanear muestra foto, nombre, precio, precio por
+    mayor, promoción vigente y stock, sin tocar el carrito; un toque lo agrega. Terminado: pruebas de la ficha del producto.
+119. [todo] **Caja táctil para el celular.** En pantallas angostas: botón Cobrar fijo abajo con total y cantidad de
+    productos, carrito compacto con +/− grandes, búsqueda a un toque, diálogo de cobro a pantalla completa. Terminado: prueba
+    de humo y revisión de tamaños táctiles (mín. 44 px) anotada.
+120. [todo] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
+    con vibración y sonido, contador y total en vivo, «deshacer el último», y evita doble lectura del mismo código en
+    1.5 s salvo que se confirme. Terminado: pruebas de la regla de doble lectura y del deshacer.
+121. [todo] **Fotos en la caja.** Miniatura en el carrito, la búsqueda por nombre y las teclas rápidas (carga perezosa).
+    Terminado: prueba de humo con un producto con foto.
+
+### Sprint 4 — Etapa D: Cuentas
+122. [todo] **Movimiento del día.** Inicio de Cuentas: ventas, neto, cobros por medio, fiado y abonos, entradas y salidas de
+    efectivo, compras registradas y gastos del día, contra ayer y el mismo día de la semana pasada. Terminado: pruebas.
+123. [todo] **Comprobantes de compra (modelo).** `PurchaseDoc`: tipo (factura, boleta, nota de venta, guía), RUC y razón
+    social del proveedor, serie-número, fecha, condición (contado/crédito con vencimiento), base, IGV, total, líneas
+    (producto, cantidad, costo unitario), foto, estado (borrador, aplicado, anulado). Validaciones: RUC, base + IGV = total
+    (±1 céntimo), suma de líneas, serie-número repetido del mismo proveedor. Repositorio con migración. Terminado: pruebas.
+124. [todo] **Registrar comprobante con foto.** Tomar o subir la foto y llenar la plantilla al lado (foto con zoom); líneas
+    con escaneo o búsqueda; guardar borrador. Terminado: pruebas del armado del borrador.
+125. [todo] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción
+    (ingreso con costo y proveedor), ofrece actualizar el costo de cada producto y deja el comprobante aplicado (no se aplica
+    dos veces; anular revierte con movimientos). Terminado: pruebas del aplicar y del anular.
+126. [todo] **Leer el texto de la boleta.** `parseInvoiceText(texto)`: RUC, razón social, tipo y serie-número (F001-123,
+    B001-…), fecha, op. gravada, IGV, total y líneas probables, con confianza por campo; en la pantalla, «Pegar texto»
+    llena la plantilla para revisar. Deja la interfaz lista para un lector de fotos (bloque 139). Terminado: pruebas con
+    textos de facturas y boletas reales anonimizadas.
+127. [todo] **Cuentas por pagar.** Comprobantes a crédito con vencimiento, pagos parciales (medio de pago; el efectivo sale
+    del turno), saldo por proveedor y aviso de vencidos y por vencer. Terminado: pruebas de saldos y avisos.
+128. [todo] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
+    contador (con base e IGV). Terminado: pruebas del filtro y del CSV.
+129. [todo] **SQL Etapa D.** Migración `0020_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
+    pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/18_*.sql`.
+
+### Sprint 5 — Etapa E: Finanzas
+130. [todo] **Registros financieros (modelo).** `FinanceEntry`: fecha, ingreso o egreso, categoría (ventas, otros ingresos,
+    compras de mercadería, sueldos y pagos a empleados, alquiler del local, servicios, IGV, impuesto a la renta, otros
+    tributos, pagos extraordinarios, préstamos, retiro del dueño), monto, cuenta (caja o banco), nota, comprobante
+    opcional; corregir guarda el antes; anular, nunca borrar. Ventas y compras aplicadas entran solas sin duplicarse.
+    Terminado: pruebas.
+131. [todo] **Pantalla Finanzas.** Lista por mes con filtros, añadir, corregir y anular registros, totales por categoría.
+    Terminado: prueba de humo y pruebas de los totales.
+132. [todo] **Flujo de caja mensual.** Saldo inicial, entradas y salidas por categoría, saldo final, del mes y los últimos
+    6 meses, con barras y CSV. Terminado: pruebas del encadenado de saldos.
+133. [todo] **Pagos que se repiten.** Alquiler, sueldos (mensual o quincenal), servicios: calendario de lo que toca pagar,
+    «Pagado» crea el registro, aviso de lo vencido. Terminado: pruebas de las fechas generadas.
+134. [todo] **IGV del mes.** Débito (IGV de ventas) − crédito (IGV de facturas de compra aplicadas; las boletas no dan
+    crédito) − saldo a favor anterior = a pagar o saldo a favor; fecha de vencimiento según el último dígito del RUC
+    (cronograma editable). Terminado: pruebas del cálculo y del arrastre.
+135. [todo] **Renta estimada.** Régimen en Configuración (NRUS, RER, MYPE Tributario, General) con tasas por defecto
+    editables; pago a cuenta del mes estimado, con aviso de que es una estimación para el contador. Terminado: pruebas.
+136. [todo] **Resumen del dueño.** Inicio de Finanzas: caja y banco disponibles, utilidad del mes (ventas − costo − gastos),
+    próximos pagos, IGV y renta estimados. Terminado: pruebas del resumen.
+137. [todo] **SQL Etapa E.** Migración `0021_*.sql`: registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
+    del mes. Pruebas en `tests/19_*.sql`.
+
+### Sprint 6 — Calidad
+138. [todo] **Revisión de calidad de los módulos nuevos.** Textos, accesibilidad, foco, celular, rendimiento con 20 000
+    ventas y 2 000 productos con foto; sin cambiar comportamiento. Anotar lo medido.
+
+---
+
+## Necesitan a V45C0 (no tomar en sesiones automáticas)
+
+26. [necesita a V45C0: probar en su celular y PC] **Prueba real.** Probar la cámara en su celular
+    (`npm run dev:phone`) y un lector USB en la PC; anotar en PROGRESS lo que falle.
+
+27. [necesita a V45C0: crear proyecto Supabase y claves] **SupabaseRepository.** Instalar
+    `@supabase/supabase-js`, implementar `PosRepository` con Supabase (ventas vía `rpc('register_sale')`),
+    `getSettings`/`saveSettings` contra la tabla `settings` y el logo en Storage, `.env.example` con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, y selector de backend en `src/data/index.ts`.
+
+28. [necesita a V45C0: Supabase listo] **Login y roles.** Supabase Auth, tabla `profiles`, pantallas según rol.
+
+29. [necesita a V45C0: decidir] **Pruebas de interfaz.** Instalar Testing Library + jsdom y probar el flujo
+    escanear → cobrar → venta registrada.
+
+30. [necesita a V45C0: decidir proveedor] **Boleta/factura electrónica SUNAT.** Elegir un OSE/PSE con API y
+    enviar el comprobante al registrar la venta.
+
+31. [necesita a V45C0: decidir hosting] **Publicar la app** (por ejemplo Vercel o Netlify) para usarla en la
+    tienda sin la PC encendida.
+
+32. [necesita a V45C0: decidir si acepta cargar fuentes desde Google] **Google Fonts opcional.** Agregar a
+    Apariencia una lista corta de fuentes de Google Fonts (p. ej. Inter, Poppins) que se cargan desde internet,
+    con aviso de que sin conexión vuelve a la fuente del sistema y de que Google recibe la IP del equipo.
+    Alternativa sin terceros: guardar los archivos de la fuente en `public/fonts/` (revisar su licencia).
+
+139. [necesita a V45C0: elegir OCR en el celular (Tesseract.js) o IA con visión y su clave] **Leer la foto de la
+    boleta.** Conectar el lector elegido a la interfaz del bloque 126 para llenar la plantilla desde la foto.

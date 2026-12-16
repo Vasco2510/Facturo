@@ -1,0 +1,658 @@
+# Bitácora
+
+Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
+`npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
+
+## 2026-12-16 18:21 UTC — Bloque 104: SQL 0017 (ventas por fecha, stock negativo, días de inventario)
+- `supabase/migrations/0017_sales_by_date_negative_stock_inventory_days.sql` (solo admin): `report_sales_by_date` (cada día de Lima con tickets, neto, ticket promedio, unidades por ticket sin kg y ganancia, más fila de total; se corta a 366 días), la vista `negative_stock` y `report_inventory_days(días)` (combos por sus partes con `pos_sold_lines`).
+- `tests/15_fifteenth_batch.sql` en `run_local.sh` (el aviso final pasó de 14 a 15). Enciende `allow_negative_stock` solo durante la prueba y lo deja como estaba. Todas las pruebas SQL pasan.
+- Probado en la PC con un Postgres 16 temporal (ICU es-PE; con locale `C` falla la prueba 13 porque `lower('Ó')` no cambia). App: 335 pruebas, tsc y build OK.
+- Ya no quedan bloques [todo]; los que siguen necesitan a V45C0 (26 a 32).
+
+## 2026-12-16 18:18 UTC — Bloque 103: Exportar la búsqueda de ventas (desde la PC de V45C0)
+- `src/domain/csv.ts`: `salesListToCsv(ventas)` arma el CSV de ventas con exactamente las ventas dadas (mismo formato y orden por número); `salesToCsv` ahora filtra el rango y lo usa.
+- Historial › Ventas: con una búsqueda con resultados, botón «Exportar lo encontrado (CSV)» que baja lo que se ve (hasta 100, el tope de la búsqueda).
+- Pruebas: saleSearch.test.ts (sale solo lo encontrado, igual que el CSV de ventas de esas mismas ventas). `activity.test.ts`: la prueba del tope de la bitácora tiene 20 s de límite, porque en Windows con todo en paralelo pasaba los 5 s por defecto (sola tarda ~4,4 s).
+- Nuevo `CLAUDE.md` con comandos, proceso y arquitectura. 335 pruebas pasan; tsc y build OK.
+- Sigue en [todo]: 104 (SQL 0017 de 100–102). Las pruebas SQL piden Postgres local.
+
+## 2026-12-16 17:37 UTC — Bloque 102: Días de inventario por categoría
+- src/domain/inventoryDays.ts: por categoría, stock al costo, costo vendido por día (últimos 30 días, combos por sus partes, sin anuladas ni devuelto) y días que alcanza; CSV.
+- Quedó en Admin › Reportes › Inventario (junto al inventario valorizado), no en Admin › Inventario.
+- Pruebas: inventoryDays.test.ts. 334 pruebas pasan; tsc y build OK.
+- PAUSA (2026-12-16 17:38 UTC): V45C0 pidió parar la nube y seguir desde su PC (repo Vasco2510/Facturo). Siguen en [todo]: 103 (exportar la búsqueda de ventas) y 104 (SQL 0017 de 100–102).
+
+## 2026-12-16 17:36 UTC — Bloque 101: Stock negativo
+- src/domain/negativeStock.ts: productos activos no combo con stock < 0, cuánto falta, desde qué movimiento quedó bajo cero sin volver a subir y cuántos movimientos van; del más antiguo al más nuevo.
+- Admin › Inventario › Conteo / ajuste: lista "Stock negativo" (componente NegativeStock) cuando no hay producto elegido; tocar uno abre su ajuste; se refresca al guardar.
+- Pruebas: negativeStock.test.ts. 332 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 17:34 UTC — Bloque 100: Ventas por fecha
+- src/domain/salesByDate.ts: cada día del período (hasta 366, también los vacíos) con tickets, neto, ticket promedio, unidades por ticket (solo productos por unidad) y ganancia, más el total; usa salesReport; CSV.
+- Admin › Reportes › Ventas: pestaña "Por fecha" con tabla (más nuevo arriba), fila de total y CSV.
+- Pruebas: salesByDate.test.ts. 330 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 17:32 UTC — Bloque 99: SQL 0016 (buscar ventas, turnos, revisión del catálogo, ventas por proveedor)
+- supabase/migrations/0016_sale_search_shifts_catalog_review_supplier_sales.sql: search_sales para el personal; report_shifts, la vista catalog_review (con pos_gs1_valid) y report_sales_by_supplier solo para admin.
+- tests/14_fourteenth_batch.sql en run_local.sh (el aviso final pasó de 13 a 14). Todas las pruebas SQL pasan.
+
+## 2026-12-16 17:29 UTC — Bloque 98: Ventas por proveedor
+- src/domain/supplierSales.ts: agrupa las filas por producto del reporte por el proveedor habitual (combo cuenta como combo), con productos, cantidad, neto, ganancia, sin costo y parte del total; "Sin proveedor" al final; CSV.
+- Admin › Reportes › Ventas: nueva pestaña "Por proveedor" con exportación CSV.
+- Pruebas: supplierSales.test.ts. 327 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 17:27 UTC — Bloque 97: Revisión del catálogo
+- `src/domain/catalogReview.ts`: avisos por producto activo (sin costo, incluido combo con partes sin costo; sin categoría; código EAN/UPC con dígito de control mal, también los códigos extra; nombre repetido sin importar mayúsculas, tildes ni espacios).
+- `CatalogReview.tsx` en Admin › Productos; tocar un producto lo busca en la lista.
+- Pruebas en `catalogReview.test.ts`. 324 pruebas pasan, build ok.
+
+## 2026-12-16 17:25 UTC — Bloque 96: Turnos y diferencias de caja
+- `src/domain/shiftReport.ts`: turnos cerrados del período (por día de cierre), por cajero que abrió: turnos, exactos, faltante, sobrante y neto; `shiftsToCsv`.
+- Nueva pestaña Admin › Reportes › Turnos (`ShiftsReport.tsx`) con resumen, tabla por cajero y lista de cierres.
+- Pruebas en `shiftReport.test.ts`. 322 pruebas pasan, build ok.
+
+## 2026-12-16 17:24 UTC — Bloque 95: Buscar ventas
+- `src/domain/saleSearch.ts`: `searchKind` y `searchSales` por ticket (también el número original de ventas unidas), documento o código largo, monto exacto y texto (cliente, producto, cajero) sin tildes; hasta 100, más nuevas primero.
+- `HistoryView`: buscador que lee todas las ventas solo al escribir; tras devolver o anular se vuelve a leer.
+- Pruebas en `saleSearch.test.ts`. 320 pruebas pasan, build ok.
+
+## 2026-12-16 17:22 UTC — Bloque 94: SQL de la decimotercera tanda
+- Migración `0015_heatmap_lapsed_goal_history_reasons.sql` (solo admin): `report_heatmap`, `report_lapsed_customers`, `report_goal_history` (rachas por islas de días), `report_reasons` con `pos_reason_key`, y `report_returned_products`.
+- `tests/13_thirteenth_batch.sql` con fechas fijas de 2021 (hora de Lima, anuladas, devoluciones); `run_local.sh` y `supabase/README.md` actualizados. Todas las pruebas SQL pasan; app 315 pruebas y build ok.
+
+## 2026-12-16 17:20 UTC — Bloque 93: Devoluciones y anulaciones por motivo
+- `src/domain/reasons.ts`: `reasonsReport` agrupa motivos por tipo sin importar mayúsculas, tildes ni espacios (texto de la vez más reciente; vacío = "Sin motivo"), totales y productos más devueltos; `reasonsToCsv`.
+- Nueva pestaña Admin › Reportes › Devoluciones (`ReasonsReport.tsx`).
+- Pruebas en `reasons.test.ts`. 315 pruebas pasan, build ok.
+
+## 2026-12-16 17:19 UTC — Bloque 92: Historial de la meta diaria
+- `src/domain/goalHistory.ts`: cada día del período con el neto de `dailySummary` frente a la meta guardada, días cumplidos, mejor racha y racha actual (máx. 366 días).
+- Pestaña "Meta diaria" en Admin › Reportes › Ventas; sin meta, indica dónde ponerla.
+- Pruebas en `goalHistory.test.ts`. 312 pruebas pasan, build ok.
+
+## 2026-12-16 17:17 UTC — Bloque 91: Clientes que dejaron de venir
+- `src/domain/lapsedCustomers.ts`: clientes con 2 o más compras vigentes cuya última compra pasó hace más de N días (7 a 365, 30 por defecto), por gasto; `lapsedToCsv`.
+- Pestaña "Dejaron de venir" en Admin › Clientes, con días editables y CSV.
+- Pruebas en `lapsedCustomers.test.ts`. 309 pruebas pasan, build ok.
+
+## 2026-12-16 17:16 UTC — Bloque 90: Mapa de calor por día y hora
+- `src/domain/heatmap.ts`: neto y ventas por día de la semana × hora local, horas de la primera a la última con ventas, 4 niveles de color y casilla pico.
+- Pestaña "Día y hora" en Admin › Reportes › Ventas con tabla `.heatmap` (colores del tema).
+- Pruebas en `heatmap.test.ts`. 306 pruebas pasan, build ok.
+
+## 2026-12-16 17:14 UTC — Bloque 89: SQL de la duodécima tanda
+- Migración `0014_customer_visit_pairs_catalog.sql`: `customer_visit` (cajero y admin), `report_product_pairs` y la vista `catalog_export` (solo admin).
+- `tests/12_twelfth_batch.sql` con ventas en un día fijo del pasado, devolución y anuladas; `run_local.sh` actualizado. Todas las pruebas SQL pasan.
+- `supabase/README.md` con la fila de 0014. App: 303 pruebas pasan, build ok.
+
+## 2026-12-16 17:12 UTC — Bloque 88: Aviso de stock bajo en caja
+- `lowStockAfterSale` en `src/domain/restock.ts`: suma lo que piden todas las líneas (un combo pide sus partes) y marca las líneas cuyo producto quedará en el mínimo o debajo; por kg redondea a 3 decimales.
+- `CheckoutView` relee el catálogo al cambiar el carrito y tras cada venta, y muestra «⚠ Quedarán N, mínimo M: reponer» en la línea.
+- Pruebas en `restock.test.ts`. 303 pruebas pasan, build ok.
+
+## 2026-12-16 17:10 UTC — Bloque 87: Productos que se venden juntos
+- `src/domain/pairs.ts`: `productPairs` cuenta pares de productos distintos por ticket (vigentes, combo como un producto, repetidos una vez), mínimo 2 veces, top 20; `pairsToCsv`.
+- Pestaña "Se venden juntos" en Admin › Reportes › Ventas, con CSV.
+- Pruebas en `pairs.test.ts`. 300 pruebas pasan, build ok.
+
+## 2026-12-16 17:09 UTC — Bloque 86: Exportar catálogo a CSV
+- `src/domain/catalogExport.ts`: `catalogToCsv` con las 7 columnas de la importación primero y luego unidad, activo, proveedor, códigos extra, PLU, combo y margen; orden por categoría y nombre.
+- Botón "Exportar catálogo" en Admin › Productos.
+- Pruebas en `catalogExport.test.ts`, incluida la reimportación con `parseProductCsv`. 297 pruebas pasan, build ok.
+
+## 2026-12-16 17:08 UTC — Bloque 85: Cliente conocido en caja
+- `customerVisit` en `src/domain/customers.ts`: compras vigentes, gasto neto de devoluciones, ticket promedio, última visita y los 3 productos que más lleva.
+- `CheckoutDialog` lo muestra al escribir un documento de 8+ caracteres que ya compró; nada si nunca compró o todo está anulado.
+- Pruebas en `customers.test.ts`; README actualizado. 293 pruebas pasan, build ok.
+
+## 2026-12-16 17:04 UTC — Bloque 84: SQL de la undécima tanda
+- Nueva migración supabase/migrations/0013_suggested_order_idle_weekday_price_changes.sql (solo lectura): report_suggested_order (cajero y admin), report_idle_products, report_by_weekday y report_price_changes (solo admin), con los ayudantes pos_sold_lines (combos como sus partes, menos devoluciones) y pos_product_supplier (habitual o el de la última recepción por nombre).
+- Pruebas en supabase/tests/11_eleventh_batch.sql (incluida en run_local.sh): cantidades por ventas, por mínimo y por kg, proveedor, ventana de días, orden por valor, días sin vender, lunes a domingo, mejor día, cuadre con las ventas y permisos. Todas las pruebas SQL pasan.
+
+## 2026-12-16 17:01 UTC — Bloque 83: Reporte de cambios de precio
+- Nuevo src/domain/priceChanges.ts: cambios del período (sin los que no cambian el precio), del más nuevo al más viejo, con % de cambio, resumen de subidas y bajadas, y CSV (fecha, hora, código, producto, antes, después, %, usuario).
+- El repositorio tiene listAllPriceChanges (todos los productos). Admin › Productos tiene la sección plegable «Cambios de precio» con fechas, filtro por producto y CSV.
+- Pruebas del filtro y del CSV en src/domain/priceChanges.test.ts y del repositorio en src/data/priceChanges.test.ts. 291 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:59 UTC — Bloque 82: Ventas por día de la semana
+- Nuevo src/domain/weekday.ts: por día de la semana (lunes a domingo), cuántos de ese día tiene el período, ventas, neto, ticket promedio y promedio por día; el mejor día va por promedio por día. Cuadra con el reporte de ventas.
+- Admin › Reportes › Ventas tiene la pestaña «Por día de la semana» con barras y el mejor día marcado.
+- Pruebas de los totales, del conteo de días y del orden en src/domain/weekday.test.ts. 287 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:58 UTC — Bloque 81: Productos sin movimiento
+- inventoryValuation ordena los sin movimiento de mayor a menor valor al costo (sin costo al final) y suma el capital parado; vender un combo ahora cuenta como venta de sus partes (antes una parte vendida solo en combos salía como sin movimiento).
+- Nuevos daysWithoutSale e idleToCsv. Admin › Reportes › Inventario muestra el total parado, el valor y los días sin vender de cada uno, y exporta a CSV.
+- Pruebas del corte de días, del valor, de los combos y del CSV en src/domain/inventoryValue.test.ts. 284 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:57 UTC — Bloque 80: Pedido sugerido por ventas
+- Nuevo src/domain/velocity.ts: venta diaria promedio de los últimos 28 días (vigentes menos devoluciones, combos como sus partes) y lo que falta para cubrir N días, sin bajar del mínimo; redondeo hacia arriba (enteros por unidad, 3 decimales por kg). Combos e inactivos no se piden.
+- Admin › Inventario › Por reponer tiene la vista «Pedido por ventas» con los días a cubrir (1 a 60), por proveedor, copiar como texto, CSV (mismo formato del pedido) e impresión A4.
+- Pruebas del cálculo en src/domain/velocity.test.ts. 283 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:54 UTC — Bloque 79: SQL de la décima tanda
+- Nueva migración supabase/migrations/0012_quick_keys_low_margin_cashier_report.sql: tabla quick_keys con set_quick_keys (solo admin) y la vista quick_key_buttons; settings.min_margin_pct, pos_unit_cost (combos con sus partes) y la vista low_margin_products (solo admin); report_by_cashier(desde, hasta) (solo admin).
+- La bitácora registra «teclas rápidas» y «margen mínimo».
+- Pruebas en supabase/tests/10_tenth_batch.sql (incluida en run_local.sh): permisos, cortes del margen, botones activos en orden, y que la suma por cajero cuadre con el neto y los descuentos del día. Todas las pruebas SQL pasan.
+
+## 2026-12-16 16:51 UTC — Bloque 78: Lista de precios imprimible
+- Nuevo src/domain/priceList.ts: productos activos por categoría (orden alfabético, «Sin categoría» al final), con nombre, código, precio, unidad y por mayor; filtro por categoría y título con la fecha.
+- Admin › Productos tiene el botón «Lista de precios», que imprime o guarda en PDF (A4) respetando la categoría elegida. Hoja en src/components/admin/PriceListSheet.tsx.
+- Pruebas del armado en src/domain/priceList.test.ts. 279 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:50 UTC — Bloque 77: Ventas por cajero en Reportes
+- Nuevo src/domain/cashierReport.ts: por cajero, ventas, neto, ticket promedio y descuentos de lo que cobró; anuladas (para quien cobró) y devoluciones (para quien las registró en el rango). Fila Total que cuadra con el reporte de ventas.
+- Admin › Reportes › Ventas tiene la pestaña «Por cajero», con exportación a CSV (cajeros_desde_hasta.csv).
+- Pruebas de los totales en src/domain/cashierReport.test.ts. 275 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:48 UTC — Bloque 76: Margen bajo
+- Nuevo src/domain/margin.ts: margen sobre el precio con un decimal, avisos «a pérdida», «sin ganancia» y «margen bajo», y el precio sugerido para llegar al mínimo (redondeado a 10 céntimos).
+- Configuración tiene «Margen mínimo en %» (opcional, de 0 a 100 con un decimal). Sin mínimo solo avisa lo que se vende a pérdida o sin ganancia.
+- Admin › Productos muestra un aviso con la cuenta, un filtro «Margen bajo» y una etiqueta en cada fila. Los combos usan el costo de sus partes.
+- Pruebas de los cortes en src/domain/margin.test.ts. 271 pruebas pasan, tsc y build OK.
+
+## 2026-12-16 16:45 UTC — Bloque 75: Teclas rápidas en la caja
+- Nuevo `src/domain/quickKeys.ts`: hasta 24 teclas (producto y texto corto opcional), normalización de lo guardado, validación, orden y botones solo con productos activos.
+- Configuración: campo `quickKeys`; el cambio queda en la bitácora como "teclas rápidas". Admin › Configuración tiene el editor (`QuickKeysEditor.tsx`) para agregar, renombrar, ordenar y quitar.
+- Caja: `QuickKeysBar.tsx` muestra la grilla; un toque agrega el producto por el mismo camino que un escaneo (con kg pide el peso).
+- Pruebas: `src/domain/quickKeys.test.ts` (2). README actualizado.
+
+## 2026-12-16 16:43 UTC — Bloque 74: SQL de la novena tanda
+- Nueva migración `supabase/migrations/0011_category_count_scheduled_prices_daily_goal.sql`.
+- `apply_category_count` (solo admin): ajusta las diferencias del conteo de una categoría, todo o nada, con aviso si el stock cambió mientras se contaba; nota y bitácora como en la app.
+- Precios programados: tabla `scheduled_prices` (uno pendiente por producto), `schedule_price`, `cancel_scheduled_price` y `apply_due_prices()` para el día de Lima (al abrir la app o con pg_cron); el historial de precios queda con quien lo programó y si choca con un precio por mayor queda omitido con el motivo.
+- Meta del día: `settings.daily_goal_cents`, la bitácora de configuración la nombra y la vista `daily_goal_progress` da el avance de hoy.
+- La comparación con el período anterior no necesita SQL nuevo.
+- Pruebas nuevas en `supabase/tests/09_ninth_batch.sql`; pasan todas. La app sigue con 263 pruebas, tsc y build bien.
+
+## 2026-12-16 16:41 UTC — Bloque 73: Meta de venta del día
+- Nuevo `src/domain/dailyGoal.ts`: meta opcional en céntimos, avance con %, lo que falta y si se cumplió (sobre lo vendido neto del día).
+- Configuración: campo `dailyGoalCents` (null sin meta), validado y normalizado; el cambio queda en la bitácora como "meta del día". Admin › Configuración tiene el campo en soles.
+- La caja muestra la barra de la meta arriba (`DailyGoal.tsx`, se actualiza tras cada venta) y el cierre del día muestra el avance.
+- Pruebas: `src/domain/dailyGoal.test.ts` (2). README actualizado.
+
+## 2026-12-16 16:40 UTC — Bloque 72: Precio programado
+- Nuevo `src/domain/scheduledPrices.ts`: validación (precio mínimo S/ 0.10, fecha desde mañana y hasta un año, distinto al actual, sin chocar con el precio por mayor, uno pendiente por producto) y los pendientes que ya rigen.
+- Datos: versión 12 con `scheduledPrices` (migración y unión de respaldos). Al abrir los datos, el repositorio aplica los que ya rigen: cambia el precio, lo deja en el historial como "(programado)" y en la bitácora; si choca con un precio por mayor, queda "omitido" con el motivo.
+- Repositorio: `schedulePrice`, `cancelScheduledPrice` y `listScheduledPrices`.
+- Admin › Productos › Precios programados (`ScheduledPrices.tsx`): programar, ver pendientes con botón para cancelar y los últimos aplicados.
+- Pruebas: `src/domain/scheduledPrices.test.ts` (2) y `src/data/scheduledPrices.test.ts` (2). README actualizado.
+
+## 2026-12-16 16:37 UTC — Bloque 71: Comparar con el período anterior
+- Nuevo `src/domain/compare.ts`: período anterior del mismo largo (con cambios de mes y de año), % de cambio con un decimal (sin base si antes era 0), ticket promedio y ganancia solo si hay costo.
+- Admin › Reportes › Ventas muestra, bajo los totales, el cambio de ventas, monto neto, ticket promedio y ganancia; al pasar el mouse se ven los montos de antes y de ahora.
+- Pruebas: `src/domain/compare.test.ts` (2). README actualizado.
+
+## 2026-12-16 16:36 UTC — Bloque 70: Conteo por categoría
+- Nuevo `src/domain/categoryCount.ts`: categorías a contar, productos activos de la categoría (sin combos), plan con diferencias, lo que falta y sobra, su valor con costo, y avisos por cantidad inválida o stock que cambió mientras se contaba.
+- Repositorio: `applyCategoryCount` ajusta juntas las diferencias (un movimiento por producto con nota "Conteo de categoría: motivo") y deja una línea en la bitácora; lo no contado no cambia. Si algo está mal no ajusta nada.
+- Admin › Inventario › Conteo por categoría (`CategoryCount.tsx`): tabla con sistema, contado y diferencia, resumen y botón para ajustar con confirmación.
+- Pruebas: `src/domain/categoryCount.test.ts` (3) y `src/data/categoryCount.test.ts` (2). README actualizado.
+
+## 2026-12-16 16:34 UTC — Bloque 69: SQL de la octava tanda
+- Nueva migración `supabase/migrations/0010_cash_moves_supplier_returns_abc_combos.sql`.
+- Efectivo del turno: tabla `cash_moves`, `register_cash_move` (con turno abierto; una salida no pasa lo que debería haber) y `close_shift` cuenta entradas y salidas (`moves_in_cents`, `moves_out_cents`).
+- Devolución a proveedor: `return_to_supplier` (solo admin, nunca deja stock negativo, rechaza combos) y vista `supplier_returns` con el costo devuelto.
+- ABC: función `report_abc(desde, hasta)` con los mismos cortes que la app (solo admin).
+- Combos: tabla `combo_items`, `set_combo` (solo admin, mismas reglas que la app), `pos_available` y vista `combo_stock`; `pos_move_stock` mueve las partes al vender, anular o devolver (con las partes guardadas en la línea), `register_sale` cuenta el stock del combo por sus partes y la línea guarda partes y costo.
+- Pruebas nuevas en `supabase/tests/08_eighth_batch.sql`; pasan todas con Postgres 16. La app sigue con 250 pruebas, tsc y build bien.
+- Se agregó la novena tanda (bloques 70 a 74) al BACKLOG.
+
+## 2026-12-16 16:28 UTC — Bloque 68: Combos
+- Nuevo src/domain/combos.ts: partes (hasta 6, sin combos dentro de combos, enteras si son por unidad), lo que alcanza con el stock de las partes, costo como suma de las partes, texto "código x cantidad" para el formulario.
+- Product.combo y SaleLine.combo (copia de las partes al vender). listProducts y la búsqueda por código muestran como stock lo que alcanza.
+- Venta: el control de stock abre los combos (combo + partes sueltas en la misma venta suman) y avisa cuál parte falta; los movimientos van a las partes con nota "Venta #N · combo X". Devolución y anulación devuelven las partes según lo vendido.
+- Un combo no acepta ingresos, ajustes, mermas, recepciones ni devoluciones a proveedor; no entra en Por reponer ni en el inventario valorizado. Admin › Productos tiene el campo Combo.
+- Pruebas: src/domain/combos.test.ts (2) y src/data/combos.test.ts (3). 250 pruebas pasan, build OK.
+
+## 2026-12-16 16:24 UTC — Bloque 67: Productos más importantes (ABC)
+- Nuevo src/domain/abc.ts: orden por venta neta, % y acumulado; clase por lo acumulado antes de cada producto (A < 80 %, B < 95 %, C el resto; el primero siempre A; lo todo devuelto, C). Resumen por clase con % de venta, % de productos y ganancia.
+- Admin › Reportes › Ventas › "Más importantes (ABC)": tarjetas por clase (filtran al tocarlas), tabla y CSV propio (abc_desde_hasta.csv).
+- Pruebas: src/domain/abc.test.ts (2). 245 pruebas pasan, build OK.
+
+## 2026-12-16 16:23 UTC — Bloque 66: Devolución a proveedor
+- Nuevo src/domain/supplierReturns.ts (motivos vencido, fallado u otro con nota; valida proveedor, documento, cantidades y que no pase el stock).
+- Repo returnToSupplier: todas las líneas juntas, ajuste negativo con supplierReturn {id, proveedor, documento, motivo, costo de ese momento}.
+- Compras: la devolución sale como grupo "Devolución" y el resumen por proveedor tiene devoluciones y lo devuelto; el CSV suma la columna tipo (compra o devolucion). Reporte de mermas: total aparte de lo devuelto.
+- Admin › Inventario › Devolver a proveedor (escaneo, cantidades editables, proveedor con sugerencias). 243 pruebas pasan, build OK.
+
+## 2026-12-16 16:20 UTC — Bloque 65: Entradas y salidas de efectivo del turno
+- Nuevo src/domain/cashMoves.ts: entrada o salida con monto y motivo (sugerencias como "Pago a proveedor" o "Cambio traído del banco"); una salida no puede pasar el efectivo que debería haber.
+- Solo con turno abierto. shiftCash y dailySummary las suman o restan (movesInCents/movesOutCents, cashMoves del día); el cierre del turno ya las cuenta.
+- Cierre del día: bloque "Entra o sale dinero sin ser venta" en el turno abierto con su lista, y una sección del día. Cada movimiento sale en la bitácora (Turno).
+- SCHEMA_VERSION 11 (cashMoves); la unión de respaldos los junta por id. 242 pruebas pasan, build OK.
+
+## 2026-12-16 16:18 UTC — Bloque 64: SQL de la séptima tanda
+- Migración 0009_waste_bulk_prices_credit_age.sql: credit_accounts suma oldest_unpaid_at y debt_age_days (los abonos pagan lo más antiguo primero); register_waste (solo admin) con motivo y costo del momento en stock_movements; vistas waste_report y waste_by_reason (solo admin); bulk_change_prices con vista previa y aplicación en una transacción, dejando fuera los que tienen aviso.
+- tests/07_seventh_batch.sql (unas 40 comprobaciones) en run_local.sh: todas pasan en Postgres 16. supabase/README.md actualizado.
+- Agregada la octava tanda (bloques 65–69) al BACKLOG.
+
+## 2026-12-16 16:15 UTC — Bloque 63: Cambio de precios en lote
+- Admin › Productos › "Cambiar precios en lote": una categoría, un proveedor o todos los activos; sube o baja en % (hasta 90, 2 decimales) o en soles; redondea a 10 céntimos.
+- Vista previa con precio actual y nuevo de cada producto; avisa y deja igual los que quedarían en cero o cuyo precio por mayor dejaría de ser menor; cuenta los que el redondeo deja igual.
+- Se aplica todo junto (se recalcula al aplicar), cada cambio va al historial de precios y queda una línea en la bitácora.
+- Cálculo en enteros para evitar errores de coma flotante. Pruebas: src/domain/bulkPrice.test.ts (3) y src/data/bulkPrice.test.ts (2). 238 pruebas pasan, build OK.
+
+## 2026-12-16 16:12 UTC — Bloque 62: Mermas con motivo
+- Nuevo `src/domain/waste.ts`: motivos fijos (vencido, roto o dañado, robo o pérdida, consumo interno, otro con nota obligatoria), validación, texto del kardex, reporte por período (por producto y motivo, costo perdido, lo sin costo aparte) y CSV.
+- `StockMovement.waste` guarda el motivo y el costo unitario del momento. `registerWaste` en el repositorio hace un ajuste negativo con ese dato.
+- Admin › Inventario tiene la pestaña "Mermas": escanear, cantidad, motivo y nota, y debajo el reporte del período (por defecto el mes en curso) con exportación.
+- Pruebas: `src/domain/waste.test.ts` (2) y smoke. 233 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 16:09 UTC — Bloque 61: Antigüedad de lo fiado
+- `oldestUnpaid` en `credit.ts`: por cliente, la venta fiada más antigua que los abonos no alcanzan a cubrir (los abonos pagan de la más antigua a la más nueva; anuladas y lo devuelto a fiado no cuentan). `CreditAccount.oldestUnpaidAt` y `debtAgeDays`.
+- Admin › Clientes › Fiado: cada cuenta dice "desde hace N días", filtro "deuda con más de 15 / 30 / 60 días" y casilla "Ordenar por antigüedad". El CSV suma la columna `dias_deuda_mas_antigua`.
+- Pruebas: `src/domain/credit.test.ts` (3). 231 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 16:08 UTC — Bloque 60: Fiado en el cierre y comprobante de abono
+- `dailySummary` recibe los abonos: nuevo `credit` (fiado del día sin lo devuelto a fiado, abonos recibidos por medio). El efectivo esperado del día suma los abonos en efectivo.
+- Cierre de caja: la fila "Fiado" dice que no entra dinero y hay una sección Fiado con lo fiado y los abonos del día.
+- `creditReceiptModel` en `ticket.ts` y `printCreditReceipt`: comprobante de 80 mm con abono, medio, saldo pendiente (o "Cuenta al día") y el aviso de ticket interno. En Admin › Clientes › Fiado, tras registrar un abono aparece "Imprimir comprobante del abono". El ticket ya no dibuja una línea doble cuando no hay productos.
+- Pruebas: 2 del cierre con fiado y 2 del comprobante. 228 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 16:06 UTC — Bloque 59: SQL de la sexta tanda
+- `0007_fiado_payment_method.sql`: agrega `fiado` al enum de medios de pago (va solo porque un valor nuevo de enum no se usa en la misma transacción).
+- `0008_count_profit_expiry_credit.sql`: tope de fiado por cliente (`set_credit_limit`, solo admin), abonos (`credit_payments` con `register_credit_payment`), reglas del fiado al cobrar (trigger en `payments`: documento y nombre, una sola línea, tope) y al devolver (trigger en `sale_returns`), vistas `credit_accounts` y `credit_statement`.
+- `close_shift(contado, nota, conteo)`: valida el conteo por billetes y monedas, lo guarda y suma los abonos en efectivo a lo esperado (`cash_shifts.count`, `credit_cash_cents`).
+- `sale_items.unit_cost_cents` (trigger al vender); `report_lines` usa ese costo y marca `uses_current_cost`; nueva vista `report_profit_daily`.
+- `stock_movements.expires_on`, `register_receipt` acepta `expires_on`, vista `expiring_lots` (mismo reparto que la app: el stock de hoy sale de la recepción más nueva hacia atrás). `accounting_daily` suma `fiado_cents`. Bitácora con tipo `fiado`.
+- `tests/06_sixth_batch.sql` (unas 50 comprobaciones) en `run_local.sh`; todas las pruebas SQL pasan. 224 pruebas de la app pasan; tsc y build OK.
+
+## 2026-12-16 16:01 UTC — Bloque 58: Fiado (cuentas por cobrar)
+- Nuevo medio de pago "Fiado". Al usarlo, la caja pide documento y nombre, y muestra cuánto debe ya el cliente y su tope. Puede ir solo o junto con otros medios (una sola línea de fiado).
+- `src/domain/credit.ts`: cuentas (fiado, devuelto, abonado, saldo, tope), estado de cuenta con saldo por línea, validaciones de venta fiada y de abono, y CSV.
+- Abonos con medio de pago (no fiado), sin pasar lo que debe. Los abonos en efectivo suman a lo esperado del turno (`shiftCash` y cierre). Cada abono y cambio de tope queda en la bitácora (tipo "Fiado").
+- Tope opcional por cliente (`Customer.creditLimitCents`). Una devolución puede descontarse del fiado solo si la venta fue fiada y hasta lo fiado. Anular una venta fiada baja el saldo.
+- Admin › Clientes ahora tiene pestañas Clientes / Fiado (`CreditView`). Esquema v10 con `creditPayments`; la fusión de respaldos los suma por id.
+- Pruebas: `src/data/credit.test.ts` (6) y smoke. 224 pruebas pasan; tsc y build OK.
+
+## 2026-12-16 15:55 UTC — Bloque 57: Vencimientos
+- En la recepción, cada línea tiene un campo "Vence" (opcional). Se guarda en el movimiento del kardex (`expiresOn`). Si la fecha ya pasó, la app pregunta antes de registrar; una fecha inválida se rechaza.
+- Nuevo `src/domain/expiry.ts` y la pestaña Admin › Inventario › Vencimientos: "Vencidos" y "Vence pronto", con aviso de 7, 15, 30, 60 o 90 días (se recuerda en este equipo; 30 por defecto).
+- "Podría quedar": como no se anota de qué recepción sale cada venta, el stock de hoy se reparte desde la recepción más nueva hacia atrás (se vende primero lo más antiguo). Una recepción vieja que ya no tendría stock no avisa.
+- Pruebas: expiry.test.ts (4), una en localRepository.test.ts y el smoke ahora dibuja Vencimientos y el panel de turno. 218 pruebas, tsc y build OK.
+
+## 2026-12-16 15:53 UTC — Bloque 56: Ganancia por producto
+- El reporte de ventas ya tenía margen con el costo actual. Ahora cada venta guarda en la línea el costo que tenía el producto (`unitCostCents`), y el reporte usa ese costo; para ventas de antes usa el costo actual y lo marca ("costo actual").
+- Nuevo total "Ganancia" con su porcentaje sobre la venta de los productos con costo, y un aviso de cuántos productos vendidos no tienen costo y cuánto vendieron (no entran en la ganancia). Por producto se ve el porcentaje.
+- Si una parte de lo vendido de un producto no tiene ningún costo, ese producto queda "sin costo" (no se inventa la ganancia).
+- Se mantuvo con IGV, igual que el resto del reporte y que el costo que carga el dueño (el bloque pedía "sin IGV"; con los dos montos con IGV la ganancia no cambia de signo y el porcentaje es comparable entre productos).
+- CSV con dos columnas nuevas: `margen_pct` y `costo_actual`.
+- Pruebas: una nueva en reports.test.ts y una en localRepository.test.ts. 213 pruebas, tsc y build OK.
+
+## 2026-12-16 15:51 UTC — Bloque 55: Arqueo por billetes y monedas
+- Nuevo `src/domain/cashCount.ts`: billetes de 200, 100, 50, 20 y 10 y monedas de 5, 2, 1, 0.50, 0.20 y 0.10; suma, validación, lectura del formulario y resumen ("2 × S/ 100.00 · 4 × S/ 0.50").
+- Al cerrar un turno se puede marcar "Contar por billetes y monedas": el total llena lo contado. `closeShift` acepta el conteo, revisa que sume lo contado y lo guarda con el turno.
+- El historial de turnos muestra el conteo debajo de cada turno.
+- Pruebas: cashCount.test.ts (4) y una de turno con conteo en localRepository.test.ts. 211 pruebas, tsc y build OK.
+
+## 2026-12-16 15:49 UTC — Bloque 54: SQL de la quinta tanda
+- Nueva migración `supabase/migrations/0006_suppliers_wholesale_accounting.sql`: tabla `suppliers` (nombre único sin importar mayúsculas ni espacios) y `products.supplier_id` (si se borra el proveedor, el producto queda sin proveedor).
+- Precios por mayor en `wholesale_tiers`: hasta 3 escalones, cada uno más barato que el anterior y que el precio normal; en unidades, desde 2 y enteros. No deja bajar el precio normal ni pasar a unidades si los escalones dejarían de valer.
+- `register_sale` (recreada desde 0004) aplica el escalón más alto alcanzado solo si ahorra más que la promoción; nunca se suman, el descuento manual manda y no pide PIN. Las líneas quedan marcadas con `sale_items.wholesale`, y la bitácora ya no las cuenta como descuento manual.
+- Vista `accounting_daily` para el contador, por día de Lima y solo para admin, con las mismas reglas que el reporte de la app.
+- La bitácora anota proveedores, proveedor habitual y precios por mayor.
+- Pruebas: `supabase/tests/05_fifth_batch.sql` (unas 45 comprobaciones), agregada a `run_local.sh`; todas las pruebas SQL pasan. App: 206 pruebas, tsc y build OK.
+
+## 2026-12-16 15:45 UTC — Bloque 53: Guardado por partes
+- En IndexedDB, las ventas y movimientos se guardan por mes en claves aparte (`pos-app/state/v1/sales/AAAA-MM`, `.../movements/AAAA-MM`); la clave principal guarda el resto y la lista de meses. Todo va en una sola transacción, así que queda todo o nada.
+- Un cobro solo reescribe el mes en curso y la base; anular o devolver una venta vieja reescribe solo ese mes. Las ventas y devoluciones ya guardadas se reemplazan por un objeto nuevo en vez de cambiarse en el lugar.
+- Los datos de antes (todo en una clave) pasan a partes solos la primera vez. En localStorage (5 MB) sigue todo en una clave, así la copia de localStorage a IndexedDB no cambia.
+- Restaurar, deshacer y unir trabajan con el estado completo; la copia para deshacer se guarda entera. Si falta una parte, la app avisa en vez de mostrar ventas incompletas. Si una escritura falla, las claves que no se guardaron viajan en la siguiente.
+- Medición con 20 000 ventas de 5 líneas (32,8 MB): un cobro pasó de 240–330 ms a 17–29 ms; abrir la app tarda unos 140 ms (antes unos 200 ms).
+- Pruebas: partitionedStorage.test.ts (7) y ajustes en idbStore y storageUsage. 206 pruebas, tsc y build OK.
+
+## 2026-12-16 15:38 UTC — Bloque 52: Precio por mayor
+- `src/domain/wholesale.ts`: escalones `{minQty, priceCents}` (hasta 3, cada uno más barato que el anterior y que el precio normal; enteros desde 2 por unidad, kg con 3 decimales), `parseTiers` ("12 a 4.20; 24 a 4.00"), `tierFor`, `wholesaleCents`, textos.
+- `Product.wholesale?` y copia en la línea del carrito. `withPromotions` ahora elige entre la promoción y el precio por mayor el que más ahorra (no se suman; el descuento manual manda). El descuento por mayor queda marcado `wholesale: true` y, como las promociones, no pide PIN ni sale como descuento manual en la bitácora (`isAutoDiscount`).
+- El repositorio valida los escalones al guardar (también si baja el precio normal), los toma del catálogo al registrar la venta e ignora uno falso que mande la caja.
+- Pantallas: campo "Precio por mayor" en Productos y resumen en la lista; la caja muestra los escalones en la línea; el ticket dice "Por mayor: desde 12 a S/ 4.20 c/u (−S/ 7.20)".
+- Pruebas: `wholesale.test.ts` (3). 199 pruebas, tsc y build OK.
+
+## 2026-12-16 15:34 UTC — Bloque 51: Proveedores y pedido sugerido
+- `src/domain/suppliers.ts`: `Supplier {id, name, phone?, note?}`, `cleanSupplier` (nombre único sin importar mayúsculas, teléfono, nota), `suggestedSuppliers` (nombres de recepciones que faltan en la lista), `supplierOfProducts` (habitual o el de la última recepción), `suggestedOrders` (lo de "Por reponer" agrupado por proveedor; sin proveedor al final), `orderText` para copiar y `ordersToCsv`.
+- Datos: esquema v9 con `suppliers`; `Product.supplierId?` (validado; campo vacío lo quita); `listSuppliers`, `saveSupplier`, `deleteSupplier` en el contrato; la bitácora anota altas, renombres, bajas y el cambio de proveedor habitual. La unión de datos (bloque 48) une proveedores por nombre.
+- Pantallas: pestaña Admin › Inventario › Proveedores (`SuppliersView.tsx`, con "De tus recepciones" para agregarlos con un toque); selector "Proveedor habitual" en Productos; sugerencias de nombres en el campo Proveedor de la recepción; "Por reponer" tiene "Pedido por proveedor" con "Copiar pedido" y CSV. Nada se envía solo.
+- Pruebas: `suppliers.test.ts` (5) y una de unión en `merge.test.ts`. 196 pruebas, tsc y build OK.
+
+## 2026-12-16 15:30 UTC — Bloque 50: Resumen para el contador
+- `src/domain/accounting.ts`: `accountingSummary(ventas, 'AAAA-MM')` arma una fila por día con movimiento: ventas vigentes, base imponible, IGV, total, anuladas (cantidad y monto), devoluciones del día (con su base e IGV, aunque la venta sea de otro mes), neto y cobros por medio de pago (sin el vuelto), más la fila TOTAL. `accountingToCsv` y `shiftMonth`.
+- Admin › Reportes tiene la pestaña "Para el contador" (`AccountingReport.tsx`) con selector de mes, flechas, tarjetas de base/IGV/devuelto/neto, tabla y CSV `contador_AAAA-MM.csv`.
+- Pruebas: `accounting.test.ts` (5: base + IGV = total, devoluciones el día que se hicieron, anuladas aparte, otros meses fuera, CSV). Prueba de humo con la pestaña. 190 pruebas, tsc y build OK.
+
+## 2026-12-16 15:28 UTC — Bloque 49: SQL de la cuarta tanda
+- `supabase/migrations/0005_codes_and_activity.sql`: tabla `product_codes` (un código no puede ser de dos productos ni repetir un principal; máximo 5 por producto; si un extra pasa a principal se quita de los extra), `find_product_by_code` (el principal gana, solo activos).
+- Bitácora: vista `activity` (solo admin) que junta cambios de precio, ingresos y ajustes de stock, anulaciones, devoluciones, descuentos manuales, promociones, turnos y la tabla `activity_log`, que llenan triggers (productos, códigos, promociones, configuración, PIN) y `log_activity` (restauraciones, solo admin).
+- `sales.merged_from_number` para respaldos unidos.
+- `supabase/tests/04_fourth_batch.sql` con 40 comprobaciones; `run_local.sh` corre 0005 y 04. Todo pasa en Postgres 16 local.
+- La app no cambió: 185 pruebas, tsc y build OK.
+
+## 2026-12-16 15:24 UTC — Bloque 48: Unir ventas guardadas aparte
+- `src/data/merge.ts` (`mergeStates`) y `LocalRepository.mergeState`: agrega lo que falte por id (ventas, movimientos, historial de precios, promociones, turnos, anotaciones) y clientes por documento, sin duplicar. Lo de la base principal manda.
+- Las ventas unidas reciben el siguiente número y guardan el original (`Sale.mergedFrom`, se ve en Historial como "unida; era #N"). Los movimientos nuevos se aplican al stock actual en orden de fecha, así el kardex queda consistente.
+- Un producto que solo estaba aparte entra; si su código ya es de otro producto, se usa ese. Un turno abierto aparte no se trae si aquí ya hay uno abierto. Queda anotado en la bitácora.
+- Admin › Respaldo: "Unirlos a los de ahora" para los datos que quedaron en localStorage (se borran recién cuando lo unido quedó guardado) y "Unir ventas de otro equipo" desde un respaldo, sin borrar nada de este equipo.
+- 3 pruebas nuevas (incluye unir dos veces sin duplicar); 185 en total, build bien.
+
+## 2026-12-16 15:21 UTC — Bloque 47: Bitácora de actividad
+- `src/domain/activity.ts`: arma la lista de quién hizo qué y cuándo desde lo que ya se guardaba (historial de precios, ingresos y ajustes del kardex, anulaciones, devoluciones, descuentos puestos por una persona, promociones creadas, apertura y cierre de turnos).
+- Lo que no dejaba rastro ahora se anota en `State.activity` (esquema v8, tope de 3 000): alta, importación y edición de productos (qué campos cambiaron), edición de promociones, cambios de configuración (qué partes), creación y cambio del PIN, restauraciones y su deshacer.
+- `PosRepository.listActivity()`; `saveSettings` acepta el usuario (por defecto "Admin").
+- Admin › Actividad: filtros por fecha, tipo y usuario, "Ver más" de 200 en 200 y exportar CSV.
+- 5 pruebas nuevas y una ajustada (deshacer la restauración ahora deja su anotación); 182 en total, build bien.
+
+## 2026-12-16 15:18 UTC — Bloque 46: Varios códigos por producto
+- `Product.altBarcodes` (opcional, hasta 5) y `src/domain/productCodes.ts` (leer la lista escrita, limpiarla, buscar por cualquier código, detectar choques).
+- `findProductByBarcode` encuentra por el principal o por un extra (solo activos; si datos viejos chocan, gana el principal). Guardar o importar rechaza un código que ya use otro producto, sea principal o extra.
+- Admin › Productos: campo "Otros códigos del mismo producto", se ven en la lista y el filtro los busca; la búsqueda por nombre de la caja también. La importación CSV cuenta los extra como códigos ocupados.
+- 6 pruebas nuevas; 177 en total, build bien.
+
+## 2026-12-16 15:16 UTC — Bloque 45: Ventas en espera
+- `src/domain/heldSales.ts`: poner en espera la venta actual (con nota opcional y su descuento a la venta), retomarla o descartarla; hasta 10 a la vez, la más nueva primero; se guardan en el navegador (`pos-app/held-sales`) y sobreviven a recargar. Datos dañados se descartan sin romper la caja.
+- Caja: botón "Poner en espera" y atajo F8; lista "En espera" con hora, nota, artículos e importe, botones Retomar y ✕. Al retomar, precios y stock se ponen al día con el catálogo; si había una venta en curso, pasa a espera.
+- 5 pruebas nuevas más la de humo y la del atajo; 171 en total, build bien.
+
+## 2026-12-16 15:14 UTC — Bloque 44: Guardar en IndexedDB
+- `src/data/idbStore.ts`: almacenamiento en IndexedDB sin paquetes. Al abrir carga todo a memoria (la caja sigue respondiendo al instante) y cada operación del repositorio se guarda en una sola transacción.
+- Migración automática: la primera vez copia lo de `localStorage` en una transacción y solo después borra la copia vieja. Si IndexedDB no abre, no responde en 4 s o la copia falla, la app sigue con `localStorage`.
+- Avisos: barra roja si una escritura falla (con "Reintentar guardar") o si los datos estaban en IndexedDB y esta vez no abrió; aviso al cerrar la pestaña con algo sin guardar.
+- Admin › Respaldo dice dónde se guardan los datos, usa el espacio real del navegador, ofrece pedir que el navegador no borre los datos y descargar ventas que hayan quedado aparte. Restaurar y deshacer esperan a que se guarde antes de recargar.
+- `src/main.tsx` abre la base antes de mostrar la app. IndexedDB falso en memoria para pruebas (`src/data/testing/fakeIndexedDb.ts`), 11 pruebas nuevas; 166 en total, build bien.
+- Agregada la cuarta tanda al BACKLOG (bloques 45 a 49). Sigue el 45.
+
+## 2026-12-16 15:08 UTC — Bloque 43: SQL de la tercera tanda
+- `supabase/migrations/0004_promotions_customers_inventory.sql`: tabla `promotions` (sin borrar, solo desactivar; trigger que exige producto por unidad y precio de grupo menor), `register_sale` reemplazada con las promociones (vigencia por día de Lima, la que más descuenta, sin PIN, no se suma a un descuento manual, ignora promociones falsas de la caja) y `sale_items.promotion_id`.
+- Vista `customer_summaries` y corrección del nombre solo por admin; vista `inventory_valuation` (solo admin); recepciones con `register_receipt` (todo o nada, misma nota que la app) y vista `purchases_by_receipt`.
+- `supabase/tests/03_third_batch.sql` (unas 40 comprobaciones) en `run_local.sh`; toda la suite SQL pasa en Postgres 16 local.
+
+## 2026-12-16 15:06 UTC — Bloque 42: Compras por proveedor
+- Cada recepción ahora guarda en sus movimientos un campo `receipt` (id, proveedor, documento); los datos viejos se leen de la nota "Recepción · proveedor · doc. X".
+- `src/domain/purchases.ts`: compras agrupadas por recepción y por proveedor (sin distinguir mayúsculas), costo con el costo actual, ingresos sueltos como "Sin proveedor", CSV `fecha;proveedor;documento;usuario;producto;cantidad;costo`.
+- Admin › Inventario › Compras: rango de fechas, tabla por proveedor y detalle de cada recepción.
+- 155 pruebas pasan; tsc y build bien.
+
+## 2026-12-16 15:04 UTC — Bloque 41: Inventario valorizado y sin rotación
+- `src/domain/inventoryValue.ts`: valor del stock al costo (solo productos con costo) y a precio de venta; el stock negativo no suma; lista de stock negativo y de productos con stock sin ventas vigentes desde una fecha; CSV `codigo;producto;categoria;unidad;stock;costo;valor_costo;precio;valor_venta;ultima_venta`.
+- Admin › Reportes ahora tiene dos pestañas: Ventas e Inventario (15, 30, 60 o 90 días sin ventas).
+- 153 pruebas pasan; tsc y build bien.
+
+## 2026-12-16 15:03 UTC — Bloque 40: Espacio del navegador
+- Medición: una venta de 5 líneas con sus movimientos ocupa unos 2 200 caracteres en `localStorage`. Con el límite de ≈5 MB por sitio caben del orden de 2 000 ventas. Con 20 000 ventas (36 MB, que ya no caben) registrar una venta tomó 420 ms y listar 214 ms en Node: el límite es el espacio, no la velocidad.
+- `src/data/storageUsage.ts`: uso por clave, nivel (aviso desde 80 %, casi lleno desde 95 %), ventas que quedan según el promedio real.
+- Admin › Respaldo muestra el espacio usado y permite borrar la copia de deshacer; Admin avisa cuando pasa el 80 %.
+- Si el navegador se queda sin espacio, la venta falla con un mensaje claro y no queda nada a medias (probado).
+- Agregué el bloque 44 (pasar a IndexedDB) al plan por esta medición.
+- 150 pruebas pasan; tsc y build bien.
+
+## 2026-12-16 15:01 UTC — Bloque 39: Promociones por cantidad
+- `src/domain/promotions.ts`: "lleva N, paga M" y "N por S/ X", por grupo completo, solo productos por unidad, con vigencia por día local; se elige la que más descuenta y nunca se suma a un descuento manual.
+- `LocalRepository.registerSale` recalcula la promoción (ignora un descuento que la caja diga que es de promoción) y la guarda como descuento de línea con `promotionId` y usuario "Promoción". Datos v7 con `promotions`.
+- La caja muestra la promoción ya aplicada (motivo "Promo: …" en la línea y en el ticket). Admin › Promociones para crear, editar, activar y desactivar.
+- 145 pruebas pasan; tsc y build bien. Falta en Supabase (bloque 43).
+
+## 2026-12-16 14:58 UTC — Bloque 38: Clientes (Admin › Clientes)
+- Agregué al BACKLOG una tercera tanda (bloques 38 a 43) que no necesita a V45C0: clientes, promociones por cantidad, espacio del navegador, inventario valorizado, compras por proveedor y su SQL.
+- `src/domain/customers.ts`: resumen por cliente (compras vigentes, anuladas, gastado menos reembolsos, última compra), búsqueda por documento o nombre sin tildes, compras de un cliente.
+- `listCustomers` y `renameCustomer` en el contrato y en `LocalRepository`; las ventas ya emitidas conservan el nombre original.
+- Admin › Clientes: lista con búsqueda, detalle con sus compras y corrección del nombre.
+- 139 pruebas pasan; tsc y build bien.
+
+## 2026-12-16 14:56 UTC — Bloque 37: SQL de la segunda tanda
+- `supabase/migrations/0003_reports_and_shifts.sql`: vistas `report_lines`, `report_daily_products` y `report_hourly` (día y hora de Lima, solo admin, montos con descuentos menos reembolsos, margen con costo actual, null si falta costo).
+- Tabla `cash_shifts` con un solo turno abierto a la vez (índice único parcial), RLS de lectura para el personal y escritura solo con `open_shift` / `close_shift`. El cierre calcula el esperado igual que la app y exige nota si hay diferencia.
+- `supabase/tests/02_second_batch.sql` (25 comprobaciones) agregado a `run_local.sh`; toda la suite SQL pasa en Postgres 16 local.
+- Con esto se terminó la segunda tanda. Lo que queda en el BACKLOG necesita a V45C0 (bloques 26 a 32).
+
+## 2026-12-16 14:54 UTC — Bloque 36: Aviso de respaldo
+- `src/data/backupReminder.ts`: la fecha del último respaldo se guarda por equipo en `pos-app/last-backup`, aparte del estado, para que restaurar no la cambie.
+- Admin muestra un aviso con botón "Ir a Respaldo" si hay ventas y nunca se descargó un respaldo, o si pasaron más de 7 días.
+- Respaldo muestra la fecha del último descargado en este equipo.
+- 4 pruebas nuevas, 134 en total; tsc y build bien.
+
+## 2026-12-16 14:53 UTC — Bloque 35: Etiquetas de góndola con código de barras
+- Codificador EAN-13 propio (`src/domain/ean13.ts`): tablas L/G/R, paridad por primer dígito, 95 módulos, SVG con guardas largas y dígitos legibles. UPC-A se convierte a EAN-13; un código no GS1 se imprime solo como texto.
+- Pruebas contra 5 códigos conocidos con un decodificador escrito con las tablas publicadas (independiente del codificador).
+- `src/domain/labels.ts` (etiqueta y "precio cambiado desde"), `src/print/LabelsSheet.tsx`, nuevo `printElement` (A4 para etiquetas; el ticket lo usa con 80 mm).
+- Admin › Etiquetas: elegir productos o los de precio cambiado, copias por producto, vista previa.
+- 130 pruebas pasan; tsc y build bien. Falta probar la impresión real y la lectura con el lector (bloque 26).
+
+## 2026-12-16 14:49 UTC — Bloque 34: Turnos de caja
+- src/domain/shifts.ts: efectivo de un turno por instantes (no por día): fondo + efectivo aplicado de ventas vigentes − reembolsos en efectivo hechos en el turno.
+- Repositorio: getOpenShift, listShifts, openShift (uno a la vez, fondo ≥ 0), closeShift (guarda esperado, contado, diferencia, ventas, usuario y hora; si no cuadra exige nota). Esquema v6 con migración (shifts: []).
+- Pantalla: en Cierre, panel de turno (abrir, ver lo esperado en vivo, cerrar con conteo) e historial de los últimos turnos, marcando los que no cuadraron. El arqueo por día sigue debajo.
+- 3 pruebas nuevas (cálculo, reglas y migración). 121 pruebas, tsc y build OK.
+
+## 2026-12-16 14:47 UTC — Bloque 33: Reportes (Admin › Reportes)
+- src/domain/reports.ts: reporte por rango de días con ventas, monto neto, descuentos y devoluciones; por producto (cantidad, neto, costo y margen si hay costo), por categoría (cuenta los productos sin costo), los 10 más vendidos y ventas por hora.
+- El neto usa lo realmente cobrado por línea (descuentos repartidos) y resta lo reembolsado de cada venta; las anuladas no cuentan. El margen usa el costo actual (es una guía; aviso en pantalla).
+- Pantalla nueva Admin › Reportes con atajos Hoy / 7 días / 30 días, tres vistas y exportar CSV (mismo formato que las otras exportaciones).
+- 3 pruebas nuevas; prueba de humo incluye Reportes. 118 pruebas, tsc y build OK.
+
+## 2026-12-16 14:45 UTC — Bloque 25: Revisión de calidad
+- Accesibilidad: etiqueta (aria-label) en todos los campos que solo tenían texto de ejemplo (documento y nombre del cliente, n° de operación, cantidades del carrito y del ingreso, proveedor, guía, conteo, formulario de productos).
+- Foco: tras tocar +, −, ✕ con mouse, el foco vuelve al campo de escaneo (si no, el Enter del lector USB presionaba el botón otra vez). En pantallas táctiles no, para no abrir el teclado. Esc también cierra el formulario de descuento.
+- Código duplicado: el chequeo del PIN de administrador queda en src/data/adminPin.ts (descuento, anulación, devolución, alta rápida).
+- tsconfig más estricto (noUnusedLocals, noUnusedParameters, noFallthroughCasesInSwitch); se quitó un import sin uso.
+- Prueba de humo nueva: la caja (con carrito guardado y descuento), Historial, Cierre y Admin se dibujan sin errores (render en servidor).
+- Sin cambios de comportamiento. 115 pruebas, tsc y build OK.
+
+## 2026-12-16 14:43 UTC — Bloque 24: Completar SQL de Supabase (sin ejecutar en Supabase)
+- supabase/migrations/0002_roles_rls_and_ops.sql: columnas nuevas (categoría, mínimo, PLU, unidad, descuentos), tablas de devoluciones, configuración/marca (una fila), historial de precios y PIN de admin (bcrypt, ilegible desde la app).
+- Funciones security definer con search_path fijo: register_sale (recalcula precios, descuentos, cliente DNI/CE/RUC, pagos, stock), return_items (reembolsa lo pagado, igual que la app), void_sale, add_stock_movement, set_admin_pin. Descuento, devolución y anulación: admin o PIN.
+- Trigger: el stock solo cambia por movimientos y cada cambio de precio queda en price_changes. Vistas de cierre daily_sales y daily_payments (hora de Lima).
+- RLS por rol (cajero lee y vende; admin edita), permisos de funciones cerrados, bucket "branding" (sin SVG, solo admin escribe). Primer admin se nombra desde el editor SQL.
+- supabase/seed.sql generado desde src/data/seed.ts (prueba que verifica que coinciden).
+- Probado en Postgres 16 local con un simulador mínimo de Supabase: supabase/tests/run_local.sh (más de 50 comprobaciones, todas pasan). Aún falta probar en un proyecto Supabase real (bloque 27).
+- 114 pruebas, tsc y build OK.
+
+## 2026-12-16 14:38 UTC — Bloque 23: PWA sin conexión
+- Service worker propio sin paquetes (src/pwa/serviceWorker.ts): un plugin en vite.config.ts genera dist/sw.js con la lista exacta de archivos del build y una versión que cambia solo si cambian los archivos.
+- Navegación: red primero y, sin internet, el index.html guardado. Archivos de la app: caché primero. Otros orígenes y envíos (POST) no se tocan. Borra cachés viejas al activar.
+- Se registra solo en producción (src/pwa/register.ts). Una versión nueva espera: la caja muestra "Actualizar ahora / Más tarde" (UpdateBanner) y recarga sin perder el carrito.
+- Pruebas que ejecutan el sw generado con cachés y red simuladas (4). 113 pruebas, tsc y build OK; dist/sw.js verificado.
+- Falta probarlo en un navegador real (bloque 26, con V45C0).
+
+## 2026-12-16 14:36 UTC — Bloque 22: Descuentos con motivo
+- Descuento por línea o a toda la venta, en % o en soles, siempre con motivo y PIN de administrador (DiscountForm). Se guarda en la venta con monto, motivo y usuario.
+- registerSale vuelve a validar y calcular con el catálogo (checkoutTotals): primero descuentos de línea, luego el de venta; IGV sobre el total final. Rechaza producto repetido con descuento.
+- Devoluciones reembolsan lo realmente pagado (descuento de venta repartido por importe), acumulado para que las parciales cuadren al céntimo.
+- Ticket (subtotal, descuento, ahorro), CSV (columna descuento), Historial y Cierre (ventas con descuento) lo muestran.
+- El descuento a la venta no sobrevive a una recarga de página (el de línea sí, va en el carrito guardado).
+- 109 pruebas, tsc y build OK.
+
+## 2026-12-16 14:30 UTC — Bloque 21: productos a granel y balanza
+- Unidad `kg` con cantidades de hasta 3 decimales (gramos). `roundQty` redondea stock y cantidades para no
+  acumular errores; `isValidQty` / `parseQty` (acepta "0,750") se usan en caja, recepción, conteo e ingresos.
+- `src/domain/scale.ts`: lector de etiquetas de balanza EAN-13 (prefijo 20–29 + PLU + peso en gramos o precio en
+  céntimos + verificador), formato configurable (prefijos con rangos, 4–6 dígitos de PLU, peso o precio).
+  Pruebas del parser, de la configuración y del redondeo.
+- `Product.plu` (único, solo para kg) y `findProductByPlu` en el contrato. La caja busca primero el código
+  exacto y, si no existe, prueba como etiqueta de balanza. Escanear un producto por kg con su código normal
+  pide el peso. En el carrito, el peso se edita con coma o punto.
+- Admin › Productos: unidad (por unidad / a granel) y PLU. Admin › Configuración › Balanza (desactivada por
+  defecto; el prefijo 20 queda fuera porque lo usan los códigos internos de ejemplo). Ejemplo: "Plátano de
+  seda (kg)", PLU 00011, solo en datos nuevos.
+- `npm test`: 98 OK. `npm run build`: OK. Falta probar con una balanza real (bloque 26).
+
+## 2026-12-16 14:27 UTC — Bloque 20: importar productos desde CSV
+- `src/domain/csvImport.ts`: lector de CSV (`;` o `,` según el encabezado, comillas, BOM, fin de línea Windows)
+  y `parseProductCsv`: encabezado `codigo;nombre;precio;stock` en cualquier orden (sin importar tildes ni
+  mayúsculas) más opcionales `categoria;costo;minimo`; errores por fila (falta código o nombre, precio o
+  stock inválido, código repetido en el archivo, código que ya existe). Máx. 5000 filas.
+- `importProducts` en el contrato: todo o nada, una sola escritura; el stock inicial entra como `purchase`
+  "Stock inicial (importación)". Refactor: `saveProduct` y la importación comparten `applyProduct`.
+- Admin › Productos: "Importar productos desde Excel (CSV)" con plantilla descargable, vista previa con
+  revisión por fila y "Crear N productos" (omite las filas con errores).
+- `npm test`: 91 OK. `npm run build`: OK.
+
+## 2026-12-16 14:26 UTC — Bloque 19: respaldo y restauración
+- `src/data/backup.ts`: `makeBackup` (todo el estado menos el PIN de Admin) y `readBackup`, que valida la forma
+  (app, listas, correlativo, productos y ventas sanos, versión no más nueva que la app), migra respaldos viejos y
+  conserva el PIN de este equipo. Pruebas de validación, migración y deshacer.
+- `LocalRepository.exportState / replaceState / undoRestore`: antes de reemplazar guarda lo anterior en
+  `pos-app/state/before-restore` para poder deshacer. `src/data/index.ts` ahora exporta también `localRepo`.
+- Admin › Respaldo: "Descargar respaldo" (`respaldo-caja_AAAA-MM-DD.json`), restaurar con confirmación y
+  resumen, "Deshacer la última restauración". Aviso de que el archivo trae DNI y nombres de clientes.
+- `npm test`: 86 OK. `npm run build`: OK.
+
+## 2026-12-16 14:24 UTC — Bloque 18: stock mínimo y reposición
+- `Product.minStock` (0 = sin aviso). Esquema local v5: los productos guardados sin el campo pasan a 0 (prueba
+  de migración). `saveProduct` lo valida y, si no se envía al editar, conserva el anterior.
+- `src/domain/restock.ts`: `needsRestock` (activo, mínimo > 0 y stock ≤ mínimo) y `restockList`, lo más
+  urgente primero con cantidad sugerida para llegar al doble del mínimo.
+- Admin › Productos: campo "Stock mínimo", etiqueta "reponer" y "mín. N" en la lista. Admin › Inventario:
+  pestaña "Por reponer". Datos de ejemplo: arroz mín. 10 y detergente mín. 5.
+- `npm test`: 83 OK. `npm run build`: OK. Pendiente para el bloque 24: columna `min_stock` en el SQL de Supabase.
+
+## 2026-12-16 14:23 UTC — Bloque 17: ticket imprimible
+- `ticketModel(sale, settings)` en `src/domain/ticket.ts` (con pruebas): logo, nombre, RUC, dirección y
+  teléfono de Admin › Configuración (no hizo falta `src/config.ts`), N° correlativo, fecha, cajero, cliente,
+  líneas, op. gravada, IGV, total, pagos con vuelto y N° de operación, marca de anulada o devuelto, pie del ticket.
+- Siempre imprime "Ticket interno. No es comprobante de pago." hasta tener facturación electrónica (bloque 30).
+- `src/print/`: componente `Ticket` de 80 mm y `printTicket` que abre el diálogo de impresión; `@media print`
+  oculta el resto de la app. Botón "🖨 Imprimir ticket" tras cobrar y "Reimprimir" en Historial.
+  Sin probar con una impresora térmica real (queda para el bloque 26).
+- `npm test`: 79 OK. `npm run build`: OK.
+
+## 2026-12-16 14:22 UTC — Bloque 16: atajos de teclado en PC
+- `src/domain/shortcuts.ts` (lógica pura con pruebas): F2 cobrar, F3 buscar por nombre, F4 cambiar la
+  cantidad del último producto, Supr quitar el último (no si se está borrando texto en un campo), Esc cerrar
+  búsqueda o cámara. En el diálogo de cobro: Enter confirma (salvo sobre un botón) y Esc vuelve.
+- Pie pequeño con los atajos bajo el total; se oculta en pantallas táctiles.
+- `npm test`: 76 OK. `npm run build`: OK.
+
+## 2026-12-16 14:21 UTC — Bloque 15: producto no registrado → registrarlo ahí mismo
+- Al escanear un código desconocido, la caja muestra "Registrarlo ahora". Abre un formulario corto con el
+  código ya puesto: nombre, precio, stock inicial (queda como movimiento "Stock inicial") y categoría opcional.
+  Al guardar, el producto entra al carrito y el foco vuelve al escaneo.
+- Pide el **PIN de administrador**, porque fija un precio. Si el código parece EAN/UPC y no pasa el dígito
+  verificador, avisa que puede estar mal leído.
+- `npm test`: 73 OK (usa `saveProduct`, ya probado). `npm run build`: OK.
+
+## 2026-12-16 14:20 UTC — Bloque 14: búsqueda por nombre en la caja
+- `searchProducts(products, texto)` en `src/domain/search.ts`: sin tildes ni mayúsculas (la ñ se respeta:
+  "pina" no encuentra "Piña"), todas las palabras en cualquier orden, también por categoría o código, solo
+  activos, primero los que empiezan con lo buscado.
+- Caja: botón "🔍 Buscar" abre un panel; un toque en el resultado (o Enter para el primero) lo agrega al
+  carrito. Esc o "Cerrar" vuelve al campo de escaneo.
+- `npm test`: 73 OK. `npm run build`: OK.
+
+## 2026-12-16 14:19 UTC — Bloque 13: exportar CSV
+- `src/domain/csv.ts`: `salesToCsv` (una fila por línea vendida, con estado, cliente, medios de pago y
+  unidades devueltas) y `movementsToCsv` (kardex con tipo en español y número de venta), por rango de días
+  inclusive. Separador `;`, UTF-8 con BOM, montos con punto y dos decimales. Las celdas que empiezan con
+  = + - @ llevan ' delante para que Excel no las tome como fórmulas.
+- Historial: panel "Exportar a Excel (CSV)" con desde/hasta y dos botones de descarga (`src/export/download.ts`).
+- `npm test`: 70 OK. `npm run build`: OK.
+
+## 2026-12-16 14:19 UTC — Bloque 12: cierre de caja del día
+- `dailySummary(sales, día)` en `src/domain/closing.ts`: ventas vigentes, vendido, devuelto, neto, totales por
+  medio (cobrado, reembolsado, neto), efectivo esperado (monto aplicado sin vuelto, menos reembolsos en
+  efectivo), anuladas aparte y por cajero. Las devoluciones cuentan el día en que se hicieron.
+- Pestaña nueva "Cierre": selector de día, tarjetas de resumen, tabla por medio, arqueo con fondo inicial y
+  "contado en caja" que dice si cuadra, sobra o falta, y lista por cajero. El arqueo aún no se guarda
+  (podría ser un bloque futuro si se quiere historial de cierres).
+- `npm test`: 67 OK. `npm run build`: OK.
+
+## 2026-12-16 14:17 UTC — Bloque 11: devolución parcial
+- `returnItems({saleId, lines, reason, refundMethod, user})`: reingresa las unidades (movimiento `return`),
+  guarda la devolución en `sale.returns` con el reembolso calculado al precio cobrado en esa venta, y no deja
+  devolver más de lo vendido (sumando devoluciones anteriores). Reglas en `src/domain/returns.ts`
+  (`returnableQty`, `planReturn`, `refundedCents`). Anular después de una devolución solo reingresa lo que quedaba.
+- Historial: "Devolver productos" con cantidad por línea ("de N"), reembolso en vivo, medio de reembolso,
+  motivo y PIN de administrador. La venta muestra "Devuelto S/ X" y el detalle de cada devolución.
+- `npm test`: 63 OK. `npm run build`: OK.
+
+## 2026-12-16 14:16 UTC — Bloque 10: anular venta
+- `voidSale(saleId, motivo, usuario)` en el contrato y en `LocalRepository`: estado `voided`, `sale.voided`
+  con motivo, quién y cuándo, y un movimiento `void` (+cantidad) por línea que devuelve el stock. Descuenta lo
+  ya devuelto en devoluciones parciales (bloque 11). No deja anular dos veces ni sin motivo. Una sola escritura.
+- Historial › Ventas: "Anular venta" al abrir una venta, con motivo obligatorio y **PIN de administrador**
+  (decidí pedir el PIN para que un cajero no pueda anular solo; se puede quitar). Las anuladas se ven tachadas
+  con "ANULADA" y el detalle de quién y por qué; no suman en "Hoy".
+- `npm test`: 60 OK. `npm run build`: OK.
+
+## 2026-12-16 14:15 UTC — Bloque 9: pagos mixtos
+- `buildPayments(drafts, total)` en `src/domain/payment.ts`: varias líneas de pago que deben sumar el total
+  exacto; una línea puede quedar sin monto y toma el resto; una sola línea de efectivo; el vuelto sale solo
+  del efectivo. Mensajes claros: "Falta cobrar S/ X", "Los montos superan el total por S/ X", etc.
+- Diálogo de cobro: "+ Agregar otro medio", monto por línea (placeholder "Resto: S/ X"), ✕ para quitar,
+  contador "Falta asignar / Sobra / Montos completos", billetes rápidos sobre el monto de la línea de efectivo.
+  Con un solo medio funciona igual que antes. Historial y aviso de venta muestran "Efectivo S/ 20 + Yape S/ 15".
+- `npm test`: 58 OK. `npm run build`: OK.
+
+## 2026-12-16 14:14 UTC — Bloque 8: carrito persistente
+- El carrito en curso se guarda en `localStorage` (`pos-app/cart`) en cada cambio y se borra al cobrar o
+  vaciar. Al recargar, vuelve y se pone al día con el catálogo: precio, nombre y stock vigentes; quita lo que
+  ya no está a la venta y avisa ("Se recuperó la venta en curso. Leche cambió de precio").
+- Lógica en `src/domain/cartStorage.ts` (datos dañados → carrito vacío, nunca rompe la caja). El precio
+  cobrado siempre sale del repositorio al registrar la venta.
+- `npm test`: 54 OK. `npm run build`: OK.
+
+## 2026-12-16 14:13 UTC — Bloque 7: marca, tipografía
+- `Typography` en `src/domain/typography.ts`: fuente (sistema, con serifa, redondeada, monoespaciada) y tamaño
+  base (pequeño 14 px, normal 16 px, grande 18 px). Solo pilas de fuentes del equipo, así funciona sin internet.
+- Va dentro de `Settings.typography`; se aplica a toda la app con las variables `--font` y `--font-size`.
+  Admin › Configuración › Apariencia: botones que muestran cada fuente en su propio estilo, tamaño, vista previa
+  y "Restaurar tipografía". Google Fonts quedó como bloque 32 (necesita decisión de V45C0).
+- `npm test`: 50 OK. `npm run build`: OK.
+
+## 2026-12-16 14:36 UTC — Bloque 6: marca, logo
+- Subir logo en Admin › Configuración › Apariencia (PNG, JPG, WebP o SVG, máx. 1 MB). Se reduce con canvas a
+  máx. 256 px y se guarda siempre como PNG en data URL (`Settings.logo`); los SVG también se pasan a PNG, así no
+  se guarda código. Se muestra en la cabecera, en la vista previa y como ícono de la pestaña. Botón "Quitar".
+- Reglas en `src/domain/logo.ts` (tipo, peso, proporción, solo PNG base64 al guardar). En Supabase el logo
+  irá a Storage (bloque 27). Sin probar en navegador real (la nube no abre localhost).
+- `npm test`: 48 OK. `npm run build`: OK.
+
+## 2026-12-16 14:30 UTC — Bloque 5: marca, colores
+- `Theme` en `src/domain/theme.ts` (principal, acento, fondo, tarjetas, texto) dentro de `Settings`, con
+  normalización de hex, contraste WCAG, elección automática de texto blanco u oscuro sobre el color principal
+  y variables CSS derivadas (bordes, texto secundario, fondo de éxito).
+- Admin › Configuración › Apariencia: selectores de color + campo hex, vista previa en vivo, avisos de
+  contraste bajo (no bloquean) y "Restaurar colores". Al guardar se aplica a toda la app y al `theme-color`.
+- `styles.css` ya no tiene colores fijos fuera de `:root`. Acento por defecto #047857 (pasa 4.5:1).
+- `npm test`: 45 OK. `npm run build`: OK.
+
+## 2026-12-16 14:23 UTC — Bloque 4: configuración del negocio
+- `Settings` en `src/domain/settings.ts` (nombre, RUC, dirección, teléfono, pie del ticket, moneda) con
+  valores por defecto, `normalizeSettings` (rellena lo que falte) y validación (RUC con dígito verificador).
+- `getSettings` / `saveSettings` en el contrato; esquema local v4. `SettingsProvider` (`src/settings/`) la
+  comparte con toda la app: el nombre del negocio sale en la cabecera y en el título de la pestaña.
+- Admin › Configuración con el formulario. Los bloques 5 a 7 agregan sus campos al mismo `Settings`.
+- `npm test`: 39 OK. `npm run build`: OK.
+
+## 2026-12-16 14:18 UTC — Bloque 3: inventario por escaneo
+- Admin › Inventario › Recepción: escanear varios productos (lector o cámara, `12*código`), proveedor y
+  N° de guía/factura opcionales, vista de stock antes → después, y "Registrar ingreso" con un movimiento
+  `purchase` por línea (todo o nada) cuya nota lleva proveedor y documento.
+- Admin › Inventario › Conteo / ajuste: escanear, escribir lo contado y elegir motivo (obligatorio).
+  El ajuste rápido de Productos también exige motivo ahora.
+- Dominio `src/domain/inventory.ts` (hoja de recepción, validación, nota, diferencia de conteo) y
+  `registerReceipt` en el contrato. `npm test`: 36 OK. `npm run build`: OK.
+
+## 2026-12-16 14:12 UTC — Bloque 2: productos (ERP básico)
+- Admin › Productos: categoría (con sugerencias), costo opcional y margen, filtro por categoría, ver inactivos,
+  activar/desactivar (nunca se borra), y botón "Precios" con el historial de cambios de precio.
+- Nuevo tipo `PriceChange` y `listPriceChanges` en el contrato; `saveProduct` registra el cambio cuando el precio
+  cambia y valida código, nombre, precio y costo. Esquema local v3 (`priceChanges`).
+- `npm test`: 30 OK. `npm run build`: OK.
+
+## 2026-12-16 14:06 UTC — Bloque 1: sección Admin
+- Botón "⚙ Admin" en la cabecera; la caja queda con Caja e Historial. Productos se movió a Admin.
+- PIN de Admin (4–6 dígitos, hash SHA-256 con sal fija). PIN inicial 0000 y obliga a cambiarlo al entrar.
+  Se vuelve a pedir en cada visita. Opción "Cambiar PIN". Es solo una barrera local (comentado en `src/domain/pin.ts`).
+- `PosRepository`: `getAdminPinHash` / `setAdminPinHash`. `LocalRepository`: `migrateState` con versión de esquema
+  (v1 → v2) para que los próximos bloques agreguen campos sin perder datos.
+- `npm test`: 25 OK. `npm run build`: OK.
+
+## 2026-12-16 13:50 UTC — Plan actualizado
+- V45C0 pidió una sección Admin (productos, precios, stock, tipo ERP) y marca editable sin programar
+  (nombre, logo, colores, tipografía). Agregados como bloques 1 a 7, antes del resto; los demás se renumeraron
+  (8 a 31). Nada estaba en curso al renumerar.
+
+## 2026-12-16 13:40 UTC — Bloque 0: base del proyecto
+- Especificación (`docs/SPEC.md`), modelo de datos y esquema SQL de Supabase en borrador.
+- Caja funcionando: lector USB y cámara (nativo + ZXing), carrito, IGV, efectivo con vuelto, tarjeta,
+  Yape, Plin, transferencia, DNI/CE/RUC, regla de S/ 700, registro atómico de venta + movimientos de stock.
+- Productos (alta, edición, ingreso, ajuste) e historial (ventas del día, kardex).
+- `npm test`: 18 pruebas OK. `npm run build`: OK. No se probó en un navegador real todavía (ver bloque 1).

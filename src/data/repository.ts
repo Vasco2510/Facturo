@@ -1,0 +1,107 @@
+import type { ActivityEntry } from '../domain/activity';
+import type { CashCount } from '../domain/cashCount';
+import type { CashShift } from '../domain/shifts';
+import type { Settings } from '../domain/settings';
+import type { Promotion, PromotionInput } from '../domain/promotions';
+import type { Supplier, SupplierInput } from '../domain/suppliers';
+import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
+import type { WasteReason } from '../domain/waste';
+import type { BulkPriceInput, BulkPricePlan } from '../domain/bulkPrice';
+import type { ScheduledPrice } from '../domain/scheduledPrices';
+import type { CategoryCountEntry, CategoryCountPlan } from '../domain/categoryCount';
+import type { CashMove } from '../domain/cashMoves';
+import type { SupplierReturnInput } from '../domain/supplierReturns';
+import type { Cents, Customer, DocType, PaymentMethod, NewSaleInput, PriceChange, Product, Sale, StockMovement } from '../domain/types';
+
+/**
+ * Contrato de datos de la caja. Hoy existe una implementación local (localStorage)
+ * para trabajar sin cuentas; la de Supabase debe cumplir exactamente lo mismo.
+ */
+export interface PosRepository {
+  findProductByBarcode(barcode: string): Promise<Product | null>;
+  /** Producto a granel por su código de balanza (PLU). */
+  findProductByPlu(plu: string): Promise<Product | null>;
+  listProducts(): Promise<Product[]>;
+  /**
+   * Crea o edita. El stock nunca cambia aquí (solo por movimientos). Si cambia el precio, guarda un
+   * PriceChange. Los productos no se borran: se desactivan con active = false.
+   */
+  saveProduct(product: ProductInput, user: string): Promise<Product>;
+  /** Alta masiva de productos nuevos (importación CSV): todo o nada. */
+  importProducts(products: ProductInput[], user: string): Promise<Product[]>;
+  /** Cambios de precio, el más reciente primero. */
+  listPriceChanges(productId: string): Promise<PriceChange[]>;
+  /** Todos los cambios de precio, el más nuevo primero (bloque 83). */
+  listAllPriceChanges(): Promise<PriceChange[]>;
+  /** Ingreso de mercadería (+) o ajuste (+/-). Siempre deja un movimiento de stock. */
+  addStockMovement(input: { productId: string; type: 'purchase' | 'adjustment'; quantity: number; note?: string; user: string }): Promise<StockMovement>;
+  /**
+   * Recepción de mercadería: un movimiento `purchase` por línea, todo o nada.
+   * La nota de cada movimiento lleva proveedor y documento.
+   */
+  /** `expiresOn` (AAAA-MM-DD) por línea es opcional: el vencimiento de lo recibido. */
+  registerReceipt(input: { lines: { productId: string; quantity: number; expiresOn?: string }[]; supplier?: string; document?: string; user: string }): Promise<StockMovement[]>;
+  findCustomer(docType: DocType, docNumber: string): Promise<Customer | null>;
+  listCustomers(): Promise<Customer[]>;
+  /** Promociones por cantidad. No se borran: se desactivan (las ventas guardan cuál se aplicó). */
+  listPromotions(): Promise<Promotion[]>;
+  savePromotion(input: PromotionInput & { id?: string }, user: string): Promise<Promotion>;
+  /** Proveedores, por nombre. El nombre no se repite (sin importar mayúsculas). */
+  listSuppliers(): Promise<Supplier[]>;
+  saveSupplier(input: SupplierInput, user: string): Promise<Supplier>;
+  /** Quita un proveedor de la lista; los productos que lo tenían como habitual quedan sin proveedor. Las recepciones no cambian. */
+  deleteSupplier(id: string, user: string): Promise<void>;
+  /** Corrige el nombre guardado del cliente. Las ventas ya hechas conservan el nombre con que se emitieron. */
+  /** Fiado (bloque 58): quién debe, estado de cuenta, abonos y tope por cliente. */
+  /** Merma con motivo (bloque 62): sale del stock y queda en el kardex con su costo de ese momento. */
+  registerWaste(input: { productId: string; quantity: number; reason: WasteReason; note?: string; user: string }): Promise<StockMovement>;
+  /** Devolución a proveedor (bloque 66). */
+  returnToSupplier(input: SupplierReturnInput & { user: string }): Promise<StockMovement[]>;
+  /** Entradas y salidas de efectivo del turno (bloque 65). */
+  registerCashMove(input: { direction: 'in' | 'out'; amountCents: number; reason: string; user: string }): Promise<CashMove>;
+  listCashMoves(): Promise<CashMove[]>;
+  /** Cambio de precios en lote (bloque 63). */
+  applyBulkPrices(input: BulkPriceInput, user: string): Promise<BulkPricePlan>;
+  schedulePrice(input: { productId: string; priceCents: number; startsOn: string; user: string }): Promise<ScheduledPrice>;
+  cancelScheduledPrice(id: string, user: string): Promise<ScheduledPrice>;
+  listScheduledPrices(): Promise<ScheduledPrice[]>;
+  applyCategoryCount(input: { category: string; entries: CategoryCountEntry[]; reason: string; user: string }): Promise<CategoryCountPlan>;
+  listCreditAccounts(): Promise<CreditAccount[]>;
+  creditStatement(docType: DocType, docNumber: string): Promise<StatementEntry[]>;
+  listCreditPayments(): Promise<CreditPayment[]>;
+  registerCreditPayment(input: { docType: DocType; docNumber: string; amountCents: number; method: PaymentMethod; reference?: string; note?: string; user: string }): Promise<CreditPayment>;
+  setCreditLimit(input: { docType: DocType; docNumber: string; limitCents: number | null; user: string }): Promise<Customer>;
+  renameCustomer(input: { docType: DocType; docNumber: string; name: string }): Promise<Customer>;
+  /**
+   * Registra la venta de forma atómica: venta + líneas + pagos + un movimiento de
+   * stock por línea. Recalcula precios y totales desde los productos (no confía en la caja).
+   */
+  registerSale(input: NewSaleInput): Promise<Sale>;
+  /** Anula una venta completa: devuelve al stock lo que no se haya devuelto antes. No se puede anular dos veces. */
+  voidSale(saleId: string, reason: string, user: string): Promise<Sale>;
+  /** Devolución parcial: reingresa unidades al stock y registra el reembolso. */
+  returnItems(input: { saleId: string; lines: { productId: string; quantity: number }[]; reason: string; refundMethod: PaymentMethod; user: string }): Promise<Sale>;
+  listSales(limit?: number): Promise<Sale[]>;
+  listMovements(productId?: string, limit?: number): Promise<StockMovement[]>;
+  /** Hash del PIN de Admin; null = aún tiene el PIN inicial. */
+  getAdminPinHash(): Promise<string | null>;
+  setAdminPinHash(hash: string): Promise<void>;
+  /** Configuración del negocio y de la marca (siempre completa, con valores por defecto). */
+  getSettings(): Promise<Settings>;
+  /** Valida y guarda; devuelve lo guardado. */
+  saveSettings(settings: Settings, user?: string): Promise<Settings>;
+  /** Bitácora: quién hizo qué y cuándo (precios, stock, anulaciones, devoluciones, descuentos, promociones, turnos, configuración, PIN, restauraciones). */
+  listActivity(): Promise<ActivityEntry[]>;
+  /** Turno de caja abierto, si hay uno (solo uno a la vez). */
+  getOpenShift(): Promise<CashShift | null>;
+  /** Turnos, del más reciente al más antiguo. */
+  listShifts(limit?: number): Promise<CashShift[]>;
+  openShift(input: { openingFloatCents: Cents; user: string }): Promise<CashShift>;
+  /** Cierra el turno abierto con el efectivo contado. Si no cuadra, pide una nota. */
+  /** `count`: conteo por billetes y monedas (opcional); si viene, su total debe ser `countedCents`. */
+  closeShift(input: { countedCents: Cents; note?: string; user: string; count?: CashCount }): Promise<CashShift>;
+}
+
+export type ProductInput = Omit<Product, 'id' | 'stock' | 'minStock'> & { id?: string; stock?: number; minStock?: number };
+
+export class PosError extends Error {}

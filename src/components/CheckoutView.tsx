@@ -1,0 +1,506 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { cartReducer, lineTotal, linesOverStock } from '../domain/cart';
+import { checkoutTotals, discountLabel, isAutoDiscount, type DiscountInput } from '../domain/discount';
+import { loadCart, refreshCart, saveCart } from '../domain/cartStorage';
+import { formatPEN } from '../domain/money';
+import { isValidQty, parseQty, parseScaleBarcode, scaleQuantity } from '../domain/scale';
+import { printTicket } from '../print/printTicket';
+import { useSettings } from '../settings/SettingsContext';
+import { DailyGoal } from './DailyGoal';
+import { QuickKeysBar } from './QuickKeysBar';
+import { SHORTCUT_HELP, keyContext, shortcutFor } from '../domain/shortcuts';
+import { paymentLabel } from '../domain/payment';
+import type { Product, Sale } from '../domain/types';
+import { lowStockAfterSale } from '../domain/restock';
+import { localDayKey } from '../domain/closing';
+import { withPromotions, type Promotion } from '../domain/promotions';
+import { tiersSummary } from '../domain/wholesale';
+import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
+import { repo } from '../data';
+import { CameraScanner } from '../scanner/CameraScanner';
+import { ScanInput } from '../scanner/ScanInput';
+import { scanFeedback } from '../scanner/feedback';
+import { CheckoutDialog } from './CheckoutDialog';
+import { DiscountForm } from './DiscountForm';
+import { ProductSearch } from './ProductSearch';
+import { QuickRegister } from './QuickRegister';
+
+export function CheckoutView({ cashier }: { cashier: string }) {
+  // El carrito en curso se guarda en el navegador: si se recarga la página a media venta, vuelve.
+  const [lines, dispatch] = useReducer(cartReducer, undefined, () => loadCart(window.localStorage));
+  const [camera, setCamera] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const { settings } = useSettings();
+  const [unknown, setUnknown] = useState<string | null>(null);
+  const [registering, setRegistering] = useState(false);
+  const [message, setMessage] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
+  const restored = useRef(lines.length > 0);
+  // Ventas en espera (bloque 45): también sobreviven a una recarga.
+  const [held, setHeld] = useState<HeldSale[]>(() => loadHeld(window.localStorage));
+
+  useEffect(() => {
+    saveCart(window.localStorage, lines);
+  }, [lines]);
+
+  useEffect(() => {
+    saveHeld(window.localStorage, held);
+  }, [held]);
+
+  useEffect(() => {
+    if (!restored.current) return;
+    let alive = true;
+    repo.listProducts().then((products) => {
+      if (!alive) return;
+      const r = refreshCart(loadCart(window.localStorage), products);
+      dispatch({ type: 'replace', lines: r.lines });
+      setMessage({ text: ['Se recuperó la venta en curso.', ...r.notes].join(' '), kind: r.notes.length ? 'error' : 'ok' });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const [paying, setPaying] = useState(false);
+  const [lastSale, setLastSale] = useState<Sale | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Descuento a toda la venta: vive solo mientras dura la venta (no se guarda al recargar).
+  const [saleDiscount, setSaleDiscount] = useState<DiscountInput | null>(null);
+  const [discounting, setDiscounting] = useState<string | 'sale' | null>(null);
+  // Promociones por cantidad: se muestran ya aplicadas; al registrar, el repositorio las recalcula.
+  const [promos, setPromos] = useState<Promotion[]>([]);
+  useEffect(() => {
+    let alive = true;
+    repo.listPromotions().then((p) => alive && setPromos(p));
+    return () => {
+      alive = false;
+    };
+  }, [lastSale]);
+  const shown = withPromotions(lines, promos, localDayKey(new Date().toISOString()));
+  const totals = checkoutTotals(shown, saleDiscount);
+  useEffect(() => {
+    if (!lines.length) setSaleDiscount(null);
+  }, [lines.length]);
+  const over = linesOverStock(lines);
+  // Stock bajo tras la venta (bloque 88): el catálogo se relee al cambiar el carrito y después de cada venta.
+  const [catalog, setCatalog] = useState<Product[]>([]);
+  useEffect(() => {
+    let alive = true;
+    repo.listProducts().then((p) => alive && setCatalog(p));
+    return () => {
+      alive = false;
+    };
+  }, [lastSale, lines.length]);
+  const lowAfter = useMemo(() => lowStockAfterSale(lines, catalog), [lines, catalog]);
+
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const saleDiscountRef = useRef(saleDiscount);
+  saleDiscountRef.current = saleDiscount;
+  const heldRef = useRef(held);
+  heldRef.current = held;
+
+  /** Deja la venta actual en espera y deja la caja libre para el siguiente cliente. */
+  const holdCurrent = useCallback(() => {
+    const current = linesRef.current;
+    if (!current.length) return;
+    const note = window.prompt('Nota para reconocer esta venta (opcional), por ejemplo "señora de rojo, fue por pan"', '');
+    if (note == null) return;
+    const r = holdSale(heldRef.current, current, { note, cashier, saleDiscount: saleDiscountRef.current });
+    if ('error' in r) return setMessage({ text: r.error, kind: 'error' });
+    setHeld(r.held);
+    dispatch({ type: 'clear' });
+    setSaleDiscount(null);
+    setLastSale(null);
+    setMessage({ text: `Venta en espera${r.item.note ? ` (${r.item.note})` : ''}. La caja quedó libre.`, kind: 'ok' });
+    inputRef.current?.focus();
+  }, [cashier]);
+
+  async function resume(id: string) {
+    const current = linesRef.current;
+    let list = heldRef.current;
+    if (current.length) {
+      if (!confirm('La venta actual pasará a espera para retomar la elegida. ¿Seguir?')) return;
+      const r = holdSale(list.filter((h) => h.id !== id), current, { note: 'cambiada por otra', cashier, saleDiscount });
+      if ('error' in r) return setMessage({ text: r.error, kind: 'error' });
+      list = [...r.held, ...list.filter((h) => h.id === id)];
+    }
+    const t = takeHeld(list, id);
+    if (!t.item) return;
+    // Precios y stock al día: entre que se dejó y se retoma pudo cambiar el catálogo.
+    const refreshed = refreshCart(t.item.lines, await repo.listProducts());
+    setHeld(t.held);
+    dispatch({ type: 'replace', lines: refreshed.lines });
+    setSaleDiscount(t.item.saleDiscount ?? null);
+    setLastSale(null);
+    setMessage({ text: ['Venta retomada.', ...refreshed.notes].join(' '), kind: refreshed.notes.length ? 'error' : 'ok' });
+    inputRef.current?.focus();
+  }
+
+  function discardHeld(h: HeldSale) {
+    if (!confirm(`¿Descartar la venta en espera de las ${heldTime(h)}${h.note ? ` (${h.note})` : ''}? No se registra nada.`)) return;
+    setHeld(takeHeld(heldRef.current, h.id).held);
+  }
+
+  const scaleCfg = settings.scale;
+  const handleCode = useCallback(async (code: string, qtyIn?: number) => {
+    setLastSale(null);
+    let qty = qtyIn ?? 1;
+    let product = await repo.findProductByBarcode(code);
+    if (!product) {
+      // ¿Etiqueta de balanza? Trae el PLU y el peso (o el precio) dentro del código.
+      const read = parseScaleBarcode(code, scaleCfg);
+      if (read) {
+        product = await repo.findProductByPlu(read.plu);
+        if (product) qty = scaleQuantity(read, product.priceCents);
+        else {
+          scanFeedback(false);
+          setMessage({ text: `Etiqueta de balanza con PLU ${read.plu}, pero ningún producto a granel tiene ese PLU. Asígnalo en Admin › Productos.`, kind: 'error' });
+          setUnknown(null);
+          return;
+        }
+      }
+    } else if (product.unit === 'kg' && qtyIn == null) {
+      const answer = window.prompt(`Peso de ${product.name} en kg (ej. 0,750)`);
+      if (answer == null) return;
+      qty = parseQty(answer);
+      if (!isValidQty(qty, 'kg')) {
+        scanFeedback(false);
+        setMessage({ text: 'Peso inválido', kind: 'error' });
+        return;
+      }
+    }
+    if (!product) {
+      scanFeedback(false);
+      setMessage({ text: `Código ${code} no registrado.`, kind: 'error' });
+      setUnknown(code);
+      return;
+    }
+    setUnknown(null);
+    setRegistering(false);
+    scanFeedback(true);
+    dispatch({ type: 'scan', product, quantity: qty });
+    setMessage({
+      text: product.unit === 'kg' ? `${qty} kg de ${product.name} — ${formatPEN(lineTotal({ unitPriceCents: product.priceCents, quantity: qty }))}` : `${qty > 1 ? qty + ' × ' : ''}${product.name} — ${formatPEN(product.priceCents)}`,
+      kind: 'ok',
+    });
+    inputRef.current?.focus();
+  }, [scaleCfg]);
+
+  // Atajos de teclado (PC). El diálogo de cobro maneja los suyos.
+  useEffect(() => {
+    if (paying) return;
+    const onKey = (e: KeyboardEvent) => {
+      const action = shortcutFor(keyContext(e, false));
+      if (!action) return;
+      const current = linesRef.current;
+      const last = current[0]; // el último escaneado va arriba
+      switch (action) {
+        case 'pay':
+          if (current.length) setPaying(true);
+          break;
+        case 'search':
+          setSearching(true);
+          break;
+        case 'lastQty': {
+          if (!last) break;
+          const answer = window.prompt(`Cantidad de ${last.name}`, String(last.quantity));
+          const q = answer == null ? NaN : Number(answer.replace(',', '.'));
+          if (Number.isFinite(q) && q >= 0) dispatch({ type: 'setQty', productId: last.productId, quantity: q });
+          inputRef.current?.focus();
+          break;
+        }
+        case 'removeLast':
+          if (last) dispatch({ type: 'remove', productId: last.productId });
+          break;
+        case 'hold':
+          holdCurrent();
+          break;
+        case 'close':
+          setSearching(false);
+          setCamera(false);
+          setDiscounting(null);
+          inputRef.current?.focus();
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [paying, holdCurrent]);
+
+  return (
+    <section className="checkout">
+      <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
+      <div className="scan-bar">
+        <ScanInput ref={inputRef} onCode={handleCode} />
+        <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
+        <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}>🔍 Buscar</button>
+      </div>
+      <QuickKeysBar keys={settings.quickKeys} onPick={(b) => void handleCode(b.barcode)} />
+      {searching && (
+        <ProductSearch
+          onPick={(product) => {
+            setLastSale(null);
+            dispatch({ type: 'scan', product });
+            setMessage({ text: `${product.name} — ${formatPEN(product.priceCents)}`, kind: 'ok' });
+          }}
+          onClose={() => {
+            setSearching(false);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+      {camera && <CameraScanner onCode={(c) => handleCode(c)} />}
+      {message && (
+        <p className={message.kind === 'error' ? 'error' : 'ok'}>
+          {message.text}
+          {unknown && message.kind === 'error' && !registering && (
+            <button type="button" className="link" onClick={() => setRegistering(true)}>Registrarlo ahora</button>
+          )}
+        </p>
+      )}
+      {unknown && registering && (
+        <QuickRegister
+          key={unknown}
+          barcode={unknown}
+          user={cashier}
+          onSaved={(product) => {
+            dispatch({ type: 'scan', product });
+            setMessage({ text: `${product.name} registrado y agregado — ${formatPEN(product.priceCents)}`, kind: 'ok' });
+            setUnknown(null);
+            setRegistering(false);
+            inputRef.current?.focus();
+          }}
+          onCancel={() => {
+            setRegistering(false);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+
+      {lastSale && (
+        <div className="receipt">
+          <strong>Venta #{lastSale.number} registrada — {formatPEN(lastSale.totalCents)}</strong>
+          <span>
+            {lastSale.payments.map((p) => (lastSale.payments.length > 1 ? `${paymentLabel(p.method)} ${formatPEN(p.amountCents)}` : paymentLabel(p.method))).join(' + ')}
+            {lastSale.payments.some((p) => p.changeCents) ? ` · Vuelto ${formatPEN(lastSale.payments.reduce((a, p) => a + (p.changeCents ?? 0), 0))}` : ''}
+            {lastSale.customer ? ` · ${lastSale.customer.docType} ${lastSale.customer.docNumber}` : ''}
+          </span>
+          <button type="button" onClick={() => printTicket(lastSale, settings)}>🖨 Imprimir ticket</button>
+        </div>
+      )}
+
+      {held.length > 0 && (
+        <div className="held-list" aria-label="Ventas en espera">
+          <strong>En espera ({held.length})</strong>
+          <ul>
+            {held.map((h) => (
+              <li key={h.id}>
+                <span>
+                  {heldTime(h)}{h.note ? ` · ${h.note}` : ''} · {heldItems(h)} art. · {formatPEN(heldSubtotal(h))}
+                </span>
+                <span className="row">
+                  <button type="button" onClick={() => void resume(h.id)}>Retomar</button>
+                  <button type="button" className="link" aria-label={`Descartar la venta en espera de las ${heldTime(h)}`} onClick={() => discardHeld(h)}>✕</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <ul
+        className="cart"
+        onClick={(e) => {
+          // Tras tocar +, −, ✕ o Desc. con mouse (salvo Desc., que abre su formulario), el foco vuelve al campo de escaneo: si se quedara en el botón,
+          // el Enter del lector USB lo "presionaría" otra vez. En pantallas táctiles no, para no abrir el teclado.
+          if ((e.target as HTMLElement).closest('button') && !(e.target as HTMLElement).closest('.discount-form, .line-total') && window.matchMedia('(pointer: fine)').matches) {
+            inputRef.current?.focus();
+          }
+        }}
+      >
+        {lines.length === 0 && <li className="muted">Carrito vacío. Escanea un producto para empezar.</li>}
+        {shown.map((l, idx) => (
+          <li key={l.productId} className={l.quantity > l.stock ? 'warn' : ''}>
+            <div className="name">
+              {l.name}
+              <small>
+                {formatPEN(l.unitPriceCents)} {l.unit === 'kg' ? 'por kg' : 'c/u'}{l.quantity > l.stock ? ` · stock registrado: ${l.stock}` : ''}
+              </small>
+              {lowAfter.get(l.productId)?.map((w) => (
+                <small key={w.productId} className="low-after" title={`Mínimo: ${w.minStock}`}>
+                  ⚠ {w.productId === l.productId ? 'Quedarán' : `${w.name}: quedarán`} {w.remaining}{w.remaining < 0 ? ' (menos de cero)' : ''}, mínimo {w.minStock}: reponer
+                </small>
+              ))}
+            </div>
+            {l.unit === 'kg' ? (
+              <div className="qty">
+                <KgInput value={l.quantity} name={l.name} onChange={(q) => dispatch({ type: 'setQty', productId: l.productId, quantity: q })} />
+                <small>kg</small>
+              </div>
+            ) : (
+              <div className="qty">
+                <button type="button" aria-label="Menos" onClick={() => dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity - 1 })}>−</button>
+                <input
+                  aria-label={`Cantidad de ${l.name}`}
+                  inputMode="numeric"
+                  value={l.quantity}
+                  onChange={(e) => {
+                    const q = Number(e.target.value);
+                    if (Number.isFinite(q)) dispatch({ type: 'setQty', productId: l.productId, quantity: q });
+                  }}
+                />
+                <button type="button" aria-label="Más" onClick={() => dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity + 1 })}>+</button>
+              </div>
+            )}
+            <div className="line-total">
+              {l.discount ? (
+                <>
+                  <s className="muted">{formatPEN(lineTotal(l))}</s> {formatPEN(lineTotal(l) - totals.lineDiscounts[idx])}
+                  <small className="muted">−{discountLabel(l.discount)} · {l.discount.reason}</small>
+                </>
+              ) : (
+                <>
+                  {formatPEN(lineTotal(l))}
+                  {l.wholesale?.length ? <small className="muted">Por mayor: {tiersSummary(l.wholesale, l.unit)}</small> : null}
+                </>
+              )}
+              <button type="button" className="link" onClick={() => setDiscounting(l.productId)}>{l.discount && !isAutoDiscount(l.discount) ? 'Editar desc.' : 'Desc.'}</button>
+            </div>
+            <button type="button" className="link" aria-label="Quitar" onClick={() => dispatch({ type: 'remove', productId: l.productId })}>✕</button>
+            {discounting === l.productId && (
+              <DiscountForm
+                title={`Descuento en ${l.name}`}
+                baseCents={lineTotal(l)}
+                current={isAutoDiscount(l.discount) ? undefined : l.discount}
+                onApply={(d) => {
+                  dispatch({ type: 'setDiscount', productId: l.productId, discount: d });
+                  setDiscounting(null);
+                }}
+                onRemove={() => {
+                  dispatch({ type: 'setDiscount', productId: l.productId });
+                  setDiscounting(null);
+                }}
+                onCancel={() => setDiscounting(null)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <footer className="totals">
+        {totals.discountCents > 0 && (
+          <>
+            <div>
+              <span>Subtotal</span>
+              <span>{formatPEN(totals.grossCents)}</span>
+            </div>
+            <div>
+              <span>Descuentos{saleDiscount ? ` (venta: ${discountLabel(saleDiscount)}, ${saleDiscount.reason})` : ''}</span>
+              <span>−{formatPEN(totals.discountCents)}</span>
+            </div>
+          </>
+        )}
+        <div>
+          <span>Op. gravada</span>
+          <span>{formatPEN(totals.subtotalCents)}</span>
+        </div>
+        <div>
+          <span>IGV 18%</span>
+          <span>{formatPEN(totals.taxCents)}</span>
+        </div>
+        <div className="grand">
+          <span>Total ({totals.items} {totals.items === 1 ? 'artículo' : 'artículos'})</span>
+          <span>{formatPEN(totals.totalCents)}</span>
+        </div>
+        {over.length > 0 && <p className="warn-text">Hay {over.length} producto(s) con más unidades que el stock registrado. Se venderá y quedará marcado en el kardex.</p>}
+        {discounting === 'sale' && (
+          <DiscountForm
+            title="Descuento a toda la venta"
+            baseCents={totals.grossCents - totals.lineDiscountCents}
+            current={saleDiscount}
+            onApply={(d) => {
+              setSaleDiscount(d);
+              setDiscounting(null);
+            }}
+            onRemove={() => {
+              setSaleDiscount(null);
+              setDiscounting(null);
+            }}
+            onCancel={() => setDiscounting(null)}
+          />
+        )}
+        <div className="row end">
+          <button type="button" disabled={!lines.length} onClick={() => setDiscounting('sale')}>
+            {saleDiscount ? 'Editar descuento' : 'Descuento a la venta'}
+          </button>
+          <button type="button" disabled={!lines.length} onClick={() => confirm('¿Vaciar el carrito?') && dispatch({ type: 'clear' })}>
+            Cancelar venta
+          </button>
+          <button type="button" disabled={!lines.length} onClick={holdCurrent}>
+            Poner en espera
+          </button>
+          <button type="button" className="primary big" disabled={!lines.length} onClick={() => setPaying(true)}>
+            Cobrar {formatPEN(totals.totalCents)}
+          </button>
+        </div>
+        <p className="shortcuts muted">
+          {SHORTCUT_HELP.map((h) => (
+            <span key={h.keys}><kbd>{h.keys}</kbd> {h.label}</span>
+          ))}
+        </p>
+      </footer>
+
+      {paying && (
+        <CheckoutDialog
+          totalCents={totals.totalCents}
+          onCancel={() => {
+            setPaying(false);
+            inputRef.current?.focus();
+          }}
+          onConfirm={async (customer, payments) => {
+            const sale = await repo.registerSale({
+              cashier,
+              customer,
+              payments,
+              lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.discount ? { discount: l.discount } : {}) })),
+              saleDiscount,
+            });
+            setSaleDiscount(null);
+            setPaying(false);
+            setLastSale(sale);
+            setMessage(null);
+            dispatch({ type: 'clear' });
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function heldTime(h: HeldSale): string {
+  return new Date(h.at).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Peso editable con coma o punto; aplica al salir del campo o con Enter para no cortar lo que se escribe. */
+function KgInput({ value, name, onChange }: { value: number; name: string; onChange: (q: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const apply = () => {
+    const q = parseQty(text);
+    if (q === 0 || isValidQty(q, 'kg')) onChange(q);
+    else setText(String(value));
+  };
+  return (
+    <input
+      inputMode="decimal"
+      aria-label={`Peso de ${name} en kg`}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={apply}
+      onKeyDown={(e) => e.key === 'Enter' && apply()}
+    />
+  );
+}
