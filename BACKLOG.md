@@ -482,7 +482,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 ### Sprint 4 — Etapa D: Cuentas
 122. [hecho 2026-12-16] **Movimiento del día.** Inicio de Cuentas: ventas, neto, cobros por medio, fiado y abonos, entradas y salidas de
     efectivo, compras registradas y gastos del día, contra ayer y el mismo día de la semana pasada. Terminado: pruebas.
-123. [todo] **Comprobantes de compra (modelo).** `PurchaseDoc`: tipo (factura, boleta, nota de venta, guía), RUC y razón
+123. [hecho 2026-12-16] **Comprobantes de compra (modelo).** `PurchaseDoc`: tipo (factura, boleta, nota de venta, guía), RUC y razón
     social del proveedor, serie-número, fecha, condición (contado/crédito con vencimiento), base, IGV, total, líneas
     (producto, cantidad, costo unitario), foto, estado (borrador, aplicado, anulado). Validaciones: RUC, base + IGV = total
     (±1 céntimo), suma de líneas, serie-número repetido del mismo proveedor. Repositorio con migración. Terminado: pruebas.

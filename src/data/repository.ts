@@ -4,6 +4,7 @@ import type { CashCount } from '../domain/cashCount';
 import type { CashShift } from '../domain/shifts';
 import type { Settings } from '../domain/settings';
 import type { AppearanceSaveOptions, AppearanceVersion } from '../domain/appearanceVersions';
+import type { PurchaseDoc, PurchaseDocInput } from '../domain/purchaseDocs';
 import type { Promotion, PromotionInput } from '../domain/promotions';
 import type { Supplier, SupplierInput } from '../domain/suppliers';
 import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
@@ -43,6 +44,16 @@ export interface PosRepository {
   getProductPhoto(productId: string): Promise<string | null>;
   /** Pone (data URL ya reducido) o quita (null) la foto de un producto; queda en la bitácora. */
   setProductPhoto(productId: string, photo: string | null, user: string): Promise<void>;
+  /** Comprobantes de compra (bloque 123), el más nuevo primero. */
+  listPurchaseDocs(): Promise<PurchaseDoc[]>;
+  getPurchaseDoc(id: string): Promise<PurchaseDoc | null>;
+  /** Crea o edita un borrador; solo revisa la forma. Un aplicado o anulado no se edita. */
+  savePurchaseDraft(input: PurchaseDocInput, user: string): Promise<PurchaseDoc>;
+  /** Descarta un borrador y su foto. */
+  deletePurchaseDraft(id: string, user: string): Promise<void>;
+  /** Foto del comprobante (aparte del estado) o null. Se puede quitar solo de un borrador. */
+  getPurchaseDocPhoto(id: string): Promise<string | null>;
+  setPurchaseDocPhoto(id: string, photo: string | null, user: string): Promise<void>;
   /** Cambios de precio, el más reciente primero. */
   listPriceChanges(productId: string): Promise<PriceChange[]>;
   /** Todos los cambios de precio, el más nuevo primero (bloque 83). */

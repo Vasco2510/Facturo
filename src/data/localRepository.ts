@@ -34,9 +34,10 @@ import { categoryCountNote, categoryCountPlan, categoryCountProblem, type Catego
 import { deactivateProblem, userChangeProblem } from '../domain/permissions';
 import { MIGRATED_OWNER_ID, buildUser, isPinHash, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
 import { addAppearanceVersion, appearanceDataOf, appearanceSaveNote, formatVersionDate, normalizeAppearanceVersions, type AppearanceSaveOptions, type AppearanceVersion } from '../domain/appearanceVersions';
+import { cleanPurchaseDoc, normalizePurchaseDocs, normalizePurchasePhoto, purchaseDocText, purchasePhotoKey, type PurchaseDoc, type PurchaseDocInput } from '../domain/purchaseDocs';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export interface State {
   version: number;
@@ -59,6 +60,8 @@ export interface State {
   users: User[];
   /** Versiones de la apariencia, la más nueva primero (bloque 146). */
   appearanceVersions: AppearanceVersion[];
+  /** Comprobantes de compra (bloque 123); la foto de cada uno vive aparte (`purchasePhotoKey`). */
+  purchaseDocs: PurchaseDoc[];
 }
 
 /**
@@ -121,6 +124,11 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     // Versiones de la apariencia (bloque 146): empieza vacío; el primer guardado deja también cómo estaba.
     v = 14;
   }
+  if (v < 15) {
+    // Comprobantes de compra (bloque 123): empieza sin ninguno.
+    v = 15;
+  }
+  s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
   s.appearanceVersions = normalizeAppearanceVersions(s.appearanceVersions);
   if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, [], now);
   s.users = (s.users as unknown[]).map((u) => normalizeUser(u, now)).filter((u): u is User => u != null);
@@ -265,6 +273,7 @@ export class LocalRepository implements PosRepository {
       scheduledPrices: [],
       users: usersFromLegacy(null, [], this.opts.now().toISOString()),
       appearanceVersions: [],
+      purchaseDocs: [],
     };
     this.save(fresh);
     return fresh;
@@ -434,6 +443,86 @@ export class LocalRepository implements PosRepository {
       n++;
     }
     return n;
+  }
+
+  /** Comprobantes de compra (bloque 123), el más nuevo primero (por fecha de emisión y luego de registro). */
+  async listPurchaseDocs(): Promise<PurchaseDoc[]> {
+    return structuredClone(this.load().purchaseDocs).sort((a, b) => (b.issuedOn || '9999').localeCompare(a.issuedOn || '9999') || b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getPurchaseDoc(id: string): Promise<PurchaseDoc | null> {
+    const d = this.load().purchaseDocs.find((x) => x.id === id);
+    return d ? structuredClone(d) : null;
+  }
+
+  /**
+   * Crea o edita un borrador. Solo se revisa la forma (`cleanPurchaseDoc`): los chequeos de negocio
+   * (`purchaseDocChecks`) los muestra la revisión y se exigen al aplicar (bloque 125). Un comprobante aplicado o
+   * anulado ya no se edita.
+   */
+  async savePurchaseDraft(input: PurchaseDocInput, user: string): Promise<PurchaseDoc> {
+    const r = cleanPurchaseDoc(input);
+    if ('error' in r) throw new PosError(r.error);
+    const s = this.load();
+    const at = this.opts.now().toISOString();
+    if (input.id) {
+      const i = s.purchaseDocs.findIndex((x) => x.id === input.id);
+      if (i < 0) throw new PosError('Comprobante no encontrado');
+      const prev = s.purchaseDocs[i];
+      if (prev.status !== 'borrador') throw new PosError(`El comprobante ya está ${prev.status}: no se puede editar`);
+      s.purchaseDocs[i] = { ...r.doc, id: prev.id, hasPhoto: prev.hasPhoto, status: 'borrador', createdAt: prev.createdAt, createdBy: prev.createdBy, updatedAt: at };
+      this.save(s);
+      return structuredClone(s.purchaseDocs[i]);
+    }
+    const doc: PurchaseDoc = { ...r.doc, id: this.opts.newId(), hasPhoto: false, status: 'borrador', createdAt: at, createdBy: user, updatedAt: at };
+    s.purchaseDocs.push(doc);
+    this.note(s, 'producto', user, `Empezó el comprobante de compra ${purchaseDocText(doc)}`);
+    this.save(s);
+    return structuredClone(doc);
+  }
+
+  /** Descarta un borrador (nunca movió stock) junto con su foto. Los aplicados no se borran: se anulan (bloque 125). */
+  async deletePurchaseDraft(id: string, user: string): Promise<void> {
+    const s = this.load();
+    const prev = s.purchaseDocs.find((x) => x.id === id);
+    if (!prev) throw new PosError('Comprobante no encontrado');
+    if (prev.status !== 'borrador') throw new PosError('Solo se descarta un borrador; un comprobante aplicado se anula');
+    s.purchaseDocs = s.purchaseDocs.filter((x) => x.id !== id);
+    this.note(s, 'producto', user, `Descartó el borrador ${purchaseDocText(prev)}`);
+    this.save(s);
+    this.store.removeItem?.(purchasePhotoKey(id));
+  }
+
+  /** Foto del comprobante: vive en su propia clave, fuera del estado (como las fotos de productos). */
+  async getPurchaseDocPhoto(id: string): Promise<string | null> {
+    return normalizePurchasePhoto(this.store.getItem(purchasePhotoKey(id)));
+  }
+
+  /** Pone (data URL ya reducido) o quita (null) la foto. Se puede poner aunque esté aplicado, pero no quitar. */
+  async setPurchaseDocPhoto(id: string, photo: string | null, user: string): Promise<void> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((x) => x.id === id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    if (photo === null) {
+      if (!doc.hasPhoto) return;
+      if (doc.status !== 'borrador') throw new PosError('La foto de un comprobante aplicado es su respaldo: no se quita');
+      this.store.removeItem?.(purchasePhotoKey(id));
+      doc.hasPhoto = false;
+      this.save(s);
+      return;
+    }
+    const clean = normalizePurchasePhoto(photo);
+    if (!clean) throw new PosError('La foto no es válida o pesa demasiado');
+    try {
+      this.store.setItem(purchasePhotoKey(id), clean);
+    } catch (e) {
+      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador para la foto. Descarga un respaldo en Equipo › Respaldo y avisa al administrador.');
+      throw e;
+    }
+    const had = doc.hasPhoto;
+    doc.hasPhoto = true;
+    this.note(s, 'producto', user, `${had ? 'Cambió' : 'Puso'} la foto de ${purchaseDocText(doc)}`);
+    this.save(s);
   }
 
   /** Bitácora de actividad: quién hizo qué y cuándo, lo más reciente primero. */
