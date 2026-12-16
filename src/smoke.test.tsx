@@ -11,6 +11,12 @@ function fakeBrowser() {
   };
   const g = globalThis as Record<string, unknown>;
   g.localStorage = storage;
+  const session = new Map<string, string>();
+  g.sessionStorage = {
+    getItem: (k: string) => session.get(k) ?? null,
+    setItem: (k: string, v: string) => void session.set(k, v),
+    removeItem: (k: string) => void session.delete(k),
+  };
   g.window = { localStorage: storage, matchMedia: () => ({ matches: false }), addEventListener: () => {}, removeEventListener: () => {} };
   return storage;
 }
@@ -48,7 +54,22 @@ describe('pantallas (render en servidor)', () => {
     const { initData } = await import('./data');
     // Sin IndexedDB (como aquí) la app sigue con localStorage.
     expect((await initData()).kind).toBe('localStorage');
-    const html = renderToString(createElement(SettingsProvider, null, createElement(App)));
+    const { repo } = await import('./data');
+    const { writeSession } = await import('./domain/login');
+    const { LoginView } = await import('./components/LoginView');
+    const users = await repo.listUsers();
+    // Sin sesión en la pestaña se dibuja la pantalla de ingreso con el Dueño (instalación nueva: sin PIN).
+    const login = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
+    expect(login).toContain('¿Quién entra?');
+    expect(login).toContain('Dueño');
+    expect(login).toContain('sin PIN');
+    expect(login).not.toContain('Cobrar');
+    expect(renderToString(createElement(LoginView, { users: [], onLogin: () => {} }))).toContain('No hay usuarios activos');
+    // Con sesión del Dueño entra directo a la caja.
+    writeSession(globalThis.sessionStorage, { userId: users[0].id, at: '2026-12-16T15:00:00Z' });
+    const html = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
+    expect(html).toContain('Cambiar de usuario');
+    expect(html).toContain('Admin');
     expect(html).toContain('Arroz');
     expect(html).toContain('Cobrar');
     expect(html).toContain("fecha"); // el descuento de línea guardado se muestra
@@ -57,7 +78,7 @@ describe('pantallas (render en servidor)', () => {
     const wrap = (el: ReturnType<typeof createElement>) => renderToString(createElement(SettingsProvider, null, el));
     expect(wrap(createElement(HistoryView))).toBeTruthy();
     expect(wrap(createElement(ClosingView))).toContain('Cierre');
-    expect(wrap(createElement(AdminView, { user: 'Admin', onExit: () => {} }))).toBeTruthy();
+    expect(wrap(createElement(AdminView, { user: users[0], onExit: () => {} }))).toBeTruthy();
     expect(wrap(createElement(ReportsView))).toContain('Para el contador');
     expect(wrap(createElement(AccountingReport))).toContain('Exportar CSV');
     expect(wrap(createElement(SuppliersView, { user: 'Admin' }))).toContain('Cargando');

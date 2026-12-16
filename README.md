@@ -14,6 +14,7 @@ Bitácora: [PROGRESS.md](PROGRESS.md)
 npm install          # solo la primera vez (si node_modules no existe)
 npm run dev          # http://localhost:5173 en la PC
 ```
+- **Entrar con usuario y PIN:** al abrir la app se elige el usuario con un botón grande y se escribe su PIN (de 4 a 6 dígitos). Quien aún no tiene PIN (el Dueño en una instalación nueva o los cajeros que venían de las ventas) lo crea la primera vez. Tras 5 PIN errados ese usuario queda bloqueado 1 minuto. La sesión dura mientras la pestaña esté abierta; «Cambiar de usuario» vuelve a la pantalla de ingreso. Las ventas y turnos guardan el nombre de quien inició sesión, y el botón Admin solo aparece para quien tiene permisos de Admin (Dueño y administradores); cada uno cambia su PIN en Admin › Cambiar mi PIN.
 - **Lector USB/Bluetooth:** conéctalo y escanea; escribe en el campo de la caja y manda Enter.
 - **Cámara del celular:** la cámara solo funciona con HTTPS. Con el celular y la PC en la misma red:
   ```bash

@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-16 19:08 UTC — Bloque 107: Entrar con usuario y PIN
+- `src/domain/login.ts`: sesión de la pestaña en `sessionStorage` (`pos-app/session`, solo vale si el usuario sigue activo), lista de ingreso (activos, dueño primero), bloqueo de 1 minuto tras 5 PIN errados por usuario (intentos en `localStorage` `pos-app/login-attempts` para que recargar no lo salte; mientras dura ni el PIN correcto entra), `tryLogin` y `canEnterAdmin`.
+- `LoginView`: botones grandes por usuario y PIN; quien no tiene PIN lo crea la primera vez (`setUserPin` propio). `main.tsx` lee los usuarios antes de dibujar; `App` muestra el ingreso sin sesión y, con sesión, «👤 nombre», «Cambiar de usuario» y Admin solo si `canEnterAdmin`.
+- Reemplaza el selector de cajero (ventas, turnos y cierres guardan el nombre del usuario) y la puerta de Admin (se borró `AdminGate`; Admin › «Cambiar mi PIN» cambia el PIN de quien entró). Descuento, anulación y registro en caja siguen pidiendo el PIN de Admin (= PIN del Dueño) hasta el bloque 109.
+- Pruebas: domain/login.test.ts (sesión, bloqueo, `tryLogin`, acceso a Admin) y la prueba de humo dibuja la pantalla de ingreso y la caja con sesión. 390 pruebas pasan; tsc y build OK.
+
 ## 2026-12-16 18:58 UTC — Bloque 106: Usuarios con PIN
 - `src/domain/users.ts`: `User` {id, nombre, rol, permisos, pinHash, activo, creado}, limpieza y revisión del nombre (2–40 letras, sin repetir), `buildUser` (sin permisos toma los del rol), texto de bitácora y `usersFromLegacy` para la migración.
 - `PosRepository`/`LocalRepository`: `listUsers`, `saveUser(input, actorId)`, `setUserPin(userId, hash, actorId)` y `deactivateUser(userId, actorId)`, con las reglas de `permissions.ts` (gestionar equipo, solo el dueño toca admins/dueños, nadie da lo que no tiene, siempre un dueño activo). Cada uno puede poner su propio PIN. Todo queda en la bitácora con el tipo nuevo «Equipo».

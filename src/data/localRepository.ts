@@ -1048,7 +1048,7 @@ export class LocalRepository implements PosRepository {
     const s = this.load();
     this.note(s, 'seguridad', 'Admin', s.adminPinHash ? 'Cambió el PIN de Admin' : 'Creó el PIN de Admin');
     s.adminPinHash = hash;
-    // Mientras la puerta de Admin siga con este PIN (hasta el bloque 107), el dueño migrado lo comparte.
+    // Mientras descuento, anulación y registro en caja pidan el PIN de Admin (hasta el bloque 109), el dueño lo comparte.
     const owner = s.users.find((u) => u.id === MIGRATED_OWNER_ID);
     if (owner) owner.pinHash = hash;
     this.save(s);

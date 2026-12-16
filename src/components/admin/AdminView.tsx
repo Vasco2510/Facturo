@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { dataUsage, localRepo } from '../../data';
 import { backupReminder, readLastBackup, reminderText } from '../../data/backupReminder';
 import { storageUsage, usageText } from '../../data/storageUsage';
-import { AdminGate, ChangePin } from './AdminGate';
+import { ChangePinForm } from '../LoginView';
+import type { User } from '../../domain/users';
 import { ActivityView } from './ActivityView';
 import { BackupView } from './BackupView';
 import { CustomersView } from './CustomersView';
@@ -15,9 +16,12 @@ import { SettingsView } from './SettingsView';
 
 type Section = 'productos' | 'inventario' | 'promociones' | 'reportes' | 'clientes' | 'etiquetas' | 'actividad' | 'configuracion' | 'respaldo' | 'pin';
 
-/** Sección Admin: productos, inventario, reportes, configuración y respaldo. */
-export function AdminView({ user, onExit }: { user: string; onExit: () => void }) {
-  const [unlocked, setUnlocked] = useState(false);
+/**
+ * Sección Admin: productos, inventario, reportes, configuración y respaldo.
+ * Desde el bloque 107 ya no pide el PIN de Admin: entra quien inició sesión con permisos de Admin (ver canEnterAdmin).
+ */
+export function AdminView({ user: current, onExit }: { user: User; onExit: () => void }) {
+  const user = current.name;
   const [section, setSection] = useState<Section>('productos');
   // Se vuelve a calcular al cambiar de sección (por ejemplo, al volver de Respaldo).
   const reminder = useMemo(() => {
@@ -26,8 +30,6 @@ export function AdminView({ user, onExit }: { user: string; onExit: () => void }
     const space = usageText(storageUsage(used.total, used.stateChars, sales, used.limit));
     return space ?? reminderText(backupReminder(readLastBackup(), sales));
   }, [section]);
-
-  if (!unlocked) return <AdminGate onUnlock={() => setUnlocked(true)} onCancel={onExit} />;
 
   const sections: { id: Section; label: string }[] = [
     { id: 'productos', label: 'Productos' },
@@ -39,7 +41,7 @@ export function AdminView({ user, onExit }: { user: string; onExit: () => void }
     { id: 'actividad', label: 'Actividad' },
     { id: 'configuracion', label: 'Configuración' },
     { id: 'respaldo', label: 'Respaldo' },
-    { id: 'pin', label: 'Cambiar PIN' },
+    { id: 'pin', label: 'Cambiar mi PIN' },
   ];
 
   return (
@@ -69,7 +71,7 @@ export function AdminView({ user, onExit }: { user: string; onExit: () => void }
       {section === 'actividad' && <ActivityView />}
       {section === 'configuracion' && <SettingsView />}
       {section === 'respaldo' && <BackupView />}
-      {section === 'pin' && <ChangePin title="Cambiar PIN de Admin" onDone={() => setSection('productos')} onCancel={() => setSection('productos')} />}
+      {section === 'pin' && <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setSection('productos')} onCancel={() => setSection('productos')} />}
     </section>
   );
 }

@@ -401,7 +401,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     `setUserPin`, `deactivateUser` en `PosRepository` y `LocalRepository`, con bitácora. Migración: el PIN de admin
     guardado pasa a un usuario owner «Dueño» con ese mismo hash; los nombres de cajero ya usados en ventas pasan a
     vendedores sin PIN (deben ponerlo al entrar). Terminado: pruebas de la migración y de las reglas al guardar.
-107. [todo] **Entrar con usuario y PIN.** Pantalla de ingreso (elegir usuario con botones grandes y PIN), sesión en
+107. [hecho 2026-12-16] **Entrar con usuario y PIN.** Pantalla de ingreso (elegir usuario con botones grandes y PIN), sesión en
     `sessionStorage`, «Cambiar de usuario», bloqueo de 1 minuto tras 5 PIN errados, poner PIN la primera vez. Reemplaza el
     selector de cajero (las ventas guardan el nombre del usuario) y la puerta de Admin. Terminado: pruebas del bloqueo y la
     sesión; la prueba de humo dibuja la pantalla de ingreso.

@@ -56,8 +56,9 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   movements are partitioned by month (`pos-app/state/v1/sales/AAAA-MM`) so a checkout only rewrites the current
   month. Adding a field to persisted data requires a migration of old saved data (with a test), as earlier blocks did.
   Backup/restore/merge (`backup.ts`, `merge.ts`) work on the full state. Tests use `src/data/testing/fakeIndexedDb.ts`.
-- **`src/components/`** — screens: Caja (checkout), Historial, Cierre; `components/admin/` is the PIN-protected Admin
-  section (the PIN is only a local barrier until real login, block 28). Settings/branding flow through
+- **`src/components/`** — screens: Caja (checkout), Historial, Cierre; `components/admin/` is the Admin
+  section, shown to users with admin permissions (`canEnterAdmin`). Login: `LoginView` + `domain/login.ts` (user + PIN,
+  session in `sessionStorage`, 1-minute lock after 5 wrong PINs); the PIN is only a local barrier until Supabase Auth. Settings/branding flow through
   `src/settings/SettingsContext.tsx` and are applied as CSS variables (`applyTheme.ts`).
 - **Other dirs** — `src/scanner/` (USB scanner input + camera via `@zxing`), `src/print/` (80 mm ticket, labels,
   receipts via `window.print()`), `src/export/download.ts` (browser download), `src/pwa/` (own service worker; the
