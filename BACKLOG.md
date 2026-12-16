@@ -390,7 +390,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 ## Plan Facturo (agregado el 2026-12-16 18:45 UTC; ver docs/ROADMAP.md). Sprints en orden.
 
 ### Sprint 1 — Etapa A: Equipo y permisos
-105. [todo] **Roles y permisos (dominio).** `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor`; catálogo de
+105. [hecho 2026-12-16] **Roles y permisos (dominio).** `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor`; catálogo de
     permisos (id, módulo, etiqueta y explicación corta en español: vender, consultar precios, ver historial, anular y devolver,
     descuentos, ver/editar productos, cambiar precios, ajustar stock, importar en lote, registrar compras, ver movimiento del
     día, ver finanzas, registrar finanzas, ver reportes, configuración, respaldo, gestionar equipo); permisos por defecto de

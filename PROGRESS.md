@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-16 18:45 UTC — Bloque 105: Roles y permisos (dominio)
+- `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor` (con etiquetas), catálogo de 17 permisos (id, módulo, etiqueta y explicación corta) agrupable por módulo, permisos por defecto (owner y admin = todos; vendedor = vender, consultar precios, ver historial), `can(usuario, permiso)` (owner siempre sí; desactivado nunca) y `effectivePermissions`.
+- Reglas en `userChangeProblem(actor, usuarios, siguiente)` y `deactivateProblem`: hace falta «gestionar el equipo»; solo un owner crea o cambia admins y owners; nadie da permisos que no tiene (se miran solo los que se agregan); siempre queda un owner activo; permisos desconocidos se rechazan. Aún no se usa en pantallas (llega con 106–108).
+- Pruebas: permissions.test.ts. 364 pruebas pasan; tsc y build OK.
+- Nota: en Git Bash sobre la unidad Z: `npm test` falla al cargar vitest («reading 'config'»); desde PowerShell pasa.
+
 ## 2026-12-16 18:21 UTC — Bloque 104: SQL 0017 (ventas por fecha, stock negativo, días de inventario)
 - `supabase/migrations/0017_sales_by_date_negative_stock_inventory_days.sql` (solo admin): `report_sales_by_date` (cada día de Lima con tickets, neto, ticket promedio, unidades por ticket sin kg y ganancia, más fila de total; se corta a 366 días), la vista `negative_stock` y `report_inventory_days(días)` (combos por sus partes con `pos_sold_lines`).
 - `tests/15_fifteenth_batch.sql` en `run_local.sh` (el aviso final pasó de 14 a 15). Enciende `allow_negative_stock` solo durante la prueba y lo deja como estaba. Todas las pruebas SQL pasan.
