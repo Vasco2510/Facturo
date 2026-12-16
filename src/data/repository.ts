@@ -54,6 +54,13 @@ export interface PosRepository {
   /** Foto del comprobante (aparte del estado) o null. Se puede quitar solo de un borrador. */
   getPurchaseDocPhoto(id: string): Promise<string | null>;
   setPurchaseDocPhoto(id: string, photo: string | null, user: string): Promise<void>;
+  /**
+   * Aplica un borrador sin errores (bloque 125): recepción con proveedor y documento, costos elegidos en
+   * `updateCosts` (ids de producto) y estado aplicado, todo o nada. No se aplica dos veces.
+   */
+  applyPurchaseDoc(input: { id: string; updateCosts?: string[]; user: string }): Promise<PurchaseDoc>;
+  /** Anula un comprobante aplicado: revierte cada ingreso con un ajuste y guarda el motivo. */
+  voidPurchaseDoc(input: { id: string; reason: string; user: string }): Promise<PurchaseDoc>;
   /** Cambios de precio, el más reciente primero. */
   listPriceChanges(productId: string): Promise<PriceChange[]>;
   /** Todos los cambios de precio, el más nuevo primero (bloque 83). */

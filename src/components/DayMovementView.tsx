@@ -7,6 +7,7 @@ import type { CreditPayment } from '../domain/credit';
 import { dayMovement, lastWeekLabel, type DayComparisonRow } from '../domain/dayMovement';
 import { formatPEN } from '../domain/money';
 import { paymentLabel } from '../domain/payment';
+import type { PurchaseDoc } from '../domain/purchaseDocs';
 import type { Product, Sale, StockMovement } from '../domain/types';
 
 const value = (r: DayComparisonRow, n: number) => (r.money ? formatPEN(n) : String(n));
@@ -20,8 +21,8 @@ const pctClass = (r: DayComparisonRow, pct: number | null) => {
 /**
  * Cuentas › Movimiento del día (bloque 122): el inicio de Cuentas. Ventas, cobros por medio, fiado y abonos,
  * entradas y salidas de efectivo, compras y gastos del día, contra ayer y el mismo día de la semana pasada.
- * Las cuentas salen de `dayMovement` (domain/dayMovement.ts); ahí está anotado dónde entrarán los comprobantes
- * de compra (bloques 123–125) y los gastos de Finanzas (130–137).
+ * Las cuentas salen de `dayMovement` (domain/dayMovement.ts): las compras incluyen los comprobantes aplicados
+ * (bloque 125); ahí está anotado dónde entrarán los gastos de Finanzas (130–137).
  */
 export function DayMovementView() {
   const [day, setDay] = useState(() => localDayKey(new Date().toISOString()));
@@ -30,6 +31,7 @@ export function DayMovementView() {
   const [cashMoves, setCashMoves] = useState<CashMove[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [purchaseDocs, setPurchaseDocs] = useState<PurchaseDoc[]>([]);
 
   useEffect(() => {
     repo.listSales(100000).then(setSales);
@@ -37,9 +39,10 @@ export function DayMovementView() {
     repo.listCashMoves().then(setCashMoves);
     repo.listMovements(undefined, 100000).then(setMovements);
     repo.listProducts().then(setProducts);
+    repo.listPurchaseDocs().then(setPurchaseDocs);
   }, []);
 
-  const r = useMemo(() => dayMovement({ sales, creditPayments, cashMoves, movements, products }, day), [sales, creditPayments, cashMoves, movements, products, day]);
+  const r = useMemo(() => dayMovement({ sales, creditPayments, cashMoves, movements, products, purchaseDocs }, day), [sales, creditPayments, cashMoves, movements, products, purchaseDocs, day]);
   const t = r.today;
 
   return (
@@ -54,7 +57,7 @@ export function DayMovementView() {
         <div className="card"><small>Vendido neto</small><strong>{formatPEN(t.netCents)}</strong>{t.refundsCents > 0 && <small className="muted">devuelto {formatPEN(t.refundsCents)}</small>}</div>
         <div className="card"><small>Cobrado</small><strong>{formatPEN(t.collectedCents)}</strong></div>
         <div className="card"><small>Fiado</small><strong>{formatPEN(t.credit.soldCents)}</strong><small className="muted">abonos {formatPEN(t.credit.paidCents)}</small></div>
-        <div className="card"><small>Compras</small><strong>{formatPEN(t.purchases.costCents)}</strong><small className="muted">{t.purchases.count} recepción(es)</small></div>
+        <div className="card"><small>Compras</small><strong>{formatPEN(t.purchases.costCents)}</strong><small className="muted">{t.purchases.count} compra(s)</small></div>
         <div className="card"><small>Gastos</small><strong>{formatPEN(t.expenses.cents)}</strong></div>
       </div>
 
@@ -115,8 +118,8 @@ export function DayMovementView() {
         <p className="muted">No hubo gastos este día.</p>
       )}
       <p className="muted">
-        Por ahora las compras son las recepciones de mercadería del día (al costo actual) y los gastos, las salidas de
-        efectivo de la caja. Pronto se sumarán los comprobantes de compra y los pagos de Finanzas.
+        Las compras son los comprobantes aplicados ese día (por su total con IGV) y las recepciones de mercadería sin
+        comprobante (al costo actual); los gastos, las salidas de efectivo de la caja. Pronto se sumarán los pagos de Finanzas.
         {t.purchases.withoutCost > 0 && ` ${t.purchases.withoutCost} producto(s) recibido(s) sin costo no suman.`}
       </p>
       {t.voided.count > 0 && <p className="muted">Anuladas: {t.voided.count} ({formatPEN(t.voided.totalCents)}), no suman.</p>}

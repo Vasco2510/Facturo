@@ -313,6 +313,70 @@ export function purchaseDocProblem(doc: PurchaseDoc, ctx: CheckContext): string 
   return purchaseDocChecks(doc, ctx).find((c) => !c.ok && c.level === 'error')?.message ?? null;
 }
 
+// ——— Aplicar y anular (bloque 125) ———
+
+/** Documento que queda en la recepción y el kardex: «Factura F001-123». */
+export function purchaseDocReference(doc: Pick<PurchaseDoc, 'type' | 'number'>): string {
+  return `${purchaseDocTypeLabel(doc.type)} ${doc.number || '(sin número)'}`;
+}
+
+export interface CostOffer {
+  productId: string;
+  name: string;
+  /** Costo actual del producto (con IGV), o null si no tiene. */
+  currentCents: Cents | null;
+  /** Costo por unidad con IGV según el comprobante. */
+  newCents: Cents;
+  /** Si cambia el costo del producto (los que no cambian no se ofrecen marcados). */
+  changed: boolean;
+}
+
+/**
+ * Costos que el comprobante ofrece actualizar, uno por producto (si el producto viene en varias líneas, el promedio
+ * ponderado). El costo del producto va con IGV (`unitCostWithIgv`). La guía no trae montos y las líneas a costo 0
+ * (bonificaciones) no se ofrecen.
+ */
+export function costUpdateOffers(doc: Pick<PurchaseDoc, 'type' | 'lines' | 'linesIncludeIgv'>, products: Product[]): CostOffer[] {
+  if (!hasAmounts(doc.type)) return [];
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const acc = new Map<string, { qty: number; cents: number }>();
+  for (const l of doc.lines) {
+    if (!byId.has(l.productId) || l.quantity <= 0 || (l.unitCostCents === 0 && !l.amountCents)) continue;
+    const a = acc.get(l.productId) ?? { qty: 0, cents: 0 };
+    a.qty += l.quantity;
+    a.cents += unitCostWithIgv(l, doc.linesIncludeIgv) * l.quantity;
+    acc.set(l.productId, a);
+  }
+  return [...acc].map(([productId, a]) => {
+    const p = byId.get(productId)!;
+    const newCents = Math.round(a.cents / a.qty);
+    const currentCents = p.costCents ?? null;
+    return { productId, name: p.name, currentCents, newCents, changed: currentCents !== newCents };
+  });
+}
+
+/** Texto de la bitácora para un costo actualizado: «Costo de Arroz: S/ 3.50 → S/ 3.80». */
+export function costChangeText(o: Pick<CostOffer, 'name' | 'currentCents' | 'newCents'>): string {
+  return `Costo de ${o.name}: ${o.currentCents == null ? 'sin costo' : formatPEN(o.currentCents)} → ${formatPEN(o.newCents)}`;
+}
+
+export const VOID_REASON_MAX = 200;
+
+/** Por qué no se puede anular, o null. Solo se anula un comprobante aplicado y con motivo. */
+export function voidPurchaseProblem(doc: Pick<PurchaseDoc, 'status'>, reason: string): string | null {
+  if (doc.status === 'borrador') return 'Un borrador no se anula: se descarta';
+  if (doc.status === 'anulado') return 'Este comprobante ya está anulado';
+  const r = reason.trim();
+  if (!r) return 'Indica el motivo de la anulación';
+  if (r.length > VOID_REASON_MAX) return `El motivo puede tener hasta ${VOID_REASON_MAX} caracteres`;
+  return null;
+}
+
+/** Nota de los ajustes que revierten un comprobante anulado: «Anulación de Factura F001-123 · mal registrado». */
+export function purchaseVoidNote(doc: Pick<PurchaseDoc, 'type' | 'number'>, reason: string): string {
+  return `Anulación de ${purchaseDocReference(doc)} · ${reason.trim()}`;
+}
+
 const dayLabel = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

@@ -5,8 +5,13 @@ import { formatPEN } from '../domain/money';
 import {
   PURCHASE_DOC_TYPES,
   PURCHASE_STATUS_LABELS,
+  VOID_REASON_MAX,
+  costUpdateOffers,
   hasAmounts,
+  lineAmount,
   linesSum,
+  purchaseDocChecks,
+  purchaseDocReference,
   purchaseDocTypeLabel,
   type PurchaseDoc,
   type PurchaseDocType,
@@ -36,12 +41,14 @@ const dayText = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slic
 /**
  * Cuentas › Comprobantes (bloque 124): las boletas y facturas de la mercadería que llega. Se toma o sube la foto y
  * se llena la plantilla al lado; las líneas se agregan escaneando o buscando el producto. Se guarda como borrador
- * (el armado está en domain/purchaseDraft.ts). Revisar y aplicar (sube el stock) llega en el bloque 125.
+ * (el armado está en domain/purchaseDraft.ts). «Revisar» (bloque 125) muestra cada chequeo en verde o rojo y, sin
+ * errores, «Aplicar» registra la recepción y ofrece actualizar el costo de cada producto; un aplicado se puede anular.
  */
 export function PurchaseDocsView({ user }: { user: string }) {
   const [docs, setDocs] = useState<PurchaseDoc[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [editing, setEditing] = useState<{ form: PurchaseForm; photo: string | null } | null>(null);
+  const [reviewing, setReviewing] = useState<PurchaseDoc | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const reload = () => {
@@ -54,6 +61,23 @@ export function PurchaseDocsView({ user }: { user: string }) {
     setMessage(null);
     const photo = doc.hasPhoto ? await repo.getPurchaseDocPhoto(doc.id) : null;
     setEditing({ form: formFromDoc(doc, products), photo });
+  }
+
+  if (reviewing) {
+    return (
+      <PurchaseDocReview
+        user={user}
+        doc={reviewing}
+        docs={docs}
+        products={products}
+        onEdit={() => { const d = reviewing; setReviewing(null); void open(d); }}
+        onClose={(text) => {
+          setReviewing(null);
+          setMessage(text ?? null);
+          reload();
+        }}
+      />
+    );
   }
 
   if (editing) {
@@ -79,7 +103,7 @@ export function PurchaseDocsView({ user }: { user: string }) {
           + Nuevo comprobante
         </button>
       </div>
-      <p className="muted">Registra la factura o boleta de lo que te llegó: toma una foto y llena los datos al lado. Queda como borrador hasta revisarlo y aplicarlo.</p>
+      <p className="muted">Registra la factura o boleta de lo que te llegó: toma una foto y llena los datos al lado. Queda como borrador hasta revisarlo y aplicarlo (al aplicarlo sube el stock).</p>
       {message && <p className="ok" role="status">{message}</p>}
       {docs.length === 0 ? (
         <p className="muted">Todavía no hay comprobantes registrados.</p>
@@ -98,13 +122,182 @@ export function PurchaseDocsView({ user }: { user: string }) {
                   <td>{dayText(d.issuedOn)}</td>
                   <td className="num">{hasAmounts(d.type) ? formatPEN(d.totalCents) : '—'}</td>
                   <td>{PURCHASE_STATUS_LABELS[d.status]}{d.hasPhoto ? ' · 📷' : ''}</td>
-                  <td>{d.status === 'borrador' && <button type="button" onClick={() => void open(d)}>Abrir</button>}</td>
+                  <td className="row">
+                    {d.status === 'borrador' && <button type="button" onClick={() => void open(d)}>Abrir</button>}
+                    <button type="button" onClick={() => { setMessage(null); setReviewing(d); }}>{d.status === 'borrador' ? 'Revisar' : 'Ver'}</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+const CHECK_MARK = { ok: '✓', error: '✗', aviso: '!' } as const;
+
+/**
+ * Revisión de un comprobante (bloque 125): cada chequeo en verde (pasa), rojo (error: impide aplicar) o ámbar
+ * (aviso: solo pide mirar), las líneas y los costos que se pueden actualizar. Un aplicado se ve y se puede anular.
+ */
+function PurchaseDocReview({ user, doc, docs, products, onEdit, onClose }: { user: string; doc: PurchaseDoc; docs: PurchaseDoc[]; products: Product[]; onEdit: () => void; onClose: (message?: string) => void }) {
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(100);
+  const offers = costUpdateOffers(doc, products);
+  const [costs, setCosts] = useState<Set<string>>(() => new Set(offers.filter((o) => o.changed).map((o) => o.productId)));
+  const [voiding, setVoiding] = useState(false);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (doc.hasPhoto) repo.getPurchaseDocPhoto(doc.id).then(setPhoto);
+  }, [doc.id, doc.hasPhoto]);
+
+  const draft = doc.status === 'borrador';
+  const checks = draft ? purchaseDocChecks(doc, { products, docs, today: today() }) : [];
+  const errors = checks.filter((c) => !c.ok && c.level === 'error').length;
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const ref = purchaseDocReference(doc);
+
+  async function apply() {
+    setError(null);
+    setBusy(true);
+    try {
+      await repo.applyPurchaseDoc({ id: doc.id, updateCosts: [...costs], user });
+      const n = offers.filter((o) => o.changed && costs.has(o.productId)).length;
+      onClose(`${ref} aplicado: ingresó la mercadería${n ? ` y se actualizó el costo de ${n} producto${n === 1 ? '' : 's'}` : ''}.`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  async function doVoid() {
+    setError(null);
+    if (!confirm(`¿Anular ${ref}? Se descuenta del stock lo que ingresó.`)) return;
+    setBusy(true);
+    try {
+      await repo.voidPurchaseDoc({ id: doc.id, reason, user });
+      onClose(`${ref} anulado: se revirtió el ingreso con ajustes en el kardex.`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const toggle = (id: string, on: boolean) => setCosts((c) => { const n = new Set(c); if (on) n.add(id); else n.delete(id); return n; });
+
+  return (
+    <section className="card purchase-editor-card">
+      <div className="row wrap">
+        <h2>{draft ? 'Revisar' : PURCHASE_STATUS_LABELS[doc.status]}: {ref}</h2>
+        <button type="button" onClick={() => onClose()}>← Volver a la lista</button>
+      </div>
+      <div className="purchase-editor">
+        <div className="purchase-photo">
+          {photo ? (
+            <>
+              <div className="purchase-photo-frame"><img src={photo} alt="Foto del comprobante" style={{ width: `${zoom}%` }} /></div>
+              <label className="row">
+                Zoom
+                <input type="range" min={100} max={400} step={25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom de la foto" />
+                <span>{zoom} %</span>
+              </label>
+            </>
+          ) : (
+            <p className="muted purchase-photo-empty">{doc.hasPhoto ? 'Cargando la foto…' : 'Sin foto.'}</p>
+          )}
+        </div>
+        <div className="purchase-form">
+          <p>
+            {doc.supplierName || '(sin proveedor)'}{doc.supplierRuc ? ` · RUC ${doc.supplierRuc}` : ''} · emitido el {dayText(doc.issuedOn)}
+            {doc.condition === 'credito' ? ` · a crédito, vence el ${dayText(doc.dueOn ?? '')}` : ' · contado'}
+          </p>
+          {hasAmounts(doc.type) && <p>Base {formatPEN(doc.baseCents)} · IGV {formatPEN(doc.igvCents)} · <strong>Total {formatPEN(doc.totalCents)}</strong></p>}
+          {doc.applied && <p className="muted">Aplicado el {dayText(doc.applied.at.slice(0, 10))} por {doc.applied.user}.</p>}
+          {doc.voided && <p className="muted">Anulado el {dayText(doc.voided.at.slice(0, 10))} por {doc.voided.user}: {doc.voided.reason}</p>}
+
+          {draft && (
+            <>
+              <h3>Chequeos</h3>
+              <ul className="purchase-checks">
+                {checks.map((c, i) => {
+                  const kind = c.ok ? 'ok' : c.level;
+                  return (
+                    <li key={`${c.id}-${i}`} className={`check-${kind}`}>
+                      <span aria-hidden="true">{CHECK_MARK[kind]}</span> {c.message}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+
+          <h3>Líneas</h3>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Producto</th><th className="num">Cantidad</th>{hasAmounts(doc.type) && <th className="num">Importe</th>}</tr>
+              </thead>
+              <tbody>
+                {doc.lines.map((l, i) => (
+                  <tr key={i}>
+                    <td>{byId.get(l.productId)?.name ?? '(producto que ya no existe)'}</td>
+                    <td className="num">{l.quantity}</td>
+                    {hasAmounts(doc.type) && <td className="num">{formatPEN(lineAmount(l))}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {draft && offers.length > 0 && (
+            <>
+              <h3>Actualizar costos</h3>
+              <p className="muted">Costo por unidad con IGV. Marca los productos cuyo costo quieres cambiar al del comprobante (queda en la bitácora).</p>
+              <ul className="purchase-costs">
+                {offers.map((o) => (
+                  <li key={o.productId}>
+                    <label>
+                      <input type="checkbox" disabled={!o.changed} checked={o.changed && costs.has(o.productId)} onChange={(e) => toggle(o.productId, e.target.checked)} />{' '}
+                      {o.name}: {o.currentCents == null ? 'sin costo' : formatPEN(o.currentCents)} → <strong>{formatPEN(o.newCents)}</strong>
+                      {!o.changed && <small className="muted"> (igual)</small>}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {error && <p className="error" role="alert">{error}</p>}
+          {draft && (
+            <div className="row end wrap">
+              {errors > 0 && <span className="error">{errors === 1 ? 'Hay 1 error' : `Hay ${errors} errores`}: corrígelos para aplicar.</span>}
+              <button type="button" onClick={onEdit}>Editar borrador</button>
+              <button type="button" className="primary" disabled={busy || errors > 0} onClick={() => void apply()}>Aplicar (ingresar mercadería)</button>
+            </div>
+          )}
+          {doc.status === 'aplicado' && (
+            voiding ? (
+              <div className="row wrap">
+                <label>
+                  Motivo de la anulación
+                  <input value={reason} maxLength={VOID_REASON_MAX} onChange={(e) => setReason(e.target.value)} />
+                </label>
+                <button type="button" onClick={() => setVoiding(false)}>Cancelar</button>
+                <button type="button" className="danger" disabled={busy || !reason.trim()} onClick={() => void doVoid()}>Anular comprobante</button>
+              </div>
+            ) : (
+              <div className="row end wrap">
+                <button type="button" className="danger" onClick={() => setVoiding(true)}>Anular…</button>
+              </div>
+            )
+          )}
+        </div>
+      </div>
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CashMove } from './cashMoves';
 import type { CreditPayment } from './credit';
 import { dayFigures, dayMovement, isOwnerWithdrawal, lastWeekLabel, shiftDay } from './dayMovement';
+import type { PurchaseDoc } from './purchaseDocs';
 import type { Product, Sale, StockMovement } from './types';
 
 const dayOf = (iso: string) => iso.slice(0, 10);
@@ -115,5 +116,32 @@ describe('movimiento del día', () => {
     expect(shiftDay('2027-01-01', -1)).toBe('2026-12-31');
     expect(shiftDay('2026-03-03', -7)).toBe('2026-02-24');
     expect(lastWeekLabel('2026-12-16')).toBe('el miércoles pasado');
+  });
+});
+
+describe('movimiento del día: comprobantes de compra (bloque 125)', () => {
+  const pdoc = (over: Partial<PurchaseDoc>): PurchaseDoc => ({
+    id: 'd1', type: 'factura', supplierRuc: '', supplierName: 'X', number: 'F001-1', issuedOn: '2026-12-10', condition: 'contado',
+    baseCents: 10000, igvCents: 1800, totalCents: 11800, linesIncludeIgv: false, lines: [], hasPhoto: false, status: 'aplicado',
+    createdAt: '', createdBy: 'Ana', updatedAt: '', applied: { at: '2026-12-16T09:00:00Z', user: 'Ana', movementIds: [] }, ...over,
+  });
+  const products = [product('a', 200)];
+  const fromDoc = (id: string, docId: string) => mov({ id, receipt: { id: `r${docId}`, purchaseDocId: docId } });
+
+  it('cuenta los aplicados por su total el día en que se aplicaron, sin sumar otra vez su recepción', () => {
+    const movements = [fromDoc('k1', 'd1'), fromDoc('k2', 'd2'), fromDoc('k3', 'g1'), mov({ id: 'k4', receipt: { id: 'suelta' }, quantity: 1 })];
+    const purchaseDocs = [
+      pdoc({}),
+      pdoc({ id: 'd2', status: 'anulado' }),
+      pdoc({ id: 'g1', type: 'guia', totalCents: 0 }),
+      pdoc({ id: 'd3', totalCents: 5000, applied: { at: '2026-12-15T09:00:00Z', user: 'Ana', movementIds: [] } }),
+      pdoc({ id: 'd4', status: 'borrador', applied: undefined }),
+    ];
+    const f = dayFigures({ sales: [], movements, products, purchaseDocs }, '2026-12-16', dayOf);
+    // d1 (118.00) + recepción de la guía (10 × 2.00) + recepción suelta (1 × 2.00); d2 anulado y su recepción no cuentan.
+    expect(f.purchases).toEqual({ count: 3, costCents: 11800 + 2000 + 200, withoutCost: 0 });
+    expect(dayFigures({ sales: [], movements, products, purchaseDocs }, '2026-12-15', dayOf).purchases.costCents).toBe(5000);
+    // Sin la lista de comprobantes, las recepciones cuentan como antes.
+    expect(dayFigures({ sales: [], movements, products }, '2026-12-16', dayOf).purchases).toEqual({ count: 4, costCents: 3 * 2000 + 200, withoutCost: 0 });
   });
 });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   cleanPurchaseDoc,
+  costChangeText,
+  costUpdateOffers,
+  purchaseDocReference,
+  purchaseVoidNote,
+  voidPurchaseProblem,
   normalizeDocNumber,
   normalizePurchaseDocs,
   normalizePurchasePhoto,
@@ -204,5 +209,46 @@ describe('comprobantes de compra: otros', () => {
     expect(normalizePurchasePhoto('data:image/gif;base64,AAAA')).toBeNull();
     expect(normalizePurchasePhoto('data:image/jpeg;base64,' + 'A'.repeat(1_500_001))).toBeNull();
     expect(normalizePurchasePhoto(42)).toBeNull();
+  });
+});
+
+describe('comprobantes de compra: aplicar y anular (bloque 125)', () => {
+  it('ofrece el costo con IGV por producto, promediando si viene en varias líneas', () => {
+    const withCost = [product('a', { costCents: 708 }), product('b'), product('k', { unit: 'kg', name: 'Arroz', costCents: 300 })];
+    // Factura: líneas sin IGV. a: 6.00 × 1.18 = 7.08 (igual); b: 10.00 × 1.18 = 11.80 (sin costo antes).
+    const offers = costUpdateOffers(doc(), withCost);
+    expect(offers).toEqual([
+      { productId: 'a', name: 'Prod a', currentCents: 708, newCents: 708, changed: false },
+      { productId: 'b', name: 'Prod b', currentCents: null, newCents: 1180, changed: true },
+    ]);
+    // Boleta: líneas con IGV; el mismo producto en dos líneas se promedia; costo 0 (bonificación) no se ofrece.
+    const b = doc({ type: 'boleta', number: 'B001-1', linesIncludeIgv: true, lines: [
+      { productId: 'k', quantity: 2, unitCostCents: 400 },
+      { productId: 'k', quantity: 2, unitCostCents: 300 },
+      { productId: 'a', quantity: 1, unitCostCents: 0 },
+      { productId: 'zz', quantity: 1, unitCostCents: 100 },
+    ] });
+    expect(costUpdateOffers(b, withCost)).toEqual([{ productId: 'k', name: 'Arroz', currentCents: 300, newCents: 350, changed: true }]);
+    // El importe impreso manda (no se pierden los decimales del costo unitario).
+    const c = doc({ lines: [{ productId: 'b', quantity: 3, unitCostCents: 254, amountCents: 763 }] });
+    expect(costUpdateOffers(c, withCost)[0].newCents).toBe(Math.round((763 / 3) * 1.18));
+    // La guía no trae montos.
+    expect(costUpdateOffers(doc({ type: 'guia', number: 'T001-1' }), withCost)).toEqual([]);
+  });
+
+  it('textos del kardex y la bitácora', () => {
+    expect(purchaseDocReference(doc())).toBe('Factura F001-123');
+    expect(purchaseDocReference(doc({ number: '' }))).toBe('Factura (sin número)');
+    expect(costChangeText({ name: 'Arroz', currentCents: null, newCents: 350 })).toBe(`Costo de Arroz: sin costo → ${formatPEN(350)}`);
+    expect(costChangeText({ name: 'Arroz', currentCents: 300, newCents: 350 })).toBe(`Costo de Arroz: ${formatPEN(300)} → ${formatPEN(350)}`);
+    expect(purchaseVoidNote(doc(), '  mal registrado ')).toBe('Anulación de Factura F001-123 · mal registrado');
+  });
+
+  it('solo se anula un aplicado y con motivo', () => {
+    expect(voidPurchaseProblem({ status: 'borrador' }, 'x')).toContain('se descarta');
+    expect(voidPurchaseProblem({ status: 'anulado' }, 'x')).toContain('ya está anulado');
+    expect(voidPurchaseProblem({ status: 'aplicado' }, '  ')).toContain('motivo');
+    expect(voidPurchaseProblem({ status: 'aplicado' }, 'x'.repeat(201))).toContain('200');
+    expect(voidPurchaseProblem({ status: 'aplicado' }, 'Era de otra tienda')).toBeNull();
   });
 });

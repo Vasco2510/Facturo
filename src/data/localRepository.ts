@@ -34,7 +34,21 @@ import { categoryCountNote, categoryCountPlan, categoryCountProblem, type Catego
 import { deactivateProblem, userChangeProblem } from '../domain/permissions';
 import { MIGRATED_OWNER_ID, buildUser, isPinHash, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
 import { addAppearanceVersion, appearanceDataOf, appearanceSaveNote, formatVersionDate, normalizeAppearanceVersions, type AppearanceSaveOptions, type AppearanceVersion } from '../domain/appearanceVersions';
-import { cleanPurchaseDoc, normalizePurchaseDocs, normalizePurchasePhoto, purchaseDocText, purchasePhotoKey, type PurchaseDoc, type PurchaseDocInput } from '../domain/purchaseDocs';
+import {
+  cleanPurchaseDoc,
+  costChangeText,
+  costUpdateOffers,
+  purchaseDocProblem,
+  purchaseDocReference,
+  purchaseVoidNote,
+  normalizePurchaseDocs,
+  normalizePurchasePhoto,
+  purchaseDocText,
+  purchasePhotoKey,
+  voidPurchaseProblem,
+  type PurchaseDoc,
+  type PurchaseDocInput,
+} from '../domain/purchaseDocs';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
 export const SCHEMA_VERSION = 15;
@@ -555,6 +569,73 @@ export class LocalRepository implements PosRepository {
     this.save(s);
   }
 
+  /**
+   * Aplica un comprobante (bloque 125): exige que pasen todos los chequeos de nivel `error`, registra la recepción
+   * (ingreso con proveedor y documento, como en Inventario), actualiza el costo de los productos elegidos en
+   * `updateCosts` (al costo con IGV del comprobante, con nota en la bitácora) y lo deja aplicado. Todo en una sola
+   * escritura: entra completo o no entra. Un comprobante aplicado o anulado no se vuelve a aplicar.
+   */
+  async applyPurchaseDoc(input: { id: string; updateCosts?: string[]; user: string }): Promise<PurchaseDoc> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((x) => x.id === input.id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    if (doc.status === 'aplicado') throw new PosError('Este comprobante ya está aplicado: no se aplica dos veces');
+    if (doc.status === 'anulado') throw new PosError('Este comprobante está anulado: regístralo de nuevo si corresponde');
+    const today = localDayKey(this.opts.now().toISOString());
+    const problem = purchaseDocProblem(doc, { products: s.products, docs: s.purchaseDocs, today });
+    if (problem) throw new PosError(`No se puede aplicar: ${problem}`);
+    const text = purchaseDocText(doc);
+    const movements = this.receive(s, {
+      lines: doc.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+      supplier: doc.supplierName,
+      document: purchaseDocReference(doc),
+      user: input.user,
+      purchaseDocId: doc.id,
+    });
+    const wanted = new Set(input.updateCosts ?? []);
+    const costNotes: string[] = [];
+    for (const o of costUpdateOffers(doc, s.products)) {
+      if (!wanted.has(o.productId) || !o.changed) continue;
+      const p = s.products.find((x) => x.id === o.productId)!;
+      p.costCents = o.newCents;
+      costNotes.push(costChangeText(o));
+    }
+    const at = this.opts.now().toISOString();
+    Object.assign(doc, { status: 'aplicado', updatedAt: at, applied: { at, user: input.user, movementIds: movements.map((m) => m.id) } });
+    this.note(s, 'producto', input.user, `Aplicó ${text}: ingresaron ${doc.lines.length} ${doc.lines.length === 1 ? 'producto' : 'productos'}`);
+    for (const c of costNotes) this.note(s, 'producto', input.user, `${c} (${purchaseDocReference(doc)})`);
+    this.save(s);
+    return structuredClone(doc);
+  }
+
+  /**
+   * Anula un comprobante aplicado (bloque 125): por cada ingreso que generó deja un ajuste que lo revierte (el kardex
+   * no se borra), y lo marca anulado con quién, cuándo y el motivo. Los costos actualizados no se tocan. Una sola
+   * escritura.
+   */
+  async voidPurchaseDoc(input: { id: string; reason: string; user: string }): Promise<PurchaseDoc> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((x) => x.id === input.id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    const problem = voidPurchaseProblem(doc, input.reason);
+    if (problem) throw new PosError(problem);
+    const reason = input.reason.trim();
+    const ids = new Set(doc.applied?.movementIds ?? []);
+    const received = s.movements.filter((m) => ids.has(m.id));
+    const note = purchaseVoidNote(doc, reason);
+    for (const m of received) {
+      const p = s.products.find((x) => x.id === m.productId);
+      if (!p) continue; // producto que ya no existe: no hay stock que revertir
+      p.stock = roundQty(p.stock - m.quantity);
+      s.movements.push(this.movement(p.id, 'adjustment', -m.quantity, p.stock, input.user, undefined, note));
+    }
+    const at = this.opts.now().toISOString();
+    Object.assign(doc, { status: 'anulado', updatedAt: at, voided: { at, user: input.user, reason } });
+    this.note(s, 'producto', input.user, `Anuló ${purchaseDocText(doc)}: ${reason}`);
+    this.save(s);
+    return structuredClone(doc);
+  }
+
   /** Bitácora de actividad: quién hizo qué y cuándo, lo más reciente primero. */
   async listActivity() {
     return buildActivity(this.load());
@@ -921,9 +1002,19 @@ export class LocalRepository implements PosRepository {
   }
 
   async registerReceipt(input: { lines: { productId: string; quantity: number; expiresOn?: string }[]; supplier?: string; document?: string; user: string }) {
+    const s = this.load();
+    const created = this.receive(s, input);
+    this.save(s); // una sola escritura: la recepción entra completa o no entra
+    return created;
+  }
+
+  /**
+   * La recepción sobre el estado en memoria (no guarda): un movimiento `purchase` por línea con proveedor y documento.
+   * La usan la recepción de Inventario y el aplicar de un comprobante (bloque 125, con `purchaseDocId`).
+   */
+  private receive(s: State, input: { lines: { productId: string; quantity: number; expiresOn?: string }[]; supplier?: string; document?: string; user: string; purchaseDocId?: string }): StockMovement[] {
     const problem = receiptProblem(input.lines);
     if (problem) throw new PosError(problem);
-    const s = this.load();
     for (const l of input.lines) {
       const p = s.products.find((x) => x.id === l.productId);
       if (!p) throw new PosError('Producto no encontrado');
@@ -931,7 +1022,12 @@ export class LocalRepository implements PosRepository {
     }
     const note = receiptNote(input.supplier, input.document);
     // Datos de la recepción también como campos, para agrupar compras sin leer la nota.
-    const receipt = { id: this.opts.newId(), ...(input.supplier?.trim() ? { supplier: input.supplier.trim() } : {}), ...(input.document?.trim() ? { document: input.document.trim() } : {}) };
+    const receipt: NonNullable<StockMovement['receipt']> = {
+      id: this.opts.newId(),
+      ...(input.supplier?.trim() ? { supplier: input.supplier.trim() } : {}),
+      ...(input.document?.trim() ? { document: input.document.trim() } : {}),
+      ...(input.purchaseDocId ? { purchaseDocId: input.purchaseDocId } : {}),
+    };
     const created: StockMovement[] = [];
     for (const l of input.lines) {
       const p = s.products.find((x) => x.id === l.productId)!;
@@ -940,7 +1036,6 @@ export class LocalRepository implements PosRepository {
       s.movements.push(m);
       created.push(m);
     }
-    this.save(s); // una sola escritura: la recepción entra completa o no entra
     return created;
   }
 

@@ -489,7 +489,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 124. [hecho 2026-12-16] **Registrar comprobante con foto.** Tomar o subir la foto y llenar la plantilla al lado (foto con zoom); líneas
     con escaneo o búsqueda; guardar borrador. El respaldo incluye las fotos de los comprobantes (pendiente del 123).
     Terminado: pruebas del armado del borrador y del respaldo con fotos.
-125. [todo] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción
+125. [hecho 2026-12-16] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción
     (ingreso con costo y proveedor), ofrece actualizar el costo de cada producto y deja el comprobante aplicado (no se aplica
     dos veces; anular revierte con movimientos). Terminado: pruebas del aplicar y del anular.
 126. [todo] **Leer el texto de la boleta.** `parseInvoiceText(texto)`: RUC, razón social, tipo y serie-número (F001-123,

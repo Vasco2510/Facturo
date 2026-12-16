@@ -132,7 +132,8 @@ export interface StockMovement {
   note?: string;
   user: string;
   createdAt: string;
-  receipt?: { id: string; supplier?: string; document?: string }; // solo en ingresos por recepción
+  /** Solo en ingresos por recepción. `purchaseDocId`: el comprobante de compra que la generó al aplicarse (bloque 125). */
+  receipt?: { id: string; supplier?: string; document?: string; purchaseDocId?: string };
   expiresOn?: string; // AAAA-MM-DD: vencimiento de lo recibido (bloque 57), opcional
   /** Merma con motivo (bloque 62): solo en ajustes negativos hechos como merma. */
   waste?: { reason: WasteReason; unitCostCents?: Cents };

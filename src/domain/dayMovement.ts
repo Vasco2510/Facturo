@@ -2,6 +2,7 @@ import type { CashMove } from './cashMoves';
 import { dailySummary, localDayKey } from './closing';
 import { changePct } from './compare';
 import type { CreditPayment } from './credit';
+import { hasAmounts, type PurchaseDoc } from './purchaseDocs';
 import { purchasesReport } from './purchases';
 import type { Cents, PaymentMethod, Product, Sale, StockMovement } from './types';
 
@@ -11,11 +12,11 @@ import type { Cents, PaymentMethod, Product, Sale, StockMovement } from './types
  * con ayer y con el mismo día de la semana pasada. Función pura: los días salen de `dayOf` (inyectable en pruebas).
  *
  * De dónde sale cada cosa, por ahora:
- * - Compras: las recepciones de mercadería del día (movimientos `purchase` del kardex, `purchasesReport`), al costo
- *   actual de cada producto. Las devoluciones a proveedor no cuentan como compra.
- *   ENCHUFE comprobantes (bloques 123–125): cuando exista `PurchaseDoc`, las compras del día serán los comprobantes
- *   aplicados (su total con IGV). Una recepción hecha al aplicar un comprobante no debe sumarse dos veces: se contarán
- *   solo las recepciones que no vengan de un comprobante. Ver `DayMovementInput.purchaseDocs`.
+ * - Compras: los comprobantes de compra aplicados ese día (bloque 125), por su total con IGV, más las recepciones de
+ *   mercadería sueltas del día (movimientos `purchase` del kardex, `purchasesReport`), al costo actual de cada
+ *   producto. Una recepción que vino de aplicar un comprobante (`receipt.purchaseDocId`) no se suma otra vez; tampoco
+ *   la de un comprobante anulado. La guía de remisión no trae montos: su recepción cuenta como una suelta. Las
+ *   devoluciones a proveedor no cuentan como compra.
  * - Gastos: las salidas de efectivo de la caja (bloque 65), menos los retiros del dueño (no son gasto del negocio).
  *   ENCHUFE finanzas (bloques 130–137): los pagos registrados en Finanzas (sueldos, alquiler, servicios, impuestos,
  *   extraordinarios) se sumarán aquí por su fecha de pago. Ver `DayMovementInput.expenses`.
@@ -27,8 +28,8 @@ export interface DayMovementInput {
   cashMoves?: CashMove[];
   movements?: StockMovement[];
   products?: Product[];
-  /** Reservado para los comprobantes de compra (bloques 123–125); hoy no se usa. */
-  purchaseDocs?: never[];
+  /** Comprobantes de compra (bloque 125): cuentan los aplicados, por el día en que se aplicaron. */
+  purchaseDocs?: PurchaseDoc[];
   /** Reservado para los gastos registrados en Finanzas (bloques 130–137); hoy no se usa. */
   expenses?: never[];
 }
@@ -98,8 +99,16 @@ export function dayFigures(input: DayMovementInput, day: string, dayOf: (iso: st
     .map(([method, b]) => ({ method, ...b, totalCents: b.salesCents + b.creditPaidCents }))
     .sort((a, b) => b.totalCents - a.totalCents || a.method.localeCompare(b.method));
 
-  const { purchases: groups } = purchasesReport(input.movements ?? [], input.products ?? [], day, day, dayOf);
+  // Las recepciones que vienen de un comprobante con montos (o anulado) no se cuentan: cuenta el comprobante.
+  const docs = new Map((input.purchaseDocs ?? []).map((d) => [d.id, d]));
+  const fromDoc = (m: StockMovement) => {
+    const d = m.receipt?.purchaseDocId ? docs.get(m.receipt.purchaseDocId) : undefined;
+    return !!d && (d.status === 'anulado' || hasAmounts(d.type));
+  };
+  const loose = (input.movements ?? []).filter((m) => !fromDoc(m));
+  const { purchases: groups } = purchasesReport(loose, input.products ?? [], day, day, dayOf);
   const bought = groups.filter((g) => !g.returned);
+  const appliedDocs = [...docs.values()].filter((d) => d.status === 'aplicado' && hasAmounts(d.type) && d.applied && dayOf(d.applied.at) === day);
 
   const reasons = new Map<string, { reason: string; cents: Cents; count: number }>();
   for (const m of input.cashMoves ?? []) {
@@ -124,8 +133,8 @@ export function dayFigures(input: DayMovementInput, day: string, dayOf: (iso: st
     credit: { soldCents: s.credit.soldCents, paidCents: s.credit.paidCents, paidCount: s.credit.paidCount },
     cash: s.cashMoves,
     purchases: {
-      count: bought.length,
-      costCents: bought.reduce((t, g) => t + g.costCents, 0),
+      count: bought.length + appliedDocs.length,
+      costCents: bought.reduce((t, g) => t + g.costCents, 0) + appliedDocs.reduce((t, d) => t + d.totalCents, 0),
       withoutCost: bought.reduce((t, g) => t + g.withoutCost, 0),
     },
     expenses: { cents: byReason.reduce((t, r) => t + r.cents, 0), count: byReason.reduce((t, r) => t + r.count, 0), byReason },
