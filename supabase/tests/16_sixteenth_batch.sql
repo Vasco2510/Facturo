@@ -179,5 +179,3 @@ set role authenticated;
 select t.eq(has_permission('descuentos'), false, 'desactivada no puede nada');
 select t.fails($$select register_sale('[]', '[]')$$, 'sin perfil');
 reset role;
-
-\echo 'TODAS LAS PRUEBAS SQL PASARON'

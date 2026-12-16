@@ -436,7 +436,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 116. [hecho 2026-12-16] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con
     las columnas y una fila de ejemplo, y una ayuda corta de cada columna. Terminado: pruebas de que la plantilla se vuelve a
     leer sin errores.
-117. [todo] **SQL Etapa B.** Migración `0019_*.sql`: `products.photo_path` y bucket `products` en Storage (lee el
+117. [hecho 2026-12-16] **SQL Etapa B.** Migración `0019_*.sql`: `products.photo_path` y bucket `products` en Storage (lee el
     personal, escribe quien edita productos), `import_products(jsonb, modo)` que crea y actualiza con las mismas reglas.
     Pruebas en `tests/17_*.sql`.
 

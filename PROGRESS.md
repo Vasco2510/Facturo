@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-16 20:51 UTC — Bloque 117: SQL Etapa B
+- `supabase/migrations/0019_product_photos_import.sql` (nuevo): `products.photo_path` con check de carpeta (`<id del producto>/<archivo>`) y bitácora «puso foto / cambió la foto / quitó la foto»; bucket privado `products` (1 MB, PNG/JPEG/WebP) con políticas: lo ve el personal activo (`is_staff`), sube/cambia/borra quien tiene `has_permission('productos')` y solo con nombre válido.
+- `import_products(filas jsonb, modo, aplicar default true)`: mismas reglas y textos que `planImport` + `parseProductTable` (código sin espacios, nombre ≤ 80, precio/costo/mínimo/stock válidos, código repetido, el mismo producto dos veces, desactivado, precio por mayor, combo, enteros por unidad, permisos de precios / ajuste / ingreso). Con `aplicar = false` es la vista previa; con `true` guarda todo o nada (error con «Fila N (código): …»), stock inicial como ingreso «Stock inicial (importación)», stock por ajuste o ingreso con la nota de `importMovementNote`, precio con historial en `price_changes` y resumen de `importSummaryText` en la bitácora. Pide «Importar en lote».
+- `supabase/tests/17_seventeenth_batch.sql` (nuevo, 40 comprobaciones) en `run_local.sh`; el aviso final pasa a este archivo. Fila en `supabase/README.md`.
+- `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON. `npm test`: 483 pruebas pasan (en PowerShell); tsc y build OK.
+
 ## 2026-12-16 20:37 UTC — Bloque 116: Plantilla de importación
 - `src/domain/zipWrite.ts` (nuevo): `crc32` propio (tabla 0xEDB88320) y `storedZip(archivos)`, ZIP con entradas almacenadas, nombres UTF-8 y fecha fija (mismos bytes cada vez).
 - `src/domain/importTemplate.ts` (nuevo): `TEMPLATE_COLUMNS` (codigo, nombre, precio, stock, categoria, costo, minimo con ejemplo y ayuda corta), `TEMPLATE_NOTE`, `templateCsv()` (BOM, `;`, encabezado + fila de ejemplo) y `templateXlsx()` (hoja «Productos» con encabezado en negrita, código como texto para que no salga 7.75E+12, panel fijo; hoja «Ayuda» con columna / qué poner / ejemplo). Se importa solo la primera hoja, así la ayuda no estorba.
