@@ -161,7 +161,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         if (product) qty = scaleQuantity(read, product.priceCents);
         else {
           scanFeedback(false);
-          setMessage({ text: `Etiqueta de balanza con PLU ${read.plu}, pero ningún producto a granel tiene ese PLU. Asígnalo en Admin › Productos.`, kind: 'error' });
+          setMessage({ text: `Etiqueta de balanza con PLU ${read.plu}, pero ningún producto a granel tiene ese PLU. Asígnalo en Vitrina › Productos.`, kind: 'error' });
           setUnknown(null);
           return;
         }

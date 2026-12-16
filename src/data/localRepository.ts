@@ -208,7 +208,7 @@ export class LocalRepository implements PosRepository {
     for (const m of Array.isArray(months) ? months : []) {
       const key = partKey(kind, String(m));
       const raw = this.store.getItem(key);
-      if (raw == null) throw new Error(`Faltan datos guardados: ${kind === 'sales' ? 'ventas' : 'movimientos'} de ${m}. Restaura un respaldo en Admin › Respaldo.`);
+      if (raw == null) throw new Error(`Faltan datos guardados: ${kind === 'sales' ? 'ventas' : 'movimientos'} de ${m}. Restaura un respaldo en Equipo › Respaldo.`);
       let c = this.parts.get(key);
       if (!c || c.raw !== raw) {
         c = { raw, items: JSON.parse(raw) as unknown[] };
@@ -265,7 +265,7 @@ export class LocalRepository implements PosRepository {
     } catch (e) {
       this.parts.clear();
       // Nada quedó a medias: el estado se vuelve a leer del almacenamiento en cada operación.
-      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador: no se guardó. Descarga un respaldo en Admin › Respaldo y avisa al administrador.');
+      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador: no se guardó. Descarga un respaldo en Equipo › Respaldo y avisa al administrador.');
       throw e;
     }
   }

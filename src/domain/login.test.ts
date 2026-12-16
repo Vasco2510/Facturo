@@ -6,7 +6,6 @@ import {
   NO_ATTEMPTS,
   SESSION_KEY,
   attemptsLeft,
-  canEnterAdmin,
   clearSession,
   lockRemainingMs,
   lockText,
@@ -141,15 +140,5 @@ describe('tryLogin', () => {
     // El bloqueo es solo de ese usuario.
     expect(await tryLogin(otro, '5555', s, later(30_000))).toEqual({ kind: 'ok' });
     expect(await tryLogin(u, '4321', s, later(LOCK_MS))).toEqual({ kind: 'ok' });
-  });
-});
-
-describe('acceso a Admin', () => {
-  it('dueño y administrador entran; un vendedor con permisos por defecto no', () => {
-    expect(canEnterAdmin(user('o', 'Dueño', 'owner', { permissions: [] }))).toBe(true);
-    expect(canEnterAdmin(user('a', 'Mía', 'admin'))).toBe(true);
-    expect(canEnterAdmin(user('v', 'Ana', 'vendedor'))).toBe(false);
-    expect(canEnterAdmin(user('v', 'Ana', 'vendedor', { permissions: ['vender', 'ver_reportes'] }))).toBe(true);
-    expect(canEnterAdmin(null)).toBe(false);
   });
 });

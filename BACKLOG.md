@@ -412,7 +412,7 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     reportes, configuración, respaldo. Donde antes se pedía el PIN de admin (descuento, anulación, registrar producto en caja)
     ahora autoriza un usuario con ese permiso (elige usuario + su PIN) y queda quién autorizó. Terminado: pruebas de la
     autorización y la prueba de humo con un vendedor y un admin.
-110. [todo] **Navegación por módulos.** Cabecera con Caja · Vitrina · Cuentas · Finanzas · Equipo (solo lo que el usuario
+110. [hecho 2026-12-16] **Navegación por módulos.** Cabecera con Caja · Vitrina · Cuentas · Finanzas · Equipo (solo lo que el usuario
     puede ver). Repartir lo de Admin: Vitrina (productos, promociones, etiquetas, importar), Cuentas (historial, cierre,
     turnos, inventario, proveedores, clientes, fiado), Finanzas (por ahora reportes y contador), Configuración y Respaldo
     dentro de Equipo/ajustes. Finanzas sin contenido nuevo muestra «Pronto». Terminado: prueba de humo de cada módulo.

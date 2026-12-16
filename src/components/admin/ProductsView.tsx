@@ -5,7 +5,6 @@ import { isValidQty, parseQty } from '../../domain/scale';
 import { formatPEN, parsePEN } from '../../domain/money';
 import type { PriceChange, Product } from '../../domain/types';
 import { repo } from '../../data';
-import { ImportProducts } from './ImportProducts';
 import { BulkPrices } from './BulkPrices';
 import { ScheduledPrices } from './ScheduledPrices';
 import { PriceChangesReport } from './PriceChangesReport';
@@ -168,7 +167,6 @@ export function ProductsView({ user }: { user: string }) {
 
   return (
     <section>
-      {access.importBatch && <ImportProducts products={products} user={user} onDone={(n) => { setNotice(`Importados ${n} productos`); reload(); }} />}
       {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       <PriceChangesReport products={products} />

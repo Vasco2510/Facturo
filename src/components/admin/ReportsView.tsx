@@ -14,31 +14,28 @@ import { useSettings } from '../../settings/SettingsContext';
 import { weekdayReport, type WeekdayRow } from '../../domain/weekday';
 import { repo } from '../../data';
 import { downloadText } from '../../export/download';
-import { AccountingReport } from './AccountingReport';
 import { InventoryReport } from './InventoryReport';
 import { ReasonsReport } from './ReasonsReport';
-import { ShiftsReport } from './ShiftsReport';
 
 const daysAgo = (n: number) => localDayKey(new Date(Date.now() - n * 86_400_000).toISOString());
 const qty = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(3));
 
-/** Admin › Reportes: ventas (qué se vende, cuánto deja, a qué hora), resumen mensual para el contador e inventario valorizado. */
+/**
+ * Finanzas › Reportes: ventas (qué se vende, cuánto deja, a qué hora), inventario valorizado y devoluciones.
+ * Desde el bloque 110 «Para el contador» es su propia pantalla en Finanzas y «Turnos» está en Cuentas.
+ */
 export function ReportsView() {
-  const [mode, setMode] = useState<'ventas' | 'contador' | 'inventario' | 'motivos' | 'turnos'>('ventas');
+  const [mode, setMode] = useState<'ventas' | 'inventario' | 'motivos'>('ventas');
   return (
     <>
       <nav className="tabs small">
         <button className={mode === 'ventas' ? 'selected' : ''} onClick={() => setMode('ventas')}>Ventas</button>
-        <button className={mode === 'contador' ? 'selected' : ''} onClick={() => setMode('contador')}>Para el contador</button>
         <button className={mode === 'inventario' ? 'selected' : ''} onClick={() => setMode('inventario')}>Inventario</button>
         <button className={mode === 'motivos' ? 'selected' : ''} onClick={() => setMode('motivos')}>Devoluciones</button>
-        <button className={mode === 'turnos' ? 'selected' : ''} onClick={() => setMode('turnos')}>Turnos</button>
       </nav>
       {mode === 'ventas' && <SalesReportView />}
-      {mode === 'contador' && <AccountingReport />}
       {mode === 'inventario' && <InventoryReport />}
       {mode === 'motivos' && <ReasonsReport />}
-      {mode === 'turnos' && <ShiftsReport />}
     </>
   );
 }
@@ -108,7 +105,7 @@ function SalesReportView() {
           {prev && <PeriodCompare report={report} prev={prev} />}
           {report.margin.withoutCost > 0 && (
             <p className="muted">
-              {report.margin.withoutCost === 1 ? '1 producto vendido no tiene costo' : `${report.margin.withoutCost} productos vendidos no tienen costo`} ({formatPEN(report.margin.withoutCostNetCents)} de venta): no entran en la ganancia. Cárgalo en Admin › Productos.
+              {report.margin.withoutCost === 1 ? '1 producto vendido no tiene costo' : `${report.margin.withoutCost} productos vendidos no tienen costo`} ({formatPEN(report.margin.withoutCostNetCents)} de venta): no entran en la ganancia. Cárgalo en Vitrina › Productos.
             </p>
           )}
           <div className="row wrap">
@@ -207,7 +204,7 @@ function SalesReportView() {
           {view === 'abc' && report.byProduct.length > 0 && <AbcView report={report} />}
           {view === 'cajero' && cashiers && cashiers.rows.length > 0 && <CashierView report={cashiers} />}
           {view === 'dia' && weekdays && report.salesCount > 0 && <WeekdayView rows={weekdays} />}
-          {view === 'meta' && (goal ? <GoalHistoryView history={goal} /> : <p className="muted">No hay meta diaria. Se pone en Admin › Configuración.</p>)}
+          {view === 'meta' && (goal ? <GoalHistoryView history={goal} /> : <p className="muted">No hay meta diaria. Se pone en Equipo › Configuración.</p>)}
           {view === 'calor' && heat && report.salesCount > 0 && <HeatmapView map={heat} />}
           {view === 'juntos' && pairs && report.salesCount > 0 && <PairsView report={pairs} />}
           {view === 'hora' && report.salesCount > 0 && (

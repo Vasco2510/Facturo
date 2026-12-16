@@ -1,0 +1,105 @@
+import { useMemo } from 'react';
+import { dataUsage, localRepo } from '../data';
+import { backupReminder, readLastBackup, reminderText } from '../data/backupReminder';
+import { storageUsage, usageText } from '../data/storageUsage';
+import { moduleOf, type AppModule, type ModuleSection, type VisibleModule } from '../domain/access';
+import { can } from '../domain/permissions';
+import type { User } from '../domain/users';
+import { CheckoutView } from './CheckoutView';
+import { ClosingView } from './ClosingView';
+import { HistoryView } from './HistoryView';
+import { AccountingReport } from './admin/AccountingReport';
+import { ActivityView } from './admin/ActivityView';
+import { BackupView } from './admin/BackupView';
+import { CustomersView } from './admin/CustomersView';
+import { ImportView } from './admin/ImportView';
+import { InventoryView } from './admin/InventoryView';
+import { LabelsView } from './admin/LabelsView';
+import { ProductsView } from './admin/ProductsView';
+import { PromotionsView } from './admin/PromotionsView';
+import { ReportsView } from './admin/ReportsView';
+import { SettingsView } from './admin/SettingsView';
+import { ShiftsReport } from './admin/ShiftsReport';
+import { TeamView } from './admin/TeamView';
+
+/** Lo que aún no tiene contenido (Finanzas › Flujo de caja hasta la Etapa E). */
+export function ComingSoon({ title, text }: { title: string; text: string }) {
+  return (
+    <section className="coming-soon">
+      <h2>{title}</h2>
+      <p><strong>Pronto.</strong> {text}</p>
+    </section>
+  );
+}
+
+/**
+ * Un módulo de la cabecera (bloque 110): sus pantallas en pestañas (solo las que el usuario puede ver, según
+ * access.ts) y la pantalla elegida. Reemplaza la antigua sección Admin.
+ */
+export function ModuleView({
+  module: mod,
+  section,
+  onGo,
+  user,
+  onTeamChanged,
+}: {
+  module: VisibleModule;
+  section: ModuleSection;
+  /** Ir a una pantalla (de este u otro módulo). */
+  onGo: (module: AppModule, section: ModuleSection) => void;
+  user: User;
+  onTeamChanged?: () => void;
+}) {
+  const name = user.name;
+  // Aviso de respaldo o de espacio fuera de la Caja (que queda limpia para vender); se recalcula al cambiar de pantalla.
+  const reminder = useMemo(() => {
+    if (mod.id === 'caja') return null;
+    const sales = localRepo.exportState().sales.length;
+    const used = dataUsage();
+    const space = usageText(storageUsage(used.total, used.stateChars, sales, used.limit));
+    return space ?? reminderText(backupReminder(readLastBackup(), sales));
+  }, [mod.id, section]);
+  const canBackup = can(user, 'respaldo');
+
+  return (
+    <section className={`module module-${mod.id}`}>
+      {mod.sections.length > 1 && (
+        <nav className="tabs small" aria-label={`Pantallas de ${mod.label}`}>
+          {mod.sections.map((s) => (
+            <button key={s.id} className={section === s.id ? 'selected' : ''} onClick={() => onGo(mod.id, s.id)}>
+              {s.label}
+            </button>
+          ))}
+        </nav>
+      )}
+      {reminder && section !== 'respaldo' && (
+        <div className="row backup-reminder" role="status">
+          <span>⚠ {reminder}</span>
+          {canBackup && <button type="button" onClick={() => onGo(moduleOf('respaldo'), 'respaldo')}>Ir a Respaldo</button>}
+        </div>
+      )}
+      {section === 'vender' && <CheckoutView cashier={name} />}
+      {section === 'productos' && <ProductsView user={name} />}
+      {section === 'promociones' && <PromotionsView user={name} />}
+      {section === 'etiquetas' && <LabelsView />}
+      {section === 'importar' && <ImportView user={name} />}
+      {section === 'historial' && <HistoryView />}
+      {section === 'cierre' && <ClosingView cashier={name} showDay={can(user, 'ver_movimiento_dia')} />}
+      {section === 'turnos' && <ShiftsReport />}
+      {section === 'inventario' && <InventoryView user={name} />}
+      {section === 'clientes' && <CustomersView user={name} />}
+      {section === 'reportes' && <ReportsView />}
+      {section === 'contador' && <AccountingReport />}
+      {section === 'flujo' && (
+        <ComingSoon
+          title="Flujo de caja"
+          text="Aquí verás ingresos y gastos (compras, sueldos, alquiler, servicios), el IGV y la renta del mes y lo que toca pagar. Mientras tanto, usa Reportes y «Para el contador»."
+        />
+      )}
+      {section === 'usuarios' && <TeamView actorId={user.id} onChanged={onTeamChanged} />}
+      {section === 'actividad' && <ActivityView />}
+      {section === 'configuracion' && <SettingsView />}
+      {section === 'respaldo' && <BackupView />}
+    </section>
+  );
+}

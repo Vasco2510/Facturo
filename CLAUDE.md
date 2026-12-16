@@ -56,10 +56,12 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   movements are partitioned by month (`pos-app/state/v1/sales/AAAA-MM`) so a checkout only rewrites the current
   month. Adding a field to persisted data requires a migration of old saved data (with a test), as earlier blocks did.
   Backup/restore/merge (`backup.ts`, `merge.ts`) work on the full state. Tests use `src/data/testing/fakeIndexedDb.ts`.
-- **`src/components/`** — screens: Caja (checkout), Historial, Cierre; `components/admin/` is the Admin
-  section, shown to users with admin permissions (`canEnterAdmin`). Login: `LoginView` + `domain/login.ts` (user + PIN,
+- **`src/components/`** — screens. Navigation (block 110): the header shows the modules Caja · Vitrina · Cuentas ·
+  Finanzas · Equipo from `APP_MODULES`/`visibleModules`/`resolveNav` in `domain/access.ts`; `ModuleView.tsx` draws a
+  module's sub-tabs and the chosen screen (new screens: add them to `APP_MODULES` and to `ModuleView`). Back-office
+  screens live in `components/admin/` (the old Admin section no longer exists). Login: `LoginView` + `domain/login.ts` (user + PIN,
   session in `sessionStorage`, 1-minute lock after 5 wrong PINs); the PIN is only a local barrier until Supabase Auth.
-  Permissions in the UI: `domain/access.ts` (tabs, Admin sections, inventory modes, product actions) and
+  Permissions in the UI: `domain/access.ts` (modules and their screens, inventory modes, product actions) and
   `session/SessionContext.tsx` (`useSession`/`useSubject`/`useCan`; no provider = can everything, only in tests).
   Sensitive cashier steps (discount, void, return, quick register) use `useAuthorizer` (`components/Authorizer.tsx`,
   `domain/authorize.ts`): a user with the permission authorizes (self without PIN, or another with their PIN). Settings/branding flow through

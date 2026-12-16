@@ -432,7 +432,7 @@ function Restock() {
           </>
         )}
       </div>
-      {view !== 'ventas' && !list.length && <p className="muted">Nada por reponer. Define el stock mínimo de cada producto en Admin › Productos.</p>}
+      {view !== 'ventas' && !list.length && <p className="muted">Nada por reponer. Define el stock mínimo de cada producto en Vitrina › Productos.</p>}
       {view === 'ventas' && (
         <>
           <label className="field">

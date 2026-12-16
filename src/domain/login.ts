@@ -7,7 +7,6 @@
  */
 import type { KeyValueStore } from './cartStorage';
 import { hashPin, isValidPinFormat } from './pin';
-import { canEnterAdminSections } from './access';
 import type { User } from './users';
 
 /** Sesión de la pestaña: se guarda en `sessionStorage` y se pierde al cerrar la pestaña. */
@@ -157,9 +156,4 @@ export async function tryLogin(user: User, pin: string, store: KeyValueStore, no
   writeAttempts(store, user.id, after);
   const ms = lockRemainingMs(after, now);
   return ms > 0 ? { kind: 'locked', ms } : { kind: 'wrong', left: attemptsLeft(after, now) };
-}
-
-/** ¿Ve el botón Admin? Reemplaza la puerta con el PIN de Admin: entra si alguna sección le corresponde (access.ts). */
-export function canEnterAdmin(user: User | null): boolean {
-  return canEnterAdminSections(user);
 }

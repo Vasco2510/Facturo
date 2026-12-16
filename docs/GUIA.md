@@ -24,13 +24,20 @@ npm run dev                  # abre http://localhost:5173
 - **Versión como en la tienda** (sin internet, instalable): `npm run build` y luego `npm run preview`.
 - **Entrar:** al abrir, elige tu usuario y escribe tu PIN. Si el usuario aún no tiene PIN (por ejemplo «Dueño» en una
   instalación nueva o si nunca cambiaste el 0000), lo creas ahí mismo: hazlo tú primero. «Cambiar de usuario» está
-  arriba. Admin solo aparece para quien tiene permiso.
-- **Tu equipo:** en Admin › Equipo creas usuarios (nombre, rol y PIN inicial opcional) y marcas qué puede hacer cada uno;
+  arriba, junto a «Mi PIN» (para cambiar el tuyo).
+- **Menú por módulos:** arriba están **Caja · Vitrina · Cuentas · Finanzas · Equipo**; cada uno ve solo los módulos y
+  pantallas que sus permisos le dan (un vendedor ve Caja y, en Cuentas, su historial y su turno).
+  - **Caja:** vender.
+  - **Vitrina:** Productos, Promociones, Etiquetas e Importar (CSV).
+  - **Cuentas:** Historial, Cierre, Turnos, Inventario (con compras y proveedores) y Clientes y fiado.
+  - **Finanzas:** Reportes y Para el contador; Flujo de caja dice «Pronto» (llega en la Etapa E).
+  - **Equipo:** Usuarios, Actividad, Configuración (datos del negocio, ticket y Apariencia) y Respaldo.
+- **Tu equipo:** en Equipo › Usuarios creas usuarios (nombre, rol y PIN inicial opcional) y marcas qué puede hacer cada uno;
   cada casilla explica lo que permite. «Volver a los permisos del rol» deshace tus cambios de casillas.
 - **Permisos:** cada uno ve solo lo que puede usar. Si un vendedor necesita un descuento, anular, devolver o registrar un
   producto nuevo en la caja, elige a quien lo autoriza (tú o un administrador) y esa persona escribe su PIN; queda
   anotado quién autorizó.
-- **Productos de prueba:** la app trae 10; sus códigos están en Productos (por ejemplo `2000000000015`).
+- **Productos de prueba:** la app trae 10; sus códigos están en Vitrina › Productos (por ejemplo `2000000000015`).
 - Los datos viven en el navegador. Para empezar de cero: borra los datos del sitio en el navegador.
 
 ## 3. Revisar que todo esté bien

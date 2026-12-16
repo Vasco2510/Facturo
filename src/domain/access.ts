@@ -1,5 +1,5 @@
 /**
- * Qué ve cada usuario en la app (bloque 109): pestañas, secciones de Admin y partes de cada pantalla,
+ * Qué ve cada usuario en la app (bloques 109 y 110): módulos de la cabecera, sus pantallas y partes de cada pantalla,
  * según `can` (permissions.ts). Lógica pura para poder probarla sin pantallas.
  *
  * Mientras no haya Supabase esto es una barrera para el uso diario; con Supabase (Auth + RLS) las mismas
@@ -13,61 +13,144 @@ export function canAny(user: PermissionSubject | null | undefined, perms: readon
   return perms.length === 0 || perms.some((p) => can(user, p));
 }
 
-// ---- Pestañas de la cabecera ----
+// ---- Módulos de la cabecera (bloque 110) ----
 
-export type AppTab = 'caja' | 'historial' | 'cierre';
+/** Los cinco módulos de Facturo (docs/ROADMAP.md), en el orden de la cabecera. */
+export type AppModule = 'caja' | 'vitrina' | 'cuentas' | 'finanzas' | 'equipo';
 
-export const APP_TABS: readonly { id: AppTab; label: string; anyOf: readonly PermissionId[] }[] = [
-  { id: 'caja', label: 'Caja', anyOf: ['vender', 'consultar_precios'] },
-  { id: 'historial', label: 'Historial', anyOf: ['ver_historial'] },
-  // Quien vende abre y cierra su turno; el resumen del día pide «ver el movimiento del día».
-  { id: 'cierre', label: 'Cierre', anyOf: ['vender', 'ver_movimiento_dia'] },
-];
-
-export function visibleAppTabs(user: PermissionSubject | null | undefined): { id: AppTab; label: string }[] {
-  return APP_TABS.filter((t) => canAny(user, t.anyOf)).map(({ id, label }) => ({ id, label }));
-}
-
-// ---- Secciones de Admin ----
-
-export type AdminSection =
+/** Cada pantalla dentro de un módulo. */
+export type ModuleSection =
+  | 'vender'
   | 'productos'
-  | 'inventario'
   | 'promociones'
-  | 'reportes'
-  | 'clientes'
   | 'etiquetas'
+  | 'importar'
+  | 'historial'
+  | 'cierre'
+  | 'turnos'
+  | 'inventario'
+  | 'clientes'
+  | 'reportes'
+  | 'contador'
+  | 'flujo'
+  | 'usuarios'
   | 'actividad'
   | 'configuracion'
-  | 'respaldo'
-  | 'equipo'
-  | 'pin';
+  | 'respaldo';
 
-export const ADMIN_SECTIONS: readonly { id: AdminSection; label: string; anyOf: readonly PermissionId[] }[] = [
-  { id: 'productos', label: 'Productos', anyOf: ['productos', 'cambiar_precios', 'importar_lote'] },
-  { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
-  { id: 'promociones', label: 'Promociones', anyOf: ['cambiar_precios'] },
-  { id: 'reportes', label: 'Reportes', anyOf: ['ver_reportes'] },
-  { id: 'clientes', label: 'Clientes', anyOf: ['ver_movimiento_dia', 'ver_finanzas'] },
-  { id: 'etiquetas', label: 'Etiquetas', anyOf: ['productos', 'cambiar_precios'] },
-  { id: 'actividad', label: 'Actividad', anyOf: ['ver_reportes'] },
-  { id: 'configuracion', label: 'Configuración', anyOf: ['configuracion'] },
-  { id: 'respaldo', label: 'Respaldo', anyOf: ['respaldo'] },
-  { id: 'equipo', label: 'Equipo', anyOf: ['gestionar_equipo'] },
-  // Cambiar el PIN propio: cualquiera que entre a Admin.
-  { id: 'pin', label: 'Cambiar mi PIN', anyOf: [] },
+export interface SectionDef {
+  id: ModuleSection;
+  label: string;
+  /** Se ve con cualquiera de estos permisos. */
+  anyOf: readonly PermissionId[];
+}
+
+export interface ModuleDef {
+  id: AppModule;
+  label: string;
+  icon: string;
+  sections: readonly SectionDef[];
+}
+
+export const APP_MODULES: readonly ModuleDef[] = [
+  {
+    id: 'caja',
+    label: 'Caja',
+    icon: '🛒',
+    sections: [{ id: 'vender', label: 'Caja', anyOf: ['vender', 'consultar_precios'] }],
+  },
+  {
+    id: 'vitrina',
+    label: 'Vitrina',
+    icon: '🏷',
+    sections: [
+      { id: 'productos', label: 'Productos', anyOf: ['productos', 'cambiar_precios'] },
+      { id: 'promociones', label: 'Promociones', anyOf: ['cambiar_precios'] },
+      { id: 'etiquetas', label: 'Etiquetas', anyOf: ['productos', 'cambiar_precios'] },
+      { id: 'importar', label: 'Importar', anyOf: ['importar_lote'] },
+    ],
+  },
+  {
+    id: 'cuentas',
+    label: 'Cuentas',
+    icon: '📒',
+    sections: [
+      { id: 'historial', label: 'Historial', anyOf: ['ver_historial'] },
+      // Quien vende abre y cierra su turno; el resumen del día pide «ver el movimiento del día».
+      { id: 'cierre', label: 'Cierre', anyOf: ['vender', 'ver_movimiento_dia'] },
+      { id: 'turnos', label: 'Turnos', anyOf: ['ver_reportes'] },
+      // Inventario incluye compras y proveedores (sus pestañas dependen de los permisos).
+      { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
+      // Clientes incluye el fiado y los que dejaron de venir.
+      { id: 'clientes', label: 'Clientes y fiado', anyOf: ['ver_movimiento_dia', 'ver_finanzas'] },
+    ],
+  },
+  {
+    id: 'finanzas',
+    label: 'Finanzas',
+    icon: '💰',
+    sections: [
+      { id: 'reportes', label: 'Reportes', anyOf: ['ver_reportes'] },
+      { id: 'contador', label: 'Para el contador', anyOf: ['ver_reportes', 'ver_finanzas'] },
+      // Flujo de caja, pagos, IGV y renta llegan en la Etapa E (bloques 130–137): por ahora «Pronto».
+      { id: 'flujo', label: 'Flujo de caja', anyOf: ['ver_finanzas', 'registrar_finanzas'] },
+    ],
+  },
+  {
+    id: 'equipo',
+    label: 'Equipo',
+    icon: '👥',
+    sections: [
+      { id: 'usuarios', label: 'Usuarios', anyOf: ['gestionar_equipo'] },
+      { id: 'actividad', label: 'Actividad', anyOf: ['ver_reportes'] },
+      // Ajustes del negocio (incluida la Apariencia, que el bloque 140 lleva a Vitrina › Apariencia).
+      { id: 'configuracion', label: 'Configuración', anyOf: ['configuracion'] },
+      { id: 'respaldo', label: 'Respaldo', anyOf: ['respaldo'] },
+    ],
+  },
 ];
 
-export function visibleAdminSections(user: PermissionSubject | null | undefined): { id: AdminSection; label: string }[] {
-  return ADMIN_SECTIONS.filter((s) => canAny(user, s.anyOf)).map(({ id, label }) => ({ id, label }));
+export interface VisibleModule {
+  id: AppModule;
+  label: string;
+  icon: string;
+  sections: { id: ModuleSection; label: string }[];
 }
 
-/** ¿Ve el botón Admin? Solo si alguna sección (aparte de «Cambiar mi PIN») le corresponde. */
-export function canEnterAdminSections(user: PermissionSubject | null | undefined): boolean {
-  return visibleAdminSections(user).some((s) => s.id !== 'pin');
+/** Módulos que ve el usuario, cada uno solo con sus pantallas permitidas; un módulo sin pantallas no aparece. */
+export function visibleModules(user: PermissionSubject | null | undefined): VisibleModule[] {
+  return APP_MODULES.map((m) => ({
+    id: m.id,
+    label: m.label,
+    icon: m.icon,
+    sections: m.sections.filter((s) => canAny(user, s.anyOf)).map(({ id, label }) => ({ id, label })),
+  })).filter((m) => m.sections.length > 0);
 }
 
-// ---- Admin › Inventario ----
+/** ¿En qué módulo está esta pantalla? */
+export function moduleOf(section: ModuleSection): AppModule {
+  const found = APP_MODULES.find((m) => m.sections.some((s) => s.id === section));
+  if (!found) throw new Error(`Pantalla desconocida: ${section}`);
+  return found.id;
+}
+
+/**
+ * Qué se muestra: el módulo y la pantalla pedidos si le corresponden; si no (le quitaron el permiso), la primera
+ * pantalla de ese módulo o el primer módulo que tenga. `null` si no ve ninguno.
+ */
+export function resolveNav(
+  user: PermissionSubject | null | undefined,
+  wanted: AppModule,
+  wantedSection?: ModuleSection,
+): { module: VisibleModule; section: ModuleSection } | null {
+  const mods = visibleModules(user);
+  const mod = mods.find((m) => m.id === wanted) ?? mods[0];
+  if (!mod) return null;
+  const section = mod.sections.find((s) => s.id === wantedSection)?.id ?? mod.sections[0].id;
+  return { module: mod, section };
+}
+
+// ---- Cuentas › Inventario ----
 
 export type InventoryMode =
   | 'recepcion'
@@ -96,7 +179,7 @@ export function visibleInventoryModes(user: PermissionSubject | null | undefined
   return INVENTORY_MODES.filter((m) => canAny(user, m.anyOf)).map(({ id, label }) => ({ id, label }));
 }
 
-// ---- Admin › Productos ----
+// ---- Vitrina › Productos ----
 
 /** Qué partes de Productos puede usar. */
 export interface ProductsAccess {

@@ -22,7 +22,7 @@ function fakeBrowser() {
 }
 
 describe('pantallas (render en servidor)', () => {
-  it('la caja, el historial, el cierre y el admin se dibujan', async () => {
+  it('la caja, el historial, el cierre y cada módulo se dibujan', async () => {
     const storage = fakeBrowser();
     storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: 'p1', barcode: '2000000000015', name: 'Arroz', unitPriceCents: 480, quantity: 2, stock: 40, discount: { kind: 'percent', value: 10, reason: 'fecha' } }] }));
     storage.setItem('pos-app/held-sales', JSON.stringify({ v: 1, held: [{ id: 'h1', at: '2026-12-16T15:00:00Z', cashier: 'Caja 1', note: 'fue por pan', lines: [{ productId: 'p2', barcode: '2000000000022', name: 'Azúcar', unitPriceCents: 420, quantity: 1, stock: 10 }] }] }));
@@ -32,7 +32,9 @@ describe('pantallas (render en servidor)', () => {
     const { SettingsProvider } = await import('./settings/SettingsContext');
     const { HistoryView } = await import('./components/HistoryView');
     const { ClosingView } = await import('./components/ClosingView');
-    const { AdminView } = await import('./components/admin/AdminView');
+    const { ModuleView } = await import('./components/ModuleView');
+    const { visibleModules, resolveNav } = await import('./domain/access');
+    const { ImportProducts } = await import('./components/admin/ImportProducts');
     const { ReportsView } = await import('./components/admin/ReportsView');
     const { LabelsView } = await import('./components/admin/LabelsView');
     const { CustomersView } = await import('./components/admin/CustomersView');
@@ -72,7 +74,9 @@ describe('pantallas (render en servidor)', () => {
     writeSession(globalThis.sessionStorage, { userId: users[0].id, at: '2026-12-16T15:00:00Z' });
     const html = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
     expect(html).toContain('Cambiar de usuario');
-    expect(html).toContain('Admin');
+    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`>${label}</button>`);
+    expect(html).toContain('Mi PIN');
+    expect(html).not.toContain('Admin');
     expect(html).toContain('Arroz');
     expect(html).toContain('Cobrar');
     expect(html).toContain("fecha"); // el descuento de línea guardado se muestra
@@ -81,8 +85,33 @@ describe('pantallas (render en servidor)', () => {
     const wrap = (el: ReturnType<typeof createElement>) => renderToString(createElement(SettingsProvider, null, el));
     expect(wrap(createElement(HistoryView))).toBeTruthy();
     expect(wrap(createElement(ClosingView))).toContain('Cierre');
-    expect(wrap(createElement(AdminView, { user: users[0], onExit: () => {} }))).toBeTruthy();
-    expect(wrap(createElement(AdminView, { user: users[0], onExit: () => {} }))).toContain('Equipo');
+    // Bloque 110: cada pantalla de cada módulo se dibuja para el dueño, con las pestañas de su módulo.
+    const owner0 = users[0];
+    const modules = visibleModules(owner0);
+    expect(modules.map((m) => m.id)).toEqual(['caja', 'vitrina', 'cuentas', 'finanzas', 'equipo']);
+    const screen = (mod: (typeof modules)[number], section: (typeof modules)[number]['sections'][number]['id'], u = owner0) =>
+      wrap(createElement(ModuleView, { module: mod, section, onGo: () => {}, user: u }));
+    for (const m of modules) {
+      for (const s of m.sections) {
+        const out = screen(m, s.id);
+        expect(out, `${m.label} › ${s.label}`).toBeTruthy();
+        // Con más de una pantalla, el módulo muestra sus pestañas.
+        if (m.sections.length > 1) for (const other of m.sections) expect(out).toContain(`>${other.label}</button>`);
+      }
+    }
+    const byId = (id: string) => modules.find((m) => m.id === id)!;
+    expect(screen(byId('caja'), 'vender')).toContain('Cobrar');
+    expect(screen(byId('caja'), 'vender')).not.toContain('Pantallas de');
+    expect(screen(byId('vitrina'), 'productos')).toContain('Nuevo producto');
+    expect(screen(byId('vitrina'), 'importar')).toContain('Cargando');
+    expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
+    expect(screen(byId('cuentas'), 'inventario')).toContain('Proveedores');
+    expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
+    expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
+    expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
+    expect(screen(byId('equipo'), 'configuracion')).toContain('Apariencia');
+    expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
+    expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');
     // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.
     expect(wrap(createElement(TeamView, { actorId: users[0].id }))).toContain('Cargando');
     const teamList = wrap(createElement(TeamView, { actorId: users[0].id, initialUsers: users }));
@@ -93,7 +122,8 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Nuevo usuario', 'PIN inicial', 'Volver a los permisos del rol', 'Vitrina', 'Gestionar el equipo', 'Escanear productos, cobrar']) {
       expect(teamForm).toContain(text);
     }
-    expect(wrap(createElement(ReportsView))).toContain('Para el contador');
+    expect(wrap(createElement(ReportsView))).toContain('Devoluciones');
+    expect(wrap(createElement(ReportsView))).not.toContain('Para el contador');
     expect(wrap(createElement(AccountingReport))).toContain('Exportar CSV');
     expect(wrap(createElement(SuppliersView, { user: 'Admin' }))).toContain('Cargando');
     expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Proveedores');
@@ -134,8 +164,9 @@ describe('pantallas (render en servidor)', () => {
     // ella puede autorizar descuentos, así que el botón se ve.
     const vendor = asUser(ana.id);
     expect(vendor).toContain('Cobrar');
-    expect(vendor).toContain('Historial');
-    expect(vendor).not.toContain('⚙ Admin');
+    // Su historial y su turno están en Cuentas (bloque 110).
+    expect(vendor).toContain('>Cuentas</button>');
+    for (const label of ['Vitrina', 'Finanzas', 'Equipo']) expect(vendor).not.toContain(`>${label}</button>`);
     expect(vendor).toContain('Descuento a la venta');
     // Si nadie más que el vendedor tiene PIN, nadie puede autorizar: el botón no aparece.
     const alone = team.filter((u) => u.id === ana.id || u.id === owner.id);
@@ -160,20 +191,33 @@ describe('pantallas (render en servidor)', () => {
     // Administrador sin configuración, respaldo ni equipo: entra a Admin y ve solo lo suyo.
     team = await repo.listUsers();
     const admin = asUser(mia.id);
-    expect(admin).toContain('⚙ Admin');
+    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(admin).toContain(`>${label}</button>`);
     const miaUser = team.find((u) => u.id === mia.id)!;
-    const adminView = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(AdminView, { user: miaUser, onExit: () => {} })));
-    for (const text of ['Productos', 'Reportes', 'Actividad', 'Cambiar mi PIN']) expect(adminView).toContain(text);
-    for (const text of ['Configuración', 'Respaldo', 'Equipo', 'Inventario', 'Promociones']) expect(adminView).not.toContain(`>${text}</button>`);
+    const miaMods = visibleModules(miaUser);
+    expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
+      caja: ['vender'], vitrina: ['productos', 'etiquetas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+    });
+    const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
+    const vitrina = resolveNav(miaUser, 'vitrina')!;
+    const vitrinaView = asMia(createElement(ModuleView, { module: vitrina.module, section: vitrina.section, onGo: () => {}, user: miaUser }));
+    expect(vitrinaView).toContain('>Etiquetas</button>');
+    for (const text of ['Promociones', 'Importar']) expect(vitrinaView).not.toContain(`>${text}</button>`);
+    // Pide Equipo › Respaldo sin permiso: queda en lo que sí tiene de Equipo (Actividad).
+    const equipo = resolveNav(miaUser, 'equipo', 'respaldo')!;
+    expect(equipo.section).toBe('actividad');
+    const equipoView = asMia(createElement(ModuleView, { module: equipo.module, section: equipo.section, onGo: () => {}, user: miaUser }));
+    expect(equipoView).toContain('Exportar CSV');
+    for (const text of ['Configuración', 'Respaldo', 'Usuarios']) expect(equipoView).not.toContain(`>${text}</button>`);
     // En Productos edita, pero sin «cambiar precios» ni «importar en lote».
     const { ProductsView } = await import('./components/admin/ProductsView');
     const products = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(ProductsView, { user: 'Mía' })));
     expect(products).toContain('Nuevo producto');
     expect(products).not.toContain('Cambiar precios en lote');
-    expect(products).not.toContain('Importar productos desde Excel');
     const full = wrap(createElement(ProductsView, { user: 'Dueño' }));
     expect(full).toContain('Cambiar precios en lote');
-    expect(full).toContain('Importar productos desde Excel');
+    // Importar ya no está en Productos: es Vitrina › Importar.
+    expect(full).not.toContain('Importar productos desde Excel');
+    expect(wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }))).toContain('Importar productos desde Excel');
     // Con el permiso, ella misma autoriza el descuento sin volver a escribir su PIN.
     const own = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} })));
     expect(own).toContain('autorizas tú');
