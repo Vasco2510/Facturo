@@ -168,4 +168,3 @@ select t.eq((select count(*) from storage.objects where bucket_id = 'app-icons')
 update settings st set theme = b.theme, theme_dark = b.theme_dark, color_mode = b.color_mode, typography = b.typography,
   style = b.style, texts = b.texts, logo_url = b.logo_url, ticket_footer = b.ticket_footer from before_settings b;
 
-\echo 'TODAS LAS PRUEBAS SQL PASARON'

@@ -28,6 +28,7 @@ psql -q -o /dev/null -d "$DB" -v ON_ERROR_STOP=1 \
   -f migrations/0018_team_roles_permissions.sql \
   -f migrations/0019_product_photos_import.sql \
   -f migrations/0020_appearance.sql \
+  -f migrations/0021_purchase_docs_payables.sql \
   -f seed.sql \
   -f tests/01_scenarios.sql \
   -f tests/02_second_batch.sql \
@@ -46,5 +47,6 @@ psql -q -o /dev/null -d "$DB" -v ON_ERROR_STOP=1 \
   -f tests/15_fifteenth_batch.sql \
   -f tests/16_sixteenth_batch.sql \
   -f tests/17_seventeenth_batch.sql \
-  -f tests/18_eighteenth_batch.sql
+  -f tests/18_eighteenth_batch.sql \
+  -f tests/19_nineteenth_batch.sql
 psql -q -d postgres -c "drop database $DB"

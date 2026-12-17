@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-17 (después del plan del MVP de la tienda).
+**Última actualización:** 2026-12-17 (después del bloque 129, SQL de la Etapa D).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -17,25 +17,24 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–127 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
-  de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0020 (borrador, nunca corrido contra un proyecto real).
-- **Pruebas:** 669 en verde con `npm test`; `npm run build` pasa; pruebas SQL con `bash scripts/sql-test.sh`.
+- **Hecho:** bloques 0–129 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+  de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
+  PIN). SQL de Supabase hasta la migración 0021 (borrador, nunca corrido contra un proyecto real).
+- **Pruebas:** 680 en verde con `npm test`; `npm run build` pasa; pruebas SQL (802 comprobaciones en 19 archivos) con
+  `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Sin backend todavía:** los datos viven en el navegador (IndexedDB). Supabase, la publicación y SUNAT esperan al dueño.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
-1. **Cuentas, lo que falta:** 128 lista de comprobantes ·
-   129 SQL (migración 0021).
-2. **MVP de la tienda** (pedido del dueño el 2026-12-17):
+1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153: vender sin código por peso, monto o porción.
    - I Catálogo base 154–159: ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
      apagado por defecto), asistente «Cargar mi tienda».
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.
    - K Asistente IA 168–170: IA intercambiable («Sin IA» por defecto), recomendación de la semana, ordenar catálogo.
-3. **Finanzas** 130–137 y **Calidad** 138.
-4. **Con el dueño** (no tomar): 26–32, 139, 171 — Supabase, login real, publicar, SUNAT, OCR/IA con clave.
+2. **Finanzas** 130–137 y **Calidad** 138.
+3. **Con el dueño** (no tomar): 26–32, 139, 171 — Supabase, login real, publicar, SUNAT, OCR/IA con clave.
 
 Siempre manda el BACKLOG: se toma el **primer** bloque `[todo]` en el orden del archivo.
 
