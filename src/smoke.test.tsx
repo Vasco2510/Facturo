@@ -121,7 +121,11 @@ describe('pantallas (render en servidor)', () => {
     const payForm = wrap(createElement(SupplierPaymentForm, { p: { doc: { ...payDoc, lines: [] }, paidCents: 3000, balanceCents: 8800, daysLeft: 3, status: 'por_vencer', payments: [] }, user: 'Dueño', onPaid: () => {} }));
     for (const text of ['88.00', 'Transferencia', 'Efectivo', 'N° de operación', 'Registrar pago']) expect(payForm, text).toContain(text);
     // Bloque 126: el editor tiene «Pegar texto», y «Leer la foto» solo si hay un lector de fotos (bloque 139) y foto.
-    const { PurchaseDocEditor, InvoiceReadSummary } = await import('./components/PurchaseDocsView');
+    const { PurchaseDocEditor, InvoiceReadSummary, PurchaseDocsList } = await import('./components/PurchaseDocsView');
+    // Bloque 128: la lista con buscador, filtros, totales del período y el CSV para el contador.
+    const docsList = wrap(createElement(PurchaseDocsList, { docs: [{ ...payDoc, lines: [] }, { ...payDoc, id: 'd2', number: 'F001-8', status: 'borrador', lines: [] }], onOpen: () => {}, onReview: () => {} }));
+    for (const text of ['Buscar', 'Desde', 'Estado', 'Este mes', 'Exportar CSV (contador)', 'F001-7', 'Borradores por aplicar', 'Base', 'IGV', '118.00']) expect(docsList, text).toContain(text);
+    expect(wrap(createElement(PurchaseDocsList, { docs: [], onOpen: () => {}, onReview: () => {} }))).toContain('Todavía no hay comprobantes');
     const { emptyPurchaseForm } = await import('./domain/purchaseDraft');
     const editorProps = { user: 'Dueño', initial: emptyPurchaseForm('2026-12-17'), onClose: () => {} };
     const editor = wrap(createElement(PurchaseDocEditor, { ...editorProps, initialPhoto: null }));

@@ -498,7 +498,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     textos de facturas y boletas reales anonimizadas.
 127. [hecho 2026-12-17] **Cuentas por pagar.** Comprobantes a crédito con vencimiento, pagos parciales (medio de pago; el efectivo sale
     del turno), saldo por proveedor y aviso de vencidos y por vencer. Terminado: pruebas de saldos y avisos.
-128. [todo] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
+128. [hecho 2026-12-17] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
     contador (con base e IGV). Terminado: pruebas del filtro y del CSV.
 129. [todo] **SQL Etapa D.** Migración `0021_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
     pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/19_*.sql`.

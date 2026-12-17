@@ -14,8 +14,11 @@ import {
   purchaseDocReference,
   purchaseDocTypeLabel,
   type PurchaseDoc,
+  type PurchaseDocStatus,
   type PurchaseDocType,
 } from '../domain/purchaseDocs';
+import { filterPurchaseDocs, purchaseCsvFileName, purchaseDocsToCsv, purchaseListTotals, purchaseRangeProblem } from '../domain/purchaseList';
+import { downloadText } from '../export/download';
 import {
   addProductLine,
   buildPurchaseDraft,
@@ -107,26 +110,96 @@ export function PurchaseDocsView({ user }: { user: string }) {
       </div>
       <p className="muted">Registra la factura o boleta de lo que te llegó: toma una foto y llena los datos al lado. Queda como borrador hasta revisarlo y aplicarlo (al aplicarlo sube el stock).</p>
       {message && <p className="ok" role="status">{message}</p>}
-      {docs.length === 0 ? (
-        <p className="muted">Todavía no hay comprobantes registrados.</p>
+      <PurchaseDocsList docs={docs} onOpen={(d) => void open(d)} onReview={(d) => { setMessage(null); setReviewing(d); }} />
+    </section>
+  );
+}
+
+/** Primer y último día del mes de `day` (AAAA-MM-DD), movido `shift` meses. */
+function monthRange(day: string, shift = 0): [string, string] {
+  const d = new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + shift, 1);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return [`${d.getFullYear()}-${p(d.getMonth() + 1)}-01`, `${last.getFullYear()}-${p(last.getMonth() + 1)}-${p(last.getDate())}`];
+}
+
+/**
+ * Lista de comprobantes (bloque 128): buscar por proveedor, RUC o serie-número, por fecha de emisión, estado y tipo;
+ * los totales de lo que quedó (aplicados con base e IGV, borradores y anulados aparte) y el CSV para el contador
+ * con exactamente lo filtrado (domain/purchaseList.ts).
+ */
+export function PurchaseDocsList({ docs, onOpen, onReview }: { docs: PurchaseDoc[]; onOpen: (d: PurchaseDoc) => void; onReview: (d: PurchaseDoc) => void }) {
+  const [text, setText] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [status, setStatus] = useState<PurchaseDocStatus | 'todos'>('todos');
+  const [type, setType] = useState<PurchaseDocType | 'todos'>('todos');
+
+  if (docs.length === 0) return <p className="muted">Todavía no hay comprobantes registrados.</p>;
+
+  const rangeError = purchaseRangeProblem(from, to);
+  const list = rangeError ? [] : filterPurchaseDocs(docs, { text, from, to, status, type });
+  const totals = purchaseListTotals(list);
+  const setMonth = (shift: number) => { const [a, b] = monthRange(today(), shift); setFrom(a); setTo(b); };
+
+  return (
+    <>
+      <div className="row wrap">
+        <label className="field">Buscar <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Proveedor, RUC o F001-123" /></label>
+        <label className="field">Desde <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="field">Hasta <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="field">
+          Estado{' '}
+          <select value={status} onChange={(e) => setStatus(e.target.value as PurchaseDocStatus | 'todos')}>
+            <option value="todos">Todos</option>
+            {(Object.keys(PURCHASE_STATUS_LABELS) as PurchaseDocStatus[]).map((k) => <option key={k} value={k}>{PURCHASE_STATUS_LABELS[k]}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          Tipo{' '}
+          <select value={type} onChange={(e) => setType(e.target.value as PurchaseDocType | 'todos')}>
+            <option value="todos">Todos</option>
+            {PURCHASE_DOC_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="row wrap">
+        <button type="button" onClick={() => setMonth(0)}>Este mes</button>
+        <button type="button" onClick={() => setMonth(-1)}>Mes pasado</button>
+        <button type="button" onClick={() => { setFrom(''); setTo(''); }}>Todas las fechas</button>
+        <button type="button" disabled={!list.length} onClick={() => downloadText(purchaseCsvFileName(from, to), purchaseDocsToCsv(list))}>Exportar CSV (contador)</button>
+      </div>
+      {rangeError && <p className="error">{rangeError}</p>}
+      {!rangeError && (
+        <p className="muted" role="status">
+          {list.length} {list.length === 1 ? 'comprobante' : 'comprobantes'} · Aplicados: {totals.applied.count}, base {formatPEN(totals.applied.baseCents)}, IGV {formatPEN(totals.applied.igvCents)}, total <strong>{formatPEN(totals.applied.totalCents)}</strong>
+          {totals.creditCents > 0 && <> (a crédito {formatPEN(totals.creditCents)})</>}
+          {totals.drafts.count > 0 && <> · Borradores por aplicar: {totals.drafts.count} ({formatPEN(totals.drafts.totalCents)})</>}
+          {totals.voided.count > 0 && <> · Anulados: {totals.voided.count}</>}
+        </p>
+      )}
+      {rangeError ? null : list.length === 0 ? (
+        <p className="muted">Ningún comprobante coincide con la búsqueda.</p>
       ) : (
         <div className="table-scroll">
           <table>
             <thead>
-              <tr><th>Tipo</th><th>Número</th><th>Proveedor</th><th>Emisión</th><th className="num">Total</th><th>Estado</th><th></th></tr>
+              <tr><th>Tipo</th><th>Número</th><th>Proveedor</th><th>Emisión</th><th className="num">Base</th><th className="num">IGV</th><th className="num">Total</th><th>Estado</th><th></th></tr>
             </thead>
             <tbody>
-              {docs.map((d) => (
+              {list.map((d) => (
                 <tr key={d.id}>
                   <td>{purchaseDocTypeLabel(d.type)}</td>
                   <td>{d.number || <span className="muted">(sin número)</span>}</td>
-                  <td>{d.supplierName || <span className="muted">—</span>}</td>
+                  <td>{d.supplierName || <span className="muted">—</span>}{d.supplierRuc && <><br /><small className="muted">{d.supplierRuc}</small></>}</td>
                   <td>{dayText(d.issuedOn)}</td>
+                  <td className="num">{hasAmounts(d.type) ? formatPEN(d.baseCents) : '—'}</td>
+                  <td className="num">{hasAmounts(d.type) ? formatPEN(d.igvCents) : '—'}</td>
                   <td className="num">{hasAmounts(d.type) ? formatPEN(d.totalCents) : '—'}</td>
-                  <td>{PURCHASE_STATUS_LABELS[d.status]}{d.hasPhoto ? ' · 📷' : ''}</td>
+                  <td>{PURCHASE_STATUS_LABELS[d.status]}{d.condition === 'credito' ? ' · crédito' : ''}{d.hasPhoto ? ' · 📷' : ''}</td>
                   <td className="row">
-                    {d.status === 'borrador' && <button type="button" onClick={() => void open(d)}>Abrir</button>}
-                    <button type="button" onClick={() => { setMessage(null); setReviewing(d); }}>{d.status === 'borrador' ? 'Revisar' : 'Ver'}</button>
+                    {d.status === 'borrador' && <button type="button" onClick={() => onOpen(d)}>Abrir</button>}
+                    <button type="button" onClick={() => onReview(d)}>{d.status === 'borrador' ? 'Revisar' : 'Ver'}</button>
                   </td>
                 </tr>
               ))}
@@ -134,7 +207,7 @@ export function PurchaseDocsView({ user }: { user: string }) {
           </table>
         </div>
       )}
-    </section>
+    </>
   );
 }
 
