@@ -503,6 +503,69 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 129. [hecho 2026-12-17] **SQL Etapa D.** Migración `0021_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
     pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/19_*.sql`.
 
+<!-- Etapa S: base de datos real (agregada el 2026-12-17 a pedido del dueño: «el MVP es poder registrar y poblar la BD
+     y probarla»). Reemplaza a los bloques 27 y 28 de «Necesitan a V45C0». El dueño ya creó el proyecto Supabase y dejó
+     en `.env.local` (ignorado por git; el repo es PÚBLICO): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (publishable,
+     `sb_publishable_…`) y SUPABASE_DB_URL (session pooler, con la clave de la BD). Autorizó instalar
+     `@supabase/supabase-js` y aplicar las migraciones a su proyecto. Reglas extra de esta etapa:
+     · NUNCA imprimir, registrar ni commitear SUPABASE_DB_URL, la clave de la BD ni ninguna clave: leerlas de
+       `.env.local` a variables de entorno del proceso (p. ej. PGPASSWORD / la URL pasada a psql) sin mostrarlas.
+     · SUPABASE_DB_URL no lleva prefijo VITE_ y jamás se usa en `src/` (llegaría al navegador).
+     · No cargar `supabase/seed.sql` (datos de demo) en el proyecto real: la BD es para los datos de verdad.
+     · Datos de prueba contra el proyecto real: con un prefijo reconocible (p. ej. `zz-prueba-`) y borrarlos al final.
+     · Para el MVP el backend Supabase funciona con internet; el modo local sigue siendo el de por defecto y el respaldo.
+       Trabajar sin conexión con sincronización queda para después del MVP. -->
+
+### Etapa S — Base de datos real (Supabase)
+172. [en curso desde 2026-12-17 22:57 UTC] **Crear la base en Supabase.** `scripts/db-apply.sh` (o .ps1) aplica `supabase/migrations/*.sql` en orden al
+    proyecto de SUPABASE_DB_URL con `psql` (PostgreSQL 16 en `C:\Program Files\PostgreSQL\16\bin`), cada archivo en una
+    transacción, y anota las aplicadas en una tabla `public.schema_migrations` para no repetirlas. Si una migración choca
+    con lo que Supabase ya trae (`auth`, `storage`, extensiones, versión de Postgres), corregirla de forma que
+    `bash scripts/sql-test.sh` siga pasando. Terminado: las 21 migraciones aplicadas al proyecto real, un
+    `scripts/db-check.sql` que lista tablas, funciones, políticas RLS y buckets esperados y no da faltantes, y la guía
+    en `supabase/README.md` (cómo aplicar, cómo ver qué falta).
+173. [todo] **Conexión y login con Supabase.** Instalar `@supabase/supabase-js`; `src/data/supabaseClient.ts`;
+    `.env.example` (solo nombres, sin valores); `VITE_BACKEND=local|supabase` elige el backend en `src/data/index.ts`
+    (por defecto `local`). Con Supabase: login con correo y contraseña (Supabase Auth) antes del PIN; el primer
+    usuario que entra a un negocio vacío queda como OWNER (perfil en la tabla de perfiles de las migraciones); los
+    demás usuarios del Equipo se crean desde la app. Sesión vencida o sin internet → mensaje claro, nunca pantalla en
+    blanco. Terminado: pruebas con un cliente falso de Supabase (sin red) y el build pasa con ambos backends.
+174. [todo] **SupabaseRepository I: negocio y catálogo.** Implementar `PosRepository` con Supabase para configuración y
+    apariencia (logo en Storage), productos (códigos, fotos, combos, precios por mayor y programados), categorías,
+    proveedores, clientes y promociones. Lo que falte aún lanza un error claro «todavía no disponible en la nube».
+    Pruebas de contrato: un mismo juego de pruebas corre contra `LocalRepository` y contra `SupabaseRepository` con
+    cliente falso. Terminado: esas pruebas y `scripts/supabase-smoke.ts` (o equivalente) que, contra el proyecto real,
+    crea, lee y borra un producto `zz-prueba-`.
+175. [todo] **SupabaseRepository II: caja.** Ventas vía `rpc('register_sale')`, anular, devolver, ventas en espera,
+    turnos, entradas y salidas de efectivo, fiado y abonos, historial y búsqueda de ventas. Terminado: pruebas de
+    contrato de la caja y la prueba contra el proyecto real (venta `zz-prueba-` que mueve stock y luego se anula).
+176. [todo] **SupabaseRepository III: inventario, compras y equipo.** Ingresos, ajustes, mermas, conteos, vencimientos,
+    devoluciones a proveedor, comprobantes de compra (fotos en el bucket `purchase-docs`), aplicar/anular, pagos a
+    proveedores, usuarios, permisos y bitácora. Terminado: `PosRepository` completo en Supabase (ningún «todavía no
+    disponible»), pruebas de contrato y la prueba contra el proyecto real.
+177. [todo] **Subir mis datos a la nube.** En Vitrina › Respaldo (solo OWNER, con backend Supabase): «Subir los datos de
+    este equipo a la nube» toma el estado local (o un respaldo `.json`) y lo carga en Supabase por partes, con avance,
+    sin duplicar si se repite (por id) y con resumen al final (productos, ventas, movimientos… subidos, saltados,
+    con error). Terminado: pruebas de la lógica de carga con cliente falso y una carga real de prueba `zz-prueba-`
+    que luego se borra.
+178. [todo] **Revisión de la Etapa S.** Recorrer con el backend Supabase el flujo completo (login → producto → ingreso →
+    venta → cierre → comprobante de compra → pago), anotar y corregir lo que falle; RLS: un VENDEDOR no puede leer ni
+    escribir lo que su rol no permite (probado contra el proyecto real con un usuario de prueba que luego se borra).
+    Actualizar CLAUDE.md, docs/RETOMAR.md y docs/GUIA.md (cómo cambiar de backend). Terminado: la lista del recorrido en
+    PROGRESS.md sin pendientes graves.
+
+### Etapa T — Diseño (después de la Etapa S; solo CSS, sin paquetes nuevos)
+179. [todo] **Base visual.** Sistema de profundidad y superficie con las variables del tema (sombras suaves en capas,
+    bordes redondeados según `settings.style`, vidrio difuminado `backdrop-filter` solo en la cabecera y los diálogos,
+    separadores de sección con curvas en SVG o `clip-path`, degradados sutiles, transiciones cortas). Respetar
+    `prefers-reduced-motion`, contraste ≥ 4.5:1 (`readableOn`) y los temas claro/oscuro del dueño; nada de difuminado en
+    listas largas ni en la Caja (celulares baratos). Terminado: prueba de que los nuevos tokens salen de `deriveTheme` /
+    `styleToCssVars` para cada tema de `THEME_PRESETS` y la prueba de humo pasa.
+180. [todo] **Diseño de Login, cabecera y Caja.** Aplicar la base: pantalla de entrada cuidada, cabecera de módulos,
+    carrito y total legibles a distancia, botones de cobro claros. Terminado: prueba de humo y revisión de contraste.
+181. [todo] **Diseño de Vitrina, Cuentas y Equipo.** Tablas, tarjetas de resumen, formularios y estados vacíos con la
+    misma base. Terminado: prueba de humo y revisión de contraste.
+
 <!-- MVP de la tienda (agregado el 2026-12-17; ver docs/ROADMAP.md, etapas H a K). Va antes de Finanzas a pedido del
      dueño: es lo que necesita el primer cliente (una tienda) para empezar a usar Facturo. Ya existen y se reutilizan:
      expiry.ts (vencimientos por recepción), velocity.ts y restock.ts (pedido sugerido), abc.ts, inventoryDays.ts,
@@ -641,11 +704,11 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 26. [necesita a V45C0: probar en su celular y PC] **Prueba real.** Probar la cámara en su celular
     (`npm run dev:phone`) y un lector USB en la PC; anotar en PROGRESS lo que falle.
 
-27. [necesita a V45C0: crear proyecto Supabase y claves] **SupabaseRepository.** Instalar
+27. [reemplazado por los bloques 172–178, Etapa S] **SupabaseRepository.** Instalar
     `@supabase/supabase-js`, implementar `PosRepository` con Supabase (ventas vía `rpc('register_sale')`),
     `getSettings`/`saveSettings` contra la tabla `settings` y el logo en Storage, `.env.example` con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, y selector de backend en `src/data/index.ts`.
 
-28. [necesita a V45C0: Supabase listo] **Login y roles.** Supabase Auth, tabla `profiles`, pantallas según rol.
+28. [reemplazado por el bloque 173] **Login y roles.** Supabase Auth, tabla `profiles`, pantallas según rol.
 
 29. [necesita a V45C0: decidir] **Pruebas de interfaz.** Instalar Testing Library + jsdom y probar el flujo
     escanear → cobrar → venta registrada.
