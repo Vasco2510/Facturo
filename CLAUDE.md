@@ -57,6 +57,20 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
 - **`src/data/repository.ts`** — `PosRepository`, the data contract. Its only implementation today is
   `LocalRepository` (`localRepository.ts`); a future `SupabaseRepository` must match it exactly. The backend is chosen
   in `src/data/index.ts` (`repo`). Components always go through `repo`, never storage directly.
+- **Backend selector and cloud login (block 173)** — `VITE_BACKEND=local|supabase` (`.env.local`, names in
+  `.env.example`; default/absent = `local`, app identical to before). `data/backend.ts` `resolveBackend(env)` → local /
+  supabase `{url, anonKey}` / error text (missing or placeholder values, non-https URL, a `sb_secret_`/service_role key
+  is rejected); exported as `backend` from `data/index.ts`. `data/supabaseClient.ts`: `getSupabase(config)` loads
+  `@supabase/supabase-js` by dynamic import (own chunk, the local app never downloads it; session in localStorage key
+  `pos-app/supabase-auth`), `asCloudClient` adapts it to `CloudClient` (auth + rpc subset defined in
+  `data/cloudAuth.ts`). `cloudAuth.ts`: `startCloud`/`signInToCloud`/`signUpToCloud`/`signOutOfCloud`/
+  `stateOnAuthEvent` return a `CloudState` (`cargando`/`fuera`/`error`/`dentro`) with Spanish texts (`cloudErrorText`:
+  offline, expired session, wrong password…); after login it calls rpc `claim_business_owner()` (migration 0022: creates
+  the profile if missing; first user of an empty business → owner; inactive → signed out with a message). `main.tsx`
+  wraps `App` in `components/CloudGate.tsx` only with backend supabase (or a config error screen): email + password
+  first, then the usual user + PIN. `repo` is still `localRepo` with both backends until `SupabaseRepository`
+  (blocks 174–176). Tests use `data/testing/fakeSupabase.ts` (no network). `SUPABASE_DB_URL` is never read in `src/`
+  (checked by `backend.test.ts`).
 - **Storage** — `LocalRepository` writes to a key-value store: `SwitchableStore` starts on `localStorage` and
   `initData()` switches to IndexedDB (`idbStore.ts`, no packages) with automatic migration and fallback. Sales and
   movements are partitioned by month (`pos-app/state/v1/sales/AAAA-MM`) so a checkout only rewrites the current

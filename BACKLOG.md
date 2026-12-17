@@ -524,7 +524,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     `bash scripts/sql-test.sh` siga pasando. Terminado: las 21 migraciones aplicadas al proyecto real, un
     `scripts/db-check.sql` que lista tablas, funciones, políticas RLS y buckets esperados y no da faltantes, y la guía
     en `supabase/README.md` (cómo aplicar, cómo ver qué falta).
-173. [en curso desde 2026-12-17 23:09 UTC] **Conexión y login con Supabase.** Instalar `@supabase/supabase-js`; `src/data/supabaseClient.ts`;
+173. [hecho 2026-12-17] **Conexión y login con Supabase.** Instalar `@supabase/supabase-js`; `src/data/supabaseClient.ts`;
     `.env.example` (solo nombres, sin valores); `VITE_BACKEND=local|supabase` elige el backend en `src/data/index.ts`
     (por defecto `local`). Con Supabase: login con correo y contraseña (Supabase Auth) antes del PIN; el primer
     usuario que entra a un negocio vacío queda como OWNER (perfil en la tabla de perfiles de las migraciones); los

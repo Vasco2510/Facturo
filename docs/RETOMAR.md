@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-17 (bloque 172: scripts para aplicar las migraciones a Supabase; falta la clave real).
+**Última actualización:** 2026-12-17 (bloque 173: supabase-js, selector de backend y login con correo y contraseña).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -17,20 +17,21 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+- **Hecho:** bloques 0–129, 140–147, 172 y 173. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0021, lista para aplicarse con `bash scripts/db-apply.sh` (bloque 172), pero
-  **todavía no aplicada al proyecto real**: `SUPABASE_DB_URL` en `.env.local` tiene la clave de ejemplo; cuando el dueño
-  ponga la real, correr `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` (debe decir «SIN FALTANTES»).
-- **Pruebas:** 680 en verde con `npm test`; `npm run build` pasa; pruebas SQL (813 comprobaciones en 20 archivos, más db-check) con
+  PIN). SQL de Supabase hasta la migración 0022. **0001–0021 ya aplicadas al proyecto real** (bloque 172); la **0022**
+  (`claim_business_owner`, bloque 173) falta aplicarla: `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»).
+- **Pruebas:** 700 en verde con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (833 comprobaciones en 21 archivos, más db-check) con
   `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
-- **Sin backend todavía:** los datos viven en el navegador (IndexedDB). Etapa S (172–178) en marcha: el proyecto Supabase
-  existe; la publicación y SUNAT esperan al dueño.
+- **Backend:** por defecto (sin variables) los datos viven en el navegador (IndexedDB). Con `VITE_BACKEND=supabase` en
+  `.env.local` la app pide correo y contraseña de Supabase Auth antes del PIN (el primero de un negocio vacío queda como
+  dueño), pero los datos **siguen en el navegador** hasta `SupabaseRepository` (bloques 174–176). La publicación y SUNAT
+  esperan al dueño.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
-0. **Etapa S** 172–178 (base de datos real en Supabase; reglas extra en el comentario de BACKLOG): 172 espera la clave
-   real de la base; 173 en adelante (supabase-js, login, `SupabaseRepository`, subir datos, revisión) siguen.
+0. **Etapa S** 172–178 (base de datos real en Supabase; reglas extra en el comentario de BACKLOG): 172 y 173 hechos;
+   siguen 174 (`SupabaseRepository` I), la Etapa R 182–185 (registro por voz), 175–178 (caja, inventario, subir datos, revisión).
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153: vender sin código por peso, monto o porción.

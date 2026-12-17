@@ -3,6 +3,43 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 23:40 UTC — Bloque 173: Conexión y login con Supabase
+- Instalado `@supabase/supabase-js` 2.120.1 (autorizado por el dueño; ningún otro paquete). Va en un archivo aparte
+  (import dinámico): la app local no lo descarga.
+- **Selector de backend:** `src/data/backend.ts` `resolveBackend(env)` lee `VITE_BACKEND=local|supabase` (sin variable =
+  `local`, la app queda igual que antes). Con `supabase` exige `VITE_SUPABASE_URL` (https; http solo localhost) y
+  `VITE_SUPABASE_ANON_KEY`; valores de ejemplo de `.env.example`, URL mala o una clave secreta (`sb_secret_…` o JWT
+  `service_role`) dan un aviso claro en pantalla. `data/index.ts` exporta `backend` y `cloudClient()`; `repo` sigue
+  siendo el local con los dos backends hasta `SupabaseRepository` (174–176).
+- **Cliente:** `src/data/supabaseClient.ts` (`getSupabase`, sesión en localStorage `pos-app/supabase-auth`, renovación
+  automática) y `asCloudClient`, que lo adapta a `CloudClient` (la parte de auth + rpc que se usa).
+- **Login:** `src/data/cloudAuth.ts` (lógica, estados `cargando`/`fuera`/`error`/`dentro`, textos en español) y
+  `components/CloudGate.tsx`: con backend supabase, correo y contraseña **antes** del usuario y PIN de siempre; botón
+  «Crear la cuenta del negocio» (signUp, para el dueño la primera vez; si el proyecto pide confirmar el correo, se
+  avisa). Barra «☁ correo · rol · Salir de la nube» y la nota de que los datos todavía se guardan en el equipo.
+  Sin internet → «Sin internet…» con Reintentar; sesión vencida (SIGNED_OUT que nadie pidió, «JWT expired», refresh
+  token inválido) → vuelve a pedir el correo con el aviso; usuario desactivado → se cierra su sesión con el mensaje;
+  base sin la 0022 → lo dice. Nunca pantalla en blanco (también si no carga supabase-js).
+- **Primer usuario = dueño:** migración `0022_claim_business_owner.sql`: `claim_business_owner()` (solo authenticated)
+  crea el perfil si falta y, si no hay dueño y es el único perfil, lo deja owner activo con todos los permisos y lo anota
+  en la bitácora «equipo». `pos_claim_owner_allowed` es la regla. Pruebas en `supabase/tests/21_claim_business_owner.sql`
+  (20 comprobaciones; negocio vacío probado en una transacción que se revierte), `db-check.sql` y `supabase/README.md`
+  actualizados.
+- **Decisiones para el dueño:**
+  1. Falta aplicar la 0022 al proyecto real: `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` (en este
+     bloque no se tocó la base real).
+  2. Tras crear tu cuenta de dueño, conviene apagar «Allow new users to sign up» en Supabase › Authentication ›
+     Providers › Email: así nadie más crea cuentas por su cuenta (igual nacerían vendedores desactivados). Los usuarios
+     del Equipo en la nube se crearán desde la app en el bloque 176 (necesita una función del servidor).
+  3. Si Supabase pide confirmar el correo, la primera vez llega un correo de confirmación antes de poder entrar.
+  4. Probar: en `.env.local` poner `VITE_BACKEND=supabase` y reiniciar `npm run dev`. Sin esa línea todo sigue local.
+- Pruebas: `backend.test.ts` (incluye que ningún archivo de `src/` lea `SUPABASE_DB_URL`), `cloudAuth.test.ts` con
+  `data/testing/fakeSupabase.ts` (cliente falso sin red: primer dueño, perfil faltante, inactivo, sin internet, sesión
+  vencida, confirmar correo, base sin la 0022) y la prueba de humo de `CloudGate` en cada estado.
+- `npm test`: **700 en verde** (117 archivos). `tsc` sin errores. `npm run build` pasa con `VITE_BACKEND=local` y con
+  `VITE_BACKEND=supabase` (valores de prueba; supabase-js queda en su propio archivo). `bash scripts/sql-test.sh`:
+  TODAS LAS PRUEBAS SQL PASARON.
+
 ## 2026-12-17 23:20 UTC — Bloque 172 (cierre): migraciones aplicadas al proyecto Supabase real
 - El dueño puso la cadena real del Session pooler en `.env.local` (la línea venía sin `SUPABASE_DB_URL=`; se le agregó
   el nombre sin mostrar el valor). Servidor: **Postgres 17.12**.

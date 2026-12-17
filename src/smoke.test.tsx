@@ -354,3 +354,35 @@ describe('pantallas (render en servidor)', () => {
     expect(own).toContain('autorizas tú');
   }, 20_000); // dibuja todas las pantallas: con todas las pruebas en paralelo en Windows pasa los 5 s por defecto
 });
+
+// Bloque 173: la puerta de la nube (VITE_BACKEND=supabase) se dibuja en cada estado, sin red y nunca en blanco.
+describe('puerta de la nube (render en servidor)', () => {
+  it('cada estado de CloudGate y el formulario de correo y contraseña', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { CloudGate } = await import('./components/CloudGate');
+    const { FakeSupabase } = await import('./data/testing/fakeSupabase');
+    const { EXPIRED_TEXT, OFFLINE_TEXT } = await import('./data/cloudAuth');
+    const client = new FakeSupabase();
+    const inner = createElement('p', null, 'APP-ADENTRO');
+    const gate = (props: Record<string, unknown>) => renderToString(createElement(CloudGate, { client, ...props } as never, inner));
+
+    const config = renderToString(createElement(CloudGate, { client: null, configError: 'Falta configurar Supabase: pon VITE_SUPABASE_URL' } as never, inner));
+    expect(config).toContain('No se puede usar la nube');
+    expect(config).toContain('Falta configurar Supabase');
+    expect(config).not.toContain('APP-ADENTRO');
+
+    expect(gate({})).toContain('Conectando con la nube');
+    const login = gate({ initial: { status: 'fuera' } });
+    for (const text of ['Entrar a la nube', 'type="email"', 'type="password"', 'Crear la cuenta del negocio', 'Entrar</button>']) expect(login).toContain(text);
+    expect(login).not.toContain('APP-ADENTRO');
+    expect(gate({ initial: { status: 'fuera', message: EXPIRED_TEXT, tone: 'aviso' } })).toContain('Tu sesión en la nube venció');
+
+    const offline = gate({ initial: { status: 'error', message: OFFLINE_TEXT, email: 'duena@tienda.pe' } });
+    for (const text of ['Sin internet', 'Reintentar', 'Salir de la nube', 'duena@tienda.pe']) expect(offline).toContain(text);
+
+    const inside = gate({ initial: { status: 'dentro', email: 'duena@tienda.pe', profile: { id: 'u-1', name: 'duena', role: 'owner', active: true, becameOwner: true } } });
+    for (const text of ['APP-ADENTRO', 'duena@tienda.pe', 'Dueño', 'Quedaste como dueño del negocio', 'Salir de la nube']) expect(inside).toContain(text);
+    expect(client.calls).toEqual([]); // dibujar no llama a la nube
+  });
+});

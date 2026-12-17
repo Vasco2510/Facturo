@@ -3,6 +3,8 @@ import { LocalRepository } from './localRepository';
 import type { PosRepository } from './repository';
 import { PhotoCache } from '../domain/photoCache';
 import { STORAGE_LIMIT_CHARS, usedChars } from './storageUsage';
+import { resolveBackend, type BackendChoice } from './backend';
+import type { CloudClient } from './cloudAuth';
 
 // Arranca sobre localStorage; `initData()` lo cambia a IndexedDB antes de mostrar la app (bloque 44).
 const switchable = new SwitchableStore(window.localStorage);
@@ -10,8 +12,22 @@ const switchable = new SwitchableStore(window.localStorage);
 /** Backend local. Respaldo y restauración solo existen aquí. */
 export const localRepo = new LocalRepository(switchable);
 
-/** Punto único para elegir el backend. Cambiar aquí a SupabaseRepository cuando exista (ver BACKLOG). */
+/**
+ * Backend elegido con VITE_BACKEND (bloque 173): `local` (por defecto, sin variables) o `supabase`. Con Supabase, la
+ * app pide correo y contraseña antes del PIN (CloudGate en main.tsx); los datos pasan a la nube con
+ * SupabaseRepository (bloques 174 a 176). Hasta entonces `repo` sigue siendo el local con los dos backends.
+ */
+export const backend: BackendChoice = resolveBackend(import.meta.env);
+
+/** Punto único para elegir el repositorio. Cambiar aquí a SupabaseRepository cuando exista (bloque 174). */
 export const repo: PosRepository = localRepo;
+
+/** Cliente de la nube, solo con backend supabase (supabase-js se descarga aquí, en un archivo aparte). */
+export async function cloudClient(): Promise<CloudClient | null> {
+  if (backend.kind !== 'supabase') return null;
+  const { getSupabase, asCloudClient } = await import('./supabaseClient');
+  return asCloudClient(await getSupabase(backend.config));
+}
 
 /** Fotos de productos ya leídas (bloque 121): la Caja las pide de a una y quedan en memoria. */
 export const productPhotos = new PhotoCache((id) => repo.getProductPhoto(id));
