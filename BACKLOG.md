@@ -536,6 +536,41 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     Pruebas de contrato: un mismo juego de pruebas corre contra `LocalRepository` y contra `SupabaseRepository` con
     cliente falso. Terminado: esas pruebas y `scripts/supabase-smoke.ts` (o equivalente) que, contra el proyecto real,
     crea, lee y borra un producto `zz-prueba-`.
+
+<!-- Etapa R: registro rápido por voz (agregada el 2026-12-17 a pedido del dueño: «desde el celular leer el código,
+     dictar las características y que una IA complete la ficha del producto nuevo en la BD»). Va aquí, justo después
+     de que el catálogo se guarde en la nube (174), porque es lo que el dueño necesita para poblar la base. Adelanta
+     parte del bloque 154 (marca y contenido en la ficha) y la base del 168 (capa de IA). Funciona con los dos backends. -->
+182. [todo] **Del dictado a la ficha (sin IA).** `domain/productDictation.ts`: `parseProductDictation(texto, { categories,
+    suppliers })` → borrador de producto con cada campo y su confianza (alta/media/baja): nombre, marca, contenido
+    (500 ml, 1 kg, 6 unidades, «medio litro», «un cuarto»), unidad (unidad/kg), categoría (la más parecida de las
+    existentes o una nueva propuesta), precio de venta y costo («a tres cincuenta», «S/ 3.50», «tres soles con
+    cincuenta», «cuesta 2.80 y lo vendo a 3.50»), stock inicial, stock mínimo, proveedor, vencimiento y nota. Números en
+    palabras y en cifras, coma o punto decimal, palabras de relleno del habla («eh», «este»). `productFromDraft` arma el
+    producto (nombre con marca y contenido mientras no exista el bloque 154) y lo valida como el alta normal.
+    `codeFromScan(texto)`: un EAN/UPC queda igual; un QR con GS1 Digital Link (`…/01/<GTIN>…`) da el GTIN; otro QR se
+    guarda como código interno (y si es una URL, se avisa). Terminado: ≥ 30 frases de prueba reales de bodega peruana
+    con lo que debe salir de cada una, más las del código.
+183. [todo] **Pantalla «Registrar productos» (celular).** En Vitrina, pensada para una mano y el pulgar: 1) escanear
+    (cámara existente, que también lee QR) o «sin código»; si el código ya existe, abre ese producto para completarlo;
+    2) «🎤 Dictar»: Web Speech API (`SpeechRecognition`, es-PE, texto parcial en vivo, sin paquetes); donde no exista,
+    un cuadro de texto para usar el micrófono del teclado; el texto siempre se puede corregir; 3) la plantilla se
+    llena sola con colores por confianza, cada campo editable, foto opcional (la existente); 4) «Guardar y siguiente»
+    vuelve al escáner. Aviso de posible duplicado (mismo código o nombre parecido). Contador de productos registrados en
+    la sesión. Permiso: el mismo que crear productos. Terminado: prueba de humo (con y sin reconocimiento de voz) y
+    pruebas de la lógica de la pantalla (estado del paso a paso, duplicados).
+184. [todo] **IA que completa la ficha.** Base del bloque 168: `AiAssistant` con proveedores intercambiables; «Sin IA»
+    (por defecto) usa `parseProductDictation`. Proveedor Anthropic a través de una función de Supabase
+    `supabase/functions/ai-proxy/` (Deno): exige sesión de Supabase, lee la clave de `ANTHROPIC_API_KEY` (secreto de
+    Supabase, nunca en el navegador ni en el repo), modelo `claude-haiku-4-5` por defecto (configurable), salida
+    estructurada con un esquema JSON de la ficha, tope de consultas por mes por negocio. Se envían solo el dictado, el
+    código y la lista de categorías/proveedores (nada de clientes). La respuesta se valida con el mismo validador; si
+    falla, no hay internet o se pasa el tope, se usa «Sin IA» y se avisa. Antes de escribir el código de la API, cargar
+    el skill `claude-api`. Terminado: pruebas con proveedor falso (sin red): armado del pedido, validación, respaldo a
+    «Sin IA» y tope; la función se puede probar localmente con un fetch falso.
+185. [necesita a V45C0: clave de Anthropic como secreto de Supabase y un access token para desplegar] **Encender la IA.**
+    Desplegar `ai-proxy` en el proyecto (`npx supabase functions deploy`, con SUPABASE_ACCESS_TOKEN de `.env.local`),
+    probar un dictado real y elegirla en Configuración › Asistente. Cubre también el bloque 171 para Anthropic.
 175. [todo] **SupabaseRepository II: caja.** Ventas vía `rpc('register_sale')`, anular, devolver, ventas en espera,
     turnos, entradas y salidas de efectivo, fiado y abonos, historial y búsqueda de ventas. Terminado: pruebas de
     contrato de la caja y la prueba contra el proyecto real (venta `zz-prueba-` que mueve stock y luego se anula).
@@ -654,7 +689,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 
 ### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
 168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:
-    «Sin IA» (por defecto: textos armados con reglas), Anthropic (sugerido: Claude Haiku 5.5), o cualquier API compatible
+    «Sin IA» (por defecto: textos armados con reglas), Anthropic (sugerido: Claude Haiku 4.5, `claude-haiku-4-5`; ya creado en el bloque 184), o cualquier API compatible
     con OpenAI (endpoint + modelo), para cambiar a uno más barato sin programar. Reglas fijas: los números salen siempre de
     las funciones del dominio (la IA explica y prioriza, no calcula); se le envía un resumen sin datos personales de
     clientes; la respuesta se valida contra un esquema y, si falla, se usa «Sin IA»; tope de gasto mensual y contador de
