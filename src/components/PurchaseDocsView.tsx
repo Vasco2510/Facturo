@@ -27,11 +27,13 @@ import {
   updateLine,
   type PurchaseForm,
 } from '../domain/purchaseDraft';
+import { CONFIDENCE_LABELS, fillFormFromInvoice, parseInvoiceText, readInvoicePhoto, type Confidence, type FilledField, type InvoicePhotoReader, type ParsedInvoice, type ParsedInvoiceLine } from '../domain/invoiceText';
 import { supplierByName, type Supplier } from '../domain/suppliers';
 import type { Product } from '../domain/types';
 import { CameraScanner } from '../scanner/CameraScanner';
 import { ScanInput } from '../scanner/ScanInput';
 import { scanFeedback } from '../scanner/feedback';
+import { useSettings } from '../settings/SettingsContext';
 import { resizePurchasePhoto } from '../settings/resizeLogo';
 import { ProductSearch } from './ProductSearch';
 
@@ -302,7 +304,54 @@ function PurchaseDocReview({ user, doc, docs, products, onEdit, onClose }: { use
   );
 }
 
-function PurchaseDocEditor({ user, initial, initialPhoto, onClose }: { user: string; initial: PurchaseForm; initialPhoto: string | null; onClose: (message?: string) => void }) {
+const CONFIDENCE_CLASS: Record<Confidence, 'ok' | 'aviso' | 'error'> = { alta: 'ok', media: 'aviso', baja: 'error' };
+
+/**
+ * Lo que se llenó al leer el texto (bloque 126): cada campo con su confianza (verde alta, ámbar media, rojo «revisar»),
+ * los avisos y las líneas que no se unieron a un producto (hay que agregarlas con el escáner o la búsqueda).
+ */
+export function InvoiceReadSummary({ filled, unmatched, warnings, onClose }: { filled: FilledField[]; unmatched: ParsedInvoiceLine[]; warnings: string[]; onClose: () => void }) {
+  return (
+    <div className="invoice-read" role="status">
+      <div className="row wrap">
+        <strong>Leído del texto: revisa antes de guardar</strong>
+        <button type="button" onClick={onClose}>Ocultar</button>
+      </div>
+      {filled.length === 0 ? (
+        <p className="muted">No se encontró ningún dato para llenar.</p>
+      ) : (
+        <ul className="purchase-checks">
+          {filled.map((f) => {
+            const kind = CONFIDENCE_CLASS[f.confidence];
+            return (
+              <li key={f.field} className={`check-${kind}`}>
+                <span aria-hidden="true">{CHECK_MARK[kind]}</span> {f.label}: {f.value} <small>({CONFIDENCE_LABELS[f.confidence]})</small>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
+      {unmatched.length > 0 && (
+        <>
+          <p>Estas líneas no se reconocieron como productos del catálogo; agrégalas escaneando o con 🔍 Buscar:</p>
+          <ul>
+            {unmatched.map((l, i) => (
+              <li key={i}>{l.quantity} × {l.description}{l.amountCents != null ? ` · ${formatPEN(l.amountCents)}` : ''}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * `photoReader` es el enchufe del bloque 139 (OCR o IA con visión): si se pasa uno y hay foto, aparece «Leer la foto»,
+ * que llena la plantilla igual que «Pegar texto». Hoy no hay lector configurado.
+ */
+export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoReader }: { user: string; initial: PurchaseForm; initialPhoto: string | null; onClose: (message?: string) => void; photoReader?: InvoicePhotoReader }) {
+  const { settings } = useSettings();
   const [form, setForm] = useState(initial);
   const [photo, setPhoto] = useState(initialPhoto);
   const [photoDirty, setPhotoDirty] = useState(false);
@@ -314,10 +363,41 @@ function PurchaseDocEditor({ user, initial, initialPhoto, onClose }: { user: str
   const [scanMsg, setScanMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const scanRef = useRef<HTMLInputElement>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [pasting, setPasting] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [read, setRead] = useState<{ filled: FilledField[]; unmatched: ParsedInvoiceLine[]; warnings: string[] } | null>(null);
 
   useEffect(() => {
     repo.listSuppliers().then(setSuppliers);
+    repo.listProducts().then(setProducts);
   }, []);
+
+  function fillFrom(parsed: ParsedInvoice) {
+    const r = fillFormFromInvoice(form, parsed, products, suppliers);
+    setForm(r.form);
+    setRead({ filled: r.filled, unmatched: r.unmatched, warnings: parsed.warnings });
+  }
+
+  function readPasted() {
+    setError(null);
+    fillFrom(parseInvoiceText(pasteText, { ownRuc: settings.ruc }));
+    setPasting(false);
+    setPasteText('');
+  }
+
+  async function readPhoto() {
+    if (!photoReader || !photo) return;
+    setError(null);
+    setBusy(true);
+    try {
+      fillFrom(await readInvoicePhoto(photoReader, photo, { ownRuc: settings.ruc }));
+    } catch (e) {
+      setError(`No se pudo leer la foto: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const set = (patch: Partial<PurchaseForm>) => setForm((f) => ({ ...f, ...patch }));
   const addProduct = (p: Product, qty = 1) => setForm((f) => addProductLine(f, p, qty));
@@ -417,6 +497,23 @@ function PurchaseDocEditor({ user, initial, initialPhoto, onClose }: { user: str
         </div>
 
         <div className="purchase-form">
+          <div className="row wrap">
+            <button type="button" onClick={() => setPasting((v) => !v)}>{pasting ? 'Cancelar' : '📋 Pegar texto'}</button>
+            {photoReader && photo && <button type="button" disabled={busy} onClick={() => void readPhoto()}>🔎 Leer la foto ({photoReader.label})</button>}
+            <small className="muted">Pega el texto de la factura (del PDF o del correo) y se llena la plantilla para revisar.</small>
+          </div>
+          {pasting && (
+            <div className="invoice-paste">
+              <label>
+                Texto del comprobante
+                <textarea rows={8} value={pasteText} placeholder={'DISTRIBUIDORA … S.A.C.\nRUC 20…\nFACTURA ELECTRÓNICA F001-123\n…'} onChange={(e) => setPasteText(e.target.value)} />
+              </label>
+              <div className="row end">
+                <button type="button" className="primary" disabled={!pasteText.trim()} onClick={readPasted}>Leer y llenar</button>
+              </div>
+            </div>
+          )}
+          {read && <InvoiceReadSummary {...read} onClose={() => setRead(null)} />}
           <div className="form-grid">
             <label>
               Tipo

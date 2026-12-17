@@ -36,7 +36,7 @@ npm run dev                  # abre http://localhost:5173
     El carrito, la búsqueda por nombre y las teclas rápidas muestran la foto de cada producto (la que subes en Vitrina ›
     Productos); sin foto se ve 📦.
   - **Vitrina:** Productos, Promociones, Etiquetas, Importar (Excel .xlsx o CSV) y Apariencia.
-  - **Cuentas:** Movimiento del día (lo primero que se ve: ventas, cobros, fiado, efectivo, compras y gastos de hoy contra ayer y la semana pasada), Historial, Cierre, Turnos, Inventario (con compras y proveedores), Comprobantes (la foto de la factura o boleta con su plantilla al lado; se guarda como borrador, se revisa con chequeos en verde o rojo y al aplicarlo sube el stock y, si quieres, el costo; un aplicado se anula con motivo) y Clientes y fiado.
+  - **Cuentas:** Movimiento del día (lo primero que se ve: ventas, cobros, fiado, efectivo, compras y gastos de hoy contra ayer y la semana pasada), Historial, Cierre, Turnos, Inventario (con compras y proveedores), Comprobantes (la foto de la factura o boleta con su plantilla al lado; «Pegar texto» la llena desde el texto del PDF o del correo, con la confianza de cada dato; se guarda como borrador, se revisa con chequeos en verde o rojo y al aplicarlo sube el stock y, si quieres, el costo; un aplicado se anula con motivo) y Clientes y fiado.
   - **Finanzas:** Reportes y Para el contador; Flujo de caja dice «Pronto» (llega en la Etapa E).
   - **Equipo:** Usuarios, Actividad, Configuración (datos del negocio, ticket, teclas rápidas y balanza) y Respaldo.
 - **Tu equipo:** en Equipo › Usuarios creas usuarios (nombre, rol y PIN inicial opcional) y marcas qué puede hacer cada uno;

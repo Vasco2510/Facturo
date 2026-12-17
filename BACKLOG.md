@@ -492,7 +492,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 125. [hecho 2026-12-16] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción
     (ingreso con costo y proveedor), ofrece actualizar el costo de cada producto y deja el comprobante aplicado (no se aplica
     dos veces; anular revierte con movimientos). Terminado: pruebas del aplicar y del anular.
-126. [todo] **Leer el texto de la boleta.** `parseInvoiceText(texto)`: RUC, razón social, tipo y serie-número (F001-123,
+126. [hecho 2026-12-17] **Leer el texto de la boleta.** `parseInvoiceText(texto)`: RUC, razón social, tipo y serie-número (F001-123,
     B001-…), fecha, op. gravada, IGV, total y líneas probables, con confianza por campo; en la pantalla, «Pegar texto»
     llena la plantilla para revisar. Deja la interfaz lista para un lector de fotos (bloque 139). Terminado: pruebas con
     textos de facturas y boletas reales anonimizadas.

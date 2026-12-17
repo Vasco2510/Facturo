@@ -113,6 +113,22 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
     expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
+    // Bloque 126: el editor tiene «Pegar texto», y «Leer la foto» solo si hay un lector de fotos (bloque 139) y foto.
+    const { PurchaseDocEditor, InvoiceReadSummary } = await import('./components/PurchaseDocsView');
+    const { emptyPurchaseForm } = await import('./domain/purchaseDraft');
+    const editorProps = { user: 'Dueño', initial: emptyPurchaseForm('2026-12-17'), onClose: () => {} };
+    const editor = wrap(createElement(PurchaseDocEditor, { ...editorProps, initialPhoto: null }));
+    expect(editor).toContain('Pegar texto');
+    expect(editor).not.toContain('Leer la foto');
+    const reader = { id: 'x', label: 'OCR de prueba', readText: async () => '' };
+    expect(wrap(createElement(PurchaseDocEditor, { ...editorProps, initialPhoto: 'data:image/jpeg;base64,AAA', photoReader: reader }))).toContain('Leer la foto');
+    const summary = wrap(createElement(InvoiceReadSummary, {
+      filled: [{ field: 'number', label: 'Serie-número', value: 'F001-12345', confidence: 'alta' }, { field: 'supplierName', label: 'Razón social', value: 'BODEGA EL VECINO', confidence: 'baja' }],
+      unmatched: [{ text: '24 GALLETA 0.85 20.34', description: 'GALLETA SODA', quantity: 24, amountCents: 2034, confidence: 'alta' }],
+      warnings: ['Las líneas leídas no suman la base ni el total: puede faltar alguna línea.'],
+      onClose: () => {},
+    }));
+    for (const text of ['F001-12345', 'Confianza alta', 'Revisar', 'GALLETA SODA', 'puede faltar']) expect(summary, text).toContain(text);
     expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
     expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
     expect(screen(byId('equipo'), 'configuracion')).toContain('Vitrina › Apariencia');
@@ -325,5 +341,5 @@ describe('pantallas (render en servidor)', () => {
     // Con el permiso, ella misma autoriza el descuento sin volver a escribir su PIN.
     const own = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} })));
     expect(own).toContain('autorizas tú');
-  });
+  }, 20_000); // dibuja todas las pantallas: con todas las pruebas en paralelo en Windows pasa los 5 s por defecto
 });

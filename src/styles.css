@@ -401,4 +401,7 @@ td.num, th.num { text-align: right; }
 .purchase-checks .check-ok { background: var(--ok-bg); border-color: var(--ok); }
 .purchase-checks .check-error { background: #fde2e2; border-color: var(--err); color: var(--err); font-weight: 600; }
 .purchase-checks .check-aviso { background: var(--warn); border-color: #b45309; }
+.invoice-paste label { display: flex; flex-direction: column; gap: 0.2rem; }
+.invoice-paste textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.invoice-read { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem; border: 1px solid var(--border-soft); border-radius: 8px; }
 .purchase-costs label { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; }
