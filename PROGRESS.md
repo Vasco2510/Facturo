@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 23:20 UTC — Bloque 172 (cierre): migraciones aplicadas al proyecto Supabase real
+- El dueño puso la cadena real del Session pooler en `.env.local` (la línea venía sin `SUPABASE_DB_URL=`; se le agregó
+  el nombre sin mostrar el valor). Servidor: **Postgres 17.12**.
+- Se aplicaron **0001–0021** tal como están en el commit `b05e425` (desde una copia de HEAD, para no tocar la `0022`
+  que el bloque 173 estaba escribiendo): 21 aplicadas, ninguna falló.
+- `db-apply.sh --revisar` contra el proyecto real: 28 tablas, 27 vistas, 155 funciones, 57 políticas, 24 triggers y
+  4 buckets esperados y encontrados → **SIN FALTANTES**. No se cargó `seed.sql`.
+- Pendiente: la `0022` del bloque 173 se aplica cuando ese bloque esté commiteado (`bash scripts/db-apply.sh`).
+- Sin cambios de código: `npm test` / `npm run build` como en el bloque 172.
+
 ## 2026-12-17 23:10 UTC — Bloque 172: Crear la base en Supabase (queda esperando la clave real)
 - **No se pudo aplicar al proyecto real:** `SUPABASE_DB_URL` en `.env.local` todavía es la cadena de ejemplo (usuario
   `postgres.xxxx` y una clave de marcador). Con el usuario completado con el id del proyecto, el pooler respondió
