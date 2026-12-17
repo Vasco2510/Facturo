@@ -33,6 +33,7 @@ export type ModuleSection =
   | 'turnos'
   | 'inventario'
   | 'comprobantes'
+  | 'porpagar'
   | 'clientes'
   | 'reportes'
   | 'contador'
@@ -91,6 +92,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
       // Boletas y facturas de la mercadería que llega, con su foto (bloques 123–125).
       { id: 'comprobantes', label: 'Comprobantes', anyOf: ['registrar_compras'] },
+      // Cuentas por pagar a proveedores (bloque 127): pagar pide registrar compras o registrar finanzas.
+      { id: 'porpagar', label: 'Por pagar', anyOf: ['registrar_compras', 'ver_finanzas', 'registrar_finanzas'] },
       // Clientes incluye el fiado y los que dejaron de venir.
       { id: 'clientes', label: 'Clientes y fiado', anyOf: ['ver_movimiento_dia', 'ver_finanzas'] },
     ],

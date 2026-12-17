@@ -49,9 +49,10 @@ import {
   type PurchaseDoc,
   type PurchaseDocInput,
 } from '../domain/purchaseDocs';
+import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export interface State {
   version: number;
@@ -76,6 +77,8 @@ export interface State {
   appearanceVersions: AppearanceVersion[];
   /** Comprobantes de compra (bloque 123); la foto de cada uno vive aparte (`purchasePhotoKey`). */
   purchaseDocs: PurchaseDoc[];
+  /** Pagos a proveedores de los comprobantes a crédito (bloque 127). */
+  supplierPayments: SupplierPayment[];
 }
 
 /**
@@ -142,6 +145,12 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     // Comprobantes de compra (bloque 123): empieza sin ninguno.
     v = 15;
   }
+  if (v < 16) {
+    // Cuentas por pagar (bloque 127): empieza sin pagos a proveedores; los comprobantes a crédito ya aplicados
+    // quedan con todo su total por pagar.
+    v = 16;
+  }
+  s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
   s.appearanceVersions = normalizeAppearanceVersions(s.appearanceVersions);
   if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, [], now);
@@ -288,6 +297,7 @@ export class LocalRepository implements PosRepository {
       users: usersFromLegacy(null, [], this.opts.now().toISOString()),
       appearanceVersions: [],
       purchaseDocs: [],
+      supplierPayments: [],
     };
     this.save(fresh);
     return fresh;
@@ -634,6 +644,42 @@ export class LocalRepository implements PosRepository {
     this.note(s, 'producto', input.user, `Anuló ${purchaseDocText(doc)}: ${reason}`);
     this.save(s);
     return structuredClone(doc);
+  }
+
+  async listSupplierPayments(): Promise<SupplierPayment[]> {
+    return structuredClone(this.load().supplierPayments).sort((a, b) => a.at.localeCompare(b.at));
+  }
+
+  /**
+   * Pago a un proveedor (bloque 127): parcial o total, de un comprobante aplicado a crédito y sin pasar el saldo.
+   * En efectivo el dinero sale de la caja: exige un turno abierto con suficiente y deja la salida en ese turno
+   * (marcada con el pago, para que no cuente como gasto). Pago, salida y bitácora en una sola escritura.
+   */
+  async registerSupplierPayment(input: { docId: string; amountCents: number; method: string; reference?: string; note?: string; user: string }): Promise<SupplierPayment> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((d) => d.id === input.docId);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    const at = this.opts.now().toISOString();
+    const shift = s.shifts.find((x) => !x.closed);
+    const cash = shift ? shiftCash(s.sales, shift.openingFloatCents, shift.openedAt, at + '￿', s.creditPayments, s.cashMoves).expectedCents : null;
+    const balance = docBalance(doc, s.supplierPayments);
+    const problem = supplierPaymentProblem(doc, input, balance, cash);
+    if (problem) throw new PosError(problem);
+    const reference = input.reference?.trim() ?? '';
+    const note = input.note?.trim() ?? '';
+    const p: SupplierPayment = {
+      id: this.opts.newId(), docId: doc.id, at, amountCents: input.amountCents, method: input.method as SupplierPayment['method'], user: input.user,
+      ...(reference ? { reference } : {}), ...(note ? { note } : {}),
+    };
+    if (p.method === 'efectivo' && shift) {
+      const m: CashMove = { id: this.opts.newId(), at, shiftId: shift.id, direction: 'out', amountCents: p.amountCents, reason: supplierCashMoveReason(doc), user: input.user, supplierPaymentId: p.id };
+      s.cashMoves.push(m);
+      p.cashMoveId = m.id;
+    }
+    s.supplierPayments.push(p);
+    this.note(s, 'producto', input.user, supplierPaymentText(doc, p, balance - p.amountCents));
+    this.save(s);
+    return structuredClone(p);
   }
 
   /** Bitácora de actividad: quién hizo qué y cuándo, lo más reciente primero. */

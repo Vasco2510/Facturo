@@ -113,6 +113,13 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
     expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
+    // Bloque 127: Cuentas › Por pagar, con totales, saldo por proveedor y el formulario del pago.
+    const payables = screen(byId('cuentas'), 'porpagar');
+    for (const text of ['Cuentas por pagar', 'Por pagar', 'Vencido', 'Vence en 7 días', 'Saldo por proveedor', 'Comprobantes a crédito']) expect(payables, text).toContain(text);
+    const { SupplierPaymentForm } = await import('./components/PayablesView');
+    const payDoc = { id: 'd1', type: 'factura', supplierRuc: '', supplierName: 'Distribuidora SAC', number: 'F001-7', issuedOn: '2026-12-01', condition: 'credito', dueOn: '2026-12-20', baseCents: 10000, igvCents: 1800, totalCents: 11800, linesIncludeIgv: false, lines: [], hasPhoto: false, status: 'aplicado', createdAt: '', createdBy: '', updatedAt: '' } as const;
+    const payForm = wrap(createElement(SupplierPaymentForm, { p: { doc: { ...payDoc, lines: [] }, paidCents: 3000, balanceCents: 8800, daysLeft: 3, status: 'por_vencer', payments: [] }, user: 'Dueño', onPaid: () => {} }));
+    for (const text of ['88.00', 'Transferencia', 'Efectivo', 'N° de operación', 'Registrar pago']) expect(payForm, text).toContain(text);
     // Bloque 126: el editor tiene «Pegar texto», y «Leer la foto» solo si hay un lector de fotos (bloque 139) y foto.
     const { PurchaseDocEditor, InvoiceReadSummary } = await import('./components/PurchaseDocsView');
     const { emptyPurchaseForm } = await import('./domain/purchaseDraft');

@@ -10,6 +10,7 @@ import { ClosingView } from './ClosingView';
 import { DayMovementView } from './DayMovementView';
 import { HistoryView } from './HistoryView';
 import { PurchaseDocsView } from './PurchaseDocsView';
+import { PayablesView } from './PayablesView';
 import { AccountingReport } from './admin/AccountingReport';
 import { AppearanceView } from './admin/AppearanceEditor';
 import { ActivityView } from './admin/ActivityView';
@@ -93,6 +94,7 @@ export function ModuleView({
       {section === 'turnos' && <ShiftsReport />}
       {section === 'inventario' && <InventoryView user={name} />}
       {section === 'comprobantes' && <PurchaseDocsView user={name} />}
+      {section === 'porpagar' && <PayablesView user={name} />}
       {section === 'clientes' && <CustomersView user={name} />}
       {section === 'reportes' && <ReportsView />}
       {section === 'contador' && <AccountingReport />}

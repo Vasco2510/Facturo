@@ -5,6 +5,7 @@ import type { CashShift } from '../domain/shifts';
 import type { Settings } from '../domain/settings';
 import type { AppearanceSaveOptions, AppearanceVersion } from '../domain/appearanceVersions';
 import type { PurchaseDoc, PurchaseDocInput } from '../domain/purchaseDocs';
+import type { SupplierPayment } from '../domain/payables';
 import type { Promotion, PromotionInput } from '../domain/promotions';
 import type { Supplier, SupplierInput } from '../domain/suppliers';
 import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
@@ -61,6 +62,13 @@ export interface PosRepository {
   applyPurchaseDoc(input: { id: string; updateCosts?: string[]; user: string }): Promise<PurchaseDoc>;
   /** Anula un comprobante aplicado: revierte cada ingreso con un ajuste y guarda el motivo. */
   voidPurchaseDoc(input: { id: string; reason: string; user: string }): Promise<PurchaseDoc>;
+  /** Pagos a proveedores de los comprobantes a crédito (bloque 127), del más antiguo al más nuevo. */
+  listSupplierPayments(): Promise<SupplierPayment[]>;
+  /**
+   * Pago (parcial o total) de un comprobante aplicado a crédito. En efectivo exige un turno abierto con dinero
+   * suficiente y deja la salida de caja en ese turno; todo en una sola escritura. No paga más que el saldo.
+   */
+  registerSupplierPayment(input: { docId: string; amountCents: number; method: string; reference?: string; note?: string; user: string }): Promise<SupplierPayment>;
   /** Cambios de precio, el más reciente primero. */
   listPriceChanges(productId: string): Promise<PriceChange[]>;
   /** Todos los cambios de precio, el más nuevo primero (bloque 83). */

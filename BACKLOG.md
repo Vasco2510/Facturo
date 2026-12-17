@@ -496,7 +496,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     B001-…), fecha, op. gravada, IGV, total y líneas probables, con confianza por campo; en la pantalla, «Pegar texto»
     llena la plantilla para revisar. Deja la interfaz lista para un lector de fotos (bloque 139). Terminado: pruebas con
     textos de facturas y boletas reales anonimizadas.
-127. [todo] **Cuentas por pagar.** Comprobantes a crédito con vencimiento, pagos parciales (medio de pago; el efectivo sale
+127. [hecho 2026-12-17] **Cuentas por pagar.** Comprobantes a crédito con vencimiento, pagos parciales (medio de pago; el efectivo sale
     del turno), saldo por proveedor y aviso de vencidos y por vencer. Terminado: pruebas de saldos y avisos.
 128. [todo] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
     contador (con base e IGV). Terminado: pruebas del filtro y del CSV.

@@ -17,7 +17,8 @@ import type { Cents, PaymentMethod, Product, Sale, StockMovement } from './types
  *   producto. Una recepción que vino de aplicar un comprobante (`receipt.purchaseDocId`) no se suma otra vez; tampoco
  *   la de un comprobante anulado. La guía de remisión no trae montos: su recepción cuenta como una suelta. Las
  *   devoluciones a proveedor no cuentan como compra.
- * - Gastos: las salidas de efectivo de la caja (bloque 65), menos los retiros del dueño (no son gasto del negocio).
+ * - Gastos: las salidas de efectivo de la caja (bloque 65), menos los retiros del dueño (no son gasto del negocio) y
+ *   los pagos en efectivo a proveedores de cuentas por pagar (bloque 127: la compra ya contó al aplicarse).
  *   ENCHUFE finanzas (bloques 130–137): los pagos registrados en Finanzas (sueldos, alquiler, servicios, impuestos,
  *   extraordinarios) se sumarán aquí por su fecha de pago. Ver `DayMovementInput.expenses`.
  */
@@ -112,7 +113,7 @@ export function dayFigures(input: DayMovementInput, day: string, dayOf: (iso: st
 
   const reasons = new Map<string, { reason: string; cents: Cents; count: number }>();
   for (const m of input.cashMoves ?? []) {
-    if (m.direction !== 'out' || dayOf(m.at) !== day || isOwnerWithdrawal(m.reason)) continue;
+    if (m.direction !== 'out' || dayOf(m.at) !== day || isOwnerWithdrawal(m.reason) || m.supplierPaymentId) continue;
     const reason = m.reason.trim();
     const k = reason.toLocaleLowerCase('es');
     const r = reasons.get(k) ?? { reason, cents: 0, count: 0 };

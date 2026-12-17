@@ -62,7 +62,6 @@ describe('repositorio local: comprobantes de compra', () => {
   it('migración: datos de antes quedan sin comprobantes; datos raros se limpian', () => {
     const m = migrateState({ version: 14, products: [], customers: [], sales: [], movements: [], users: [] });
     expect(m.version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(15);
     expect(m.purchaseDocs).toEqual([]);
     const m2 = migrateState({ version: 15, products: [], customers: [], sales: [], movements: [], users: [], purchaseDocs: [{ id: 'x', type: 'raro' }, { id: 'y', type: 'guia' }] });
     expect(m2.purchaseDocs.map((d) => d.id)).toEqual(['y']);

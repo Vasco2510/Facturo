@@ -17,15 +17,15 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–126 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
-  de compra con foto, lectura del texto, revisión, aplicar y anular), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
+- **Hecho:** bloques 0–127 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+  de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
   PIN). SQL de Supabase hasta la migración 0020 (borrador, nunca corrido contra un proyecto real).
-- **Pruebas:** 652 en verde con `npm test`; `npm run build` pasa; pruebas SQL con `bash scripts/sql-test.sh`.
+- **Pruebas:** 669 en verde con `npm test`; `npm run build` pasa; pruebas SQL con `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Sin backend todavía:** los datos viven en el navegador (IndexedDB). Supabase, la publicación y SUNAT esperan al dueño.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
-1. **Cuentas, lo que falta:** 127 cuentas por pagar · 128 lista de comprobantes ·
+1. **Cuentas, lo que falta:** 128 lista de comprobantes ·
    129 SQL (migración 0021).
 2. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153: vender sin código por peso, monto o porción.
