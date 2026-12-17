@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "smoke:supabase": "vitest run --config scripts/vitest.smoke.config.ts",
     "typecheck": "tsc"
   },
   "license": "UNLICENSED",

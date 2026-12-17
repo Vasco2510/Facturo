@@ -33,7 +33,8 @@ psql -q -o /dev/null -d "$DB" -v ON_ERROR_STOP=1 \
   -f tests/18_eighteenth_batch.sql \
   -f tests/19_nineteenth_batch.sql \
   -f tests/20_supabase_privileges.sql \
-  -f tests/21_claim_business_owner.sql
+  -f tests/21_claim_business_owner.sql \
+  -f tests/22_catalog_cloud.sql
 # Lo mismo que se revisa en el proyecto real, pero estricto: lo que exista y no esté en la lista también es error.
 check="$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -v estricto=1 -f ../scripts/db-check.sql 2>&1)" || { echo "$check" >&2; exit 1; }
 psql -q -d postgres -c "drop database $DB"

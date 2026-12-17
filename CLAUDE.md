@@ -23,6 +23,7 @@ npx vitest run -t "texto del it"           # by test name
 npm run typecheck           # tsc
 npm run build               # tsc + vite build (also emits dist/sw.js)
 WRITE_SEED=1 npm test       # regenerate supabase/seed.sql from src/data/seed.ts
+npm run smoke:supabase      # real-project test (block 174): needs 0023 applied + FACTURO_SMOKE_EMAIL/PASSWORD in .env.local; not part of npm test
 bash scripts/sql-test.sh   # SQL tests on a throwaway Postgres 16 (port 5439, data in .cache/pgtest); prints 'TODAS LAS PRUEBAS SQL PASARON'
 # (wraps supabase/tests/run_local.sh; the cluster must use a real UTF-8 locale such as ICU es-PE: with locale C test 13 fails)
 bash scripts/db-apply.sh             # apply pending supabase/migrations to the REAL project (SUPABASE_DB_URL in .env.local)
@@ -54,9 +55,17 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   Reports and calculations (closing, reports, ABC, heatmap, CSV builders…) take arrays of `Sale`/`Product`/
   `StockMovement` and return plain data. Most new features are: a domain module + tests + a component that calls it.
   Core types are in `src/domain/types.ts`.
-- **`src/data/repository.ts`** — `PosRepository`, the data contract. Its only implementation today is
-  `LocalRepository` (`localRepository.ts`); a future `SupabaseRepository` must match it exactly. The backend is chosen
-  in `src/data/index.ts` (`repo`). Components always go through `repo`, never storage directly.
+- **`src/data/repository.ts`** — `PosRepository`, the data contract. Implementations: `LocalRepository`
+  (`localRepository.ts`) and, since block 174, `SupabaseRepository` (`supabaseRepository.ts`: settings/appearance with
+  the logo in Storage, products with codes/photos/combos/wholesale/scheduled prices/price history, suppliers,
+  customers, promotions; everything else throws `notInCloudYet` «Todavía no disponible en la nube» until blocks
+  175–176). It talks to the small `CloudDb` interface (`cloudDb.ts`; real adapter `asCloudDb` in `supabaseClient.ts`,
+  fake `testing/fakeCloudDb.ts`), maps rows in `cloudRows.ts`, reads the view `catalog_products` and writes with the
+  RPCs `save_products` / `save_settings` (migration 0023). Product validation is shared: `domain/productSave.ts`
+  (`resolveProductSave`). `catalogContract.test.ts` runs the same suite against both backends — extend it when adding
+  cloud methods. `src/data/index.ts`: `repo` is still `localRepo` with both backends (`cloudRepo` exists only with
+  `VITE_BACKEND=supabase`, not used by the UI until the contract is complete). Components always go through `repo`,
+  never storage directly.
 - **Backend selector and cloud login (block 173)** — `VITE_BACKEND=local|supabase` (`.env.local`, names in
   `.env.example`; default/absent = `local`, app identical to before). `data/backend.ts` `resolveBackend(env)` → local /
   supabase `{url, anonKey}` / error text (missing or placeholder values, non-https URL, a `sb_secret_`/service_role key

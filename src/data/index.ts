@@ -5,6 +5,7 @@ import { PhotoCache } from '../domain/photoCache';
 import { STORAGE_LIMIT_CHARS, usedChars } from './storageUsage';
 import { resolveBackend, type BackendChoice } from './backend';
 import type { CloudClient } from './cloudAuth';
+import { SupabaseRepository } from './supabaseRepository';
 
 // Arranca sobre localStorage; `initData()` lo cambia a IndexedDB antes de mostrar la app (bloque 44).
 const switchable = new SwitchableStore(window.localStorage);
@@ -19,7 +20,23 @@ export const localRepo = new LocalRepository(switchable);
  */
 export const backend: BackendChoice = resolveBackend(import.meta.env);
 
-/** Punto único para elegir el repositorio. Cambiar aquí a SupabaseRepository cuando exista (bloque 174). */
+/**
+ * Datos en la nube (bloque 174: negocio, apariencia y catálogo; caja en 175; inventario, compras y equipo en 176).
+ * Solo existe con backend supabase. Todavía NO es `repo`: sin usuarios, PIN, ventas ni turnos en la nube nadie podría
+ * entrar ni vender. Cuando el bloque 176 complete el contrato, `repo` pasa a ser este con backend supabase.
+ */
+export const cloudRepo: SupabaseRepository | null =
+  backend.kind === 'supabase'
+    ? (() => {
+        const config = backend.config;
+        return new SupabaseRepository(async () => {
+          const { getSupabase, asCloudDb } = await import('./supabaseClient');
+          return asCloudDb(await getSupabase(config));
+        });
+      })()
+    : null;
+
+/** Punto único para elegir el repositorio (hoy el local con los dos backends; ver `cloudRepo`). */
 export const repo: PosRepository = localRepo;
 
 /** Cliente de la nube, solo con backend supabase (supabase-js se descarga aquí, en un archivo aparte). */

@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0022): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0023): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -52,6 +52,7 @@ select 'vista', n from (values
   ('accounting_daily'),
   ('activity'),
   ('catalog_export'),
+  ('catalog_products'),
   ('catalog_review'),
   ('combo_stock'),
   ('credit_accounts'),
@@ -94,6 +95,7 @@ select 'función', n from (values
   ('customer_visit(doc_type,text)'),
   ('deactivate_team_member(uuid)'),
   ('delete_purchase_draft(uuid)'),
+  ('delete_test_product(uuid)'),
   ('find_product_by_code(text)'),
   ('handle_new_user()'),
   ('has_permission(text)'),
@@ -217,7 +219,9 @@ select 'función', n from (values
   ('sale_returnable(uuid)'),
   ('sale_returns_credit_guard()'),
   ('save_appearance(jsonb,text,timestamp with time zone)'),
+  ('save_products(jsonb)'),
   ('save_purchase_draft(jsonb)'),
+  ('save_settings(jsonb,text,timestamp with time zone)'),
   ('save_team_member(uuid,text,user_role,jsonb,boolean)'),
   ('schedule_price(uuid,integer,date)'),
   ('search_purchase_docs(text,date,date,text,text)'),
@@ -231,6 +235,7 @@ select 'función', n from (values
   ('settings_activity()'),
   ('settings_appearance_version()'),
   ('suppliers_activity()'),
+  ('team_names()'),
   ('void_purchase_doc(uuid,text)'),
   ('void_sale(uuid,text,text)'),
   ('wholesale_tiers_activity()'),

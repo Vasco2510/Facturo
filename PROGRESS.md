@@ -3,6 +3,46 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 23:38 UTC — Bloque 174: SupabaseRepository I: negocio y catálogo
+- **`src/data/supabaseRepository.ts`** (nuevo): `PosRepository` con Supabase para configuración y apariencia (logo en el
+  bucket `branding`, cada logo nuevo con otro nombre; versiones de la apariencia con su logo), productos (códigos extra,
+  fotos en el bucket `products`, combos con su stock calculado, precios por mayor, precios programados, historial de
+  precios, importar solo altas), proveedores, clientes (buscar, listar, corregir nombre) y promociones. Las categorías
+  son el texto de cada producto (no hay tabla). Lo demás lanza «Todavía no disponible en la nube: … (bloque 175/176)».
+- **Mismas reglas en los dos backends:** la validación de alta/edición de productos salió de `LocalRepository` a
+  `domain/productSave.ts` (`resolveProductSave`), que usan los dos; la nube además revisa con sus triggers y RLS.
+- **`src/data/cloudDb.ts`:** interfaz pequeña de lo que usa el repositorio (select con eq/in/contains/orden/límite,
+  insert, update, delete, rpc y Storage con data URL) y los textos de error en español (sin internet, sesión vencida,
+  sin permiso, repetido, **falta la migración 0023**). `asCloudDb` en `supabaseClient.ts` la arma con supabase-js (lee
+  por páginas de 1000 filas). `cloudRows.ts`: filas ↔ tipos de la app (funciones puras).
+- **`data/index.ts`:** nuevo `cloudRepo` (solo con backend supabase). **`repo` sigue siendo el local con los dos
+  backends**: sin usuarios, PIN, ventas ni turnos en la nube (bloques 175–176) nadie podría entrar ni vender. Se cambia
+  cuando el contrato esté completo (decisión para el dueño, abajo).
+- **Migración nueva `0023_catalog_cloud.sql` (NO aplicada al proyecto real):** vista `catalog_products`, `team_names()`,
+  `save_products(lista)` (todo o nada, con permisos de quien llama), `save_settings(config, motivo, desde)` y
+  `delete_test_product(id)` (solo «zz-prueba-» sin ventas ni movimientos; se lleva sus notas de la bitácora). Pruebas en
+  `supabase/tests/22_catalog_cloud.sql`; `db-check.sql` y `supabase/README.md` al día.
+- **Prueba contra el proyecto real:** `scripts/supabase-smoke.ts` (`npm run smoke:supabase`, config aparte
+  `scripts/vitest.smoke.config.ts`; `npm test` no la corre). **Pendiente, necesita al dueño:** no se corrió porque (1)
+  falta aplicar la 0023 y (2) necesita una cuenta que ya exista en Supabase Auth. No crea un usuario de prueba: con la
+  clave publishable nacería vendedor desactivado (o dueño, si el negocio aún está vacío) y borrarlo pide la clave
+  secreta. Para correrla:
+  1. `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»).
+  2. En `.env.local`: `FACTURO_SMOKE_EMAIL=` y `FACTURO_SMOKE_PASSWORD=` de la cuenta del dueño (con «Ver y editar
+     productos» y «Cambiar precios»).
+  3. `npm run smoke:supabase` en PowerShell: crea, lee, cambia el precio y borra un producto `zz-prueba-…`.
+  Se comprobó que sin esas variables se detiene con el aviso claro (sin tocar la red).
+- **Decisiones para el dueño:**
+  1. `repo` no cambia a la nube todavía (ver arriba): con `VITE_BACKEND=supabase` la app sigue guardando en el equipo.
+  2. En la nube, el stock inicial al crear un producto pide además «Registrar compras» (usa `add_stock_movement`), y
+     armar o quitar un combo pide ser dueño o admin (`set_combo` de la 0010).
+  3. Importar que crea y actualiza (`applyImport`) y el cambio de precios en lote quedan para después (177/176).
+- Pruebas: `catalogContract.test.ts` (13 pruebas de contrato que corren contra `LocalRepository` y contra
+  `SupabaseRepository` con `testing/fakeCloudDb.ts`, más 4 solo de la nube: lo que falta, sin internet, sin la 0023,
+  qué viaja a la base y a Storage) y `cloudRows.test.ts` (7).
+- `npm test`: **737 en verde** (119 archivos). `tsc` sin errores. `npm run build` pasa (con `VITE_BACKEND=local` y
+  `supabase`). `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON (con la 22 y db-check estricto).
+
 ## 2026-12-17 23:40 UTC — Bloque 173: Conexión y login con Supabase
 - Instalado `@supabase/supabase-js` 2.120.1 (autorizado por el dueño; ningún otro paquete). Va en un archivo aparte
   (import dinámico): la app local no lo descarga.

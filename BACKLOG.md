@@ -530,7 +530,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     usuario que entra a un negocio vacío queda como OWNER (perfil en la tabla de perfiles de las migraciones); los
     demás usuarios del Equipo se crean desde la app. Sesión vencida o sin internet → mensaje claro, nunca pantalla en
     blanco. Terminado: pruebas con un cliente falso de Supabase (sin red) y el build pasa con ambos backends.
-174. [todo] **SupabaseRepository I: negocio y catálogo.** Implementar `PosRepository` con Supabase para configuración y
+174. [hecho 2026-12-17] **SupabaseRepository I: negocio y catálogo.** Implementar `PosRepository` con Supabase para configuración y
     apariencia (logo en Storage), productos (códigos, fotos, combos, precios por mayor y programados), categorías,
     proveedores, clientes y promociones. Lo que falte aún lanza un error claro «todavía no disponible en la nube».
     Pruebas de contrato: un mismo juego de pruebas corre contra `LocalRepository` y contra `SupabaseRepository` con

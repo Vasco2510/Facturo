@@ -1,7 +1,6 @@
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
 import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
-import { cleanTiers } from '../domain/wholesale';
 import { validateCustomer } from '../domain/customer';
 import { nameProblem } from '../domain/customers';
 import { receiptNote, receiptProblem } from '../domain/inventory';
@@ -19,12 +18,13 @@ import { PosError, type PosRepository, type ProductInput } from './repository';
 import { SEED_PRODUCTS } from './seed';
 import { isQuotaError } from './storageUsage';
 import { normalizePhoto, photoKey } from '../domain/productPhoto';
-import { cleanAltCodes, codeClash, findByCode } from '../domain/productCodes';
+import { findByCode } from '../domain/productCodes';
+import { resolveProductSave } from '../domain/productSave';
 import { formatPEN } from '../domain/money';
 import { mergeStates, type MergeReport } from './merge';
 import { cleanSupplier, type Supplier, type SupplierInput } from '../domain/suppliers';
 import { creditAccounts, creditBalance, creditPaymentProblem, creditSaleProblem, creditStatement, custKey, saleCreditCents, saleCreditRefundCents, type CreditAccount, type CreditPayment, type StatementEntry } from '../domain/credit';
-import { cleanCombo, comboUnitCost, expandQty, withComboStock } from '../domain/combos';
+import { comboUnitCost, expandQty, withComboStock } from '../domain/combos';
 import { supplierReturnNote, supplierReturnProblem, type SupplierReturnInput, type SupplierReturnReason } from '../domain/supplierReturns';
 import { cashMoveProblem, type CashMove } from '../domain/cashMoves';
 import { duePrices, scheduledPriceProblem, scheduledPriceText, wholesaleConflict, type ScheduledPrice } from '../domain/scheduledPrices';
@@ -805,87 +805,15 @@ export class LocalRepository implements PosRepository {
     return plan;
   }
 
-  /** Valida y aplica un alta o edición sobre el estado en memoria (no guarda). */
+  /** Valida (`resolveProductSave`, igual que en la nube) y aplica un alta o edición sobre el estado en memoria (no guarda). */
   private applyProduct(s: State, input: ProductInput, user: string, initialNote = 'Stock inicial'): Product {
-    const barcode = input.barcode.trim();
-    const name = input.name.trim();
-    if (!barcode || !name) throw new PosError('El código y el nombre son obligatorios');
-    if (!Number.isInteger(input.priceCents) || input.priceCents < 0) throw new PosError('El precio no puede ser negativo');
-    if (input.costCents != null && (!Number.isInteger(input.costCents) || input.costCents < 0)) throw new PosError('El costo no puede ser negativo');
-    if (input.minStock != null && (!Number.isInteger(input.minStock) || input.minStock < 0)) throw new PosError('El stock mínimo debe ser un entero desde 0');
-    if (input.unit !== 'und' && input.unit !== 'kg') throw new PosError('Unidad inválida');
-    const plu = input.unit === 'kg' ? input.plu?.trim() || undefined : undefined;
-    if (plu != null) {
-      if (!/^\d{4,6}$/.test(plu)) throw new PosError('El código de balanza (PLU) debe tener de 4 a 6 dígitos');
-      const other = s.products.find((p) => p.plu === plu && p.id !== input.id);
-      if (other) throw new PosError(`El PLU ${plu} ya es de "${other.name}"`);
-    }
-    const alts = cleanAltCodes(barcode, input.altBarcodes);
-    if ('error' in alts) throw new PosError(alts.error);
-    const clash = codeClash(s.products, [barcode, ...alts.codes], input.id);
-    if (clash) throw new PosError(`El código ${clash.code} ya es de "${clash.owner.name}"`);
-    let wholesale: Product['wholesale'];
-    if (input.wholesale !== undefined) {
-      const w = cleanTiers(input.wholesale, input.priceCents, input.unit);
-      if ('error' in w) throw new PosError(w.error);
-      wholesale = w.tiers;
-    }
-    let combo: Product['combo'];
-    if (input.combo !== undefined) {
-      const c = cleanCombo(input.combo, { id: input.id, unit: input.unit }, s.products);
-      if ('error' in c) throw new PosError(c.error);
-      combo = c.combo;
-      if (combo.length && input.id) {
-        const parent = s.products.find((p) => p.combo?.some((it) => it.productId === input.id));
-        if (parent) throw new PosError(`Este producto es parte del combo "${parent.name}": no puede ser combo`);
-      }
-      if (combo.length && input.wholesale?.length) throw new PosError('Un combo no lleva precio por mayor');
-    }
-    const supplierId = input.supplierId?.trim() || undefined;
-    if (supplierId && !s.suppliers.some((x) => x.id === supplierId)) throw new PosError('Ese proveedor ya no existe');
-    const category = input.category?.trim() || undefined;
-    const clean = { ...input, barcode, name, category, plu, ...(input.altBarcodes !== undefined ? { altBarcodes: alts.codes } : {}) };
-    if (clean.altBarcodes?.length === 0) delete clean.altBarcodes;
-    if (clean.category === undefined) delete clean.category;
-    if (clean.plu === undefined) delete clean.plu;
-    if (clean.costCents == null) delete clean.costCents;
-    if (input.wholesale !== undefined) {
-      if (wholesale?.length) clean.wholesale = wholesale;
-      else delete clean.wholesale;
-    }
-    if ('supplierId' in input) {
-      if (supplierId) clean.supplierId = supplierId;
-      else delete clean.supplierId;
-    }
-    if (input.combo !== undefined) {
-      if (combo?.length) clean.combo = combo;
-      else delete clean.combo;
-    }
-
+    const r = resolveProductSave(s, input);
+    if ('error' in r) throw new PosError(r.error);
     let product: Product;
-    if (input.id) {
-      const i = s.products.findIndex((p) => p.id === input.id);
-      if (i < 0) throw new PosError('Producto no encontrado');
-      const prev = s.products[i];
-      const { stock: _ignored, ...rest } = clean;
-      // El stock solo cambia por movimientos, nunca editando el producto.
-      product = { ...prev, ...rest, id: prev.id, stock: prev.stock, minStock: rest.minStock ?? prev.minStock };
-      if (!('category' in rest)) delete product.category;
-      if (!('plu' in rest)) delete product.plu;
-      if (!('costCents' in rest)) delete product.costCents;
-      // Si el formulario mandó la lista de códigos extra (aunque vacía), manda esa lista.
-      if (input.altBarcodes !== undefined && !('altBarcodes' in rest)) delete product.altBarcodes;
-      // Igual con el proveedor: si vino el campo vacío, el producto queda sin proveedor habitual.
-      if ('supplierId' in input && !('supplierId' in rest)) delete product.supplierId;
-      if (input.wholesale !== undefined && !('wholesale' in rest)) delete product.wholesale;
-      if (input.combo !== undefined && !('combo' in rest)) delete product.combo;
-      if (product.combo?.length && product.unit !== 'und') throw new PosError('Un combo se vende por unidad');
-      if (product.combo?.length && !prev.combo?.length && prev.stock !== 0) throw new PosError(`"${prev.name}" tiene stock propio (${prev.stock}): déjalo en 0 con un ajuste antes de volverlo combo`);
-      // Un cambio de precio que deja un precio por mayor igual o más caro se rechaza.
-      if (product.wholesale?.length) {
-        const w = cleanTiers(product.wholesale, product.priceCents, product.unit);
-        if ('error' in w) throw new PosError(w.error);
-      }
+    if (r.kind === 'update') {
+      const { prev } = r;
+      product = r.product;
+      const i = s.products.findIndex((p) => p.id === prev.id);
       if (prev.priceCents !== product.priceCents) {
         s.priceChanges.push({ id: this.opts.newId(), productId: prev.id, oldPriceCents: prev.priceCents, newPriceCents: product.priceCents, user, createdAt: this.opts.now().toISOString() });
       }
@@ -893,12 +821,9 @@ export class LocalRepository implements PosRepository {
       const changed = productChangeText(prev, product, (id) => s.suppliers.find((x) => x.id === id)?.name ?? 'otro');
       if (changed) this.note(s, 'producto', user, changed);
     } else {
-      const { stock: initial = 0, ...rest } = clean;
-      if (!Number.isFinite(initial) || initial < 0) throw new PosError('Stock inicial inválido');
-      if (rest.combo?.length && initial !== 0) throw new PosError('Un combo no lleva stock propio: se cuenta con el de sus partes');
-      product = { ...rest, id: this.opts.newId(), stock: initial, minStock: rest.minStock ?? 0 };
+      product = { ...r.product, id: this.opts.newId() };
       s.products.push(product);
-      if (initial !== 0) s.movements.push(this.movement(product.id, 'purchase', initial, initial, user, undefined, initialNote));
+      if (r.initialStock !== 0) s.movements.push(this.movement(product.id, 'purchase', r.initialStock, r.initialStock, user, undefined, initialNote));
     }
     return product;
   }
