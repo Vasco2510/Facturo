@@ -541,7 +541,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
      dictar las características y que una IA complete la ficha del producto nuevo en la BD»). Va aquí, justo después
      de que el catálogo se guarde en la nube (174), porque es lo que el dueño necesita para poblar la base. Adelanta
      parte del bloque 154 (marca y contenido en la ficha) y la base del 168 (capa de IA). Funciona con los dos backends. -->
-182. [todo] **Del dictado a la ficha (sin IA).** `domain/productDictation.ts`: `parseProductDictation(texto, { categories,
+182. [en curso desde 2026-12-17 23:40 UTC] **Del dictado a la ficha (sin IA).** `domain/productDictation.ts`: `parseProductDictation(texto, { categories,
     suppliers })` → borrador de producto con cada campo y su confianza (alta/media/baja): nombre, marca, contenido
     (500 ml, 1 kg, 6 unidades, «medio litro», «un cuarto»), unidad (unidad/kg), categoría (la más parecida de las
     existentes o una nueva propuesta), precio de venta y costo («a tres cincuenta», «S/ 3.50», «tres soles con
@@ -557,7 +557,9 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     un cuadro de texto para usar el micrófono del teclado; el texto siempre se puede corregir; 3) la plantilla se
     llena sola con colores por confianza, cada campo editable, foto opcional (la existente); 4) «Guardar y siguiente»
     vuelve al escáner. Aviso de posible duplicado (mismo código o nombre parecido). Contador de productos registrados en
-    la sesión. Permiso: el mismo que crear productos. Terminado: prueba de humo (con y sin reconocimiento de voz) y
+    la sesión. Permiso: el mismo que crear productos. Con `VITE_BACKEND=supabase` esta pantalla guarda directo en la
+    nube con `cloudRepo` (el catálogo ya funciona ahí desde el 174), aunque `repo` siga local hasta el 176: es la vía del
+    dueño para poblar la BD ya. Terminado: prueba de humo (con y sin reconocimiento de voz) y
     pruebas de la lógica de la pantalla (estado del paso a paso, duplicados).
 184. [todo] **IA que completa la ficha.** Base del bloque 168: `AiAssistant` con proveedores intercambiables; «Sin IA»
     (por defecto) usa `parseProductDictation`. Proveedor Anthropic a través de una función de Supabase
