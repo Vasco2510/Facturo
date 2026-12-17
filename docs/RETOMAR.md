@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-17 (después del bloque 129, SQL de la Etapa D).
+**Última actualización:** 2026-12-17 (bloque 172: scripts para aplicar las migraciones a Supabase; falta la clave real).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -19,13 +19,19 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
 - **Hecho:** bloques 0–129 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0021 (borrador, nunca corrido contra un proyecto real).
-- **Pruebas:** 680 en verde con `npm test`; `npm run build` pasa; pruebas SQL (802 comprobaciones en 19 archivos) con
+  PIN). SQL de Supabase hasta la migración 0021, lista para aplicarse con `bash scripts/db-apply.sh` (bloque 172), pero
+  **todavía no aplicada al proyecto real**: `SUPABASE_DB_URL` en `.env.local` tiene la clave de ejemplo; cuando el dueño
+  ponga la real, correr `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` (debe decir «SIN FALTANTES»).
+- **Pruebas:** 680 en verde con `npm test`; `npm run build` pasa; pruebas SQL (813 comprobaciones en 20 archivos, más db-check) con
   `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
-- **Sin backend todavía:** los datos viven en el navegador (IndexedDB). Supabase, la publicación y SUNAT esperan al dueño.
+- **Sin backend todavía:** los datos viven en el navegador (IndexedDB). Etapa S (172–178) en marcha: el proyecto Supabase
+  existe; la publicación y SUNAT esperan al dueño.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
+0. **Etapa S** 172–178 (base de datos real en Supabase; reglas extra en el comentario de BACKLOG): 172 espera la clave
+   real de la base; 173 en adelante (supabase-js, login, `SupabaseRepository`, subir datos, revisión) siguen.
+   Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153: vender sin código por peso, monto o porción.
    - I Catálogo base 154–159: ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
@@ -58,6 +64,11 @@ Siempre manda el BACKLOG: se toma el **primer** bloque `[todo]` en el orden del 
   prueba 13 falla.
 - Una prueba de `activity.test.ts` es lenta bajo carga: tiene timeout de 20 s a propósito.
 - `scripts/cloud-session.sh` es de sesiones viejas en la nube; en una PC no se usa.
+- **Base real (Supabase):** `bash scripts/db-apply.sh` aplica las migraciones pendientes al proyecto de `SUPABASE_DB_URL`
+  (`.env.local`, cadena del Session pooler; nunca imprimirla ni commitearla), `--estado` dice qué falta aplicar y
+  `--revisar` corre `scripts/db-check.sql`. Una migración aplicada no se edita: va una nueva, y lo que crea se suma a
+  las listas de `db-check.sql`. Nunca cargar `seed.sql` en el proyecto real. Si el pooler rechaza la clave, no
+  reintentar en bucle (bloquea la IP).
 - Si clonas en otra PC: `git clone https://github.com/Vasco2510/Facturo.git`, luego `git switch desarrollo`.
 
 ## 6. Cómo retomar según la herramienta

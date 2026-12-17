@@ -19,3 +19,11 @@ alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated;
 grant all on storage.objects to authenticated;
 grant usage on schema public to anon, authenticated;
+-- Como Supabase: todo lo nuevo de public nace con permisos para anon, authenticated y service_role
+-- (0001 se los quita a anon y authenticated; la prueba de abajo, en tests/20_*, lo comprueba).
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+-- Como Supabase: pgcrypto vive en el esquema extensions (las funciones con PIN lo ponen en su search_path).
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;

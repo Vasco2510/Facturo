@@ -346,4 +346,3 @@ set role authenticated;
 select close_shift(200, 'fin de la prueba');
 reset role;
 
-\echo 'TODAS LAS PRUEBAS SQL PASARON'

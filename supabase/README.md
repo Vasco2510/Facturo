@@ -1,11 +1,11 @@
 # Base de datos (Supabase / Postgres)
 
-Borrador listo para cuando se cree el proyecto de Supabase (BACKLOG, bloque 27). Hoy la app sigue
-guardando en el navegador; nada de esto se ha ejecutado en un proyecto real.
+Migraciones para el proyecto de Supabase (se aplican con `scripts/db-apply.sh`, ver abajo). Hoy la app sigue
+guardando en el navegador; el backend Supabase llega en los bloques 173 a 178.
 
 | Archivo | Qué tiene |
 |---|---|
-| `migrations/0001_init.sql` | Tablas base: perfiles, productos, clientes, ventas, líneas, pagos, movimientos |
+| `migrations/0001_init.sql` | Tablas base: perfiles, productos, clientes, ventas, líneas, pagos, movimientos. Quita los privilegios por defecto de Supabase a anon y authenticated |
 | `migrations/0002_roles_rls_and_ops.sql` | Descuentos, devoluciones, configuración y marca, historial de precios, PIN de admin, funciones de venta/devolución/anulación/stock, vistas de cierre, RLS por rol y bucket `branding` |
 | `migrations/0003_reports_and_shifts.sql` | Vistas de reportes (`report_lines`, `report_daily_products`, `report_hourly`, solo admin) y turnos de caja (`cash_shifts`, `open_shift`, `close_shift`) |
 | `migrations/0004_promotions_customers_inventory.sql` | Promociones por cantidad (tabla `promotions`, aplicadas en `register_sale`), resumen de clientes y corrección de nombre, inventario valorizado, recepciones con proveedor (`register_receipt`, `purchases_by_receipt`) |
@@ -27,7 +27,8 @@ guardando en el navegador; nada de esto se ha ejecutado en un proyecto real.
 | `migrations/0020_appearance.sql` | Apariencia (bloques 140 a 146): `settings` suma `theme_dark`, `color_mode` (claro / oscuro / auto), `style` y `texts`; `theme`, `theme_dark`, `typography`, `style` y `texts` se validan con las opciones de la app (campo que falta = de fábrica, desconocido = rechazado; largos y módulos sin repetir como `textsProblem`). `logo_url` guarda la ruta en `branding` (nombre plano). Tabla `appearance_versions` (últimas 15, con quién, cuándo y motivo guardado / importada / restaurada / inicial; la llena un trigger y la lee quien tiene «configuración»), `save_appearance(apariencia, motivo, desde)` y `restore_appearance_version(id)` con bitácora como la app; un logo que usa la configuración o una versión no se borra ni se cambia. Bucket público `app-icons` (PNG, 256 KB, `icon-192.png` e `icon-512.png`) |
 | `migrations/0021_purchase_docs_payables.sql` | Etapa D (Cuentas, bloques 123 a 128): `purchase_docs` y `purchase_doc_lines` (factura, boleta, nota de venta o guía; borrador / aplicado / anulado), que solo se escriben con `save_purchase_draft` (revisa solo la forma, como `cleanPurchaseDoc`), `delete_purchase_draft`, `set_purchase_doc_photo`, `apply_purchase_doc` y `void_purchase_doc`. `purchase_doc_checks(id)` da los chequeos y textos de `purchaseDocChecks` (error impide aplicar, aviso no) y `purchase_cost_offers(id)` los costos con IGV que se ofrecen. Aplicar registra la recepción (movimientos con `purchase_doc_id`), pone los costos elegidos y no se repite (índice único por proveedor y número); anular revierte cada ingreso con un ajuste. `supplier_payments` y `register_supplier_payment` (parcial, sin pasar el saldo; en efectivo sale del turno con `cash_moves.supplier_payment_id`), vistas `payables` (saldo, días, vencido / por vencer en 7 días, texto del aviso) y `payables_by_supplier`. Lista: `search_purchase_docs`, `purchase_list_totals` y la vista `purchase_docs_export` (columnas del CSV para el contador). Bucket privado `purchase-docs` (2 MB, PNG/JPEG/WebP, `<id del comprobante>/<archivo>`; la foto de un aplicado no se borra). Escribe «Registrar compras»; leen también finanzas |
 | `seed.sql` | Los mismos productos de ejemplo de la app (se genera desde `src/data/seed.ts`) |
-| `tests/` | Simulador mínimo de Supabase y pruebas de las funciones y de RLS |
+| `tests/` | Simulador mínimo de Supabase (con sus privilegios por defecto y pgcrypto en `extensions`) y pruebas de las funciones, de RLS y de los privilegios (`20_supabase_privileges.sql`) |
+| `../scripts/db-apply.sh`, `../scripts/db-check.sql` | Aplicar las migraciones al proyecto real y revisar qué falta (ver abajo) |
 
 ## Reglas que hace cumplir la base
 - **Equipo (0018):** owner, admin y vendedor con permisos por usuario (los de `src/domain/permissions.ts`). El owner
@@ -63,8 +64,36 @@ PGHOST=localhost PGUSER=postgres bash supabase/tests/run_local.sh   # imprime "T
 El script crea y borra una base `pos_sql_test`. `tests/00_supabase_stub.sql` imita `auth.uid()`, los roles y
 `storage`; en Supabase real eso ya existe y ese archivo no se usa.
 
-## Al crear el proyecto (con V45C0)
-1. `supabase link` y `supabase db push` para aplicar las migraciones.
-2. Crear el primer usuario en Auth y, en el editor SQL: `update profiles set role = 'owner' where id = '<id>';`
-3. Con ese dueño, `select set_user_pin(auth.uid(), '<pin>');` (y, mientras la caja use el PIN de antes, `select set_admin_pin('<pin>');`).
-4. Los demás usuarios se invitan en Auth y el dueño los activa con `save_team_member`.
+## Aplicar al proyecto real (bloque 172)
+Requisitos: PostgreSQL 16 (`psql`; en Windows `C:\Program Files\PostgreSQL\16\bin`) y en `.env.local` (ignorado por
+git, el repo es público) `SUPABASE_DB_URL` = la cadena del **Session pooler** (panel de Supabase › Connect) con la
+clave real de la base, y `VITE_SUPABASE_URL`.
+```bash
+bash scripts/db-apply.sh --estado    # qué migraciones están aplicadas y cuáles pendientes (no cambia nada)
+bash scripts/db-apply.sh             # aplica las pendientes en orden
+bash scripts/db-apply.sh --revisar   # corre scripts/db-check.sql: debe terminar en «SIN FALTANTES»
+```
+- Cada archivo va en **su propia transacción** junto con su fila en `public.schema_migrations` (nombre, md5, fecha): si
+  una falla, se revierte entera, no queda anotada y el script se detiene. Se corrige y se vuelve a correr.
+- Una migración ya aplicada **no se edita**: los cambios van en una migración nueva (`--estado` avisa si un archivo
+  aplicado cambió).
+- El script nunca muestra la cadena ni la clave (las pasa a psql por variables de entorno del proceso) y **nunca carga
+  `seed.sql`**: la base real es para los datos de verdad.
+- `scripts/db-check.sql` lista tablas (con RLS), vistas, funciones, políticas, triggers y buckets esperados y revisa
+  que anon no tenga permisos en public. Al agregar una migración, suma ahí lo que crea: `run_local.sh` lo corre en modo
+  estricto y falla si algo de la base de prueba no está en las listas.
+
+### Diferencias con el Postgres de las pruebas
+- **Privilegios por defecto:** Supabase da todo a anon y authenticated sobre lo nuevo de public. `0001` se los quita
+  (service_role los conserva) para que valgan solo los `grant` de cada migración; el simulador los imita y
+  `tests/20_supabase_privileges.sql` lo comprueba. Ojo: por eso una tabla creada a mano en el panel tampoco queda
+  visible para la API hasta darle permisos.
+- **pgcrypto** vive en el esquema `extensions`; las funciones con PIN lo tienen en su `search_path` (el simulador
+  también lo pone ahí).
+- El trigger `on_auth_user_created` en `auth.users`, los buckets y las políticas de `storage.objects` usan solo lo que
+  Supabase ya trae.
+
+## Después de aplicar (con V45C0)
+1. Crear el primer usuario en Auth y, en el editor SQL: `update profiles set role = 'owner' where id = '<id>';`
+2. Con ese dueño, `select set_user_pin(auth.uid(), '<pin>');` (y, mientras la caja use el PIN de antes, `select set_admin_pin('<pin>');`).
+3. Los demás usuarios se invitan en Auth y el dueño los activa con `save_team_member`.

@@ -3,6 +3,48 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 23:10 UTC — Bloque 172: Crear la base en Supabase (queda esperando la clave real)
+- **No se pudo aplicar al proyecto real:** `SUPABASE_DB_URL` en `.env.local` todavía es la cadena de ejemplo (usuario
+  `postgres.xxxx` y una clave de marcador). Con el usuario completado con el id del proyecto, el pooler respondió
+  «password authentication failed»; no se reintentó más (el pooler bloquea la IP tras varios intentos). El bloque queda
+  `[necesita a V45C0]`: poner la clave real de la base (Supabase › Project Settings › Database, o «Reset database
+  password») y correr `bash scripts/db-apply.sh` y luego `bash scripts/db-apply.sh --revisar`. Ninguna clave quedó en el
+  repo ni en la salida.
+- `scripts/db-apply.sh` (nuevo): aplica `supabase/migrations/NNNN_*.sql` en orden, **cada archivo en su transacción**
+  (`psql -1`, `ON_ERROR_STOP`) junto con su fila en `public.schema_migrations` (nombre, md5, fecha; con RLS y sin
+  permisos para anon/authenticated), así una que falla se revierte entera y no queda anotada. `--estado` lista
+  aplicadas/pendientes y avisa si un archivo ya aplicado cambió; `--revisar` corre `db-check.sql`. Lee la cadena de
+  `.env.local` y la separa en `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` solo para ese proceso (nunca en la línea de
+  comandos ni en pantalla), pide SSL fuera de localhost, completa el usuario `postgres.xxxx` con el id de
+  `VITE_SUPABASE_URL` y se niega a conectar si la clave es un marcador. Nunca carga `seed.sql`. `FACTURO_DB_URL=…`
+  permite probarlo contra otro Postgres.
+- `scripts/db-check.sql` (nuevo, solo lee): compara con las listas esperadas 28 tablas (y que todas tengan RLS), 27
+  vistas, 155 funciones (con su firma), 57 políticas (public y storage), 24 triggers (incluido `on_auth_user_created` en
+  `auth.users`) y 4 buckets; además, que anon no tenga ningún permiso en public, que authenticated no tenga
+  TRUNCATE/REFERENCES/TRIGGER y que no queden privilegios por defecto para anon/authenticated. Muestra el resumen, las
+  migraciones anotadas y la lista de problemas; termina en «SIN FALTANTES» o en error. Con `-v estricto=1` (lo usa
+  `run_local.sh`) también es error lo que exista y no esté en las listas: al agregar una migración hay que sumarlo ahí.
+- **Cambio en las migraciones (0001):** Supabase trae `alter default privileges … in schema public grant all on
+  tables/sequences/functions to anon, authenticated, service_role`. Las migraciones dan permisos a mano y quitan con
+  `revoke … from public`, que no borra esos grants explícitos: en Supabase real, cada tabla creada después de 0002
+  habría quedado con todos los permisos para anon y authenticated (incluido TRUNCATE, que no pasa por RLS) y las
+  funciones «internas» ejecutables por la API. Se comprobó en local: con el simulador imitando esos privilegios y sin el
+  arreglo, la prueba 04 falla («permission denied» pasa a ser «row-level security»). 0001 ahora quita esos privilegios
+  por defecto a anon y authenticated (service_role los conserva). Lo demás no necesitó cambios: pgcrypto ya está en el
+  esquema `extensions` y las funciones con PIN lo tienen en su `search_path`; `create extension if not exists` no hace
+  nada; el trigger en `auth.users`, los `insert` en `storage.buckets` y las políticas en `storage.objects` usan solo
+  columnas que Supabase tiene; 0018 ya estaba escrita para correr en una transacción (los valores nuevos del enum solo se
+  usan dentro de funciones).
+- Pruebas: `tests/00_supabase_stub.sql` imita ahora los privilegios por defecto de Supabase y pone pgcrypto en
+  `extensions`. `run_local.sh` aplica cada migración en su propia transacción (como `db-apply.sh`) y al final corre
+  `db-check.sql` estricto; el mensaje final sale de `run_local.sh`. `tests/20_supabase_privileges.sql` (11
+  comprobaciones: lo creado después de 0001 nace cerrado para anon y authenticated y abierto para service_role, anon sin
+  nada en public, el número de venta no lo avanza authenticated, pgcrypto en extensions y el PIN se guarda y verifica).
+  `db-apply.sh` probado contra un Postgres local: 21 aplicadas, segunda corrida 0, una migración rota se revierte y no
+  queda anotada, `--revisar` da SIN FALTANTES.
+- `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON (813 comprobaciones + db-check). 680 pruebas TS (en
+  PowerShell); tsc y build OK. Guía en `supabase/README.md`; CLAUDE.md y RETOMAR actualizados.
+
 ## 2026-12-17 22:55 UTC — Bloque 129: SQL Etapa D
 - `supabase/migrations/0021_purchase_docs_payables.sql` (nueva): tablas `purchase_docs` y `purchase_doc_lines` (tipo, RUC y razón social, proveedor de la lista, serie-número, emisión, contado/crédito con vencimiento, base, IGV, total, líneas con o sin IGV, foto, nota, estado borrador/aplicado/anulado con quién y cuándo), escritas solo con funciones: `save_purchase_draft(jsonb)` (crea o edita un borrador revisando solo la forma, con los textos de `cleanPurchaseDoc`; normaliza «f001 - 00000007» → «F001-7»), `delete_purchase_draft`, `set_purchase_doc_photo` (se pone o cambia aunque esté aplicado, no se quita), `purchase_doc_checks(id)` (mismos chequeos, niveles y textos que `purchaseDocChecks`), `purchase_cost_offers(id)` (`costUpdateOffers`), `apply_purchase_doc(id, costos)` (todo o nada: chequeos de nivel error, recepción con `stock_movements.purchase_doc_id`, nota y documento «Factura F001-7», costos elegidos con bitácora; índice único por proveedor y número entre los aplicados) y `void_purchase_doc(id, motivo)` (un ajuste por ingreso, «Anulación de … · motivo»; los costos no se tocan).
 - Cuentas por pagar: `supplier_payments` y `register_supplier_payment` (reglas y textos de `supplierPaymentProblem`; en efectivo deja la salida en el turno abierto con `cash_moves.supplier_payment_id` y no pasa lo que debería haber en caja), vistas `payables` (pagado, saldo, días, vencido / por vencer en 7 días / al día / pagado / sin vencimiento y el texto del aviso) y `payables_by_supplier`. Lista: `search_purchase_docs` (como `filterPurchaseDocs`), `purchase_list_totals` y la vista `purchase_docs_export` (columnas del CSV para el contador). Bucket privado `purchase-docs` (2 MB, PNG/JPEG/WebP, en la carpeta del comprobante; la foto de un aplicado o anulado no se cambia ni se borra). RLS: escribe «Registrar compras»; leen también ver/registrar finanzas; pagan «Registrar compras» o «Registrar y corregir finanzas».

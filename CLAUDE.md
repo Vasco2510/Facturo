@@ -25,7 +25,11 @@ npm run build               # tsc + vite build (also emits dist/sw.js)
 WRITE_SEED=1 npm test       # regenerate supabase/seed.sql from src/data/seed.ts
 bash scripts/sql-test.sh   # SQL tests on a throwaway Postgres 16 (port 5439, data in .cache/pgtest); prints 'TODAS LAS PRUEBAS SQL PASARON'
 # (wraps supabase/tests/run_local.sh; the cluster must use a real UTF-8 locale such as ICU es-PE: with locale C test 13 fails)
+bash scripts/db-apply.sh             # apply pending supabase/migrations to the REAL project (SUPABASE_DB_URL in .env.local)
+bash scripts/db-apply.sh --estado    # applied / pending (public.schema_migrations); --revisar runs scripts/db-check.sql
 ```
+`db-apply.sh` never prints the connection string or password and never loads `seed.sql`. A new migration must also add
+its objects to the lists in `scripts/db-check.sql` (run_local.sh runs it strict and fails otherwise).
 `npm test` and `npm run build` must both pass before a change is considered done.
 
 ## Work process (BACKLOG.md / PROGRESS.md)

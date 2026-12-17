@@ -517,7 +517,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
        Trabajar sin conexión con sincronización queda para después del MVP. -->
 
 ### Etapa S — Base de datos real (Supabase)
-172. [en curso desde 2026-12-17 22:57 UTC] **Crear la base en Supabase.** `scripts/db-apply.sh` (o .ps1) aplica `supabase/migrations/*.sql` en orden al
+172. [necesita a V45C0: SUPABASE_DB_URL en .env.local tiene la clave de ejemplo (y el usuario «postgres.xxxx»); poner la clave real de la base y correr `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar`. Todo lo demás del bloque quedó hecho el 2026-12-17] **Crear la base en Supabase.** `scripts/db-apply.sh` (o .ps1) aplica `supabase/migrations/*.sql` en orden al
     proyecto de SUPABASE_DB_URL con `psql` (PostgreSQL 16 en `C:\Program Files\PostgreSQL\16\bin`), cada archivo en una
     transacción, y anota las aplicadas en una tabla `public.schema_migrations` para no repetirlas. Si una migración choca
     con lo que Supabase ya trae (`auth`, `storage`, extensiones, versión de Postgres), corregirla de forma que
