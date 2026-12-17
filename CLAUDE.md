@@ -9,6 +9,8 @@ Finanzas, Equipo), roles (OWNER/ADMIN/VENDEDOR with per-user permission checkbox
 "Caja POS": an offline-first PWA point of sale for a Peruvian store (React 19 + Vite + TypeScript, no backend yet).
 All UI text, code comments, docs, commit-style notes and the planning files are in **Spanish** — keep writing in Spanish.
 The owner is referred to as **V45C0**. Spec and decisions: `docs/SPEC.md`.
+**Resuming without the previous conversation (another account, Codex…): read `docs/RETOMAR.md` first** — current
+state, next blocks, environment quirks. `AGENTS.md` points other agents here.
 
 ## Commands
 ```bash

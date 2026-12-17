@@ -1,0 +1,98 @@
+# Retomar el trabajo (para otra cuenta de Claude, Codex u otro agente)
+
+Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
+no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
+
+**Última actualización:** 2026-12-17 (después del plan del MVP de la tienda).
+
+## 1. Qué leer, en este orden
+1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
+   [`AGENTS.md`](../AGENTS.md)).
+2. [`docs/ROADMAP.md`](ROADMAP.md): objetivo del producto, módulos, roles, etapas, orden de trabajo, costos y decisiones
+   pendientes del dueño.
+3. [`BACKLOG.md`](../BACKLOG.md): las reglas para tomar un bloque (arriba) y cada bloque con su estado y su «Terminado:».
+4. La entrada más nueva de [`PROGRESS.md`](../PROGRESS.md) (arriba del todo).
+5. [`docs/GUIA.md`](GUIA.md) si necesitas saber cómo se usa la app hoy, pantalla por pantalla.
+
+## 2. Dónde estamos
+- **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
+  Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
+- **Hecho:** bloques 0–125 y 140–147. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+  de compra con foto, revisión, aplicar y anular), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
+  PIN). SQL de Supabase hasta la migración 0020 (borrador, nunca corrido contra un proyecto real).
+- **Pruebas:** 641 en verde con `npm test`; `npm run build` pasa; pruebas SQL con `bash scripts/sql-test.sh`.
+- **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
+- **Sin backend todavía:** los datos viven en el navegador (IndexedDB). Supabase, la publicación y SUNAT esperan al dueño.
+
+## 3. Hacia dónde vamos (orden de los próximos bloques)
+1. **Cuentas, lo que falta:** 126 leer el texto de la boleta · 127 cuentas por pagar · 128 lista de comprobantes ·
+   129 SQL (migración 0021).
+2. **MVP de la tienda** (pedido del dueño el 2026-12-17):
+   - H Granel 150–153: vender sin código por peso, monto o porción.
+   - I Catálogo base 154–159: ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
+     apagado por defecto), asistente «Cargar mi tienda».
+   - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
+     evaluador de promociones y sobrestock.
+   - K Asistente IA 168–170: IA intercambiable («Sin IA» por defecto), recomendación de la semana, ordenar catálogo.
+3. **Finanzas** 130–137 y **Calidad** 138.
+4. **Con el dueño** (no tomar): 26–32, 139, 171 — Supabase, login real, publicar, SUNAT, OCR/IA con clave.
+
+Siempre manda el BACKLOG: se toma el **primer** bloque `[todo]` en el orden del archivo.
+
+## 4. Reglas que no se negocian
+- Un bloque por vez, con su criterio «Terminado:». `npm test` y `npm run build` deben pasar (y `bash scripts/sql-test.sh`
+  si tocaste `supabase/`).
+- Al terminar: marcar `[hecho AAAA-MM-DD]` en BACKLOG, entrada nueva arriba en PROGRESS, un commit
+  `Bloque N: título` en `desarrollo` y `git push origin desarrollo`.
+- **Nunca:** commit a `main`, `--force`, merge del PR, instalar paquetes npm nuevos, crear cuentas, poner claves en el
+  repo (es **público**), publicar la app. Lo que necesite eso se marca `[necesita a V45C0: motivo]` y se salta.
+- Cada dato persistido nuevo necesita migración de los datos guardados (con prueba). Dinero en céntimos enteros, precios
+  con IGV, días de Lima (`localDayKey`).
+- Cada tanda/etapa termina con su bloque SQL (migración + prueba en `supabase/tests/` + fila en `supabase/README.md`).
+
+## 5. Entorno (lo que costó descubrir)
+- Node 22 y npm 11 (probado con v22.16.0 / 11.4.1). Primera vez: `npm install`.
+- En Windows con el proyecto en la unidad `Z:`, `npm test` puede fallar en Git Bash con «Cannot read properties of
+  undefined (reading 'config')»: correrlo en **PowerShell**.
+- Pruebas SQL: necesitan **PostgreSQL 16** instalado (en Windows busca `C:\Program Files\PostgreSQL\16\bin`). El script
+  crea un clúster temporal en `.cache/pgtest` (puerto 5439, locale ICU es-PE) y no toca otro Postgres. Con locale C la
+  prueba 13 falla.
+- Una prueba de `activity.test.ts` es lenta bajo carga: tiene timeout de 20 s a propósito.
+- `scripts/cloud-session.sh` es de sesiones viejas en la nube; en una PC no se usa.
+- Si clonas en otra PC: `git clone https://github.com/Vasco2510/Facturo.git`, luego `git switch desarrollo`.
+
+## 6. Cómo retomar según la herramienta
+
+### Claude Code (esta u otra cuenta)
+Abre Claude Code en la carpeta del proyecto. `CLAUDE.md` se carga solo. Escribe:
+```
+Lee docs/RETOMAR.md y sigue sus indicaciones. Haz el siguiente bloque pendiente del BACKLOG.
+```
+Para trabajar en automático varias horas (scheduler cada 10 minutos, un agente en segundo plano por bloque):
+```
+/loop 10m Tick del scheduler de Facturo: si ya son las HH:MM de Lima, detén el loop. Si el bloque en curso de
+BACKLOG.md tiene su agente corriendo, déjalo. Si no hay bloque en curso, marca el primer [todo] como
+[en curso desde AAAA-MM-DD HH:MM UTC] y lanza un agente en segundo plano que haga SOLO ese bloque según las reglas de
+BACKLOG.md y docs/RETOMAR.md (pruebas, build, commit 'Bloque N: título' y push a desarrollo). Si no quedan [todo],
+detén el loop.
+```
+El loop vive mientras la sesión esté abierta. `claude --continue` retoma la última conversación **de esa cuenta en esa
+PC**; desde otra cuenta no hay conversación que retomar: por eso existe este archivo.
+
+### Codex (u otro agente que lea AGENTS.md)
+`AGENTS.md` se carga solo y remite a CLAUDE.md y a este archivo. Escribe:
+```
+Lee AGENTS.md, CLAUDE.md y docs/RETOMAR.md. Haz el siguiente bloque pendiente de BACKLOG.md siguiendo sus reglas,
+y al terminar haz el commit y el push a desarrollo.
+```
+Codex no tiene el `/loop` de Claude Code: pide un bloque por mensaje (o «haz los siguientes 3 bloques, uno por commit»).
+
+### Si dos herramientas trabajan a la vez
+No lo hagas sobre la misma carpeta. Si es inevitable: cada una toma un bloque distinto, márcalo `[en curso desde …]` y
+haz `git pull` antes de empezar y antes de hacer push.
+
+## 7. Decisiones tomadas por agentes que el dueño aún no revisó
+(Detalle en PROGRESS.md, resumen del 2026-12-17.) Un usuario inactivo no puede hacer nada, aunque sea dueño · el primero
+que abre la app crea el PIN del Dueño si no hay · importar es todo o nada · los retiros del dueño no cuentan como gasto ·
+anular un comprobante puede dejar stock negativo · el costo del producto no tiene historial propio (solo bitácora) · el
+vendedor ve Historial y Cierre dentro de Cuentas.

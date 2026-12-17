@@ -85,6 +85,7 @@ Si `npm test` falla en Git Bash con «reading 'config'», córrelo en PowerShell
 
 ## 4. Seguir trabajando con Claude por tu cuenta
 Abre Claude Code en la carpeta `z:\27-0\Facturo\code` (en la terminal: `claude`, o el panel de Claude en VS Code).
+**Desde otra cuenta de Claude o con Codex:** sigue [RETOMAR.md](RETOMAR.md) (qué leer, dónde vamos y qué escribir).
 
 - **Un bloque a la vez:** escribe
   `Lee CLAUDE.md, BACKLOG.md y PROGRESS.md y haz el siguiente bloque pendiente.`
