@@ -503,6 +503,111 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 129. [todo] **SQL Etapa D.** Migración `0021_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
     pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/19_*.sql`.
 
+<!-- MVP de la tienda (agregado el 2026-12-17; ver docs/ROADMAP.md, etapas H a K). Va antes de Finanzas a pedido del
+     dueño: es lo que necesita el primer cliente (una tienda) para empezar a usar Facturo. Ya existen y se reutilizan:
+     expiry.ts (vencimientos por recepción), velocity.ts y restock.ts (pedido sugerido), abc.ts, inventoryDays.ts,
+     margin.ts, scale.ts (granel en kg y códigos de balanza), promotions.ts, suppliers.ts (pedido por WhatsApp). -->
+
+### Sprint 7 — Etapa H: Granel y productos sin código de barras
+150. [todo] **Formas de vender a granel (modelo).** Cada producto sin código puede venderse de una o varias formas:
+    **por peso** (kg o g, escrito o leído de la balanza), **por monto** («S/ 0.50 de apio»: la cantidad se calcula con el
+    precio por kg y se guarda el monto exacto) y **por porciones** fijas con nombre, precio y cantidad aproximada
+    (`atado chico S/ 0.50 ≈ 3 tallos`, `ramita S/ 0.20`), con un monto mínimo por venta. Control de stock elegible por
+    producto: exacto, aproximado (descuenta lo estimado y el conteo corrige) o sin control (solo dinero). Migración de
+    datos (lo actual en `kg` queda «por peso», como hoy). Terminado: pruebas del cálculo por monto y por porción, del
+    redondeo y del descuento de stock aproximado.
+151. [todo] **Granel en la Caja.** Botón «Sin código» en la Caja: cuadrícula con foto de los productos sin código
+    (verduras, queso, carnes, pan…), al elegir uno se escoge la forma (peso, monto o porción) con teclado numérico grande;
+    las formas que permite el producto y la última usada aparecen primero. El vendedor ve qué entregar: «S/ 2.00 de queso =
+    167 g» o «Porción chica ≈ 3 tallos». Funciona también en la caja táctil del celular. Terminado: prueba de humo y
+    pruebas de lo que se muestra al elegir cada forma.
+152. [todo] **Guía de porciones para el mostrador.** Por producto: precio por kg, equivalencias (S/ 0.50, S/ 1, S/ 2 →
+    gramos o unidades aproximadas) con foto de referencia opcional; hoja imprimible para pegar en el mostrador. Si hay
+    balanza, con «por monto» la Caja indica hasta cuántos gramos pesar. Terminado: pruebas de la tabla de equivalencias.
+153. [todo] **Merma y margen del granel.** Lo vendido estimado contra lo comprado y lo contado: merma real por producto,
+    margen por kg y aviso si las porciones dan de más (lo vendido en dinero no alcanza al costo de lo que salió).
+    Terminado: pruebas del cálculo.
+
+### Sprint 8 — Etapa I: Catálogo base (cargar la tienda sin teclear producto por producto)
+154. [todo] **Ficha de producto más completa.** Campos nuevos, todos opcionales: marca, contenido (500 ml, 1 kg),
+    unidades por caja del proveedor (caja x 12) para pedir y recibir por caja, afectación del IGV (gravado, exonerado
+    —p. ej. verduras y frutas frescas— o inafecto), perecible y vida útil típica en días, ubicación (pasillo/estante),
+    stock máximo, alias de búsqueda y unidad SUNAT (NIU, KGM). En el proveedor: días que tarda en entregar. Migración,
+    importación/exportación CSV-Excel con las columnas nuevas. Terminado: pruebas de la migración y del import.
+155. [todo] **Plantilla de bodega peruana.** Un catálogo inicial incluido en la app (~300 productos comunes) por
+    categoría: gaseosas, aguas, fideos, insumos de cocina (arroz, azúcar, aceite, sal, conservas), embutidos, lácteos,
+    limpieza, golosinas y galletas, y verduras a granel. Cada uno con nombre, marca, contenido, categoría, afectación del
+    IGV, perecible; **sin códigos ni precios inventados**: el código se asocia al escanear el producto real (paso 157) y
+    el precio sale del costo (paso 156) o de la factura. Pantalla «Elegir de la plantilla»: marcar categorías o productos
+    y crearlos inactivos hasta tener precio. Terminado: pruebas de la plantilla (sin duplicados, campos válidos) y del alta.
+156. [todo] **Precio sugerido desde el costo.** Margen objetivo por categoría (editable), precio sugerido = costo ×
+    (1 + margen) redondeado a terminaciones de la tienda (.10, .50, .90); aplicar en lote a productos sin precio o con
+    margen bajo, con vista previa y nota en la bitácora. Terminado: pruebas del redondeo y del lote.
+157. [todo] **Alta por escaneo con base pública de productos.** Interfaz `ProductLookup` (código → nombre, marca, contenido,
+    categoría, foto) con un adaptador para Open Food Facts (gratis, sin clave ni cuenta; licencia ODbL, cita la fuente)
+    **apagado por defecto** en Configuración, con aviso de que solo se envía el código de barras. Al escanear un código
+    desconocido: buscar primero en la plantilla y luego afuera, mostrar la ficha propuesta para confirmar o corregir, y
+    asociar el código a un producto de la plantilla. Sin conexión no se rompe. Pruebas con un lookup falso (sin red).
+    Terminado: pruebas del armado de la ficha y del cruce con la plantilla.
+158. [todo] **Asistente «Cargar mi tienda».** Paso a paso: 1) elegir de la plantilla, 2) recorrer el estante escaneando
+    (cada código se asocia o crea), 3) importar la lista de precios del distribuidor (Excel/CSV, ya existe) o las facturas,
+    4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
+    cálculo de lo pendiente y prueba de humo.
+159. [todo] **SQL Etapas H e I.** Siguiente migración libre (prevista `0022_*.sql`): formas de venta a granel y porciones,
+    campos nuevos del producto y del proveedor, `register_sale` con venta por monto y porción, margen por categoría.
+    Pruebas en el siguiente `tests/NN_*.sql` (previsto 20).
+
+### Sprint 9 — Etapa J: Almacén
+160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con
+    sus pantallas: Resumen, Stock, Vencimientos, Estadísticas, Ofertas y Pedido de la semana. Inventario (recepción,
+    conteos, mermas) pasa de Cuentas a Almacén. Permisos nuevos con su explicación: «ver el almacén», «armar pedidos»,
+    «usar el asistente» (el ADMIN los trae marcados; migración de usuarios guardados). Terminado: pruebas de acceso y
+    navegación, prueba de humo.
+161. [todo] **Vencimientos por lote.** Lotes explícitos (`StockLot`: producto, vence, cantidad que queda, de qué recepción o
+    comprobante); la venta descuenta del lote que vence primero; el conteo y la merma ajustan lotes; la fecha de
+    vencimiento se pide al recibir y en las líneas del comprobante si el producto es perecible. Pantalla: vencidos, vence
+    en 7/15/30 días, valor en riesgo (a costo), «retirar vencido» (merma con motivo) y «poner en oferta». Aviso en el
+    Resumen. Migración desde las fechas actuales de recepción. Terminado: pruebas del FIFO por lote y de la migración.
+162. [todo] **Estadísticas de productos.** Más vendidos y menos vendidos (unidades, monto y ganancia), sin venta en N días,
+    ABC, por categoría y período; CSV. Reusa reportes existentes. Terminado: pruebas de los rankings.
+163. [todo] **Proyecciones.** Venta diaria esperada por producto (promedio de las últimas semanas con más peso a lo reciente
+    y ajuste por día de la semana), días hasta agotar el stock y fecha estimada, ganancia esperada diaria, semanal y
+    mensual (venta proyectada × margen), con nivel de confianza («poco historial» si hay pocas semanas). Funciona sin IA.
+    Terminado: pruebas con historiales fijos.
+164. [todo] **Pedido de la semana equilibrado.** Por producto: demanda proyectada para la semana + días de entrega del
+    proveedor + stock de seguridad − stock actual, redondeado a cajas del proveedor y con tope por vida útil (no pedir más
+    de lo que se vende antes de vencer) y por stock máximo; presupuesto opcional que prioriza lo que más vende (ABC);
+    agrupado por proveedor, editable y copiable para WhatsApp. Reemplaza/une los pedidos sugeridos de `restock` y
+    `velocity`. Terminado: pruebas de cada regla (cajas, vida útil, tope, presupuesto).
+165. [todo] **Ofertas y sobrestock: ¿conviene la promoción?** Lista de ofertas vigentes de la tienda (promociones ya
+    existentes) y sobrestock (cobertura mayor a N días, con sugerencia de ponerlo en oferta). Evaluador de promociones del
+    proveedor: «3 cajas al precio de 2», «10 % comprando 20 cajas»… → días que toma venderlo, riesgo de vencimiento,
+    dinero inmovilizado (costo mensual configurable), ahorro neto y ganancia extra; veredicto Conviene / Con cuidado /
+    No conviene y la cantidad que sí conviene. Terminado: pruebas del evaluador con casos claros en cada veredicto.
+166. [todo] **Resumen del Almacén.** Inicio del módulo: valor del stock, por agotarse, vencidos y por vencer, sobrestock,
+    pedido sugerido de la semana (monto) y lo más vendido. Terminado: pruebas del resumen.
+167. [todo] **SQL Etapa J.** Siguiente migración libre (prevista `0023_*.sql`): lotes con FIFO en `register_sale`, vistas
+    de vencimientos, sobrestock y proyección simple, permisos nuevos. Pruebas en el siguiente `tests/NN_*.sql`.
+
+### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
+168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:
+    «Sin IA» (por defecto: textos armados con reglas), Anthropic (sugerido: Claude Haiku 5.5), o cualquier API compatible
+    con OpenAI (endpoint + modelo), para cambiar a uno más barato sin programar. Reglas fijas: los números salen siempre de
+    las funciones del dominio (la IA explica y prioriza, no calcula); se le envía un resumen sin datos personales de
+    clientes; la respuesta se valida contra un esquema y, si falla, se usa «Sin IA»; tope de gasto mensual y contador de
+    consultas; la IA nunca cambia stock, precios ni pedidos sola: propone y el usuario acepta. Pruebas con un proveedor
+    falso (sin red). Sin claves en el código. Terminado: pruebas del armado del resumen, la validación y el respaldo.
+169. [todo] **Recomendación de la semana.** En Almacén: el asistente revisa pedido, vencimientos, sobrestock, ofertas y
+    proyecciones y devuelve una lista corta de acciones («pedir 4 cajas de Inca Kola 500 ml», «poner en oferta el yogur que
+    vence el viernes») con el porqué; cada acción se acepta, edita o descarta y al aceptar abre la pantalla que la hace.
+    Terminado: pruebas con el proveedor falso y con «Sin IA».
+170. [todo] **IA para ordenar el catálogo.** Con el asistente activo: normalizar nombres importados («GASEOSA INCAKOLA
+    500ML» → «Inca Kola 500 ml»), proponer categoría, marca y contenido, y detectar duplicados; siempre como propuesta en
+    lote para revisar. Terminado: pruebas del flujo de propuestas.
+171. [necesita a V45C0: elegir proveedor de IA y crear su clave] **Conectar la IA real.** Clave guardada en el servidor
+    (función de Supabase que hace de intermediario), nunca en el navegador ni en el repo; con Supabase listo (bloque 27).
+    También sirve para el bloque 139 (leer la foto de la boleta).
+
 ### Sprint 5 — Etapa E: Finanzas
 130. [todo] **Registros financieros (modelo).** `FinanceEntry`: fecha, ingreso o egreso, categoría (ventas, otros ingresos,
     compras de mercadería, sueldos y pagos a empleados, alquiler del local, servicios, IGV, impuesto a la renta, otros
@@ -522,8 +627,8 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     editables; pago a cuenta del mes estimado, con aviso de que es una estimación para el contador. Terminado: pruebas.
 136. [todo] **Resumen del dueño.** Inicio de Finanzas: caja y banco disponibles, utilidad del mes (ventas − costo − gastos),
     próximos pagos, IGV y renta estimados. Terminado: pruebas del resumen.
-137. [todo] **SQL Etapa E.** Migración `0022_*.sql`: registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
-    del mes. Pruebas en `tests/20_*.sql`.
+137. [todo] **SQL Etapa E.** Siguiente migración libre (prevista `0024_*.sql`, tras el MVP de la tienda): registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
+    del mes. Pruebas en el siguiente `tests/NN_*.sql`.
 
 ### Sprint 6 — Calidad
 138. [todo] **Revisión de calidad de los módulos nuevos.** Textos, accesibilidad, foco, celular, rendimiento con 20 000

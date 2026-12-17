@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 — Plan: MVP de la tienda (sin código, solo planificación)
+- Pedido del dueño: vencimientos, sobrestock y promociones, proyecciones de venta y ganancia, pedido equilibrado de la
+  semana, un módulo Almacén, asistente con IA barata y configurable, venta a granel sin código (por peso, monto o
+  porción) y una forma de cargar los productos sin teclearlos.
+- BACKLOG: Sprints 7–10 (etapas H Granel 150–153, I Catálogo base 154–159, J Almacén 160–167, K Asistente IA 168–171),
+  ubicados después de Cuentas y antes de Finanzas. 171 queda `[necesita a V45C0: proveedor y clave de IA]`. La migración
+  SQL de Finanzas (137) pasa a «siguiente número libre» (prevista 0024).
+- ROADMAP: módulo Almacén, etapas H–K, orden de trabajo, cómo cargar productos (plantilla + escaneo con Open Food Facts +
+  lista del distribuidor + facturas + precio sugerido), granel, funcionamiento 24/7 con costos aproximados y decisiones
+  nuevas para el dueño. No se tocó código; pruebas sin cambios (641).
+
 ## 2026-12-17 00:00 UTC — Resumen del día (scheduler automático, 13:40–19:00 de Lima)
 - Hechos 29 bloques con un agente por bloque, revisados cada 10 minutos: Sprint 1 Equipo y permisos (105–111), Sprint 2
   Vitrina (112–117), Sprint 2b Apariencia (140–147), Sprint 3 Caja móvil (118–121) y el inicio del Sprint 4 Cuentas
