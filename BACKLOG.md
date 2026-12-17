@@ -541,7 +541,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
      dictar las características y que una IA complete la ficha del producto nuevo en la BD»). Va aquí, justo después
      de que el catálogo se guarde en la nube (174), porque es lo que el dueño necesita para poblar la base. Adelanta
      parte del bloque 154 (marca y contenido en la ficha) y la base del 168 (capa de IA). Funciona con los dos backends. -->
-182. [en curso desde 2026-12-17 23:40 UTC] **Del dictado a la ficha (sin IA).** `domain/productDictation.ts`: `parseProductDictation(texto, { categories,
+182. [hecho 2026-12-17] **Del dictado a la ficha (sin IA).** `domain/productDictation.ts`: `parseProductDictation(texto, { categories,
     suppliers })` → borrador de producto con cada campo y su confianza (alta/media/baja): nombre, marca, contenido
     (500 ml, 1 kg, 6 unidades, «medio litro», «un cuarto»), unidad (unidad/kg), categoría (la más parecida de las
     existentes o una nueva propuesta), precio de venta y costo («a tres cincuenta», «S/ 3.50», «tres soles con

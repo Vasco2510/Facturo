@@ -3,6 +3,39 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-17 23:57 UTC — Bloque 182: Del dictado a la ficha (sin IA)
+- **`src/domain/productDictation.ts`** (nuevo, lógica pura, sin pantallas ni datos persistidos nuevos):
+  - `normalizeDictation`: minúsculas, quita muletillas («eh», «este», «mmm», «o sea»…), números en palabras → cifras
+    («ciento veinte», «treinta y cinco», «dos mil veintisiete»; «un/una» solo es 1 delante de litro/kilo/sol/docena…),
+    «punto»/«coma» decimal, «3:50» y «3,50» → 3.50, docenas → unidades, y marca los montos con «¤» («tres soles con
+    cincuenta», «un sol veinte», «80 céntimos», «tres con cincuenta», «S/. 4,50»).
+  - `parseProductDictation(texto, { categories, suppliers, brands?, today? })` → `ProductDraft`: nombre, marca
+    (`KNOWN_BRANDS`, ~150 marcas de bodega peruana con su categoría, más «marca X» y las del negocio), contenido
+    (500 ml, 1.5 L, «medio litro», «litro y medio», «un cuarto de litro», paquete/caja/x 6, six pack), unidad (kg con
+    «a granel», «el kilo», «tengo 50 kilos»), categoría (`guessCategory`: la existente nombrada, la de las palabras
+    típicas o la marca mapeada a la existente con sinónimos, o una nueva propuesta), precio y costo («me cuesta 2.80 y
+    lo vendo a 3.50»; «cuesta X» solo es el precio con confianza media; «a tres cincuenta»), stock, stock mínimo
+    («avísame cuando queden 3»), proveedor (existente o nuevo propuesto; uno que también es marca, como «Gloria», solo
+    con palabra clave), vencimiento (15/03/2028, 2027-05-30, «10 de enero del 2027», «en marzo» = fin de mes, sin año =
+    la próxima vez) y nota. Cada campo con confianza alta/media/baja; `leftover` con lo no entendido y `warnings`
+    (costo mayor que el precio, fecha pasada, «350» leído como S/ 3.50 con confianza baja).
+  - `productFromDraft(borrador, { barcode, products, suppliers })`: nombre «Gaseosa Inca Kola 500 ml»
+    (`draftProductName`, mientras no exista el bloque 154) y la validación de `resolveProductSave`; devuelve `input`
+    para `repo.saveProduct`, `initialStock`, y aparte `expiry`, `note`, `newSupplier`, `newCategory`.
+  - `codeFromScan(texto)`: EAN-13/EAN-8/UPC-A quedan igual; GTIN-14 con 0 → EAN-13; GS1 Digital Link
+    (`…/01/<GTIN>…`) y cadena GS1 `(01)…` o `01…` dan el GTIN (si el verificador cuadra); otro QR = código interno, con
+    aviso si es un enlace o si el verificador de un código numérico no cuadra; vacío o > 200 caracteres = error.
+- Reutiliza `parsePEN`/`formatPEN`, `resolveProductSave`, `foldText`, `isValidGS1`, `isValidDay` y `localDayKey`.
+- **Lo que todavía no entiende** (queda en `leftover` o sale mal; la pantalla del 183 deja corregir cada campo):
+  promociones («dos por cinco»), precio por docena o por caja, «compré 24 a 2.80» (toma 2.80 como precio, no costo),
+  vencimientos relativos («vence en 6 meses»), onzas, dos productos en un mismo dictado, «cuesta X» sin otro precio
+  (lo toma como precio), y nombres de proveedor nuevo de más de 4 palabras (toma 4, confianza baja). Con «un cuarto»
+  sin unidad adivina ml o g por el nombre (confianza media).
+- Pruebas: `productDictation.test.ts` (80): 57 frases reales de bodega (texto como lo devuelve el dictado de Chrome y
+  con puntuación) con lo que debe salir de cada una, confianza y avisos, `normalizeDictation`, `productFromDraft`
+  (alta completa, proveedor/categoría nuevos, granel, errores de la validación normal) y 7 de `codeFromScan`.
+- `npm test`: 817 en verde. `npm run build` (tsc + vite) pasa.
+
 ## 2026-12-17 23:38 UTC — Bloque 174: SupabaseRepository I: negocio y catálogo
 - **`src/data/supabaseRepository.ts`** (nuevo): `PosRepository` con Supabase para configuración y apariencia (logo en el
   bucket `branding`, cada logo nuevo con otro nombre; versiones de la apariencia con su logo), productos (códigos extra,
