@@ -573,7 +573,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 185. [necesita a V45C0: clave de Anthropic como secreto de Supabase y un access token para desplegar] **Encender la IA.**
     Desplegar `ai-proxy` en el proyecto (`npx supabase functions deploy`, con SUPABASE_ACCESS_TOKEN de `.env.local`),
     probar un dictado real y elegirla en Configuración › Asistente. Cubre también el bloque 171 para Anthropic.
-175. [todo] **SupabaseRepository II: caja.** Ventas vía `rpc('register_sale')`, anular, devolver, ventas en espera,
+175. [hecho 2026-12-18] **SupabaseRepository II: caja.** Ventas vía `rpc('register_sale')`, anular, devolver, ventas en espera,
     turnos, entradas y salidas de efectivo, fiado y abonos, historial y búsqueda de ventas. Terminado: pruebas de
     contrato de la caja y la prueba contra el proyecto real (venta `zz-prueba-` que mueve stock y luego se anula).
 176. [todo] **SupabaseRepository III: inventario, compras y equipo.** Ingresos, ajustes, mermas, conteos, vencimientos,

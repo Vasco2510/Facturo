@@ -16,12 +16,12 @@ export const localRepo = new LocalRepository(switchable);
 /**
  * Backend elegido con VITE_BACKEND (bloque 173): `local` (por defecto, sin variables) o `supabase`. Con Supabase, la
  * app pide correo y contraseña antes del PIN (CloudGate en main.tsx); los datos pasan a la nube con
- * SupabaseRepository (bloques 174 a 176). Hasta entonces `repo` sigue siendo el local con los dos backends.
+ * SupabaseRepository (bloques 174 a 176; 174 y 175 hechos). Hasta entonces `repo` sigue siendo el local con los dos backends.
  */
 export const backend: BackendChoice = resolveBackend(import.meta.env);
 
 /**
- * Datos en la nube (bloque 174: negocio, apariencia y catálogo; caja en 175; inventario, compras y equipo en 176).
+ * Datos en la nube (bloque 174: negocio, apariencia y catálogo; 175: caja con ventas, turnos, efectivo y fiado; inventario, compras y equipo en 176).
  * Solo existe con backend supabase. Todavía NO es `repo`: sin usuarios, PIN, ventas ni turnos en la nube nadie podría
  * entrar ni vender. Cuando el bloque 176 complete el contrato, `repo` pasa a ser este con backend supabase.
  */

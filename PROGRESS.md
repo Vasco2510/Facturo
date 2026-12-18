@@ -3,6 +3,51 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 04:10 UTC — Bloque 175: SupabaseRepository II: caja
+- **`SupabaseRepository` ahora hace la caja** (`src/data/supabaseRepository.ts`): `registerSale` con `rpc('register_sale')` (la base
+  recalcula precios, descuentos, promociones y precio por mayor, valida cliente y pagos y mueve el stock; la app solo
+  manda líneas, pagos, cliente y descuentos manuales, y relee la venta completa), `voidSale` (`void_sale`), `returnItems`
+  (`return_items`), `listSales(limit)` (más nueva primero, con líneas, pagos, cliente, devoluciones y anulación), turnos
+  (`getOpenShift`, `listShifts`, `openShift`, `closeShift` con conteo por billetes y monedas), `registerCashMove` /
+  `listCashMoves`, y fiado: `listCreditAccounts` y `creditStatement` (vistas `credit_accounts` / `credit_statement`),
+  `listCreditPayments`, `registerCreditPayment`, `setCreditLimit`. Las validaciones que la base ya hace con su mensaje
+  en español no se repiten; la app solo revisa lo barato (carrito vacío, motivo, montos, notas largas).
+- **`src/data/cloudCashRows.ts`** (nuevo): filas de la base ↔ tipos de la app (`saleFromRows`, `saleRpcArgs`, `shiftFromRow`,
+  `cashMoveFromRow`, `creditAccountFromRow`, `creditPaymentFromRow`, `statementEntryFromRow`). Un descuento automático
+  (promoción o por mayor) no viaja: la base lo recalcula.
+- **Base falsa de la caja** (`src/data/testing/fakeCloudCash.ts`, enganchada a `FakeCloudDb`): imita `register_sale`, `void_sale`,
+  `return_items`, turnos, efectivo, abonos y las dos vistas de fiado reutilizando las reglas del dominio (las del backend
+  local); las reglas reales las prueban las pruebas SQL.
+- **Ventas en espera:** no existen en `PosRepository` (es la pantalla de cobro con `domain/heldSales.ts`, guardada en el
+  equipo); no hay nada que migrar a la nube. La **búsqueda de ventas** de la nube (`search_sales`, 0016) tampoco está en
+  el contrato: la pantalla busca en lo que trae `listSales`; queda disponible para cuando se agregue al contrato.
+  `listMovements` (kardex) sigue «todavía no disponible» (bloque 176).
+- **Migración nueva `0025_cash_cloud.sql` (NO aplicada al proyecto real):** solo `purge_test_product(id)`: una venta no se borra
+  nunca en la app (se anula), así que la prueba contra el proyecto real necesita una forma de quitar sus propias filas.
+  Borra un producto «zz-prueba-» con sus ventas, devoluciones, pagos y movimientos; se niega si una venta mezcla el
+  producto con uno de verdad o si está en un comprobante de compra; pide «Ver y editar productos». Pruebas en
+  `supabase/tests/24_cash_cloud.sql` (agregada a `run_local.sh`); `db-check.sql` y `supabase/README.md` al día.
+- **Prueba contra el proyecto real:** `scripts/supabase-smoke.ts` (`npm run smoke:supabase`) tiene una segunda prueba de caja:
+  producto `zz-prueba-caja-…` con 10 de stock, venta en efectivo de 3 (stock 7, IGV, vuelto), devolución de 1 (stock 8),
+  anulación (stock 10) y `purge_test_product`. **No se corrió** (necesita la cuenta del dueño). Para correrla: aplicar la
+  0025 (`bash scripts/db-apply.sh`, luego `--revisar`) y `npm run smoke:supabase` en PowerShell. No abre turnos ni toca el
+  fiado: un turno o un cliente no se pueden borrar y el negocio real puede tener un turno abierto.
+- **Decisiones para el dueño:**
+  1. En la nube, quién cobra, anula o devuelve es la sesión de Supabase; el «cajero» o «user» que manda la caja se ignora. Un
+     descuento, anulación o devolución sin el permiso correspondiente pide el PIN de administrador en la base
+     (`pos_authorize`); `PosRepository` aún no tiene dónde pasarlo, así que hoy se rechaza con el mensaje «… requiere el PIN
+     de administrador». Cuando `repo` pase a la nube (176) habrá que decidir cómo se autoriza con otro usuario (el
+     `useAuthorizer` actual autoriza con el PIN local de otra persona).
+  2. Diferencias entre backends que se dejaron como están (anotadas en `cashContract.test.ts`): el local deja vender
+     cantidades con decimales de un producto «por unidad» y la base lo rechaza; el abono a un cliente que no existe dice
+     «no debe nada» en el local y «Cliente no encontrado» en la nube; los textos de «Abre un turno para registrar…» y
+     «En la caja debería haber … no puede salir más» difieren un poco.
+  3. `repo` sigue siendo el local con los dos backends hasta el 176.
+- Pruebas: `cashContract.test.ts` (34: 15 de contrato × 2 backends más 4 solo de la nube: lo que viaja a `register_sale`, sin
+  internet / sin migración, el usuario de la sesión manda y lo que falta del 176) y `cloudCashRows.test.ts` (4).
+- `npm test`: **915 en verde** (125 archivos). `tsc` sin errores. `npm run build` pasa (con `VITE_BACKEND=local` y `supabase`).
+  `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON (con la 24 y db-check estricto).
+
 ## 2026-12-18 03:45 UTC — Bloque 184: IA que completa la ficha
 - **`AiAssistant`** (`domain/aiAssistant.ts`, base del 168): proveedores intercambiables. «Sin IA» (por defecto, sin proveedor)
   usa `parseProductDictation`; «Anthropic» (`domain/aiAnthropic.ts`) llama a la función con una `invoke` inyectada. La ficha

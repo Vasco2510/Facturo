@@ -1,9 +1,10 @@
 /**
- * `PosRepository` con Supabase, parte I (bloque 174): negocio y apariencia (logo en Storage), productos (códigos extra,
+ * `PosRepository` con Supabase, partes I y II (bloques 174 y 175): caja (ventas con register_sale, anular, devolver, turnos,
+ * efectivo y fiado) y, de la parte I, negocio y apariencia (logo en Storage), productos (códigos extra,
  * fotos, combos, precios por mayor y programados, historial de precios), proveedores, clientes y promociones.
  * Las categorías son el texto `category` de cada producto (no hay tabla aparte, igual que en la app).
  *
- * Lo demás (caja: bloque 175; inventario, compras, equipo y bitácora: bloque 176) lanza «Todavía no disponible en la
+ * Lo demás (inventario, compras, equipo y bitácora: bloque 176) lanza «Todavía no disponible en la
  * nube». Las pruebas de contrato (`catalogContract.test.ts`) corren el mismo juego contra `LocalRepository` y contra
  * esta clase con un cliente falso (`testing/fakeCloudDb.ts`).
  *
@@ -11,6 +12,7 @@
  * `promotionProblem`, `settingsProblem`…) y la base vuelve a revisar con sus triggers y RLS (migraciones 0001–0023).
  * El parámetro `user` de cada método no viaja: la base sabe quién es por la sesión (auth.uid()) y lo anota ella.
  */
+import { cashMoveFromRow, creditAccountFromRow, creditPaymentFromRow, saleFromRows, saleRpcArgs, shiftFromRow, statementEntryFromRow } from './cloudCashRows';
 import { appearanceVersionFromRow, customerFromRow, logoFileName, nameLookup, priceChangeFromRow, productFromRow, productPhotoPath, productSaveRow, promotionFromRow, promotionRow, scheduledPriceFromRow, settingsFromRow, settingsSaveArgs, supplierFromRow, supplierRow } from './cloudRows';
 import { must, notInCloudYet, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
 import { PosError, type PosRepository, type ProductInput } from './repository';
@@ -24,7 +26,11 @@ import { promotionProblem, type Promotion, type PromotionInput } from '../domain
 import { scheduledPriceProblem, type ScheduledPrice } from '../domain/scheduledPrices';
 import { normalizeSettings, settingsProblem, trimSettings, type Settings } from '../domain/settings';
 import { cleanSupplier, type Supplier, type SupplierInput } from '../domain/suppliers';
-import type { Customer, DocType, PriceChange, Product } from '../domain/types';
+import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
+import type { CashMove } from '../domain/cashMoves';
+import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
+import type { CashShift } from '../domain/shifts';
+import type { Cents, Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale } from '../domain/types';
 
 export interface SupabaseRepositoryOptions {
   now?: () => Date;
@@ -359,7 +365,161 @@ export class SupabaseRepository implements PosRepository {
     return rows.map((r) => appearanceVersionFromRow(r, (p) => (p ? logos.get(p) ?? null : null)));
   }
 
-  // ───────────── Todavía no en la nube (bloques 175 y 176) ─────────────
+  // ───────────── Caja: ventas, turnos, efectivo y fiado (bloque 175) ─────────────
+  // La base valida y calcula todo (register_sale, void_sale, return_items…, migraciones 0002–0010) con la sesión de
+  // quien llama: el cajero, el «user» de cada método y los permisos (descuentos, anular, devolver) los pone ella.
+
+  /** Ventas completas (líneas, pagos, cliente y devoluciones) a partir de sus filas, en el mismo orden. */
+  private async salesFrom(sales: CloudRow[]): Promise<Sale[]> {
+    if (!sales.length) return [];
+    const ids = sales.map((s) => String(s.id));
+    const byIds = async (table: string, column: string, values: string[]) => {
+      const out: CloudRow[] = [];
+      for (let i = 0; i < values.length; i += 100) out.push(...(await this.select(table, { in: { [column]: values.slice(i, i + 100) } })));
+      return out;
+    };
+    const [items, payments, returns] = await Promise.all([byIds('sale_items', 'sale_id', ids), byIds('payments', 'sale_id', ids), byIds('sale_returns', 'sale_id', ids)]);
+    const returnItems = await byIds('sale_return_items', 'return_id', returns.map((r) => String(r.id)));
+    const customerIds = [...new Set(sales.map((s) => s.customer_id).filter((c): c is string => typeof c === 'string'))];
+    const customers = new Map((await byIds('customers', 'id', customerIds)).map((c) => [String(c.id), c]));
+    const nameOf = await this.names();
+    return sales.map((s) => {
+      const id = String(s.id);
+      const rs = returns.filter((r) => r.sale_id === id);
+      return saleFromRows({
+        sale: s,
+        items: items.filter((i) => i.sale_id === id),
+        payments: payments.filter((p) => p.sale_id === id),
+        returns: rs,
+        returnItems: returnItems.filter((ri) => rs.some((r) => r.id === ri.return_id)),
+        customer: typeof s.customer_id === 'string' ? customers.get(s.customer_id) ?? null : null,
+      }, nameOf);
+    });
+  }
+
+  private async saleById(id: string): Promise<Sale> {
+    const [sale] = await this.salesFrom(await this.select('sales', { eq: { id }, limit: 1 }));
+    if (!sale) throw new PosError('Venta no encontrada');
+    return sale;
+  }
+
+  async registerSale(input: NewSaleInput): Promise<Sale> {
+    if (input.lines.length === 0) throw new PosError('El carrito está vacío');
+    const row = (await this.rpc('register_sale', saleRpcArgs(input))) as CloudRow;
+    return this.saleById(String(row.id));
+  }
+
+  async voidSale(saleId: string, reason: string, _user: string): Promise<Sale> {
+    const why = reason.trim();
+    if (why.length < 3) throw new PosError('Escribe el motivo de la anulación');
+    if (why.length > 200) throw new PosError('El motivo es muy largo (máx. 200 caracteres)');
+    await this.rpc('void_sale', { p_sale_id: saleId, p_reason: why });
+    return this.saleById(saleId);
+  }
+
+  async returnItems(input: { saleId: string; lines: { productId: string; quantity: number }[]; reason: string; refundMethod: PaymentMethod; user: string }): Promise<Sale> {
+    const why = input.reason.trim();
+    if (why.length < 3) throw new PosError('Escribe el motivo de la devolución');
+    if (why.length > 200) throw new PosError('El motivo es muy largo (máx. 200 caracteres)');
+    await this.rpc('return_items', {
+      p_sale_id: input.saleId,
+      p_lines: input.lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+      p_reason: why,
+      p_refund_method: input.refundMethod,
+    });
+    return this.saleById(input.saleId);
+  }
+
+  /** Las últimas ventas, la más nueva primero (con las anuladas). */
+  async listSales(limit = 50): Promise<Sale[]> {
+    const rows = await this.select('sales', { order: [{ column: 'created_at', ascending: false }, { column: 'number', ascending: false }], limit });
+    return this.salesFrom(rows);
+  }
+
+  // Turnos y efectivo
+
+  async getOpenShift(): Promise<CashShift | null> {
+    const [row] = await this.select('cash_shifts', { eq: { closed_at: null }, limit: 1 });
+    return row ? shiftFromRow(row) : null;
+  }
+
+  async listShifts(limit = 30): Promise<CashShift[]> {
+    return (await this.select('cash_shifts', { order: [{ column: 'opened_at', ascending: false }], limit })).map(shiftFromRow);
+  }
+
+  async openShift(input: { openingFloatCents: Cents; user: string }): Promise<CashShift> {
+    if (!Number.isInteger(input.openingFloatCents) || input.openingFloatCents < 0) throw new PosError('Fondo inicial inválido');
+    return shiftFromRow((await this.rpc('open_shift', { p_opening_float_cents: input.openingFloatCents })) as CloudRow);
+  }
+
+  async closeShift(input: { countedCents: Cents; note?: string; user: string; count?: CashCount }): Promise<CashShift> {
+    if (!Number.isInteger(input.countedCents) || input.countedCents < 0) throw new PosError('Monto contado inválido');
+    let count: CashCount | undefined;
+    if (input.count) {
+      const c = cleanCount(input.count);
+      if ('error' in c) throw new PosError(c.error);
+      if (countTotal(c.count) !== input.countedCents) throw new PosError('El conteo por billetes y monedas no suma lo contado');
+      if (Object.keys(c.count).length > 0) count = c.count;
+    }
+    const note = input.note?.trim() ?? '';
+    if (note.length > 200) throw new PosError('La nota es muy larga (máx. 200 caracteres)');
+    return shiftFromRow((await this.rpc('close_shift', { p_counted_cents: input.countedCents, p_note: note || null, p_count: count ?? null })) as CloudRow);
+  }
+
+  async registerCashMove(input: { direction: 'in' | 'out'; amountCents: number; reason: string; user: string }): Promise<CashMove> {
+    const row = (await this.rpc('register_cash_move', { p_direction: input.direction, p_amount_cents: input.amountCents, p_reason: input.reason.trim() })) as CloudRow;
+    return cashMoveFromRow(row, await this.names());
+  }
+
+  async listCashMoves(): Promise<CashMove[]> {
+    const rows = await this.select('cash_moves', { order: [{ column: 'created_at' }] });
+    const nameOf = await this.names();
+    return rows.map((r) => cashMoveFromRow(r, nameOf));
+  }
+
+  // Fiado
+
+  async listCreditAccounts(): Promise<CreditAccount[]> {
+    const rows = await this.select('credit_accounts');
+    return rows.map(creditAccountFromRow).sort((x, y) => y.balanceCents - x.balanceCents || x.name.localeCompare(y.name, 'es'));
+  }
+
+  async creditStatement(docType: DocType, docNumber: string): Promise<StatementEntry[]> {
+    if (docType === 'NONE') return [];
+    const rows = await this.select('credit_statement', { eq: { doc_type: docType, doc_number: docNumber }, order: [{ column: 'at' }] });
+    return rows.map(statementEntryFromRow);
+  }
+
+  async listCreditPayments(): Promise<CreditPayment[]> {
+    const rows = await this.select('credit_payments', { order: [{ column: 'created_at' }] });
+    const ids = [...new Set(rows.map((r) => String(r.customer_id)))];
+    const customers = new Map<string, CloudRow>();
+    for (let i = 0; i < ids.length; i += 100) {
+      for (const c of await this.select('customers', { in: { id: ids.slice(i, i + 100) } })) customers.set(String(c.id), c);
+    }
+    return rows.map((r) => creditPaymentFromRow(r, customers.get(String(r.customer_id))));
+  }
+
+  async registerCreditPayment(input: { docType: DocType; docNumber: string; amountCents: number; method: PaymentMethod; reference?: string; note?: string; user: string }): Promise<CreditPayment> {
+    if (input.docType === 'NONE') throw new PosError('Cliente sin documento');
+    const reference = input.reference?.trim() ?? '';
+    const note = input.note?.trim() ?? '';
+    if (reference.length > 60) throw new PosError('La referencia es muy larga (máx. 60 caracteres)');
+    if (note.length > 200) throw new PosError('La nota es muy larga (máx. 200 caracteres)');
+    const row = (await this.rpc('register_credit_payment', {
+      p_doc_type: input.docType, p_doc_number: input.docNumber, p_amount_cents: input.amountCents, p_method: input.method,
+      p_reference: reference || null, p_note: note || null,
+    })) as CloudRow;
+    const [customer] = await this.select('customers', { eq: { id: String(row.customer_id) }, limit: 1 });
+    return creditPaymentFromRow(row, customer);
+  }
+
+  async setCreditLimit(input: { docType: DocType; docNumber: string; limitCents: number | null; user: string }): Promise<Customer> {
+    if (input.limitCents != null && (!Number.isInteger(input.limitCents) || input.limitCents < 0)) throw new PosError('Tope de fiado inválido');
+    return customerFromRow((await this.rpc('set_credit_limit', { p_doc_type: input.docType, p_doc_number: input.docNumber, p_limit_cents: input.limitCents })) as CloudRow);
+  }
+
+  // ───────────── Todavía no en la nube (bloque 176) ─────────────
 
   async listPurchaseDocs(): Promise<never> { throw notInCloudYet('comprobantes de compra (bloque 176)'); }
   async getPurchaseDoc(): Promise<never> { throw notInCloudYet('comprobantes de compra (bloque 176)'); }
@@ -376,22 +536,7 @@ export class SupabaseRepository implements PosRepository {
   async registerWaste(): Promise<never> { throw notInCloudYet('mermas (bloque 176)'); }
   async returnToSupplier(): Promise<never> { throw notInCloudYet('devoluciones a proveedor (bloque 176)'); }
   async applyCategoryCount(): Promise<never> { throw notInCloudYet('conteo por categoría (bloque 176)'); }
-  async registerCashMove(): Promise<never> { throw notInCloudYet('entradas y salidas de efectivo (bloque 175)'); }
-  async listCashMoves(): Promise<never> { throw notInCloudYet('entradas y salidas de efectivo (bloque 175)'); }
-  async listCreditAccounts(): Promise<never> { throw notInCloudYet('fiado (bloque 175)'); }
-  async creditStatement(): Promise<never> { throw notInCloudYet('fiado (bloque 175)'); }
-  async listCreditPayments(): Promise<never> { throw notInCloudYet('abonos de fiado (bloque 175)'); }
-  async registerCreditPayment(): Promise<never> { throw notInCloudYet('abonos de fiado (bloque 175)'); }
-  async setCreditLimit(): Promise<never> { throw notInCloudYet('tope de fiado (bloque 175)'); }
-  async registerSale(): Promise<never> { throw notInCloudYet('ventas (bloque 175)'); }
-  async voidSale(): Promise<never> { throw notInCloudYet('anular ventas (bloque 175)'); }
-  async returnItems(): Promise<never> { throw notInCloudYet('devoluciones (bloque 175)'); }
-  async listSales(): Promise<never> { throw notInCloudYet('historial de ventas (bloque 175)'); }
   async listMovements(): Promise<never> { throw notInCloudYet('kardex (bloque 176)'); }
-  async getOpenShift(): Promise<never> { throw notInCloudYet('turnos de caja (bloque 175)'); }
-  async listShifts(): Promise<never> { throw notInCloudYet('turnos de caja (bloque 175)'); }
-  async openShift(): Promise<never> { throw notInCloudYet('turnos de caja (bloque 175)'); }
-  async closeShift(): Promise<never> { throw notInCloudYet('turnos de caja (bloque 175)'); }
   async getAdminPinHash(): Promise<never> { throw notInCloudYet('PIN de Admin (bloque 176)'); }
   async setAdminPinHash(): Promise<never> { throw notInCloudYet('PIN de Admin (bloque 176)'); }
   async listUsers(): Promise<never> { throw notInCloudYet('usuarios del equipo (bloque 176)'); }

@@ -84,7 +84,8 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   `initData()` switches to IndexedDB (`idbStore.ts`, no packages) with automatic migration and fallback. Sales and
   movements are partitioned by month (`pos-app/state/v1/sales/AAAA-MM`) so a checkout only rewrites the current
   month. Adding a field to persisted data requires a migration of old saved data (with a test), as earlier blocks did.
-  Backup/restore/merge (`backup.ts`, `merge.ts`) work on the full state. Tests use `src/data/testing/fakeIndexedDb.ts`.
+  Backup/restore/merge (`backup.ts`, `merge.ts`) work on the full state.
+  Block 175 (cash in the cloud): `SupabaseRepository` also does sales (`rpc('register_sale')`: discounts, promos and wholesale are recalculated by the DB; the cashier and who authorizes come from the Supabase session, so the `user`/`cashier` arguments are ignored), `voidSale`/`returnItems` (`void_sale`/`return_items`), shifts (`open_shift`/`close_shift`, count by bills), cash moves, credit accounts/statement/payments/limit (views `credit_accounts`/`credit_statement`) and `listSales` (last N, newest first). Rows ↔ types: `data/cloudCashRows.ts`; fake DB cash side: `data/testing/fakeCloudCash.ts` (reuses domain rules); contract tests `data/cashContract.test.ts` run on `LocalRepository` and `SupabaseRepository`. Held sales are device-local UI (`domain/heldSales.ts`), not in the repository; `listMovements` (kardex) stays for block 176. Migration `0025_cash_cloud.sql` only adds `purge_test_product` (cleanup of the smoke test). Tests use `src/data/testing/fakeIndexedDb.ts`.
 - **`src/components/`** — screens. Navigation (block 110): the header shows the modules Caja · Vitrina · Cuentas ·
   Finanzas · Equipo from `APP_MODULES`/`visibleModules`/`resolveNav` in `domain/access.ts`; `ModuleView.tsx` draws a
   module's sub-tabs and the chosen screen (new screens: add them to `APP_MODULES` and to `ModuleView`). Back-office

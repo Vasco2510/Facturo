@@ -7,6 +7,7 @@
  * historial de precios, el stock inicial, la versión de la apariencia y el «on delete set null» del proveedor.
  */
 import type { CloudError } from '../cloudAuth';
+import { CASH_FUNCTIONS, FakeCash } from './fakeCloudCash';
 import type { CloudDb, CloudResult, CloudRow, CloudSelect, CloudValue } from '../cloudDb';
 
 const NETWORK: CloudError = { message: 'TypeError: Failed to fetch', status: 0 };
@@ -23,6 +24,7 @@ export class FakeCloudDb implements CloudDb {
   tables: Record<string, CloudRow[]> = {
     products: [], product_codes: [], wholesale_tiers: [], combo_items: [], suppliers: [], promotions: [],
     customers: [], price_changes: [], scheduled_prices: [], appearance_versions: [], quick_keys: [], stock_movements: [],
+    sales: [], sale_items: [], payments: [], sale_returns: [], sale_return_items: [], cash_shifts: [], cash_moves: [], credit_payments: [],
     settings: [{
       id: true, business_name: 'Mi Tienda', ruc: '', address: '', phone: '', ticket_footer: '¡Gracias por su compra!',
       currency: 'PEN', theme: {}, theme_dark: {}, color_mode: 'claro', typography: {}, style: {}, texts: {}, scale: {},
@@ -40,19 +42,26 @@ export class FakeCloudDb implements CloudDb {
   missing = new Set<string>();
   calls: string[] = [];
   private seq = 0;
+  /** La caja de la base falsa (ventas, turnos, efectivo y fiado). */
+  cash = new FakeCash(this);
   private clock = Date.parse('2026-12-17T15:00:00Z');
+
+  nextId(): string {
+    return this.id();
+  }
 
   private id(): string {
     return `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`;
   }
 
-  private nowIso(): string {
+  nowIso(): string {
     this.clock += 1000;
     return new Date(this.clock).toISOString();
   }
 
   private rows(table: string): CloudRow[] {
     if (table === 'catalog_products') return this.catalog();
+    if (table === 'credit_accounts' || table === 'credit_statement') return this.cash.view(table);
     return (this.tables[table] ??= []);
   }
 
@@ -150,6 +159,7 @@ export class FakeCloudDb implements CloudDb {
     this.calls.push(`rpc:${fn}`);
     if (this.offline) return { data: null, error: NETWORK };
     if (this.missing.has(fn)) return fail(`Could not find the function public.${fn} in the schema cache`, 'PGRST202');
+    if (CASH_FUNCTIONS.includes(fn)) return this.cash.call(fn, args);
     switch (fn) {
       case 'team_names':
         return ok(clone(this.team));

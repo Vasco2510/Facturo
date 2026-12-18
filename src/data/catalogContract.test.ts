@@ -237,11 +237,11 @@ describe.each(harnesses)('Contrato del catálogo: $name', (h) => {
 });
 
 describe('SupabaseRepository: lo que falta y las fallas de la nube', () => {
-  it('lo de los bloques 175 y 176 dice claramente que todavía no está en la nube', async () => {
+  it('lo del bloque 176 dice claramente que todavía no está en la nube', async () => {
     const repo: PosRepository = new SupabaseRepository(new FakeCloudDb());
-    await rejects(repo.registerSale({ cashier: 'x', customer: null, lines: [], payments: [] }), NOT_IN_CLOUD_YET);
+    await rejects(repo.registerReceipt({ lines: [], user: 'x' }), NOT_IN_CLOUD_YET);
     await rejects(repo.listUsers(), 'usuarios del equipo (bloque 176)');
-    await rejects(repo.listSales(), 'bloque 175');
+    await rejects(repo.listMovements(), 'kardex (bloque 176)');
   });
 
   it('sin internet: mensaje claro', async () => {
