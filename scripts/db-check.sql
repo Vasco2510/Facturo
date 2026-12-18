@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0023): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0024): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -18,6 +18,7 @@ create temp table chk_esperado (tipo text, nombre text, extra text);
 insert into chk_esperado (tipo, nombre)
 select 'tabla', n from (values
   ('activity_log'),
+  ('ai_usage'),
   ('admin_secrets'),
   ('appearance_versions'),
   ('cash_moves'),
@@ -82,6 +83,8 @@ select 'vista', n from (values
 insert into chk_esperado (tipo, nombre)
 select 'función', n from (values
   ('add_stock_movement(uuid,movement_type,numeric,text)'),
+  ('ai_consume_query(integer)'),
+  ('ai_release_query()'),
   ('admin_secrets_activity()'),
   ('app_role()'),
   ('apply_category_count(text,jsonb,text)'),
@@ -106,6 +109,7 @@ select 'función', n from (values
   ('open_shift(integer)'),
   ('payments_credit_guard()'),
   ('permission_catalog()'),
+  ('pos_ai_month()'),
   ('pos_app_icon_name_ok(text)'),
   ('pos_appearance_of(settings)'),
   ('pos_appearance_problem(jsonb)'),
@@ -247,6 +251,7 @@ select 'función', n from (values
 insert into chk_esperado (tipo, extra, nombre)
 select 'política', s || '.' || t, p from (values
   ('public', 'activity_log', 'lee anotaciones'),
+  ('public', 'ai_usage', 'configuración ve el uso de la IA'),
   ('public', 'appearance_versions', 'configuración ve versiones de la apariencia'),
   ('public', 'cash_moves', 'personal lee entradas y salidas'),
   ('public', 'cash_shifts', 'personal lee turnos'),

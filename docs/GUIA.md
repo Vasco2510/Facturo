@@ -53,7 +53,7 @@ npm run dev                  # abre http://localhost:5173
   y se puede corregir). Si tu navegador no reconoce voz, toca el cuadro y usa el micrófono del teclado. 3) «Llenar la
   ficha»: cada campo sale con color (verde seguro, ámbar revisa, rojo dudoso, azul corregido); corrige lo que haga falta,
   agrega la foto si quieres y mira el aviso de posible duplicado. 4) «Guardar y siguiente» vuelve a la cámara; arriba
-  ves cuántos registraste. Un proveedor nuevo se crea al guardar. Con la nube encendida (`VITE_BACKEND=supabase`) esta
+  ves cuántos registraste. Un proveedor nuevo se crea al guardar. **Asistente con IA (opcional):** en Equipo › Configuración › Asistente eliges «Sin IA» (por defecto: las reglas del dictado, gratis y sin internet) o «Anthropic» (solo con la nube encendida y la función del servidor desplegada). Con IA, el botón dice «✨ Llenar con IA» y la ficha sale más completa, siempre como propuesta que tú revisas; al servidor solo le llega lo que dictaste, el código y los nombres de tus categorías y proveedores (nunca clientes ni ventas). Si no hay internet, se pasó el tope mensual o la IA falla, se llena con «Sin IA» y la pantalla te avisa. Con la nube encendida (`VITE_BACKEND=supabase`) esta
   pantalla guarda directo en Supabase (el vencimiento del stock inicial todavía no: llega con el bloque 176). Para
   probarla en el celular: `npm run dev:phone` y abre la dirección HTTPS que muestra (cámara y micrófono piden HTTPS).
 - **Foto del producto:** en Vitrina › Productos, al crear o editar, «Subir foto» o «📷 Tomar foto» con el celular; luego «Guardar». «Quitar foto» la borra. El respaldo lleva las fotos.

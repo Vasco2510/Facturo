@@ -123,6 +123,10 @@ describe('pantallas (render en servidor)', () => {
     const filled = reg0.applyDictation(dictStep, { categories: ['Bebidas'], suppliers: [], today: '2026-12-18' });
     const review = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: { ...filled, saved: [{ id: 'x', name: 'Pan', isNew: true }] }, speech: false, inCloud: true }));
     for (const text of ['3. Revisa y guarda', 'Guardar y siguiente', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', '☁ Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
+    // Bloque 184: el asistente por defecto es «Sin IA» y su elección vive en Equipo › Configuración › Asistente.
+    expect(withVoice.replace(/<!-- -->/g, '')).toContain('Asistente: Sin IA');
+    const settingsScreen = screen(byId('equipo'), 'configuracion');
+    for (const text of ['Asistente', 'Sin IA (reglas del dictado)', 'Anthropic (Claude Haiku 4.5)', 'nunca clientes ni ventas', 'necesita la nube']) expect(settingsScreen, text).toContain(text);
     expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
     // Bloque 122: el inicio de Cuentas es el Movimiento del día.
     expect(byId('cuentas').sections[0].id).toBe('movimiento');

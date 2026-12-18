@@ -3,6 +3,49 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 03:45 UTC — Bloque 184: IA que completa la ficha
+- **`AiAssistant`** (`domain/aiAssistant.ts`, base del 168): proveedores intercambiables. «Sin IA» (por defecto, sin proveedor)
+  usa `parseProductDictation`; «Anthropic» (`domain/aiAnthropic.ts`) llama a la función con una `invoke` inyectada. La ficha
+  de la IA pasa por `checkFicha` (el mismo validador de la función) y `draftFromAi` (montos y cantidades en rango, categoría
+  y proveedor contra los existentes, vencimiento válido; lo que la IA dejó vacío lo completan las reglas; si las reglas
+  entendieron lo mismo se conserva su confianza «alta», si no queda «media» para revisar; categoría o proveedor nuevos,
+  «baja»). Si algo falla (sin internet, tope, sin clave, sesión vencida, ficha inválida, dictado de más de 1000 caracteres)
+  devuelve el borrador de «Sin IA» con un aviso en español. Solo viajan el dictado, el código escaneado, los nombres de
+  categorías y proveedores y la fecha de hoy; nada de clientes ni ventas.
+- **Función `supabase/functions/ai-proxy/`** (Deno, `fetch` directo a `/v1/messages`, sin SDK ni paquetes; se cargó el skill
+  `claude-api`): modelo `claude-haiku-4-5` (`AI_MODEL`; la app solo puede pedir los de `AI_ALLOWED_MODELS`), salida
+  estructurada con `output_config.format` (esquema JSON de la ficha, todos los campos obligatorios y nulos si no se dijo),
+  sin temperatura ni pensamiento. La clave sale de `Deno.env.get('ANTHROPIC_API_KEY')`: no se devuelve ni va a un mensaje de
+  error; el cuerpo de error de Anthropic tampoco se reenvía. Valida tamaño (cuerpo 20 000, dictado 1000, 100
+  categorías/proveedores de 80 caracteres), exige `Authorization: Bearer` y la sesión la valida la base al contar la
+  consulta. Toda la lógica está en `logic.ts` (sin Deno); `index.ts` solo lee el entorno.
+- **Migración nueva `0024_ai_usage.sql` (NO aplicada al proyecto real):** tabla `ai_usage` (mes de Lima → consultas, RLS: la
+  lee quien tiene «Configuración del negocio»), `ai_consume_query(tope)` (atómica; personal activo con «Ver y editar
+  productos»; devuelve allowed/used/limit/month) y `ai_release_query()` (si Anthropic falla, la consulta no cuenta). El tope
+  (`AI_MONTHLY_LIMIT`, 300 por defecto) lo fija el servidor, no el pedido. Pruebas `tests/23_ai_usage.sql` en `run_local.sh`,
+  fila en `supabase/README.md` (más una sección de la función) y entradas en `scripts/db-check.sql`.
+- **App:** Vitrina › Registrar usa el asistente elegido («✨ Llenar con IA», «Pensando…» y el aviso del respaldo);
+  Equipo › Configuración › Asistente (`admin/AssistantSettings.tsx`) elige «Sin IA» o «Anthropic» y el modelo; Anthropic solo
+  se puede elegir con backend supabase. La elección es **del equipo** (localStorage `pos-app/ai-settings`,
+  `domain/aiSettings.ts`), no del negocio: así no cambia el estado guardado ni hay migración de datos. `data/aiClient.ts`
+  envuelve `supabase.functions.invoke('ai-proxy')`. `applyDictation` acepta un borrador ya armado.
+- **Para el dueño, bloque 185 (encender la IA):** (1) `bash scripts/db-apply.sh` (aplica la 0023 y la 0024) y `--revisar`
+  → «SIN FALTANTES»; (2) guardar la clave de Anthropic como secreto: `npx supabase secrets set ANTHROPIC_API_KEY=… --project-ref <ref>`
+  (con el `SUPABASE_ACCESS_TOKEN` de `.env.local`; la clave nunca en el repo); opcional `AI_MONTHLY_LIMIT`; (3) desplegar
+  `npx supabase functions deploy ai-proxy --project-ref <ref>` (si la puerta de Supabase rechaza el JWT con 401, volver a
+  desplegar con `--no-verify-jwt`: la función igual exige la sesión porque la base la valida); (4) con
+  `VITE_BACKEND=supabase`, entrar, elegir «Anthropic» en Equipo › Configuración › Asistente y dictar un producto en
+  Vitrina › Registrar.
+- **Límites:** la función no se probó en Deno ni contra Anthropic real (sin red a propósito); su lógica sí, con `fetch`
+  falso. El tope cuenta por negocio (un solo negocio por proyecto). El formato `output_config.format` y el modelo
+  `claude-haiku-4-5` salen de la documentación del skill; si Anthropic rechaza algo, el 185 lo mostrará como «La IA no
+  respondió bien» y la pantalla cae a «Sin IA».
+- Pruebas: `aiProxyLogic.test.ts` (pedido, validación, respuesta y manejador con fetch falso: sesión, tope, permisos, fallas
+  de Anthropic, la clave no sale), `aiAssistant.test.ts` (asistente, respaldo en 10 casos, proveedor Anthropic, preferencia
+  del equipo) y la prueba de humo (Asistente en Registrar y en Configuración). `npm test`: **877 en verde** (123
+  archivos). `npx tsc --noEmit` y `npm run build` pasan. `bash scripts/sql-test.sh`: «TODAS LAS PRUEBAS SQL PASARON»
+  (con la 23 y db-check).
+
 ## 2026-12-18 03:26 UTC — Bloque 183: Pantalla «Registrar productos» (celular)
 - **Vitrina › Registrar** (`components/admin/RegisterProductsView.tsx`, nueva pestaña en `APP_MODULES` y `ModuleView`;
   permiso «Ver y editar productos», el mismo que crear productos). Pensada para una mano: los botones grandes van en

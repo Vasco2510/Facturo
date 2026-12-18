@@ -159,9 +159,9 @@ const lowest = (cs: Confidence[]): Confidence => cs.reduce((a, b) => (RANK[b] < 
  * Paso 2 → 3: lee el dictado y llena la plantilla. Lo que se dijo reemplaza al campo; lo que no se dijo queda como
  * estaba (así se puede dictar en partes, o completar un producto existente). La unidad solo cambia en un alta.
  */
-export function applyDictation(state: RegisterState, ctx: DictationContext): RegisterState {
+export function applyDictation(state: RegisterState, ctx: DictationContext, made?: ProductDraft): RegisterState {
   if (!state.transcript.trim()) return { ...state, error: 'Dicta o escribe algo primero (o toca «Escribir a mano»)' };
-  const d = parseProductDictation(state.transcript, ctx);
+  const d = made ?? parseProductDictation(state.transcript, ctx);
   const form = { ...state.form };
   const marks = { ...state.marks };
   const set = (field: RegisterField, value: string, confidence: Confidence) => {

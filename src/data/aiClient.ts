@@ -1,0 +1,51 @@
+/**
+ * Conexión del asistente de IA con Supabase (bloque 184): `supabase.functions.invoke('ai-proxy')` y la elección del
+ * proveedor según lo guardado en este equipo. La clave de Anthropic vive solo en el servidor (secreto de Supabase);
+ * aquí viaja la sesión del usuario, nunca una clave de IA. Con backend local no hay función: solo «Sin IA».
+ */
+import { AiAssistant } from '../domain/aiAssistant';
+import { anthropicProvider, type AiInvokeResult } from '../domain/aiAnthropic';
+import { readAiSettings, type AiSettings } from '../domain/aiSettings';
+import { backend } from './index';
+
+/** ¿Puede este equipo usar un proveedor de IA? (hace falta la nube: la función y la sesión están en Supabase). */
+export function aiAvailable(): boolean {
+  return backend.kind === 'supabase';
+}
+
+/** Llama a la función `ai-proxy` y normaliza la respuesta (ver `AiInvokeResult`). */
+export async function invokeAiProxy(body: Record<string, unknown>): Promise<AiInvokeResult> {
+  if (backend.kind !== 'supabase') return { ok: false, message: 'La IA solo funciona con la nube (VITE_BACKEND=supabase)' };
+  try {
+    const { getSupabase } = await import('./supabaseClient');
+    const sb = await getSupabase(backend.config);
+    const { data, error } = await sb.functions.invoke('ai-proxy', { body });
+    if (!error) return { ok: true, data };
+    const context = (error as { context?: unknown }).context;
+    if (typeof Response !== 'undefined' && context instanceof Response) {
+      try {
+        const j = (await context.json()) as { error?: unknown; code?: unknown };
+        return { ok: false, status: context.status, ...(typeof j.code === 'string' ? { code: j.code } : {}), message: typeof j.error === 'string' ? j.error : error.message };
+      } catch {
+        return { ok: false, status: context.status, message: error.message };
+      }
+    }
+    return { ok: false, message: error.message, offline: error.name === 'FunctionsFetchError' };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message, offline: true };
+  }
+}
+
+/** El asistente que corresponde a lo elegido: «Anthropic» solo con backend supabase; si no, «Sin IA». */
+export function createAssistant(settings: AiSettings = readAiSettings(safeStorage())): AiAssistant {
+  if (settings.provider === 'anthropic' && aiAvailable()) return new AiAssistant(anthropicProvider(invokeAiProxy, settings.model));
+  return new AiAssistant(null);
+}
+
+export function safeStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,36 @@
+// Función de Supabase (Deno) del bloque 184: puente entre la app y la API de Anthropic. Toda la lógica está en
+// logic.ts (probada con vitest); aquí solo se conecta con el entorno. La clave sale de ANTHROPIC_API_KEY (secreto de
+// Supabase: `supabase secrets set ANTHROPIC_API_KEY=…`) y nunca se escribe en un log ni vuelve al navegador.
+// Variables opcionales: AI_MODEL (por defecto claude-haiku-4-5), AI_ALLOWED_MODELS (lista separada por comas) y
+// AI_MONTHLY_LIMIT (consultas por mes y por negocio, por defecto 300). SUPABASE_URL y SUPABASE_ANON_KEY las pone Supabase.
+import { handleAiProxy } from './logic.ts';
+
+declare const Deno: {
+  env: { get(name: string): string | undefined };
+  serve(handler: (req: Request) => Response | Promise<Response>): unknown;
+};
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
+  'access-control-allow-methods': 'POST, OPTIONS',
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const limit = Number(Deno.env.get('AI_MONTHLY_LIMIT'));
+  const allowed = (Deno.env.get('AI_ALLOWED_MODELS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const out = await handleAiProxy(
+    { method: req.method, authorization: req.headers.get('authorization'), bodyText: await req.text() },
+    {
+      apiKey: Deno.env.get('ANTHROPIC_API_KEY'),
+      supabaseUrl: Deno.env.get('SUPABASE_URL'),
+      anonKey: Deno.env.get('SUPABASE_ANON_KEY'),
+      defaultModel: Deno.env.get('AI_MODEL') || undefined,
+      allowedModels: allowed,
+      ...(Number.isFinite(limit) && limit > 0 ? { monthlyLimit: limit } : {}),
+      fetch,
+    },
+  );
+  return new Response(JSON.stringify(out.body), { status: out.status, headers: { ...CORS, 'content-type': 'application/json' } });
+});

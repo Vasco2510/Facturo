@@ -561,7 +561,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     nube con `cloudRepo` (el catálogo ya funciona ahí desde el 174), aunque `repo` siga local hasta el 176: es la vía del
     dueño para poblar la BD ya. Terminado: prueba de humo (con y sin reconocimiento de voz) y
     pruebas de la lógica de la pantalla (estado del paso a paso, duplicados).
-184. [todo] **IA que completa la ficha.** Base del bloque 168: `AiAssistant` con proveedores intercambiables; «Sin IA»
+184. [hecho 2026-12-18] **IA que completa la ficha.** Base del bloque 168: `AiAssistant` con proveedores intercambiables; «Sin IA»
     (por defecto) usa `parseProductDictation`. Proveedor Anthropic a través de una función de Supabase
     `supabase/functions/ai-proxy/` (Deno): exige sesión de Supabase, lee la clave de `ANTHROPIC_API_KEY` (secreto de
     Supabase, nunca en el navegador ni en el repo), modelo `claude-haiku-4-5` por defecto (configurable), salida

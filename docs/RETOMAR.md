@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-17 (bloque 174: `SupabaseRepository` I, negocio y catálogo; migración 0023 sin aplicar).
+**Última actualización:** 2026-12-18 (bloque 184: IA que completa la ficha; migraciones 0023 y 0024 sin aplicar, función `ai-proxy` sin desplegar).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -19,7 +19,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
 - **Hecho:** bloques 0–129, 140–147 y 172–174. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0023. **0001–0022 ya aplicadas al proyecto real**; la **0023** (catálogo en la
+  PIN). SQL de Supabase hasta la migración 0024 (0024 = tope mensual de la IA, bloque 184; la función `supabase/functions/ai-proxy/` espera el bloque 185 con la clave de Anthropic). **0001–0022 ya aplicadas al proyecto real**; la **0023** (catálogo en la
   nube, bloque 174) falta aplicarla: `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, la
   prueba contra el proyecto real: `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` (cuenta
   del dueño) en `.env.local` (ver `supabase/README.md`).

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { catalogCanReceive, catalogRepo, cloudRepo, productPhotos } from '../../data';
+import { createAssistant } from '../../data/aiClient';
 import type { PosRepository } from '../../data/repository';
 import { formatPEN } from '../../domain/money';
 import {
@@ -68,6 +69,10 @@ export function RegisterProductsView({
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [speechError, setSpeechError] = useState<string | null>(null);
+  // Asistente de IA elegido en Equipo › Configuración › Asistente (por defecto «Sin IA»: las reglas del dictado).
+  const assistant = useMemo(() => createAssistant(), []);
+  const [filling, setFilling] = useState(false);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
   const dictation = useRef<{ stop: () => void } | null>(null);
 
   async function load() {
@@ -118,6 +123,7 @@ export function RegisterProductsView({
   function onCode(code: string) {
     stopListening();
     setLastSaved(null);
+    setAiNotice(null);
     setState((s) => scanCode(s, code, products, suppliers));
   }
 
@@ -143,9 +149,24 @@ export function RegisterProductsView({
     }
   }
 
-  function fill() {
+  async function fill() {
     stopListening();
-    setState((s) => applyDictation(s, { categories, suppliers }));
+    setAiNotice(null);
+    const dictationCtx = { categories, suppliers };
+    if (!assistant.usesAi) return setState((s) => applyDictation(s, dictationCtx));
+    // Con IA: solo viaja el dictado, el código escaneado y los nombres de categorías y proveedores. Si la IA falla,
+    // el asistente devuelve el borrador de «Sin IA» con un aviso, así que aquí siempre hay ficha.
+    setFilling(true);
+    try {
+      const r = await assistant.completeProduct(state.transcript, {
+        ...dictationCtx,
+        ...(state.codeSource === 'escaneo' && state.barcode ? { code: state.barcode } : {}),
+      });
+      setAiNotice(r.notice ?? null);
+      setState((s) => applyDictation(s, dictationCtx, r.draft));
+    } finally {
+      setFilling(false);
+    }
   }
 
   function field<K extends RegisterField>(name: K, value: RegisterState['form'][K]) {
@@ -247,6 +268,7 @@ export function RegisterProductsView({
           </p>
           {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
           <p className="muted">Por ejemplo: «gaseosa inca kola de 500 ml, me cuesta 2.80 y la vendo a 3.50, tengo 24, proveedor Lindley».</p>
+          <small className="muted">Asistente: {assistant.label} (se cambia en Equipo › Configuración › Asistente)</small>
           {!hasSpeech && (
             <p className="warn-text">Este navegador no reconoce voz. Toca el cuadro y usa el micrófono del teclado (🎤) para dictar, o escribe.</p>
           )}
@@ -272,7 +294,9 @@ export function RegisterProductsView({
                 {listening ? '■ Parar' : '🎤 Dictar'}
               </button>
             )}
-            <button type="button" className="big primary" onClick={fill} disabled={!state.transcript.trim()}>Llenar la ficha</button>
+            <button type="button" className="big primary" onClick={fill} disabled={!state.transcript.trim() || filling}>
+              {filling ? 'Pensando…' : assistant.usesAi ? '✨ Llenar con IA' : 'Llenar la ficha'}
+            </button>
           </div>
         </div>
       )}
@@ -295,6 +319,7 @@ export function RegisterProductsView({
               <ul>{hints.map((h) => <li key={h.product.id}>{h.text}</li>)}</ul>
             </div>
           )}
+          {aiNotice && <p className="muted" role="status">{aiNotice}</p>}
           {state.warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
           {state.leftover.length > 0 && <p className="muted">No entendí: «{state.leftover.join(' · ')}»</p>}
           {state.note && <p className="muted">Nota dicha: «{state.note}»</p>}

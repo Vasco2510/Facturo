@@ -5,6 +5,7 @@ import { settingsProblem, type Settings } from '../../domain/settings';
 import { useSettings } from '../../settings/SettingsContext';
 import { useSession } from '../../session/SessionContext';
 import { ScaleEditor } from './ScaleEditor';
+import { AssistantSettings } from './AssistantSettings';
 
 /** Equipo › Configuración: datos del negocio que salen en la cabecera y en el ticket. */
 export function SettingsView() {
@@ -31,6 +32,7 @@ export function SettingsView() {
   );
 
   return (
+    <>
     <form
       className="card"
       onSubmit={async (e) => {
@@ -82,5 +84,7 @@ export function SettingsView() {
         <button type="submit" className="primary">Guardar</button>
       </div>
     </form>
+    <AssistantSettings />
+    </>
   );
 }
