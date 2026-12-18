@@ -39,6 +39,14 @@ export const cloudRepo: SupabaseRepository | null =
 /** Punto único para elegir el repositorio (hoy el local con los dos backends; ver `cloudRepo`). */
 export const repo: PosRepository = localRepo;
 
+/**
+ * Dónde guarda Vitrina › Registrar (bloque 183): con backend supabase, directo en la nube (`cloudRepo`, el catálogo ya
+ * funciona ahí) aunque `repo` siga local; así el dueño puebla la base desde el celular. Con backend local, `repo`.
+ */
+export const catalogRepo: PosRepository = cloudRepo ?? repo;
+/** La recepción con vencimiento existe en el backend de `catalogRepo` (en la nube llega con el bloque 176). */
+export const catalogCanReceive = cloudRepo == null;
+
 /** Cliente de la nube, solo con backend supabase (supabase-js se descarga aquí, en un archivo aparte). */
 export async function cloudClient(): Promise<CloudClient | null> {
   if (backend.kind !== 'supabase') return null;

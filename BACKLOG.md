@@ -551,7 +551,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     `codeFromScan(texto)`: un EAN/UPC queda igual; un QR con GS1 Digital Link (`…/01/<GTIN>…`) da el GTIN; otro QR se
     guarda como código interno (y si es una URL, se avisa). Terminado: ≥ 30 frases de prueba reales de bodega peruana
     con lo que debe salir de cada una, más las del código.
-183. [todo] **Pantalla «Registrar productos» (celular).** En Vitrina, pensada para una mano y el pulgar: 1) escanear
+183. [hecho 2026-12-18] **Pantalla «Registrar productos» (celular).** En Vitrina, pensada para una mano y el pulgar: 1) escanear
     (cámara existente, que también lee QR) o «sin código»; si el código ya existe, abre ese producto para completarlo;
     2) «🎤 Dictar»: Web Speech API (`SpeechRecognition`, es-PE, texto parcial en vivo, sin paquetes); donde no exista,
     un cuadro de texto para usar el micrófono del teclado; el texto siempre se puede corregir; 3) la plantilla se

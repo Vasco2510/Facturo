@@ -1,0 +1,370 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { catalogCanReceive, catalogRepo, cloudRepo, productPhotos } from '../../data';
+import type { PosRepository } from '../../data/repository';
+import { formatPEN } from '../../domain/money';
+import {
+  afterSave,
+  appendDictation,
+  applyDictation,
+  backToDictation,
+  duplicateHints,
+  editField,
+  initialRegisterState,
+  planSave,
+  resetItem,
+  scanCode,
+  sessionCountText,
+  setTranscript,
+  skipDictation,
+  withoutCode,
+  type FieldMark,
+  type RegisterField,
+  type RegisterState,
+} from '../../domain/productRegister';
+import type { Supplier } from '../../domain/suppliers';
+import type { Product, Unit } from '../../domain/types';
+import { CameraScanner } from '../../scanner/CameraScanner';
+import { ScanInput } from '../../scanner/ScanInput';
+import { useCan } from '../../session/SessionContext';
+import { speechSupported, startDictation } from '../../speech/recognition';
+import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
+
+const MARK_LABEL: Record<FieldMark, string> = { alta: 'seguro', media: 'revisa', baja: 'dudoso', editado: 'corregido' };
+
+/**
+ * Vitrina › Registrar (bloque 183): alta rápida desde el celular con una mano. Escanear (o «Sin código») → dictar (o
+ * escribir) → revisar la plantilla con colores por confianza → «Guardar y siguiente». La lógica del paso a paso está
+ * en domain/productRegister.ts. Con backend supabase guarda directo en la nube (`catalogRepo`).
+ */
+export function RegisterProductsView({
+  user,
+  initial,
+  speech,
+  target = catalogRepo,
+  canReceive = catalogCanReceive,
+  inCloud = cloudRepo != null,
+}: {
+  user: string;
+  /** Estado inicial (pruebas de humo). */
+  initial?: RegisterState;
+  /** ¿Hay reconocimiento de voz? Por defecto se detecta en el navegador. */
+  speech?: boolean;
+  target?: PosRepository;
+  canReceive?: boolean;
+  inCloud?: boolean;
+}) {
+  const can = useCan();
+  const canChangePrice = can('cambiar_precios');
+  const [state, setState] = useState<RegisterState>(() => initial ?? initialRegisterState());
+  const [products, setProducts] = useState<Product[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [camera, setCamera] = useState(true);
+  const [photo, setPhoto] = useState<PhotoDraft>({ value: null, changed: false });
+  const [busy, setBusy] = useState(false);
+  const [lastSaved, setLastSaved] = useState<{ text: string; notices: string[] } | null>(null);
+  const hasSpeech = useMemo(() => speech ?? speechSupported(), [speech]);
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const dictation = useRef<{ stop: () => void } | null>(null);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [p, s] = await Promise.all([target.listProducts(), target.listSuppliers()]);
+      setProducts(p);
+      setSuppliers(s);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    return () => dictation.current?.stop();
+  }, [target]);
+
+  // Al abrir un producto existente se trae su foto.
+  useEffect(() => {
+    const id = state.editingId;
+    setPhoto({ value: null, changed: false, forId: id });
+    if (!id) return;
+    let alive = true;
+    target.getProductPhoto(id).then(
+      (value) => alive && setPhoto((d) => (d.forId === id && !d.changed ? { ...d, value } : d)),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [state.editingId, target]);
+
+  const categories = useMemo(() => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'es')), [products]);
+  const hints = useMemo(() => (state.step === 'revisar' ? duplicateHints(state, products) : []), [state, products]);
+  const editing = state.editingId ? products.find((p) => p.id === state.editingId) : undefined;
+
+  function stopListening() {
+    dictation.current?.stop();
+    dictation.current = null;
+    setListening(false);
+    setInterim('');
+  }
+
+  function onCode(code: string) {
+    stopListening();
+    setLastSaved(null);
+    setState((s) => scanCode(s, code, products, suppliers));
+  }
+
+  function listen() {
+    if (listening) return stopListening();
+    setSpeechError(null);
+    const base = state.transcript;
+    const handle = startDictation({
+      onText: (final, partial) => {
+        setState((s) => setTranscript(s, appendDictation(base, final)));
+        setInterim(partial);
+      },
+      onError: (msg) => setSpeechError(msg),
+      onEnd: () => {
+        dictation.current = null;
+        setListening(false);
+        setInterim('');
+      },
+    });
+    if (handle) {
+      dictation.current = handle;
+      setListening(true);
+    }
+  }
+
+  function fill() {
+    stopListening();
+    setState((s) => applyDictation(s, { categories, suppliers }));
+  }
+
+  function field<K extends RegisterField>(name: K, value: RegisterState['form'][K]) {
+    setState((s) => editField(s, name, value));
+  }
+
+  async function save() {
+    const ctx = { products, suppliers, canReceive, canChangePrice };
+    let plan = planSave(state, ctx);
+    if ('error' in plan) return setState((s) => ({ ...s, error: (plan as { error: string }).error }));
+    setBusy(true);
+    try {
+      let sups = suppliers;
+      if (plan.newSupplier) {
+        await target.saveSupplier({ name: plan.newSupplier }, user);
+        sups = await target.listSuppliers();
+        setSuppliers(sups);
+        plan = planSave(state, { ...ctx, suppliers: sups });
+        if ('error' in plan) throw new Error(plan.error);
+      }
+      const saved = await target.saveProduct(plan.input, user);
+      if (plan.kind === 'create' && plan.receipt) {
+        await target.registerReceipt({
+          lines: [{ productId: saved.id, quantity: plan.receipt.quantity, expiresOn: plan.receipt.expiresOn }],
+          ...(state.form.supplier.trim() ? { supplier: state.form.supplier.trim() } : {}),
+          document: 'Alta en Registrar productos',
+          user,
+        });
+      }
+      const notices = [...plan.notices];
+      if (photo.changed) {
+        try {
+          await target.setProductPhoto(saved.id, photo.value, user);
+          if (target !== cloudRepo) productPhotos.forget(saved.id);
+        } catch (e) {
+          notices.push(`El producto se guardó, pero la foto no: ${(e as Error).message}`);
+        }
+      }
+      setLastSaved({ text: `${plan.kind === 'create' ? 'Guardado' : 'Actualizado'}: ${saved.name} · ${formatPEN(saved.priceCents)}`, notices });
+      setState((s) => afterSave(s, saved));
+      setProducts(await target.listProducts());
+    } catch (e) {
+      setState((s) => ({ ...s, error: (e as Error).message }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const where = inCloud ? '☁ Se guarda en la nube' : 'Se guarda en este equipo';
+  const markOf = (f: RegisterField) => state.marks[f];
+  const Mark = ({ f }: { f: RegisterField }) => {
+    const m = markOf(f);
+    return m ? <small className={`reg-mark mark-${m}`}>{MARK_LABEL[m]}</small> : null;
+  };
+  const cls = (f: RegisterField) => `field reg-field${markOf(f) ? ` mark-${markOf(f)}` : ''}`;
+
+  return (
+    <section className="register">
+      <div className="row wrap reg-top">
+        <strong className="reg-count">{sessionCountText(state.saved)}</strong>
+        <small className="muted">{where}</small>
+      </div>
+      {loadError && (
+        <div className="row warn-text">
+          <span>No se pudo leer el catálogo: {loadError}</span>
+          <button type="button" onClick={load}>Reintentar</button>
+        </div>
+      )}
+      {lastSaved && (
+        <div className="reg-saved" role="status">
+          <p className="ok">✓ {lastSaved.text}</p>
+          {lastSaved.notices.map((n) => <p key={n} className="warn-text">{n}</p>)}
+        </div>
+      )}
+
+      {state.step === 'escanear' && (
+        <div className="reg-step">
+          <h2>1. Escanea el código</h2>
+          <p className="muted">Código de barras o QR. Si el código ya está en el catálogo, se abre ese producto para completarlo.</p>
+          {camera && <CameraScanner onCode={onCode} />}
+          <ScanInput onCode={onCode} />
+          {state.error && <p className="error">{state.error}</p>}
+          {loading && <small className="muted">Cargando el catálogo…</small>}
+          <div className="reg-actions">
+            <button type="button" className="big" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Abrir cámara'}</button>
+            <button type="button" className="big primary" onClick={() => setState((s) => withoutCode(s, products))} disabled={loading}>
+              Sin código
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.step === 'dictar' && (
+        <div className="reg-step">
+          <h2>2. Dicta cómo es</h2>
+          <p className="reg-code">
+            Código <strong>{state.barcode}</strong>
+            {state.codeSource === 'interno' && <small className="muted"> (interno, para imprimir su etiqueta)</small>}
+          </p>
+          {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
+          <p className="muted">Por ejemplo: «gaseosa inca kola de 500 ml, me cuesta 2.80 y la vendo a 3.50, tengo 24, proveedor Lindley».</p>
+          {!hasSpeech && (
+            <p className="warn-text">Este navegador no reconoce voz. Toca el cuadro y usa el micrófono del teclado (🎤) para dictar, o escribe.</p>
+          )}
+          <label className="field">
+            Lo dictado (puedes corregirlo)
+            <textarea
+              className="reg-transcript"
+              rows={4}
+              value={state.transcript}
+              onChange={(e) => setState((s) => setTranscript(s, e.target.value))}
+              placeholder="Dicta o escribe aquí"
+              aria-label="Lo dictado"
+            />
+          </label>
+          {listening && <p className="reg-interim" aria-live="polite">🎤 {interim || 'Escuchando…'}</p>}
+          {speechError && <p className="error">{speechError}</p>}
+          {state.error && <p className="error">{state.error}</p>}
+          <div className="reg-actions">
+            <button type="button" className="big" onClick={() => { stopListening(); setState(resetItem); }}>Cancelar</button>
+            <button type="button" className="big" onClick={() => { stopListening(); setState(skipDictation); }}>Escribir a mano</button>
+            {hasSpeech && (
+              <button type="button" className={`big reg-mic${listening ? ' listening' : ''}`} onClick={listen}>
+                {listening ? '■ Parar' : '🎤 Dictar'}
+              </button>
+            )}
+            <button type="button" className="big primary" onClick={fill} disabled={!state.transcript.trim()}>Llenar la ficha</button>
+          </div>
+        </div>
+      )}
+
+      {state.step === 'revisar' && (
+        <div className="reg-step">
+          <h2>3. Revisa y guarda</h2>
+          <p className="reg-code">
+            Código <strong>{state.barcode}</strong>
+            {editing && <span className="muted"> · ya existe: completa lo que falte</span>}
+          </p>
+          {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
+          <p className="reg-legend">
+            <small className="reg-mark mark-alta">seguro</small> <small className="reg-mark mark-media">revisa</small>{' '}
+            <small className="reg-mark mark-baja">dudoso</small> <small className="reg-mark mark-editado">corregido</small>
+          </p>
+          {hints.length > 0 && (
+            <div className="warn-text reg-dupes">
+              <strong>¿Ya lo tienes? Posible duplicado:</strong>
+              <ul>{hints.map((h) => <li key={h.product.id}>{h.text}</li>)}</ul>
+            </div>
+          )}
+          {state.warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
+          {state.leftover.length > 0 && <p className="muted">No entendí: «{state.leftover.join(' · ')}»</p>}
+          {state.note && <p className="muted">Nota dicha: «{state.note}»</p>}
+          <label className={cls('name')}>
+            <span>Nombre <Mark f="name" /></span>
+            <input value={state.form.name} maxLength={80} onChange={(e) => field('name', e.target.value)} />
+          </label>
+          <div className="reg-grid">
+            <label className={cls('price')}>
+              <span>Precio S/ <Mark f="price" /></span>
+              <input inputMode="decimal" value={state.form.price} placeholder="0.00" disabled={!!editing && !canChangePrice} onChange={(e) => field('price', e.target.value)} />
+            </label>
+            <label className={cls('cost')}>
+              <span>Costo S/ <Mark f="cost" /></span>
+              <input inputMode="decimal" value={state.form.cost} placeholder="opcional" onChange={(e) => field('cost', e.target.value)} />
+            </label>
+            {!editing && (
+              <label className={cls('stock')}>
+                <span>Stock inicial <Mark f="stock" /></span>
+                <input inputMode="decimal" value={state.form.stock} placeholder="0" onChange={(e) => field('stock', e.target.value)} />
+              </label>
+            )}
+            <label className={cls('minStock')}>
+              <span>Avisar con <Mark f="minStock" /></span>
+              <input inputMode="numeric" value={state.form.minStock} placeholder="0" onChange={(e) => field('minStock', e.target.value)} />
+            </label>
+            {!editing && (
+              <label className={cls('unit')}>
+                <span>Se vende por <Mark f="unit" /></span>
+                <select value={state.form.unit} onChange={(e) => field('unit', e.target.value as Unit)}>
+                  <option value="und">Unidad</option>
+                  <option value="kg">Kilo (granel)</option>
+                </select>
+              </label>
+            )}
+            {!editing && (
+              <label className={cls('expiry')}>
+                <span>Vence <Mark f="expiry" /></span>
+                <input type="date" value={state.form.expiry} onChange={(e) => field('expiry', e.target.value)} />
+              </label>
+            )}
+          </div>
+          <label className={cls('category')}>
+            <span>Categoría <Mark f="category" /></span>
+            <input list="reg-categories" value={state.form.category} onChange={(e) => field('category', e.target.value)} />
+            <datalist id="reg-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+          </label>
+          <label className={cls('supplier')}>
+            <span>Proveedor <Mark f="supplier" /></span>
+            <input list="reg-suppliers" value={state.form.supplier} placeholder="opcional (uno nuevo se crea al guardar)" onChange={(e) => field('supplier', e.target.value)} />
+            <datalist id="reg-suppliers">{suppliers.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+          </label>
+          <ProductPhotoField draft={photo} onChange={setPhoto} />
+          {state.error && <p className="error">{state.error}</p>}
+          <div className="reg-actions">
+            <button type="button" className="big" onClick={() => setState(resetItem)} disabled={busy}>Cancelar</button>
+            <button type="button" className="big" onClick={() => setState(backToDictation)} disabled={busy}>🎤 Volver a dictar</button>
+            <button type="button" className="big primary reg-save" onClick={save} disabled={busy || loading}>
+              {busy ? 'Guardando…' : 'Guardar y siguiente'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.saved.length > 0 && (
+        <details className="reg-list">
+          <summary>Registrados en esta sesión ({state.saved.length})</summary>
+          <ul>{[...state.saved].reverse().map((s) => <li key={s.id}>{s.name}{s.isNew ? '' : ' (completado)'}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}

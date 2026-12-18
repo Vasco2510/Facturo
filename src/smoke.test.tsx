@@ -104,6 +104,25 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('caja'), 'vender')).not.toContain('Pantallas de');
     expect(screen(byId('vitrina'), 'productos')).toContain('Nuevo producto');
     expect(screen(byId('vitrina'), 'importar')).toContain('Cargando');
+    // Bloque 183: Vitrina › Registrar, el paso a paso con y sin reconocimiento de voz.
+    const reg = screen(byId('vitrina'), 'registrar');
+    for (const text of ['1. Escanea el código', 'Sin código', 'Cerrar cámara', 'Código de barras', 'Todavía no registraste', 'Se guarda en este equipo']) expect(reg, text).toContain(text);
+    const { RegisterProductsView } = await import('./components/admin/RegisterProductsView');
+    const reg0 = await import('./domain/productRegister');
+    const dictStep = reg0.setTranscript(reg0.withoutCode(reg0.initialRegisterState(), []), 'gaseosa inca kola de 500 ml a 3.50');
+    const withVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: true }));
+    for (const text of ['2. Dicta cómo es', '🎤 Dictar', 'Llenar la ficha', 'Escribir a mano', 'gaseosa inca kola de 500 ml a 3.50', '2000000000015']) expect(withVoice, text).toContain(text);
+    expect(withVoice).not.toContain('no reconoce voz');
+    const noVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: false }));
+    for (const text of ['no reconoce voz', 'micrófono del teclado', 'Llenar la ficha', '<textarea']) expect(noVoice, text).toContain(text);
+    expect(noVoice).not.toContain('🎤 Dictar');
+    // Detección real: con webkitSpeechRecognition en window aparece el botón del micrófono.
+    const { speechSupported } = await import('./speech/recognition');
+    expect(speechSupported()).toBe(false);
+    expect(speechSupported({ webkitSpeechRecognition: class {} as never })).toBe(true);
+    const filled = reg0.applyDictation(dictStep, { categories: ['Bebidas'], suppliers: [], today: '2026-12-18' });
+    const review = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: { ...filled, saved: [{ id: 'x', name: 'Pan', isNew: true }] }, speech: false, inCloud: true }));
+    for (const text of ['3. Revisa y guarda', 'Guardar y siguiente', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', '☁ Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
     expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
     // Bloque 122: el inicio de Cuentas es el Movimiento del día.
     expect(byId('cuentas').sections[0].id).toBe('movimiento');
@@ -309,7 +328,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'etiquetas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

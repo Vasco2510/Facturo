@@ -3,6 +3,54 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 03:26 UTC — Bloque 183: Pantalla «Registrar productos» (celular)
+- **Vitrina › Registrar** (`components/admin/RegisterProductsView.tsx`, nueva pestaña en `APP_MODULES` y `ModuleView`;
+  permiso «Ver y editar productos», el mismo que crear productos). Pensada para una mano: los botones grandes van en
+  una barra fija abajo (con el margen seguro del iPhone), letra grande en los campos, contador arriba.
+  1. **Escanear:** la cámara existente (`CameraScanner`) y el lector/teclado (`ScanInput`), o «Sin código» (siguiente
+     EAN-13 interno libre `200…`, sirve para imprimir su etiqueta). Lo leído pasa por `codeFromScan` (GS1 Digital Link →
+     GTIN, enlace → código interno con aviso). Si el código (o un código extra) ya existe, abre ese producto para
+     completarlo (edición: no toca stock ni unidad).
+  2. **Dictar:** «🎤 Dictar» con la Web Speech API (`es-PE`, continuo, texto parcial en vivo, «■ Parar»); se puede dictar
+     en varias tandas y el texto siempre se corrige a mano. Sin reconocimiento de voz (Firefox, algunos navegadores) se
+     avisa y queda el cuadro de texto para el micrófono del teclado. También «Escribir a mano».
+  3. **Revisar:** «Llenar la ficha» usa `parseProductDictation`; cada campo con su color (verde seguro, ámbar revisa,
+     rojo dudoso, azul «corregido» si lo tocaste). Volver a dictar solo reemplaza lo dicho. Muestra lo no entendido, los
+     avisos del dictado, la nota dicha, y el **aviso de posible duplicado** (mismo código, mismo nombre o nombre
+     parecido: Dice sobre palabras ≥ 0.75, o uno contiene todas las palabras del otro). Foto opcional
+     (`ProductPhotoField`, la existente). Categoría y proveedor con sugerencias de los existentes.
+  4. **«Guardar y siguiente»:** un proveedor nuevo se crea primero; el alta va con `productFromDraft` (misma validación
+     que el alta normal); vuelve al escáner con «✓ Guardado: … · S/ …» y suma al contador de la sesión.
+- **Lógica pura** en `domain/productRegister.ts`: estado del paso a paso (`scanCode`, `withoutCode`, `applyDictation`,
+  `editField`, `skipDictation`, `backToDictation`, `resetItem`, `afterSave`), `duplicateHints`/`nameSimilarity`,
+  `nextInternalCode`, `planSave` (alta, edición del existente o error) y las partes puras del dictado (`speechText`,
+  `appendDictation`, `speechErrorText`).
+- **Voz sin paquetes:** `src/speech/recognition.ts` (`speechSupported`, `startDictation`) y los tipos mínimos que faltan en
+  lib.dom (el objeto `SpeechRecognition`/`webkitSpeechRecognition` y su constructor) en `src/speech/webSpeech.d.ts`.
+- **QR:** confirmado que la cámara ya lee QR: el detector nativo pide `qr_code` y el respaldo ZXing
+  (`BrowserMultiFormatReader` sin restricciones) lee todos los formatos. No hubo que cambiar el escáner.
+- **Dónde guarda:** `data/index.ts` exporta `catalogRepo` (= `cloudRepo` con `VITE_BACKEND=supabase`, si no `repo`) y
+  `catalogCanReceive`. La pantalla lee y guarda productos, proveedores y fotos ahí; el resto de la app sigue con `repo`.
+- **Decisiones para el dueño:**
+  1. En la nube el **vencimiento del stock inicial todavía no se guarda** (la recepción con fecha llega con el 176): el
+     stock entra sin fecha y la pantalla lo avisa. En el equipo, con vencimiento, el stock entra como una recepción con
+     su fecha (documento «Alta en Registrar productos»); sin vencimiento, como el alta normal.
+  2. La **nota** dicha se muestra pero no se guarda (la ficha no tiene notas todavía, bloque 154).
+  3. Completar un producto existente no cambia su stock (se usa Inventario) ni su unidad; cambiar su precio pide
+     «Cambiar precios». En la nube, el stock inicial pide además «Registrar compras» (regla del 174).
+  4. Los productos guardados en la nube con esta pantalla **no aparecen en la Caja** mientras `repo` siga local (hasta
+     el 176/177): es a propósito, para ir poblando la base.
+- **Cómo probarla en el celular:** `npm run dev:phone` en la PC, abre en el celular la dirección `https://<IP>:5173`
+  que muestra (acepta el certificado; cámara y micrófono necesitan HTTPS), entra y ve a Vitrina › Registrar. El dictado
+  de Chrome en Android necesita internet; sin internet usa el micrófono del teclado. Para guardar en la nube, en
+  `.env.local` `VITE_BACKEND=supabase` y reinicia el servidor.
+- Pruebas: `productRegister.test.ts` (18: paso a paso, QR/GS1, «sin código», dictado por partes, existente, contador,
+  duplicados, guardar con proveedor nuevo, vencimiento local/nube, errores, granel, permiso de precio, voz), una más en
+  `access.test.ts` y la prueba de humo de Registrar (pestaña, los tres pasos, **con y sin reconocimiento de voz**, la
+  detección con `webkitSpeechRecognition` y el modo nube).
+- `npm test`: **835 en verde** (121 archivos). `npm run build` (tsc + vite) pasa; también con `VITE_BACKEND=supabase`
+  (valores de prueba). No se tocó `supabase/` ni el proyecto real.
+
 ## 2026-12-17 23:57 UTC — Bloque 182: Del dictado a la ficha (sin IA)
 - **`src/domain/productDictation.ts`** (nuevo, lógica pura, sin pantallas ni datos persistidos nuevos):
   - `normalizeDictation`: minúsculas, quita muletillas («eh», «este», «mmm», «o sea»…), números en palabras → cifras

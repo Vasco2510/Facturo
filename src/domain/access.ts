@@ -23,6 +23,7 @@ export type AppModule = 'caja' | 'vitrina' | 'cuentas' | 'finanzas' | 'equipo';
 export type ModuleSection =
   | 'vender'
   | 'productos'
+  | 'registrar'
   | 'promociones'
   | 'etiquetas'
   | 'importar'
@@ -70,6 +71,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
     icon: '🏷',
     sections: [
       { id: 'productos', label: 'Productos', anyOf: ['productos', 'cambiar_precios'] },
+      // Alta rápida desde el celular: escanear, dictar y guardar (bloque 183). El mismo permiso que crear productos.
+      { id: 'registrar', label: 'Registrar', anyOf: ['productos'] },
       { id: 'promociones', label: 'Promociones', anyOf: ['cambiar_precios'] },
       { id: 'etiquetas', label: 'Etiquetas', anyOf: ['productos', 'cambiar_precios'] },
       { id: 'importar', label: 'Importar', anyOf: ['importar_lote'] },

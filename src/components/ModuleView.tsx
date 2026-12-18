@@ -21,6 +21,7 @@ import { InventoryView } from './admin/InventoryView';
 import { LabelsView } from './admin/LabelsView';
 import { ProductsView } from './admin/ProductsView';
 import { PromotionsView } from './admin/PromotionsView';
+import { RegisterProductsView } from './admin/RegisterProductsView';
 import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
 import { ShiftsReport } from './admin/ShiftsReport';
@@ -84,6 +85,7 @@ export function ModuleView({
       )}
       {section === 'vender' && <CheckoutView cashier={name} />}
       {section === 'productos' && <ProductsView user={name} />}
+      {section === 'registrar' && <RegisterProductsView user={name} />}
       {section === 'promociones' && <PromotionsView user={name} />}
       {section === 'etiquetas' && <LabelsView />}
       {section === 'importar' && <ImportView user={name} />}

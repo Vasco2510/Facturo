@@ -46,6 +46,16 @@ npm run dev                  # abre http://localhost:5173
   anotado quién autorizó.
 - **Importar y actualizar productos:** en Vitrina › Importar elige qué significa la columna stock («Es lo que hay» si contaste, «Llegó» si es mercadería que entró) y carga el Excel (.xlsx; se lee la primera hoja) o el CSV. Revisa la vista previa: nuevo, cambia (antes → después), igual o error. Si hay errores corrige el archivo y vuelve a cargarlo: se guarda todo o nada. Una celda vacía deja el dato como está. Si empiezas de cero, usa «Descargar plantilla (Excel)» o «(CSV)»: trae las columnas y una fila de ejemplo (bórrala), y en el Excel la hoja Ayuda explica qué va en cada columna.
 - **Vitrina en tarjetas:** en Vitrina › Productos cada producto es una tarjeta. Toca «Edición rápida» para cambiar nombre, precio o stock sin abrir la ficha; si cambias el stock escribe lo que hay y el motivo (queda como ajuste). Usa el filtro de estado para ver los que hay que reponer o están sin stock.
+- **Registrar productos desde el celular:** en Vitrina › Registrar (con el permiso «Ver y editar productos»):
+  1) apunta la cámara al código de barras o QR (o usa el lector, o «Sin código» para pan o granel: se le da un código
+  interno 200…); si el código ya existe, se abre ese producto para completarlo; 2) toca «🎤 Dictar» y di cómo es («gaseosa
+  inca kola de 500 ml, me cuesta 2.80 y la vendo a 3.50, tengo 24, proveedor Lindley»; el texto aparece mientras hablas
+  y se puede corregir). Si tu navegador no reconoce voz, toca el cuadro y usa el micrófono del teclado. 3) «Llenar la
+  ficha»: cada campo sale con color (verde seguro, ámbar revisa, rojo dudoso, azul corregido); corrige lo que haga falta,
+  agrega la foto si quieres y mira el aviso de posible duplicado. 4) «Guardar y siguiente» vuelve a la cámara; arriba
+  ves cuántos registraste. Un proveedor nuevo se crea al guardar. Con la nube encendida (`VITE_BACKEND=supabase`) esta
+  pantalla guarda directo en Supabase (el vencimiento del stock inicial todavía no: llega con el bloque 176). Para
+  probarla en el celular: `npm run dev:phone` y abre la dirección HTTPS que muestra (cámara y micrófono piden HTTPS).
 - **Foto del producto:** en Vitrina › Productos, al crear o editar, «Subir foto» o «📷 Tomar foto» con el celular; luego «Guardar». «Quitar foto» la borra. El respaldo lleva las fotos.
 - **Cambiar la cara del sistema:** en Vitrina › Apariencia elige una sección (Marca, Colores, Letras, Estilo, Textos,
   Ícono) y mira a la derecha cómo quedan la Caja, el ticket y una tarjeta de producto. Toca «Guardar» para aplicarlo a

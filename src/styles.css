@@ -405,3 +405,33 @@ td.num, th.num { text-align: right; }
 .invoice-paste textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .invoice-read { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem; border: 1px solid var(--border-soft); border-radius: 8px; }
 .purchase-costs label { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; }
+
+/* Vitrina › Registrar (bloque 183): celular, una mano; los botones grandes quedan abajo, al alcance del pulgar. */
+.register { display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 7.5rem; }
+.register h2 { margin: 0.25rem 0; font-size: 1.25rem; }
+.reg-top { flex-wrap: wrap; }
+.reg-count { font-size: 1.05rem; }
+.reg-step { display: flex; flex-direction: column; gap: 0.6rem; }
+.reg-code { margin: 0; font-size: 1.1rem; word-break: break-all; }
+.reg-transcript { width: 100%; font: inherit; font-size: 1.15rem; padding: var(--pad-y) var(--pad-x); border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); color: var(--text); }
+.reg-interim { margin: 0; font-style: italic; color: var(--muted); font-size: 1.1rem; }
+.reg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--gap); }
+.reg-field input, .reg-field select { font-size: 1.15rem; min-height: calc(var(--tap) + 6px); }
+.reg-field > span { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.reg-field.mark-alta input, .reg-field.mark-alta select { border: 2px solid var(--ok); }
+.reg-field.mark-media input, .reg-field.mark-media select { border: 2px solid var(--warn-strong); background: var(--warn); color: #1f1300; }
+.reg-field.mark-baja input, .reg-field.mark-baja select { border: 2px solid var(--err); }
+.reg-field.mark-editado input, .reg-field.mark-editado select { border: 2px solid var(--accent); }
+.reg-mark { display: inline-block; padding: 0 0.4rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid currentColor; }
+.reg-mark.mark-alta { color: var(--ok); }
+.reg-mark.mark-media { color: var(--warn-strong); }
+.reg-mark.mark-baja { color: var(--err); }
+.reg-mark.mark-editado { color: var(--accent); }
+.reg-legend { margin: 0; display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.reg-dupes ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+.reg-saved p { margin: 0.2rem 0; }
+.reg-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--border); box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08); }
+.reg-actions button { flex: 1 1 8rem; min-height: 3.5rem; }
+.reg-actions button.primary { flex: 2 1 12rem; font-size: 1.3rem; }
+.reg-mic.listening { background: var(--err); color: var(--on-err); border-color: var(--err); }
+@media (min-width: 720px) { .reg-actions { position: sticky; border-radius: var(--radius-card); } }
