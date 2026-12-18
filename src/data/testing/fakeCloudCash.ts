@@ -298,7 +298,7 @@ export class FakeCash {
 
   // ───────────── Turnos y efectivo ─────────────
 
-  private openShiftRow(): CloudRow | undefined {
+  openShiftRow(): CloudRow | undefined {
     return this.t('cash_shifts').find((s) => s.closed_at == null);
   }
 
@@ -315,7 +315,7 @@ export class FakeCash {
     return clone(s);
   }
 
-  private expectedNow(s: CloudRow, atIso: string) {
+  expectedNow(s: CloudRow, atIso: string) {
     return shiftCash(this.sales(), Number(s.opening_float_cents), String(s.opened_at), atIso + '￿', this.creditPayments(), this.cashMoves().filter((m) => m.shiftId === s.id));
   }
 

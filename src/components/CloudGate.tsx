@@ -7,6 +7,7 @@ import {
   startCloud,
   stateOnAuthEvent,
   type CloudClient,
+  type CloudProfile,
   type CloudState,
 } from '../data/cloudAuth';
 
@@ -16,6 +17,8 @@ import {
  *
  * - `client` null + `configError`: la configuración está mal (falta la URL o la clave); solo se muestra el aviso.
  * - `initial`: estado de arranque (para la prueba de humo); en la app empieza en «cargando» y lee la sesión guardada.
+ * - `children` puede ser una función del perfil de la nube (bloque 176): la app de adentro sabe quién tiene la sesión
+ *   (la pantalla de PIN solo ofrece a esa persona) y se monta recién después de entrar (los datos viven en la nube).
  */
 export function CloudGate({
   client,
@@ -26,7 +29,7 @@ export function CloudGate({
   client: CloudClient | null;
   configError?: string;
   initial?: CloudState;
-  children: ReactNode;
+  children: ReactNode | ((profile: CloudProfile) => ReactNode);
 }) {
   const [state, setState] = useState<CloudState>(initial ?? { status: 'cargando' });
   const byUser = useRef(false);
@@ -120,11 +123,11 @@ export function CloudGate({
         <span className="grow">
           ☁ {state.email} · {roleWord(profile.role)}
           {profile.becameOwner && ' · Quedaste como dueño del negocio.'}
-          <small className="muted"> Por ahora los datos siguen guardándose en este equipo.</small>
+          <small className="muted"> Los datos se guardan en la nube.</small>
         </span>
         <button type="button" className="link" onClick={() => void signOut()}>Salir de la nube</button>
       </div>
-      {children}
+      {typeof children === 'function' ? children(profile) : children}
     </>
   );
 }
@@ -172,11 +175,11 @@ export function CloudLoginForm({
         }
       }}
     >
-      <h2>{creating ? 'Crear la cuenta del negocio' : 'Entrar a la nube'}</h2>
+      <h2>{creating ? 'Crear mi cuenta' : 'Entrar a la nube'}</h2>
       <p className="muted">
         {creating
-          ? 'Solo la primera vez: quien crea la cuenta en un negocio vacío queda como dueño. A los demás los agrega el dueño.'
-          : 'Con el correo y la contraseña de tu cuenta. Después eliges tu usuario y PIN como siempre.'}
+          ? 'Quien crea la cuenta en un negocio vacío queda como dueño. Si el dueño te invitó, créala con ese correo: entrarás cuando te active en Equipo.'
+          : 'Con el correo y la contraseña de tu cuenta. Después escribes tu PIN como siempre.'}
       </p>
       <label>
         Correo
@@ -193,7 +196,7 @@ export function CloudLoginForm({
       )}
       <div className="row end">
         <button type="button" className="link" onClick={() => setCreating((c) => !c)}>
-          {creating ? 'Ya tengo cuenta' : 'Crear la cuenta del negocio'}
+          {creating ? 'Ya tengo cuenta' : 'Crear mi cuenta'}
         </button>
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Conectando…' : creating ? 'Crear y entrar' : 'Entrar'}

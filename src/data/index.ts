@@ -16,14 +16,13 @@ export const localRepo = new LocalRepository(switchable);
 /**
  * Backend elegido con VITE_BACKEND (bloque 173): `local` (por defecto, sin variables) o `supabase`. Con Supabase, la
  * app pide correo y contraseña antes del PIN (CloudGate en main.tsx); los datos pasan a la nube con
- * SupabaseRepository (bloques 174 a 176; 174 y 175 hechos). Hasta entonces `repo` sigue siendo el local con los dos backends.
+ * SupabaseRepository (bloques 174 a 176): con backend supabase, `repo` es la nube; con local, el navegador.
  */
 export const backend: BackendChoice = resolveBackend(import.meta.env);
 
 /**
- * Datos en la nube (bloque 174: negocio, apariencia y catálogo; 175: caja con ventas, turnos, efectivo y fiado; inventario, compras y equipo en 176).
- * Solo existe con backend supabase. Todavía NO es `repo`: sin usuarios, PIN, ventas ni turnos en la nube nadie podría
- * entrar ni vender. Cuando el bloque 176 complete el contrato, `repo` pasa a ser este con backend supabase.
+ * Datos en la nube: el `PosRepository` completo (174: negocio, apariencia y catálogo; 175: caja; 176: inventario,
+ * compras, equipo, PIN y bitácora). Solo existe con backend supabase, y entonces es `repo`.
  */
 export const cloudRepo: SupabaseRepository | null =
   backend.kind === 'supabase'
@@ -36,16 +35,17 @@ export const cloudRepo: SupabaseRepository | null =
       })()
     : null;
 
-/** Punto único para elegir el repositorio (hoy el local con los dos backends; ver `cloudRepo`). */
-export const repo: PosRepository = localRepo;
-
 /**
- * Dónde guarda Vitrina › Registrar (bloque 183): con backend supabase, directo en la nube (`cloudRepo`, el catálogo ya
- * funciona ahí) aunque `repo` siga local; así el dueño puebla la base desde el celular. Con backend local, `repo`.
+ * Punto único para elegir el repositorio (bloque 176): la nube con VITE_BACKEND=supabase, el navegador sin ella. Con la
+ * nube, el respaldo y la restauración de Vitrina › Respaldo siguen trabajando sobre los datos de este equipo
+ * (`localRepo`) hasta que el bloque 177 los suba.
  */
-export const catalogRepo: PosRepository = cloudRepo ?? repo;
-/** La recepción con vencimiento existe en el backend de `catalogRepo` (en la nube llega con el bloque 176). */
-export const catalogCanReceive = cloudRepo == null;
+export const repo: PosRepository = cloudRepo ?? localRepo;
+
+/** Dónde guarda Vitrina › Registrar (bloque 183). Desde el bloque 176 es siempre `repo` (la nube con backend supabase). */
+export const catalogRepo: PosRepository = repo;
+/** La recepción con vencimiento existe en los dos backends (en la nube desde el bloque 176). */
+export const catalogCanReceive = true;
 
 /** Cliente de la nube, solo con backend supabase (supabase-js se descarga aquí, en un archivo aparte). */
 export async function cloudClient(): Promise<CloudClient | null> {

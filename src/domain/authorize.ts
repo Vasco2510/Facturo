@@ -6,7 +6,9 @@
  * Si quien está en la caja ya tiene el permiso, autoriza él mismo sin volver a escribir su PIN
  * (ya entró con él). Los PIN errados cuentan para el mismo bloqueo de 1 minuto que el ingreso.
  *
- * OJO: el PIN sigue siendo una barrera local; el control real llega con Supabase (Auth + RLS).
+ * OJO: en el backend local el PIN es una barrera de este equipo. En la nube (bloque 176) lo revisa la base
+ * (`authorize_action`, bcrypt y el mismo bloqueo) y deja un permiso de un solo uso para quien lo pidió; ver
+ * `PosRepository.authorizeStep`.
  */
 import type { KeyValueStore } from './cartStorage';
 import { lockText, tryLogin } from './login';

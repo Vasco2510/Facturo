@@ -6,6 +6,10 @@
  * en el historial, devuelve una unidad, la anula (el stock vuelve) y lo borra todo con `purge_test_product` (migración
  * 0025, que se lleva también la venta, la devolución y los movimientos). No abre ni cierra turnos ni toca el fiado: un
  * turno o un cliente no se pueden borrar y el negocio real puede tener un turno abierto.
+ * Bloque 176 (inventario, compras y equipo): otro producto «zz-prueba-…» recibe mercadería con vencimiento, tiene una
+ * merma y un ajuste (kardex), entra en un comprobante «zz-prueba-» con foto que se aplica y se anula; lee el equipo
+ * (la cuenta aparece con su correo, sin hash de PIN) y la bitácora. Al final purge_test_purchase_doc (migración 0026)
+ * borra el comprobante, se quita su foto del bucket y purge_test_product borra el producto con sus movimientos.
  *
  * No corre con `npm test` (que no usa la red). Se corre con:  npm run smoke:supabase
  * Necesita en .env.local (nunca en el repo): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (la publishable) y una cuenta
@@ -19,6 +23,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { resolveBackend } from '../src/data/backend';
+import { localDayKey } from '../src/domain/closing';
 import { asCloudDb } from '../src/data/supabaseClient';
 import { SupabaseRepository } from '../src/data/supabaseRepository';
 
@@ -93,6 +98,58 @@ describe('Supabase real: producto zz-prueba-', () => {
         if (del.error) throw new Error(`No se pudo borrar el producto de prueba ${barcode} con sus ventas (bórralo a mano; ¿falta aplicar la migración 0025?): ${del.error.message}`);
       }
       await sb.auth.signOut();
+    }
+    expect(id).not.toBeNull();
+  });
+
+  it('inventario, comprobante de compra con foto, equipo y bitácora (bloque 176)', async () => {
+    const { sb, db, repo } = await connect();
+    const stamp = Date.now().toString(36);
+    const barcode = `zz-prueba-inv-${stamp}`;
+    const supplier = `zz-prueba-Proveedor ${stamp}`;
+    let id: string | null = null;
+    let docId: string | null = null;
+    let photoPath: string | null = null;
+    try {
+      const p = await repo.saveProduct({ barcode, name: `zz-prueba-Inventario ${stamp}`, priceCents: 300, unit: 'und', active: true, category: 'zz-prueba' }, 'smoke');
+      id = p.id;
+      const [rec] = await repo.registerReceipt({ lines: [{ productId: p.id, quantity: 5, expiresOn: '2030-01-31' }], supplier: 'zz-prueba', document: stamp, user: 'smoke' });
+      expect(rec).toMatchObject({ type: 'purchase', quantity: 5, stockAfter: 5, expiresOn: '2030-01-31' });
+      const waste = await repo.registerWaste({ productId: p.id, quantity: 1, reason: 'roto', user: 'smoke' });
+      expect(waste).toMatchObject({ quantity: -1, stockAfter: 4, waste: { reason: 'roto' } });
+      await repo.addStockMovement({ productId: p.id, type: 'adjustment', quantity: -1, note: 'zz-prueba ajuste', user: 'smoke' });
+      expect((await repo.listMovements(p.id)).map((m) => m.type)).toEqual(['adjustment', 'adjustment', 'purchase']);
+      const draft = await repo.savePurchaseDraft({ type: 'nota_venta', supplierName: supplier, number: `NV-${stamp}`, issuedOn: localDayKey(new Date().toISOString()),
+        baseCents: 254, igvCents: 46, totalCents: 300, lines: [{ productId: p.id, quantity: 2, unitCostCents: 150 }] }, 'smoke');
+      docId = draft.id;
+      await repo.setPurchaseDocPhoto(draft.id, 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'smoke');
+      const [row] = (await db.select('purchase_docs', { eq: { id: draft.id }, limit: 1 })).data ?? [];
+      photoPath = typeof row?.photo_path === 'string' ? row.photo_path : null;
+      expect(photoPath).toBeTruthy();
+      const applied = await repo.applyPurchaseDoc({ id: draft.id, user: 'smoke' });
+      expect(applied.status).toBe('aplicado');
+      expect((await repo.findProductByBarcode(barcode))?.stock).toBe(5);
+      const voided = await repo.voidPurchaseDoc({ id: draft.id, reason: 'zz-prueba anulación', user: 'smoke' });
+      expect(voided.status).toBe('anulado');
+      expect((await repo.findProductByBarcode(barcode))?.stock).toBe(3);
+      const me = (await sb.auth.getUser()).data.user;
+      const team = await repo.listUsers();
+      expect(team.find((u) => u.id === me?.id)).toMatchObject({ active: true, email: me?.email });
+      expect(team.every((u) => u.pinHash === null || u.pinHash === 'pin-en-la-nube')).toBe(true);
+      expect(Array.isArray(await repo.listActivity())).toBe(true);
+    } finally {
+      const problems: string[] = [];
+      if (docId) {
+        const del = await db.rpc('purge_test_purchase_doc', { p_id: docId });
+        if (del.error) problems.push(`comprobante ${supplier} (¿falta aplicar la 0026?): ${del.error.message}`);
+        else if (photoPath) await db.storage.remove('purchase-docs', [photoPath]);
+      }
+      if (id) {
+        const del = await db.rpc('purge_test_product', { p_id: id });
+        if (del.error) problems.push(`producto ${barcode}: ${del.error.message}`);
+      }
+      await sb.auth.signOut();
+      if (problems.length) throw new Error(`No se pudo borrar lo de prueba (bórralo a mano): ${problems.join(' · ')}`);
     }
     expect(id).not.toBeNull();
   });

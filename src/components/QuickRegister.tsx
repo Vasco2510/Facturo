@@ -30,7 +30,7 @@ export function QuickRegister({ barcode, onSaved, onCancel }: { barcode: string;
     setBusy(true);
     try {
       const auth = await authorizer.check();
-      const p = await repo.saveProduct({ barcode, name, priceCents, stock: initial, unit: 'und', active: true, ...(category.trim() ? { category } : {}) }, auth.by);
+      const p = await repo.saveProduct({ barcode, name, priceCents, stock: initial, unit: 'und', active: true, ...(category.trim() ? { category } : {}) }, auth.by, { authorized: true });
       onSaved(p);
     } catch (e) {
       setError((e as Error).message);

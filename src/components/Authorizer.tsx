@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { repo } from '../data';
-import { ACTION_PERMISSION, authorize, authorizedByText, authorizerChoices, needsPin, type AuthorizedAction } from '../domain/authorize';
+import { ACTION_PERMISSION, authorizerChoices, needsPin, type AuthorizedAction } from '../domain/authorize';
 import { permissionById } from '../domain/permissions';
 import type { User } from '../domain/users';
 import { useSession } from '../session/SessionContext';
@@ -27,12 +27,12 @@ export function useAuthorizer(action: AuthorizedAction, onEnter?: () => void) {
   const pinNeeded = needsPin(chosen, current);
 
   async function check(): Promise<Authorization> {
-    // Se vuelve a leer la lista: el PIN o los permisos pudieron cambiar desde que se abrió la pantalla.
-    const fresh = await repo.listUsers();
-    const r = await authorize({ users: fresh, current, authorizerId, permission, pin, store: window.localStorage, now: new Date() });
+    // El repositorio vuelve a leer a los usuarios (el PIN o los permisos pudieron cambiar). En la nube el PIN se revisa
+    // en la base y deja un permiso de un solo uso que gasta la operación siguiente (bloque 176).
+    const r = await repo.authorizeStep({ currentId: current?.id ?? null, authorizerId, permission, pin });
     setPin('');
     if (!r.ok) throw new Error(r.error);
-    return { user: r.user, by: authorizedByText(r.user, current) };
+    return { user: r.user, by: r.by };
   }
 
   const fields = choices.length === 0 ? (

@@ -35,7 +35,7 @@ describe('Usuarios con PIN (bloque 106)', () => {
     const ana = await r.saveUser({ name: 'Ana', role: 'vendedor' }, 'dueno');
     expect(ana.permissions).toEqual(['vender', 'consultar_precios', 'ver_historial']);
     await r.saveUser({ id: ana.id, name: 'Ana', role: 'vendedor', permissions: [...ana.permissions, 'descuentos'] }, 'dueno');
-    await r.setUserPin(ana.id, await hashPin('1111'), 'dueno');
+    await r.setUserPin(ana.id, '1111', 'dueno');
     await r.deactivateUser(ana.id, 'dueno');
     const saved = (await r.listUsers()).find((u) => u.id === ana.id)!;
     expect(saved).toMatchObject({ active: false, pinHash: await hashPin('1111') });
@@ -47,7 +47,7 @@ describe('Usuarios con PIN (bloque 106)', () => {
       'Dueño: Puso el PIN de Ana',
       'Dueño: Desactivó el usuario Ana',
     ]));
-    await expect(r.setUserPin(ana.id, await hashPin('2222'), 'dueno')).rejects.toThrow(/desactivado/);
+    await expect(r.setUserPin(ana.id, '2222', 'dueno')).rejects.toThrow(/desactivado/);
   });
 
   it('aplica las reglas al guardar', async () => {
@@ -60,7 +60,7 @@ describe('Usuarios con PIN (bloque 106)', () => {
     await expect(r.saveUser({ name: 'Caro', role: 'vendedor' }, vend.id)).rejects.toThrow(/gestionar el equipo/);
     // Un admin no crea admins ni toca al dueño.
     await expect(r.saveUser({ name: 'Otro', role: 'admin' }, admin.id)).rejects.toThrow(/Solo el dueño/);
-    await expect(r.setUserPin('dueno', await hashPin('9999'), admin.id)).rejects.toThrow(/Solo el dueño/);
+    await expect(r.setUserPin('dueno', '9999', admin.id)).rejects.toThrow(/Solo el dueño/);
     // Ni da permisos que no tiene.
     await expect(r.saveUser({ name: 'Caro', role: 'vendedor', permissions: ['vender', 'ver_finanzas'] }, admin.id)).rejects.toThrow(/no tienes/);
     expect(await r.saveUser({ name: 'Caro', role: 'vendedor', permissions: ['vender'] }, admin.id)).toMatchObject({ name: 'Caro' });
@@ -69,7 +69,7 @@ describe('Usuarios con PIN (bloque 106)', () => {
     await expect(r.saveUser({ id: 'dueno', name: 'Dueño', role: 'admin' }, 'dueno')).rejects.toThrow(/al menos un dueño/);
     await expect(r.saveUser({ id: 'zzz', name: 'Nadie', role: 'vendedor' }, 'dueno')).rejects.toThrow(/No existe/);
     // Cada uno puede poner su propio PIN.
-    await r.setUserPin(vend.id, await hashPin('5555'), vend.id);
+    await r.setUserPin(vend.id, '5555', vend.id);
     await expect(r.setUserPin(vend.id, 'malo', vend.id)).rejects.toThrow(/inválido/);
     // Un desactivado ya no hace cambios.
     await r.deactivateUser(admin.id, 'dueno');
@@ -82,7 +82,7 @@ describe('Usuarios con PIN (bloque 106)', () => {
     await r.setAdminPinHash(h);
     expect((await r.listUsers())[0].pinHash).toBe(h);
     const h2 = await hashPin('1357');
-    await r.setUserPin('dueno', h2, 'dueno');
+    await r.setUserPin('dueno', '1357', 'dueno');
     expect(await r.getAdminPinHash()).toBe(h2);
   });
 

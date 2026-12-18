@@ -332,11 +332,4 @@ describe('SupabaseRepository: caja y fallas de la nube', () => {
     const v = await repo.voidSale(s.id, 'Se equivocó', 'Dueña');
     expect(v.voided?.user).toBe('Beto');
   });
-
-  it('lo que queda para el bloque 176 sigue avisando que no está en la nube', async () => {
-    const repo: PosRepository = new SupabaseRepository(new FakeCloudDb());
-    await rejects(repo.listMovements(), 'bloque 176');
-    await rejects(repo.registerReceipt({ lines: [], user: USER }), 'bloque 176');
-    await rejects(repo.listUsers(), 'bloque 176');
-  });
 });

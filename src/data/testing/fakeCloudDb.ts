@@ -8,6 +8,7 @@
  */
 import type { CloudError } from '../cloudAuth';
 import { CASH_FUNCTIONS, FakeCash } from './fakeCloudCash';
+import { FakeStock, STOCK_FUNCTIONS } from './fakeCloudStock';
 import type { CloudDb, CloudResult, CloudRow, CloudSelect, CloudValue } from '../cloudDb';
 
 const NETWORK: CloudError = { message: 'TypeError: Failed to fetch', status: 0 };
@@ -44,6 +45,8 @@ export class FakeCloudDb implements CloudDb {
   private seq = 0;
   /** La caja de la base falsa (ventas, turnos, efectivo y fiado). */
   cash = new FakeCash(this);
+  /** Inventario, compras, equipo y bitácora de la base falsa (bloque 176). */
+  stock = new FakeStock(this);
   private clock = Date.parse('2026-12-17T15:00:00Z');
 
   nextId(): string {
@@ -60,13 +63,14 @@ export class FakeCloudDb implements CloudDb {
   }
 
   private rows(table: string): CloudRow[] {
-    if (table === 'catalog_products') return this.catalog();
+    if (table === 'catalog_products') return this.catalogRows();
+    if (table === 'activity') return this.stock.activity();
     if (table === 'credit_accounts' || table === 'credit_statement') return this.cash.view(table);
     return (this.tables[table] ??= []);
   }
 
   /** La vista catalog_products de la 0023. */
-  private catalog(): CloudRow[] {
+  catalogRows(): CloudRow[] {
     return this.tables.products.map((p) => ({
       ...p,
       alt_barcodes: this.tables.product_codes.filter((c) => c.product_id === p.id).map((c) => c.code),
@@ -160,6 +164,7 @@ export class FakeCloudDb implements CloudDb {
     if (this.offline) return { data: null, error: NETWORK };
     if (this.missing.has(fn)) return fail(`Could not find the function public.${fn} in the schema cache`, 'PGRST202');
     if (CASH_FUNCTIONS.includes(fn)) return this.cash.call(fn, args);
+    if (STOCK_FUNCTIONS.includes(fn)) return this.stock.call(fn, args);
     switch (fn) {
       case 'team_names':
         return ok(clone(this.team));
@@ -198,7 +203,7 @@ export class FakeCloudDb implements CloudDb {
   }
 
   /** save_products con un producto ya validado: guarda la fila y sus partes, historial de precio y stock inicial. */
-  private saveProduct(x: CloudRow): string {
+  saveProduct(x: CloudRow): string {
     const fields = {
       barcode: x.barcode, name: x.name, price_cents: x.price_cents, cost_cents: x.cost_cents ?? null, unit: x.unit,
       active: x.active, category: x.category ?? null, plu: x.plu ?? null, min_stock: x.min_stock ?? 0, supplier_id: x.supplier_id ?? null,

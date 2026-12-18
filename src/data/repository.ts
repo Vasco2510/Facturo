@@ -1,5 +1,7 @@
 import type { ActivityEntry } from '../domain/activity';
 import type { User, UserInput } from '../domain/users';
+import type { LoginResult } from '../domain/login';
+import type { PermissionId } from '../domain/permissions';
 import type { CashCount } from '../domain/cashCount';
 import type { CashShift } from '../domain/shifts';
 import type { Settings } from '../domain/settings';
@@ -32,7 +34,7 @@ export interface PosRepository {
    * Crea o edita. El stock nunca cambia aquí (solo por movimientos). Si cambia el precio, guarda un
    * PriceChange. Los productos no se borran: se desactivan con active = false.
    */
-  saveProduct(product: ProductInput, user: string): Promise<Product>;
+  saveProduct(product: ProductInput, user: string, opts?: SaveProductOptions): Promise<Product>;
   /** Alta masiva de productos nuevos (importación CSV): todo o nada. */
   importProducts(products: ProductInput[], user: string): Promise<Product[]>;
   /**
@@ -134,9 +136,23 @@ export interface PosRepository {
   listUsers(): Promise<User[]>;
   /** Crea o edita (nombre, rol, permisos, activo). El PIN no cambia aquí. */
   saveUser(input: UserInput, actorId: string): Promise<User>;
-  /** Pone o cambia el PIN (hash SHA-256). Cada uno puede poner el suyo. */
-  setUserPin(userId: string, pinHash: string, actorId: string): Promise<void>;
+  /**
+   * Pone o cambia el PIN (bloque 176: llega el PIN, de 4 a 6 dígitos; el backend local guarda su hash SHA-256 y la
+   * nube un bcrypt dentro de la base). Cada uno puede poner el suyo.
+   */
+  setUserPin(userId: string, pin: string, actorId: string): Promise<void>;
   deactivateUser(userId: string, actorId: string): Promise<User>;
+  /**
+   * Revisa el PIN de quien entra (bloque 176), con el bloqueo de 5 errados → 1 minuto. En la nube solo el propio (el
+   * de la sesión) y se revisa en la base; en local, contra el hash guardado en este equipo.
+   */
+  checkPin(userId: string, pin: string): Promise<LoginResult>;
+  /**
+   * Autoriza un paso sensible (useAuthorizer): quien está en la caja se autoriza solo si tiene el permiso; otro, con
+   * su PIN. En la nube el PIN se revisa en la base y deja un permiso de un solo uso para quien lo pidió (0026), que
+   * la operación siguiente (anular, devolver, descuento, registrar en caja) gasta.
+   */
+  authorizeStep(input: { currentId: string | null; authorizerId: string; permission: PermissionId; pin: string }): Promise<AuthorizeStepResult>;
   /** Configuración del negocio y de la marca (siempre completa, con valores por defecto). */
   getSettings(): Promise<Settings>;
   /**
@@ -159,5 +175,15 @@ export interface PosRepository {
 }
 
 export type ProductInput = Omit<Product, 'id' | 'stock' | 'minStock'> & { id?: string; stock?: number; minStock?: number };
+
+export interface SaveProductOptions {
+  /**
+   * El alta viene de un paso autorizado con `authorizeStep` (registrar un código nuevo desde la caja). En la nube usa
+   * `quick_register_product`, que acepta el permiso de un solo uso; en local no cambia nada.
+   */
+  authorized?: boolean;
+}
+
+export type AuthorizeStepResult = { ok: true; user: User; by: string } | { ok: false; error: string };
 
 export class PosError extends Error {}

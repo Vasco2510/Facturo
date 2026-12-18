@@ -3,6 +3,65 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 05:30 UTC — Bloque 176: SupabaseRepository III: inventario, compras y equipo
+- **`PosRepository` completo en Supabase** (`src/data/supabaseRepository.ts`): ya no queda ningún «todavía no disponible»
+  (se quitó `notInCloudYet`; una prueba lo vigila). Inventario: `addStockMovement`, `registerReceipt` (con vencimiento,
+  también el stock inicial de Vitrina › Registrar: `catalogCanReceive` siempre true), `registerWaste`, `returnToSupplier`,
+  `applyCategoryCount`, kardex `listMovements`, `applyBulkPrices` (`bulk_change_prices`) e importar que crea y actualiza
+  (`applyImport` → `apply_import`, una sola transacción). Compras: borradores, foto en el bucket privado `purchase-docs`
+  (`<id>/foto-<fecha>-<azar>.<ext>`, la de un aplicado no se borra), aplicar con costos, anular, pagos a proveedores (en
+  efectivo deja la salida en el turno). Equipo y bitácora: `listUsers` (`team_members()`), `saveUser`, `deactivateUser`,
+  `setUserPin`, `listActivity` (vista `activity`). La app valida antes con las mismas reglas que el backend local.
+- **`repo` pasa a la nube con `VITE_BACKEND=supabase`** (`data/index.ts`); con local, igual que antes. Respaldo y
+  restauración siguen sobre los datos del navegador (`localRepo`) hasta el bloque 177. `main.tsx`: con la nube, la
+  configuración y el equipo se leen recién después de entrar (`CloudGate` recibe una función del perfil →
+  `SettingsProvider` + `components/CloudApp.tsx`, con «Reintentar» si falla).
+- **Autorizar con el PIN de otro en la nube (decisión del 175, resuelta):** `useAuthorizer` llama a
+  `repo.authorizeStep(...)` (nuevo en el contrato). En la nube va a `authorize_action`: el PIN viaja por HTTPS, se
+  compara con el bcrypt de `user_pins` dentro de la base (nunca se guarda en claro ni vuelve a la app) con el mismo
+  bloqueo de 5 errados → 1 minuto, y si es de OTRO usuario con el permiso deja en `action_grants` un **permiso de un solo
+  uso** para quien lo pidió, para ese permiso, válido 10 minutos (un descuento se autoriza al ponerlo y se gasta al
+  cobrar). `pos_authorize` (descuento, anular, devolver) y `quick_register_product` (registrar un código desde la caja,
+  `saveProduct(..., { authorized: true })`) lo gastan; queda en la bitácora «seguridad». En local sigue el PIN de este equipo.
+- **PIN del ingreso en la nube:** `repo.checkPin(userId, pin)` (nuevo en el contrato) → `check_my_pin` en la base, solo el
+  de la persona de la sesión. `setUserPin` ahora recibe el PIN (no el hash): el local guarda su SHA-256 como antes y la
+  nube lo manda a `set_user_pin`. En la nube `listUsers` nunca trae el hash: `pinHash` es una marca (`CLOUD_PIN_MARK`).
+  En ese equipo solo entra con PIN la persona de la cuenta de Supabase («Bloquear» en vez de «Cambiar de usuario»; para
+  cambiar de persona, «Salir de la nube»).
+- **Usuarios del Equipo en la nube, sin la clave secreta:** crear una cuenta de Auth para otro pide la service key, así
+  que «crear» es **invitar**: Equipo › Usuarios › «+ Invitar usuario» (correo, nombre, rol y permisos; `save_team_invite`).
+  La persona abre la app, «Crear mi cuenta» con ese correo (o el dueño la invita desde el panel de Supabase); al entrar,
+  `claim_business_owner` (redefinida) le pone los datos de la invitación pero **queda desactivada** hasta que el dueño la
+  active en Equipo («Ver / reactivar»). Así, aunque alguien se registre con un correo ajeno, no entra sin que el dueño lo
+  revise. Las invitaciones pendientes se editan o se quitan desde la lista.
+- **Migración nueva `0026_inventory_team_cloud.sql` (NO aplicada al proyecto real):** `apply_import` + `pos_import_log`,
+  `action_grants` + `authorize_action` y `pos_authorize` redefinidas + `pos_use_grant` + `pos_grant_minutes` +
+  `quick_register_product`, `check_my_pin`, `team_members`, `team_invites` + `save_team_invite` + `cancel_team_invite` +
+  `claim_business_owner` redefinida, y `purge_test_purchase_doc` (limpieza de la prueba). Tablas nuevas con RLS y sin
+  políticas (solo funciones); `pos_use_grant` no se puede llamar desde la app. Pruebas en
+  `supabase/tests/25_inventory_team_cloud.sql` (en `run_local.sh`), filas en `supabase/README.md` y `scripts/db-check.sql`.
+- **Prueba contra el proyecto real:** `scripts/supabase-smoke.ts` suma una tercera (producto `zz-prueba-inv-…`: recepción
+  con vencimiento, merma, ajuste y kardex; comprobante «zz-prueba-Proveedor …» con foto, aplicar y anular; equipo y
+  bitácora; limpieza con `purge_test_purchase_doc`, la foto y `purge_test_product`). **No se corrió** (sin red a propósito).
+- **Decisiones para el dueño:**
+  1. Aplicar la 0025 y la 0026: `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»);
+     después `npm run smoke:supabase` en PowerShell (cuenta del dueño en `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD`).
+  2. Dejar **encendido** «Allow new users to sign up» (Supabase › Authentication › Providers › Email) para que los
+     invitados puedan crear su cuenta (quien se registre sin invitación nace vendedor desactivado y no ve nada). Esto
+     cambia la sugerencia del bloque 173 de apagarlo.
+  3. Con `VITE_BACKEND=supabase` la app ya NO usa los datos del navegador: lo que haya en este equipo se sube con el
+     bloque 177. Mientras tanto, conviene un respaldo `.json` antes de cambiar de backend.
+  4. En la nube, recepción, merma, conteo por categoría, devolución a proveedor y precios en lote siguen pidiendo dueño o
+     administrador (funciones de 0008–0011 con `is_admin()`); un vendedor con la casilla no puede. Queda para el 178 (RLS
+     por rol). El stock inicial al crear un producto pide «Registrar compras»; al registrarlo desde la caja, no.
+  5. El permiso de un solo uso dura 10 minutos y sirve para cualquier operación de ese permiso de quien lo pidió (una vez).
+- Pruebas: `stockContract.test.ts` (10 de contrato × 2 backends + 3 solo de la nube: qué viaja, una sola llamada al
+  importar, nada «no disponible»), `teamCloud.test.ts` (equipo, PIN con bloqueo, invitaciones, permiso de un solo uso;
+  checkPin/authorizeStep en local), `cloudStockRows.test.ts` (3) y la prueba de humo (CloudGate con perfil, CloudApp,
+  Equipo con invitaciones).
+- `npm test`: **943 en verde** (128 archivos). `tsc` sin errores. `npm run build` pasa (con `VITE_BACKEND=local` y
+  `supabase`). `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON (con la 25 y db-check estricto).
+
 ## 2026-12-18 04:10 UTC — Bloque 175: SupabaseRepository II: caja
 - **`SupabaseRepository` ahora hace la caja** (`src/data/supabaseRepository.ts`): `registerSale` con `rpc('register_sale')` (la base
   recalcula precios, descuentos, promociones y precio por mayor, valida cliente y pagos y mueve el stock; la app solo

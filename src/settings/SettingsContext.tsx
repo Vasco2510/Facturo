@@ -22,10 +22,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    repo.getSettings().then((s) => {
-      setSettings(s);
-      setLoaded(true);
-    });
+    repo.getSettings().then(
+      (s) => {
+        setSettings(s);
+        setLoaded(true);
+      },
+      // En la nube puede fallar (sin internet): la app sigue con la configuración de fábrica en vez de quedar en blanco.
+      () => setLoaded(true),
+    );
   }, []);
   useEffect(() => {
     document.title = `${settings.businessName} · Caja`;

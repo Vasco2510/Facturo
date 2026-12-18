@@ -29,6 +29,7 @@ guardando en el navegador; el backend Supabase llega en los bloques 173 a 178.
 | `migrations/0022_claim_business_owner.sql` | Bloque 173 (login con Supabase): `claim_business_owner()`, que la app llama al entrar con correo y contraseña. Crea el perfil si el usuario de Auth no lo tiene (creado antes de las migraciones) y, si el negocio no tiene dueño y quien entra es el único perfil (negocio vacío), lo deja como owner activo con todos los permisos y lo anota en la bitácora «equipo»; si no, devuelve el perfil sin cambios (un usuario nuevo en un negocio con dueño sigue vendedor desactivado). Solo authenticated. Pruebas en `tests/21_claim_business_owner.sql` |
 | `migrations/0023_catalog_cloud.sql` | Bloque 174 (`SupabaseRepository` I: negocio y catálogo): vista `catalog_products` (cada producto con sus códigos extra, precios por mayor y partes del combo, en una lectura); `team_names()` (id y nombre del personal activo, para mostrar quién cambió un precio); `save_products(lista)` (alta o edición de uno o varios productos con todas sus partes y el stock inicial como ingreso, todo o nada; corre con los permisos de quien llama); `save_settings(config, motivo, desde)` (negocio, apariencia con su versión y teclas rápidas en una transacción); `delete_test_product(id)` (solo productos «zz-prueba-» sin ventas ni movimientos, para la prueba contra el proyecto real). Da `execute` de `pos_valid_ruc` a authenticated. Pruebas en `tests/22_catalog_cloud.sql` |
 | `migrations/0025_cash_cloud.sql` | Bloque 175 (`SupabaseRepository` II: caja). La caja en la nube usa lo que ya existía (`register_sale`, `void_sale`, `return_items`, `open_shift`, `close_shift`, `register_cash_move`, `register_credit_payment`, `set_credit_limit` y las vistas `credit_accounts` / `credit_statement`). Solo agrega `purge_test_product(id)` (permiso «Ver y editar productos»): borra un producto «zz-prueba-» con sus ventas, devoluciones, pagos y movimientos, solo si las ventas no mezclan productos de verdad; para la prueba contra el proyecto real. Pruebas en `tests/24_cash_cloud.sql` |
+| `migrations/0026_inventory_team_cloud.sql` | Bloque 176 (`SupabaseRepository` III: inventario, compras y equipo; con ella `repo` pasa a la nube). El inventario y las compras usan lo que ya existía (0004–0011, 0021); agrega: `apply_import` (importar que crea y actualiza, todo o nada, con los permisos de quien llama, y `pos_import_log`); **autorizar con el PIN de otro**: `authorize_action` (redefinida) deja en `action_grants` un permiso de un solo uso (quien lo pidió, ese permiso, 10 minutos) que `pos_authorize` (redefinida, ya no `stable`) y `quick_register_product` gastan; `check_my_pin` (el PIN del ingreso, bcrypt en la base, 5 errados → 1 minuto); `team_members()` (el equipo sin el hash del PIN; correos e invitaciones solo para quien gestiona el equipo); **invitaciones** `team_invites`, `save_team_invite`, `cancel_team_invite` y `claim_business_owner` (redefinida): la persona crea su cuenta con el correo invitado y queda con ese nombre, rol y permisos pero desactivada hasta que el equipo la active; y `purge_test_purchase_doc` (limpieza de la prueba). Las tablas nuevas tienen RLS sin políticas (solo funciones). Pruebas en `tests/25_inventory_team_cloud.sql` |
 | `migrations/0024_ai_usage.sql` | Bloque 184 (IA que completa la ficha): tabla `ai_usage` (consultas de IA por mes de Lima, solo la lee quien tiene «Configuración del negocio»), `ai_consume_query(tope)` (suma una consulta de forma atómica si no se pasó el tope y devuelve `{allowed, used, limit, month}`; pide personal activo con «Ver y editar productos») y `ai_release_query()` (devuelve una si Anthropic falló). La llama la función `ai-proxy` con la sesión del usuario. Pruebas en `tests/23_ai_usage.sql` |
 | `seed.sql` | Los mismos productos de ejemplo de la app (se genera desde `src/data/seed.ts`) |
 | `tests/` | Simulador mínimo de Supabase (con sus privilegios por defecto y pgcrypto en `extensions`) y pruebas de las funciones, de RLS y de los privilegios (`20_supabase_privileges.sql`) |
@@ -105,17 +106,25 @@ bash scripts/db-apply.sh --revisar   # corre scripts/db-check.sql: debe terminar
 ## Después de aplicar (con V45C0)
 1. Crear el primer usuario en Auth y, en el editor SQL: `update profiles set role = 'owner' where id = '<id>';`
 2. Con ese dueño, `select set_user_pin(auth.uid(), '<pin>');` (y, mientras la caja use el PIN de antes, `select set_admin_pin('<pin>');`).
-3. Los demás usuarios se invitan en Auth y el dueño los activa con `save_team_member`.
+3. Los demás usuarios (bloque 176): en la app, Equipo › Usuarios › «+ Invitar usuario» (correo, nombre, rol y permisos).
+   La persona abre la app y usa «Crear mi cuenta» con ese correo (o el dueño la invita desde el panel de Supabase ›
+   Authentication › Invite user); entra desactivada hasta que el dueño la active en Equipo («Ver / reactivar»). No hace
+   falta la clave secreta. Para esto, «Allow new users to sign up» debe quedar encendido en Authentication › Providers ›
+   Email (quien se registra sin invitación nace vendedor desactivado y no ve nada).
 
-## Prueba de la app contra el proyecto real (bloques 174 y 175)
+## Prueba de la app contra el proyecto real (bloques 174 a 176)
 `scripts/supabase-smoke.ts` usa `SupabaseRepository` contra el proyecto real: entra con una cuenta que ya exista en
 Supabase Auth (la del dueño), crea un producto `zz-prueba-…` con un código extra y un precio por mayor, lo lee, le cambia
 el precio y lo borra con `delete_test_product` (con sus notas de la bitácora). Desde el bloque 175 hace además una segunda
 prueba de caja: un producto `zz-prueba-caja-…` con stock, una venta en efectivo (el stock baja), una devolución, la
 anulación (el stock vuelve) y `purge_test_product` (0025), que borra el producto con todo lo que dejó. No abre turnos ni
-toca el fiado (un turno o un cliente no se pueden borrar). No corre con `npm test` (sin red).
-1. Aplicar las pendientes (0023 y 0025 si faltan): `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»).
-2. En `.env.local` (nunca en el repo), con la cuenta del dueño (necesita «Ver y editar productos» y «Cambiar precios»):
+toca el fiado (un turno o un cliente no se pueden borrar). Desde el bloque 176, una tercera: un producto
+`zz-prueba-inv-…` recibe mercadería con vencimiento, tiene una merma y un ajuste (kardex), entra en un comprobante de
+proveedor «zz-prueba-…» con foto que se aplica y se anula, y se lee el equipo y la bitácora; al final
+`purge_test_purchase_doc` (0026), la foto y `purge_test_product` borran todo. No corre con `npm test` (sin red).
+1. Aplicar las pendientes (0025 y 0026 si faltan): `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»).
+2. En `.env.local` (nunca en el repo), con la cuenta del dueño (necesita «Ver y editar productos», «Cambiar precios» y
+   ser dueño o administrador para la recepción y la merma):
    `FACTURO_SMOKE_EMAIL=...` y `FACTURO_SMOKE_PASSWORD=...`
 3. `npm run smoke:supabase` (en PowerShell). Usa solo `VITE_SUPABASE_URL` y la clave publishable; nunca `SUPABASE_DB_URL`
    ni la clave secreta. No crea usuarios: uno nuevo con la clave publishable nacería vendedor desactivado (o dueño, en un

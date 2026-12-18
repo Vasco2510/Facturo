@@ -214,6 +214,15 @@ describe('pantallas (render en servidor)', () => {
     expect(teamList).toContain('Nuevo usuario');
     expect(teamList).toContain('Todos los permisos');
     expect(wrap(createElement(TeamView, { actorId: 'nadie', initialUsers: users }))).toContain('No tienes permiso');
+    // En la nube (bloque 176): invitar con correo, la invitación pendiente y quien espera que lo activen.
+    const cloudTeam = [...users,
+      { id: 'invitacion:1', name: 'Nueva', role: 'vendedor' as const, permissions: [], pinHash: null, active: false, createdAt: '2026-12-17T00:00:00Z', email: 'nueva@tienda.pe', invited: true },
+      { id: 'u-9', name: 'Registrado', role: 'vendedor' as const, permissions: [], pinHash: null, active: false, createdAt: '2026-12-17T00:00:00Z', email: 'reg@tienda.pe' }];
+    const cloudList = wrap(createElement(TeamView, { actorId: users[0].id, initialUsers: cloudTeam, cloud: true }));
+    for (const text of ['Invitar usuario', 'Invitación pendiente', 'nueva@tienda.pe', 'Quitar invitación', 'Editar invitación', 'Desactivado o por activar', 'Ver / reactivar']) expect(cloudList, text).toContain(text);
+    const inviteForm = wrap(createElement(TeamForm, { actor: users[0], users, initial: newDraft(users[0]), cloud: true, onCancel: () => {}, onSaved: () => {} }));
+    for (const text of ['Invitar usuario', 'type="email"', 'Guardar invitación']) expect(inviteForm, text).toContain(text);
+    expect(inviteForm).not.toContain('PIN inicial');
     const teamForm = wrap(createElement(TeamForm, { actor: users[0], users, initial: newDraft(users[0]), onCancel: () => {}, onSaved: () => {} }));
     for (const text of ['Nuevo usuario', 'PIN inicial', 'Volver a los permisos del rol', 'Vitrina', 'Gestionar el equipo', 'Escanear productos, cobrar']) {
       expect(teamForm).toContain(text);
@@ -243,14 +252,13 @@ describe('pantallas (render en servidor)', () => {
     expect(sheet).toContain('<svg');
 
     // Bloque 109: permisos en toda la app, con un vendedor y un administrador.
-    const { hashPin } = await import('./domain/pin');
     const { SessionProvider } = await import('./session/SessionContext');
     const { DiscountForm } = await import('./components/DiscountForm');
     const owner = users[0];
     const ana = await repo.saveUser({ name: 'Ana', role: 'vendedor' }, owner.id);
-    await repo.setUserPin(ana.id, await hashPin('3333'), ana.id);
+    await repo.setUserPin(ana.id, '3333', ana.id);
     const mia = await repo.saveUser({ name: 'Mía', role: 'admin', permissions: ['vender', 'ver_historial', 'descuentos', 'anular_devolver', 'productos', 'ver_reportes'] }, owner.id);
-    await repo.setUserPin(mia.id, await hashPin('2222'), mia.id);
+    await repo.setUserPin(mia.id, '2222', mia.id);
     let team = await repo.listUsers();
     const asUser = (id: string) => {
       writeSession(globalThis.sessionStorage, { userId: id, at: '2026-12-16T15:00:00Z' });
@@ -397,7 +405,7 @@ describe('puerta de la nube (render en servidor)', () => {
 
     expect(gate({})).toContain('Conectando con la nube');
     const login = gate({ initial: { status: 'fuera' } });
-    for (const text of ['Entrar a la nube', 'type="email"', 'type="password"', 'Crear la cuenta del negocio', 'Entrar</button>']) expect(login).toContain(text);
+    for (const text of ['Entrar a la nube', 'type="email"', 'type="password"', 'Crear mi cuenta', 'Entrar</button>']) expect(login).toContain(text);
     expect(login).not.toContain('APP-ADENTRO');
     expect(gate({ initial: { status: 'fuera', message: EXPIRED_TEXT, tone: 'aviso' } })).toContain('Tu sesión en la nube venció');
 
@@ -405,7 +413,21 @@ describe('puerta de la nube (render en servidor)', () => {
     for (const text of ['Sin internet', 'Reintentar', 'Salir de la nube', 'duena@tienda.pe']) expect(offline).toContain(text);
 
     const inside = gate({ initial: { status: 'dentro', email: 'duena@tienda.pe', profile: { id: 'u-1', name: 'duena', role: 'owner', active: true, becameOwner: true } } });
-    for (const text of ['APP-ADENTRO', 'duena@tienda.pe', 'Dueño', 'Quedaste como dueño del negocio', 'Salir de la nube']) expect(inside).toContain(text);
+    for (const text of ['APP-ADENTRO', 'duena@tienda.pe', 'Dueño', 'Quedaste como dueño del negocio', 'Salir de la nube', 'Los datos se guardan en la nube']) expect(inside).toContain(text);
     expect(client.calls).toEqual([]); // dibujar no llama a la nube
+
+    // Bloque 176: la app de adentro recibe el perfil de la nube y solo deja entrar a esa persona.
+    const profile = { id: 'u-1', name: 'duena', role: 'owner' as const, active: true, becameOwner: false };
+    const asFn = renderToString(createElement(CloudGate, { client, initial: { status: 'dentro', email: 'duena@tienda.pe', profile } } as never, ((p: { id: string }) => createElement('p', null, `PERFIL-${p.id}`)) as never));
+    expect(asFn).toContain('PERFIL-u-1');
+    const { CloudApp } = await import('./components/CloudApp');
+    expect(renderToString(createElement(CloudApp, { profile }))).toContain('Leyendo los datos de la nube');
+    const people = [
+      { id: 'u-1', name: 'Dueña', role: 'owner' as const, permissions: [], pinHash: null, active: true, createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'u-2', name: 'Beto', role: 'vendedor' as const, permissions: [], pinHash: 'pin-en-la-nube', active: true, createdAt: '2026-12-02T00:00:00Z' },
+    ];
+    const cloudLogin = renderToString(createElement(CloudApp, { profile, initialUsers: people }));
+    expect(cloudLogin).toContain('Dueña');
+    expect(cloudLogin).not.toContain('Beto');
   });
 });

@@ -213,7 +213,7 @@ describe('Pantalla Equipo: revisar antes de guardar', () => {
     expect(withDiscount.permissions).toEqual(['vender', 'descuentos']); // sin consultar precios ni historial: la jefa no los tiene
     expect(teamDraftProblem(actor, users, withDiscount, '2468', '2468')).toBeNull();
     const caro = await r.saveUser(withDiscount, actor.id);
-    await r.setUserPin(caro.id, await hashPin('2468'), actor.id);
+    await r.setUserPin(caro.id, '2468', actor.id);
     expect((await r.listUsers()).find((u) => u.id === caro.id)).toMatchObject({ role: 'vendedor', permissions: ['vender', 'descuentos'], pinHash: await hashPin('2468') });
   });
 });

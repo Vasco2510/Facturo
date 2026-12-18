@@ -576,7 +576,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 175. [hecho 2026-12-18] **SupabaseRepository II: caja.** Ventas vía `rpc('register_sale')`, anular, devolver, ventas en espera,
     turnos, entradas y salidas de efectivo, fiado y abonos, historial y búsqueda de ventas. Terminado: pruebas de
     contrato de la caja y la prueba contra el proyecto real (venta `zz-prueba-` que mueve stock y luego se anula).
-176. [todo] **SupabaseRepository III: inventario, compras y equipo.** Ingresos, ajustes, mermas, conteos, vencimientos,
+176. [hecho 2026-12-18] **SupabaseRepository III: inventario, compras y equipo.** Ingresos, ajustes, mermas, conteos, vencimientos,
     devoluciones a proveedor, comprobantes de compra (fotos en el bucket `purchase-docs`), aplicar/anular, pagos a
     proveedores, usuarios, permisos y bitácora. Terminado: `PosRepository` completo en Supabase (ningún «todavía no
     disponible»), pruebas de contrato y la prueba contra el proyecto real.

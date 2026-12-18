@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { repo } from '../data';
-import { lockText, loginChoices, tryLogin } from '../domain/login';
-import { hashPin, newPinProblem } from '../domain/pin';
+import { lockText, loginChoices } from '../domain/login';
+import { newPinProblem } from '../domain/pin';
 import { ROLE_LABELS } from '../domain/permissions';
 import type { User } from '../domain/users';
 
 /**
  * Pantalla de ingreso (bloque 107): elegir usuario con botones grandes y escribir su PIN.
  * Si el usuario aún no tiene PIN, lo crea aquí antes de entrar.
- * El PIN es una barrera local de este equipo; el control real llega con Supabase.
+ * En local el PIN es una barrera de este equipo; en la nube (bloque 176) se revisa en la base y solo aparece la persona
+ * de la cuenta (`users` ya viene filtrado).
  */
 export function LoginView({ users, onLogin }: { users: User[]; onLogin: (user: User) => void }) {
   const [chosen, setChosen] = useState<User | null>(null);
@@ -46,7 +47,14 @@ function PinForm({ user, onOk, onCancel }: { user: User; onOk: () => void; onCan
         e.preventDefault();
         if (busy) return;
         setBusy(true);
-        const r = await tryLogin(user, pin, window.localStorage, new Date());
+        let r: Awaited<ReturnType<typeof repo.checkPin>>;
+        try {
+          r = await repo.checkPin(user.id, pin);
+        } catch (err) {
+          setBusy(false);
+          setPin('');
+          return setError((err as Error).message);
+        }
         setBusy(false);
         setPin('');
         if (r.kind === 'ok') return onOk();
@@ -95,7 +103,7 @@ export function ChangePinForm({ title, userId, onDone, onCancel }: { title: stri
         const problem = newPinProblem(pin, confirm);
         if (problem) return setError(problem);
         try {
-          await repo.setUserPin(userId, await hashPin(pin), userId);
+          await repo.setUserPin(userId, pin, userId);
         } catch (err) {
           return setError((err as Error).message);
         }

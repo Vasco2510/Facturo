@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-18 (bloque 175: SupabaseRepository II, caja; migración 0025 sin aplicar; función `ai-proxy` sin desplegar).
+**Última actualización:** 2026-12-18 (bloque 176: SupabaseRepository III, `repo` pasa a la nube con backend supabase; migraciones 0025 y 0026 sin aplicar; función `ai-proxy` sin desplegar).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -17,23 +17,25 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129, 140–147, 172–175 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+- **Hecho:** bloques 0–129, 140–147, 172–176 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0025 (0025 = limpieza de la prueba de caja, bloque 175: `purge_test_product`; falta aplicarla con `bash scripts/db-apply.sh` y revisar con `--revisar`) (0024 = tope mensual de la IA, bloque 184; la función `supabase/functions/ai-proxy/` espera el bloque 185 con la clave de Anthropic). **0001–0024 ya aplicadas al proyecto real**; la **0025** falta aplicarla: `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
+  PIN). SQL de Supabase hasta la migración 0026 (0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0024 ya aplicadas al proyecto real**; la **0025 y la 0026** faltan: `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
   pruebas contra el proyecto real (producto y venta `zz-prueba-`): `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` (cuenta
   del dueño) en `.env.local` (ver `supabase/README.md`).
-- **Pruebas:** 915 en verde (125 archivos) con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (24 archivos, más db-check) con
+- **Pruebas:** 943 en verde (128 archivos) con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (25 archivos, más db-check) con
   `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Backend:** por defecto (sin variables) los datos viven en el navegador (IndexedDB). Con `VITE_BACKEND=supabase` en
   `.env.local` la app pide correo y contraseña de Supabase Auth antes del PIN (el primero de un negocio vacío queda como
-  dueño), pero los datos **siguen en el navegador**: `SupabaseRepository` ya cubre negocio, apariencia y catálogo (bloque
-  174, `cloudRepo` en `data/index.ts`) y `repo` pasa a la nube cuando el 176 complete inventario, compras y equipo. La publicación y SUNAT
-  esperan al dueño.
+  dueño) y, desde el bloque 176, **todos los datos van a la nube** (`repo` = `SupabaseRepository`); en ese equipo solo
+  entra con PIN la persona de la cuenta. Los demás del equipo se **invitan** desde Equipo (correo) y crean su cuenta con
+  «Crear mi cuenta»; el dueño los activa. Lo que ya estaba en el navegador se sube con el bloque 177. La publicación y
+  SUNAT esperan al dueño.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
-0. **Etapa S** 172–178 (base de datos real en Supabase; reglas extra en el comentario de BACKLOG): 172–174 hechos;
-   siguen la Etapa R 182–185 (registro por voz), 175–178 (caja, inventario, subir datos, revisión).
+0. **Etapa S** 172–178 (base de datos real en Supabase; reglas extra en el comentario de BACKLOG): 172–176 hechos;
+   siguen 177 (subir los datos del navegador a la nube) y 178 (revisión con RLS por rol); la Etapa R 182–184 hecha y
+   185 (encender la IA) espera al dueño.
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153: vender sin código por peso, monto o porción.
@@ -108,4 +110,7 @@ haz `git pull` antes de empezar y antes de hacer push.
 (Detalle en PROGRESS.md, resumen del 2026-12-17.) Un usuario inactivo no puede hacer nada, aunque sea dueño · el primero
 que abre la app crea el PIN del Dueño si no hay · importar es todo o nada · los retiros del dueño no cuentan como gasto ·
 anular un comprobante puede dejar stock negativo · el costo del producto no tiene historial propio (solo bitácora) · el
-vendedor ve Historial y Cierre dentro de Cuentas.
+vendedor ve Historial y Cierre dentro de Cuentas · (176) en la nube solo entra con PIN la persona de la cuenta de Supabase ·
+un usuario nuevo de la nube es una invitación por correo que queda desactivada hasta que el equipo la active · autorizar
+con el PIN de otro deja un permiso de un solo uso de 10 minutos · recepción, merma, conteo, devolución a proveedor y
+precios en lote siguen pidiendo dueño o administrador en la nube (0008–0011).

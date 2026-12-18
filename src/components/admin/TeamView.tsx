@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { repo } from '../../data';
-import { hashPin } from '../../domain/pin';
+import { backend, repo } from '../../data';
 import { ROLE_LABELS, permissionById, type Role } from '../../domain/permissions';
 import {
   assignableRoles,
@@ -27,8 +26,12 @@ const ROLE_HELP: Record<Role, string> = {
 /**
  * Equipo (bloque 108): crear y editar usuarios con su rol, PIN inicial y casillas de permisos agrupadas por
  * módulo, cada una con su explicación. Las reglas están en domain/team.ts y el repositorio las vuelve a revisar.
+ *
+ * En la nube (bloque 176) «crear» es invitar: el dueño escribe el correo, nombre, rol y permisos; la persona crea su
+ * cuenta con ese correo y queda desactivada hasta que aquí la activen («Ver / reactivar»). Así no hace falta la clave
+ * secreta de Supabase. `cloud` (por defecto, según el backend) lo elige.
  */
-export function TeamView({ actorId, onChanged, initialUsers = null }: { actorId: string; onChanged?: () => void; initialUsers?: User[] | null }) {
+export function TeamView({ actorId, onChanged, initialUsers = null, cloud = backend.kind === 'supabase' }: { actorId: string; onChanged?: () => void; initialUsers?: User[] | null; cloud?: boolean }) {
   const [users, setUsers] = useState<User[] | null>(initialUsers);
   const [editing, setEditing] = useState<TeamDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,6 +60,7 @@ export function TeamView({ actorId, onChanged, initialUsers = null }: { actorId:
         actor={actor}
         users={users}
         initial={editing}
+        cloud={cloud}
         onCancel={() => setEditing(null)}
         onSaved={(text) => void changed(text)}
       />
@@ -69,9 +73,10 @@ export function TeamView({ actorId, onChanged, initialUsers = null }: { actorId:
       <div className="row">
         <p className="muted">
           {actor.role === 'owner' ? 'Crea usuarios y elige qué puede hacer cada uno.' : 'Puedes crear y editar vendedores.'}
+          {cloud && ' En la nube, cada persona entra con su correo: la invitas, crea su cuenta con ese correo y la activas aquí.'}
         </p>
         <button type="button" className="primary" onClick={() => { setNotice(null); setEditing(newDraft(actor)); }}>
-          + Nuevo usuario
+          {cloud ? '+ Invitar usuario' : '+ Nuevo usuario'}
         </button>
       </div>
       {notice && <p className="ok" role="status">{notice}</p>}
@@ -83,14 +88,32 @@ export function TeamView({ actorId, onChanged, initialUsers = null }: { actorId:
               <strong>👤 {u.name}</strong>
               <span className="badge">{ROLE_LABELS[u.role]}</span>
               {u.id === actor.id && <span className="badge">Tú</span>}
-              {!u.active && <span className="badge">Desactivado</span>}
+              {u.invited && <span className="badge">Invitación pendiente</span>}
+              {!u.active && !u.invited && <span className="badge">{cloud ? 'Desactivado o por activar' : 'Desactivado'}</span>}
             </div>
             <small className="muted">
               {u.role === 'owner' ? 'Todos los permisos' : `${permissionCount} permiso${permissionCount === 1 ? '' : 's'}`}
-              {u.pinHash ? '' : ' · sin PIN (lo pone al entrar)'}
+              {u.email ? ` · ${u.email}` : ''}
+              {u.invited ? ' · debe crear su cuenta con ese correo' : u.pinHash ? '' : ' · sin PIN (lo pone al entrar)'}
             </small>
             {editable && (
               <div className="row end wrap">
+                {u.invited && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm(`¿Quitar la invitación de ${u.name}?`)) return;
+                      try {
+                        await repo.deactivateUser(u.id, actor.id);
+                        await changed(`Invitación quitada: ${u.name}`);
+                      } catch (e) {
+                        setError((e as Error).message);
+                      }
+                    }}
+                  >
+                    Quitar invitación
+                  </button>
+                )}
                 {u.active && canDeactivate(actor, users, u) && (
                   <button
                     type="button"
@@ -108,7 +131,7 @@ export function TeamView({ actorId, onChanged, initialUsers = null }: { actorId:
                   </button>
                 )}
                 <button type="button" onClick={() => { setNotice(null); setEditing(draftFromUser(u)); }}>
-                  {u.active ? 'Editar' : 'Ver / reactivar'}
+                  {u.invited ? 'Editar invitación' : u.active ? 'Editar' : 'Ver / reactivar'}
                 </button>
               </div>
             )}
@@ -124,18 +147,21 @@ export function TeamForm({
   actor,
   users,
   initial,
+  cloud = false,
   onCancel,
   onSaved,
 }: {
   actor: User;
   users: User[];
   initial: TeamDraft;
+  cloud?: boolean;
   onCancel: () => void;
   onSaved: (text: string) => void;
 }) {
   const before = initial.id ? users.find((u) => u.id === initial.id) ?? null : null;
   const [draft, setDraft] = useState<TeamDraft>(initial);
   const [pin, setPin] = useState('');
+  const [email, setEmail] = useState(before?.email ?? '');
   const [pinConfirm, setPinConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -143,6 +169,8 @@ export function TeamForm({
   const roles = assignableRoles(actor);
   const groups = permissionGroups(actor, before, draft);
   const isNew = !before;
+  // En la nube, una invitación (nueva o pendiente) lleva correo y no PIN: lo pone la persona al entrar.
+  const invite = cloud && (isNew || before?.invited === true);
 
   const resetToRole = () => {
     const { permissions, skipped } = rolePermissionsFor(actor, before, draft.role);
@@ -160,23 +188,31 @@ export function TeamForm({
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
-        const problem = teamDraftProblem(actor, users, draft, pin, pinConfirm);
+        const problem = teamDraftProblem(actor, users, draft, invite ? '' : pin, invite ? '' : pinConfirm);
         if (problem) return setError(problem);
+        if (invite && !/^[^s@]+@[^s@]+.[^s@]+$/.test(email.trim())) return setError('Escribe el correo con que la persona creará su cuenta');
         setBusy(true);
         try {
           const saved = await repo.saveUser(
-            { id: draft.id, name: draft.name, role: draft.role, permissions: draft.permissions, active: draft.active },
+            { id: draft.id, name: draft.name, role: draft.role, permissions: draft.permissions, active: draft.active, ...(invite ? { email: email.trim() } : {}) },
             actor.id,
           );
-          if (pin) await repo.setUserPin(saved.id, await hashPin(pin), actor.id);
-          onSaved(isNew ? `Creado: ${saved.name}` : `Guardado: ${saved.name}`);
+          if (pin && !invite) await repo.setUserPin(saved.id, pin, actor.id);
+          onSaved(invite ? `Invitación guardada: ${saved.name} (${email.trim().toLowerCase()}). Que cree su cuenta con ese correo y luego actívala aquí.` : isNew ? `Creado: ${saved.name}` : `Guardado: ${saved.name}`);
         } catch (err) {
           setError((err as Error).message);
           setBusy(false);
         }
       }}
     >
-      <h2>{isNew ? 'Nuevo usuario' : `Editar a ${before.name}`}</h2>
+      <h2>{invite ? (isNew ? 'Invitar usuario' : `Invitación de ${before?.name}`) : isNew ? 'Nuevo usuario' : `Editar a ${before?.name}`}</h2>
+
+      {invite && (
+        <label className="field">
+          <span>Correo (con este correo crea su cuenta en «Crear mi cuenta»)</span>
+          <input type="email" value={email} maxLength={254} autoComplete="off" onChange={(e) => setEmail(e.target.value)} aria-label="Correo" />
+        </label>
+      )}
 
       <label className="field">
         <span>Nombre (así aparece al entrar y en las ventas)</span>
@@ -206,6 +242,7 @@ export function TeamForm({
         </div>
       </fieldset>
 
+      {!invite && (
       <fieldset>
         <legend>{isNew ? 'PIN inicial (opcional)' : 'Cambiar el PIN (opcional)'}</legend>
         <small className="muted">
@@ -218,6 +255,7 @@ export function TeamForm({
           <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} placeholder="Repite el PIN" value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value)} aria-label="Repite el PIN" />
         </div>
       </fieldset>
+      )}
 
       <div className="row wrap">
         <h3 className="team-perms-title">Permisos</h3>
@@ -249,7 +287,7 @@ export function TeamForm({
         </fieldset>
       ))}
 
-      {before && !before.active && (
+      {before && !before.active && !before.invited && (
         <label className="check">
           <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />
           Reactivar (podrá volver a entrar)
@@ -259,7 +297,7 @@ export function TeamForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row end team-actions">
         <button type="button" onClick={onCancel}>Cancelar</button>
-        <button type="submit" className="primary" disabled={busy}>{isNew ? 'Crear usuario' : 'Guardar cambios'}</button>
+        <button type="submit" className="primary" disabled={busy}>{invite ? 'Guardar invitación' : isNew ? 'Crear usuario' : 'Guardar cambios'}</button>
       </div>
     </form>
   );

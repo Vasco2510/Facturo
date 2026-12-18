@@ -14,7 +14,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, settingsProblem, trimSettings, typ
 import type { Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale, SaleLine, SaleReturn, StockMovement } from '../domain/types';
 import type { ImportRow } from '../domain/csvImport';
 import { importMovementNote, importPlanProblem, importSummaryText, planImport, type ImportAccess, type ImportPlan, type ImportStockMode } from '../domain/importPlan';
-import { PosError, type PosRepository, type ProductInput } from './repository';
+import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput } from './repository';
 import { SEED_PRODUCTS } from './seed';
 import { isQuotaError } from './storageUsage';
 import { normalizePhoto, photoKey } from '../domain/productPhoto';
@@ -31,8 +31,11 @@ import { duePrices, scheduledPriceProblem, scheduledPriceText, wholesaleConflict
 import { bulkPricePlan, bulkPriceProblem, bulkPriceText, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { wasteNote, wasteProblem, type WasteReason } from '../domain/waste';
 import { categoryCountNote, categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
-import { deactivateProblem, userChangeProblem } from '../domain/permissions';
-import { MIGRATED_OWNER_ID, buildUser, isPinHash, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
+import { deactivateProblem, userChangeProblem, type PermissionId } from '../domain/permissions';
+import { authorize, authorizedByText } from '../domain/authorize';
+import { tryLogin, type LoginResult } from '../domain/login';
+import { hashPin, isValidPinFormat } from '../domain/pin';
+import { MIGRATED_OWNER_ID, buildUser, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
 import { addAppearanceVersion, appearanceDataOf, appearanceSaveNote, formatVersionDate, normalizeAppearanceVersions, type AppearanceSaveOptions, type AppearanceVersion } from '../domain/appearanceVersions';
 import {
   cleanPurchaseDoc,
@@ -211,6 +214,20 @@ export interface LocalRepositoryOptions {
   allowNegativeStock?: boolean;
   now?: () => Date;
   newId?: () => string;
+  /**
+   * Dónde se cuentan los PIN errados del ingreso y de las autorizaciones (bloque 176). Por defecto el localStorage
+   * del navegador (como antes, para que recargar no salte el bloqueo); sin él, una memoria de paso.
+   */
+  attempts?: LoginAttemptsStore;
+}
+
+export type LoginAttemptsStore = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
+
+function defaultAttemptsStore(): LoginAttemptsStore {
+  const ls = (globalThis as { localStorage?: LoginAttemptsStore }).localStorage;
+  if (ls) return ls;
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
 }
 
 const KEY = 'pos-app/state/v1';
@@ -229,7 +246,8 @@ function noCombo(p: Product) {
 }
 
 export class LocalRepository implements PosRepository {
-  private opts: Required<LocalRepositoryOptions>;
+  private opts: Required<Omit<LocalRepositoryOptions, 'attempts'>>;
+  private attempts: LoginAttemptsStore;
   /**
    * Partes ya leídas (bloque 53): si el texto guardado no cambió, se reusan sin volver a leerlo, y al guardar
    * solo se escriben los meses que cambiaron. Por eso las ventas y movimientos ya guardados no se modifican
@@ -243,6 +261,7 @@ export class LocalRepository implements PosRepository {
       now: opts.now ?? (() => new Date()),
       newId: opts.newId ?? (() => crypto.randomUUID()),
     };
+    this.attempts = opts.attempts ?? defaultAttemptsStore();
   }
 
   private readParts(kind: PartKind, months: unknown): unknown[] {
@@ -1373,11 +1392,12 @@ export class LocalRepository implements PosRepository {
   }
 
   /**
-   * Pone o cambia el PIN (ya en hash). Cada uno puede poner el suyo; el de otro lo cambia quien puede
+   * Pone o cambia el PIN (se guarda su hash SHA-256). Cada uno puede poner el suyo; el de otro lo cambia quien puede
    * editar a ese usuario (mismas reglas que al guardarlo).
    */
-  async setUserPin(userId: string, pinHash: string, actorId: string) {
-    if (!isPinHash(pinHash)) throw new PosError('Hash de PIN inválido');
+  async setUserPin(userId: string, pin: string, actorId: string) {
+    if (!isValidPinFormat(pin)) throw new PosError('PIN inválido: de 4 a 6 dígitos');
+    const pinHash = await hashPin(pin);
     const s = this.load();
     const actor = this.actor(s, actorId);
     const target = s.users.find((u) => u.id === userId);
@@ -1393,6 +1413,22 @@ export class LocalRepository implements PosRepository {
     target.pinHash = pinHash;
     if (target.id === MIGRATED_OWNER_ID) s.adminPinHash = pinHash;
     this.save(s);
+  }
+
+  /** PIN de quien entra, contra el hash de este equipo y con el bloqueo de 5 errados (domain/login.ts). */
+  async checkPin(userId: string, pin: string): Promise<LoginResult> {
+    const u = this.load().users.find((x) => x.id === userId && x.active);
+    if (!u) throw new PosError('Ese usuario no existe o está desactivado');
+    return tryLogin(u, pin, this.attempts, this.opts.now());
+  }
+
+  /** Autorización de un paso (domain/authorize.ts): sin PIN si es quien está en la caja; si no, con el PIN del que autoriza. */
+  async authorizeStep(input: { currentId: string | null; authorizerId: string; permission: PermissionId; pin: string }): Promise<AuthorizeStepResult> {
+    const users = this.load().users;
+    const current = users.find((u) => u.id === input.currentId) ?? null;
+    const r = await authorize({ users, current, authorizerId: input.authorizerId, permission: input.permission, pin: input.pin, store: this.attempts, now: this.opts.now() });
+    if (!r.ok) return r;
+    return { ok: true, user: { ...r.user, permissions: [...r.user.permissions] }, by: authorizedByText(r.user, current) };
   }
 
   async deactivateUser(userId: string, actorId: string) {

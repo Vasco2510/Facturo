@@ -1,12 +1,15 @@
 /**
- * `PosRepository` con Supabase, partes I y II (bloques 174 y 175): caja (ventas con register_sale, anular, devolver, turnos,
- * efectivo y fiado) y, de la parte I, negocio y apariencia (logo en Storage), productos (códigos extra,
- * fotos, combos, precios por mayor y programados, historial de precios), proveedores, clientes y promociones.
- * Las categorías son el texto `category` de cada producto (no hay tabla aparte, igual que en la app).
- *
- * Lo demás (inventario, compras, equipo y bitácora: bloque 176) lanza «Todavía no disponible en la
- * nube». Las pruebas de contrato (`catalogContract.test.ts`) corren el mismo juego contra `LocalRepository` y contra
- * esta clase con un cliente falso (`testing/fakeCloudDb.ts`).
+ * `PosRepository` completo con Supabase (bloques 174 a 176):
+ * - I (174): negocio y apariencia (logo en Storage), productos (códigos extra, fotos, combos, precios por mayor y
+ *   programados, historial de precios), proveedores, clientes y promociones. Las categorías son el texto `category`
+ *   de cada producto (no hay tabla aparte, igual que en la app).
+ * - II (175): caja (ventas con register_sale, anular, devolver, turnos, efectivo y fiado).
+ * - III (176): inventario (ingresos, recepción con vencimiento, ajustes, mermas, conteos, devoluciones a proveedor,
+ *   kardex), cambio de precios en lote, importar que crea y actualiza, comprobantes de compra (fotos en el bucket
+ *   `purchase-docs`), aplicar/anular, pagos a proveedores, usuarios e invitaciones, PIN (revisado en la base),
+ *   autorización con el PIN de otro (permiso de un solo uso) y bitácora.
+ * Las pruebas de contrato (`catalogContract`, `cashContract` y `stockContract.test.ts`) corren el mismo juego contra
+ * `LocalRepository` y contra esta clase con un cliente falso (`testing/fakeCloudDb.ts`).
  *
  * Reglas: la app valida antes con las mismas funciones que el backend local (`resolveProductSave`, `cleanSupplier`,
  * `promotionProblem`, `settingsProblem`…) y la base vuelve a revisar con sus triggers y RLS (migraciones 0001–0023).
@@ -14,8 +17,23 @@
  */
 import { cashMoveFromRow, creditAccountFromRow, creditPaymentFromRow, saleFromRows, saleRpcArgs, shiftFromRow, statementEntryFromRow } from './cloudCashRows';
 import { appearanceVersionFromRow, customerFromRow, logoFileName, nameLookup, priceChangeFromRow, productFromRow, productPhotoPath, productSaveRow, promotionFromRow, promotionRow, scheduledPriceFromRow, settingsFromRow, settingsSaveArgs, supplierFromRow, supplierRow } from './cloudRows';
-import { must, notInCloudYet, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
-import { PosError, type PosRepository, type ProductInput } from './repository';
+import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDocFromRows, purchaseDraftArg, supplierPaymentFromRow, userFromTeamRow } from './cloudStockRows';
+import { must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
+import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
+import type { ActivityEntry } from '../domain/activity';
+import { bulkPricePlan, bulkPriceProblem, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
+import { categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
+import type { ImportRow } from '../domain/csvImport';
+import { importMovementNote, importPlanProblem, importSummaryText, planImport, type ImportAccess, type ImportPlan, type ImportStockMode } from '../domain/importPlan';
+import { receiptProblem } from '../domain/inventory';
+import type { LoginResult } from '../domain/login';
+import type { SupplierPayment } from '../domain/payables';
+import type { PermissionId } from '../domain/permissions';
+import { isValidPinFormat } from '../domain/pin';
+import { cleanPurchaseDoc, normalizePurchasePhoto, purchaseDocProblem, voidPurchaseProblem, type PurchaseDoc, type PurchaseDocInput } from '../domain/purchaseDocs';
+import { supplierReturnProblem, type SupplierReturnInput } from '../domain/supplierReturns';
+import { userNameProblem, type User, type UserInput } from '../domain/users';
+import { wasteProblem, type WasteReason } from '../domain/waste';
 import type { AppearanceSaveOptions, AppearanceVersion } from '../domain/appearanceVersions';
 import { localDayKey } from '../domain/closing';
 import { withComboStock } from '../domain/combos';
@@ -30,7 +48,7 @@ import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
 import type { CashMove } from '../domain/cashMoves';
 import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
 import type { CashShift } from '../domain/shifts';
-import type { Cents, Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale } from '../domain/types';
+import type { Cents, Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale, StockMovement } from '../domain/types';
 
 export interface SupabaseRepositoryOptions {
   now?: () => Date;
@@ -40,7 +58,10 @@ export interface SupabaseRepositoryOptions {
 
 export const LOGO_BUCKET = 'branding';
 export const PRODUCT_PHOTO_BUCKET = 'products';
+export const PURCHASE_PHOTO_BUCKET = 'purchase-docs';
 const MAX_VERSIONS = 15;
+/** La bitácora trae a lo más estas filas (lo más nuevo). */
+const MAX_ACTIVITY_ROWS = 2000;
 
 export class SupabaseRepository implements PosRepository {
   private getDb: () => Promise<CloudDb>;
@@ -132,10 +153,17 @@ export class SupabaseRepository implements PosRepository {
     return withComboStock(await this.rawProducts()).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
 
-  async saveProduct(input: ProductInput, _user: string): Promise<Product> {
+  async saveProduct(input: ProductInput, _user: string, opts?: SaveProductOptions): Promise<Product> {
     const ctx = { products: await this.rawProducts(), suppliers: await this.listSuppliers() };
     const r = resolveProductSave(ctx, input);
     if ('error' in r) throw new PosError(r.error);
+    if (opts?.authorized && r.kind === 'create') {
+      // Registrar desde la caja: con «Ver y editar productos» o con el permiso de un solo uso que dejó authorizeStep.
+      const id = (await this.rpc('quick_register_product', {
+        p_product: { barcode: r.product.barcode, name: r.product.name, price_cents: r.product.priceCents, stock: r.initialStock, category: r.product.category ?? null },
+      })) as string;
+      return this.productById(id);
+    }
     const row = r.kind === 'update' ? productSaveRow(r.product) : productSaveRow(r.product, { initialStock: r.initialStock });
     const [id] = (await this.rpc('save_products', { p_products: [row] })) as string[];
     return this.productById(id);
@@ -159,10 +187,6 @@ export class SupabaseRepository implements PosRepository {
     const ids = (await this.rpc('save_products', { p_products: rows })) as string[];
     const saved = new Map((await this.rawProducts({ in: { id: ids } })).map((p) => [p.id, p]));
     return ids.map((id) => saved.get(id)).filter((p): p is Product => !!p);
-  }
-
-  async applyImport(): Promise<never> {
-    throw notInCloudYet('importar que crea y actualiza (bloque 177)');
   }
 
   async getProductPhoto(productId: string): Promise<string | null> {
@@ -224,10 +248,6 @@ export class SupabaseRepository implements PosRepository {
     const rows = await this.select('scheduled_prices', { order: [{ column: 'created_at', ascending: false }] });
     const nameOf = await this.names();
     return rows.map((r) => scheduledPriceFromRow(r, nameOf));
-  }
-
-  async applyBulkPrices(): Promise<never> {
-    throw notInCloudYet('cambio de precios en lote (bloque 176)');
   }
 
   // ───────────── Clientes ─────────────
@@ -519,29 +539,388 @@ export class SupabaseRepository implements PosRepository {
     return customerFromRow((await this.rpc('set_credit_limit', { p_doc_type: input.docType, p_doc_number: input.docNumber, p_limit_cents: input.limitCents })) as CloudRow);
   }
 
-  // ───────────── Todavía no en la nube (bloque 176) ─────────────
+  // ───────────── Inventario (bloque 176) ─────────────
+  // Las funciones de la base (0002–0011) mueven el stock con la sesión de quien llama y revisan los permisos; la app
+  // valida antes con las mismas reglas que el backend local para dar los mismos mensajes.
 
-  async listPurchaseDocs(): Promise<never> { throw notInCloudYet('comprobantes de compra (bloque 176)'); }
-  async getPurchaseDoc(): Promise<never> { throw notInCloudYet('comprobantes de compra (bloque 176)'); }
-  async savePurchaseDraft(): Promise<never> { throw notInCloudYet('comprobantes de compra (bloque 176)'); }
-  async deletePurchaseDraft(): Promise<never> { throw notInCloudYet('comprobantes de compra (bloque 176)'); }
-  async getPurchaseDocPhoto(): Promise<never> { throw notInCloudYet('fotos de comprobantes (bloque 176)'); }
-  async setPurchaseDocPhoto(): Promise<never> { throw notInCloudYet('fotos de comprobantes (bloque 176)'); }
-  async applyPurchaseDoc(): Promise<never> { throw notInCloudYet('aplicar comprobantes (bloque 176)'); }
-  async voidPurchaseDoc(): Promise<never> { throw notInCloudYet('anular comprobantes (bloque 176)'); }
-  async listSupplierPayments(): Promise<never> { throw notInCloudYet('pagos a proveedores (bloque 176)'); }
-  async registerSupplierPayment(): Promise<never> { throw notInCloudYet('pagos a proveedores (bloque 176)'); }
-  async addStockMovement(): Promise<never> { throw notInCloudYet('ingresos y ajustes de stock (bloque 176)'); }
-  async registerReceipt(): Promise<never> { throw notInCloudYet('recepción de mercadería (bloque 176)'); }
-  async registerWaste(): Promise<never> { throw notInCloudYet('mermas (bloque 176)'); }
-  async returnToSupplier(): Promise<never> { throw notInCloudYet('devoluciones a proveedor (bloque 176)'); }
-  async applyCategoryCount(): Promise<never> { throw notInCloudYet('conteo por categoría (bloque 176)'); }
-  async listMovements(): Promise<never> { throw notInCloudYet('kardex (bloque 176)'); }
-  async getAdminPinHash(): Promise<never> { throw notInCloudYet('PIN de Admin (bloque 176)'); }
-  async setAdminPinHash(): Promise<never> { throw notInCloudYet('PIN de Admin (bloque 176)'); }
-  async listUsers(): Promise<never> { throw notInCloudYet('usuarios del equipo (bloque 176)'); }
-  async saveUser(): Promise<never> { throw notInCloudYet('usuarios del equipo (bloque 176)'); }
-  async setUserPin(): Promise<never> { throw notInCloudYet('PIN de los usuarios (bloque 176)'); }
-  async deactivateUser(): Promise<never> { throw notInCloudYet('usuarios del equipo (bloque 176)'); }
-  async listActivity(): Promise<never> { throw notInCloudYet('bitácora (bloque 176)'); }
+  private async movementsFrom(rows: CloudRow[]): Promise<StockMovement[]> {
+    const nameOf = await this.names();
+    return rows.map((r) => movementFromRow(r, nameOf));
+  }
+
+  /** El producto, que no sea un combo (su stock es el de sus partes). */
+  private async stockProduct(id: string): Promise<Product> {
+    const p = await this.productById(id);
+    if (p.combo?.length) throw new PosError(`"${p.name}" es un combo: su stock es el de sus partes`);
+    return p;
+  }
+
+  async addStockMovement(input: { productId: string; type: 'purchase' | 'adjustment'; quantity: number; note?: string; user: string }): Promise<StockMovement> {
+    if (!Number.isFinite(input.quantity) || input.quantity === 0) throw new PosError('Cantidad inválida');
+    if (input.type === 'purchase' && input.quantity < 0) throw new PosError('Un ingreso debe ser positivo');
+    await this.stockProduct(input.productId);
+    const row = (await this.rpc('add_stock_movement', {
+      p_product_id: input.productId, p_type: input.type, p_quantity: input.quantity, p_note: input.note?.trim() || null,
+    })) as CloudRow;
+    return (await this.movementsFrom([row]))[0];
+  }
+
+  async registerReceipt(input: { lines: { productId: string; quantity: number; expiresOn?: string }[]; supplier?: string; document?: string; user: string }): Promise<StockMovement[]> {
+    const problem = receiptProblem(input.lines);
+    if (problem) throw new PosError(problem);
+    for (const l of input.lines) await this.stockProduct(l.productId);
+    const rows = (await this.rpc('register_receipt', {
+      p_lines: input.lines.map((l) => ({ product_id: l.productId, quantity: l.quantity, ...(l.expiresOn ? { expires_on: l.expiresOn } : {}) })),
+      p_supplier: input.supplier?.trim() || null,
+      p_document: input.document?.trim() || null,
+    })) as CloudRow[] | null;
+    return inInputOrder(await this.movementsFrom(rows ?? []), input.lines);
+  }
+
+  async registerWaste(input: { productId: string; quantity: number; reason: WasteReason; note?: string; user: string }): Promise<StockMovement> {
+    const p = await this.stockProduct(input.productId);
+    const problem = wasteProblem(input, p.unit);
+    if (problem) throw new PosError(problem);
+    const row = (await this.rpc('register_waste', {
+      p_product_id: input.productId, p_quantity: input.quantity, p_reason: input.reason, p_note: input.note?.trim() || null,
+    })) as CloudRow;
+    return (await this.movementsFrom([row]))[0];
+  }
+
+  async returnToSupplier(input: SupplierReturnInput & { user: string }): Promise<StockMovement[]> {
+    const products = await this.rawProducts({ in: { id: input.lines.map((l) => l.productId) } });
+    const problem = supplierReturnProblem(input, products);
+    if (problem) throw new PosError(problem);
+    for (const l of input.lines) await this.stockProduct(l.productId);
+    const id = (await this.rpc('return_to_supplier', {
+      p_supplier: input.supplier.trim(),
+      p_lines: input.lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+      p_reason: input.reason,
+      p_document: input.document?.trim() || null,
+      p_note: input.note?.trim() || null,
+    })) as string;
+    const rows = await this.select('stock_movements', { eq: { supplier_return_id: id } });
+    return inInputOrder(await this.movementsFrom(rows), input.lines);
+  }
+
+  async applyCategoryCount(input: { category: string; entries: CategoryCountEntry[]; reason: string; user: string }): Promise<CategoryCountPlan> {
+    const plan = categoryCountPlan(await this.rawProducts(), input.category, input.entries);
+    const problem = categoryCountProblem(input.category, input.reason, plan);
+    if (problem) throw new PosError(problem);
+    await this.rpc('apply_category_count', {
+      p_category: input.category.trim(),
+      p_counts: input.entries.map((e) => ({ product_id: e.productId, counted: e.counted, ...(e.systemSeen != null ? { system_seen: e.systemSeen } : {}) })),
+      p_reason: input.reason.trim(),
+    });
+    return plan;
+  }
+
+  /** Kardex: lo más nuevo primero (de un producto o de todos). */
+  async listMovements(productId?: string, limit = 200): Promise<StockMovement[]> {
+    const rows = await this.select('stock_movements', {
+      ...(productId ? { eq: { product_id: productId } } : {}),
+      order: [{ column: 'created_at', ascending: false }, { column: 'id', ascending: false }],
+      limit,
+    });
+    return this.movementsFrom(rows);
+  }
+
+  /** Cambio de precios en lote: la vista previa es la misma de la app; la base vuelve a calcular y aplica todo junto. */
+  async applyBulkPrices(input: BulkPriceInput, _user: string): Promise<BulkPricePlan> {
+    const problem = bulkPriceProblem(input);
+    if (problem) throw new PosError(problem);
+    const plan = bulkPricePlan(await this.rawProducts(), input);
+    if (!plan.apply.length) throw new PosError(plan.blocked.length ? 'Ningún producto se puede cambiar: revisa los avisos' : 'Ningún precio cambia con ese ajuste');
+    await this.rpc('bulk_change_prices', {
+      p_scope: input.scope.kind,
+      p_mode: input.mode,
+      p_value: input.value,
+      p_category: input.scope.kind === 'category' ? input.scope.category.trim() : null,
+      p_supplier: input.scope.kind === 'supplier' ? input.scope.supplierId : null,
+      p_apply: true,
+    });
+    return plan;
+  }
+
+  /**
+   * Importar que crea y actualiza: el plan se vuelve a calcular con los productos de ahora y, sin errores, la base
+   * crea, cambia y mueve el stock en una sola transacción (`apply_import`, 0026).
+   */
+  async applyImport(input: { rows: ImportRow[]; mode: ImportStockMode; access: ImportAccess; user: string }): Promise<ImportPlan> {
+    const products = await this.rawProducts();
+    const plan = planImport(input.rows, products, input.mode, input.access);
+    const problem = importPlanProblem(plan);
+    if (problem) throw new PosError(problem);
+    const ctx = { products: [...products], suppliers: await this.listSuppliers() };
+    const rows: CloudRow[] = [];
+    const moves: CloudRow[] = [];
+    const note = importMovementNote(input.mode);
+    plan.lines.forEach((l, i) => {
+      const fail = (m: string) => new PosError(`Fila ${l.line} (${l.barcode}): ${m}`);
+      if (l.create) {
+        const r = resolveProductSave(ctx, { ...l.create, unit: 'und', active: true });
+        if ('error' in r) throw fail(r.error);
+        if (r.kind !== 'create') throw fail('El código ya existe');
+        ctx.products.push({ ...r.product, id: `nuevo-${i}` });
+        rows.push(productSaveRow(r.product, { initialStock: r.initialStock, stockNote: 'Stock inicial (importación)' }));
+      } else if (l.update) {
+        const { productId, movement, ...fields } = l.update;
+        const prev = ctx.products.find((p) => p.id === productId);
+        if (!prev) throw fail('Producto no encontrado');
+        if (Object.keys(fields).length) {
+          const r = resolveProductSave(ctx, { ...prev, ...fields });
+          if ('error' in r) throw fail(r.error);
+          rows.push(productSaveRow(r.product));
+        }
+        if (movement) {
+          if (prev.combo?.length) throw fail(`"${prev.name}" es un combo: su stock es el de sus partes`);
+          moves.push({ product_id: productId, type: movement.type, quantity: movement.quantity, note, line: l.line, barcode: l.barcode });
+        }
+      }
+    });
+    await this.rpc('apply_import', { p_products: rows, p_moves: moves, p_summary: importSummaryText(plan, input.mode) });
+    return plan;
+  }
+
+  // ───────────── Comprobantes de compra y pagos a proveedores (bloque 176) ─────────────
+  // Las funciones de la 0021 guardan, revisan, aplican y anulan; la foto va al bucket privado «purchase-docs».
+
+  private async docsFrom(docs: CloudRow[]): Promise<PurchaseDoc[]> {
+    if (!docs.length) return [];
+    const ids = docs.map((d) => String(d.id));
+    const lines: CloudRow[] = [];
+    const moves: CloudRow[] = [];
+    const applied = docs.filter((d) => d.applied_at).map((d) => String(d.id));
+    for (let i = 0; i < ids.length; i += 100) lines.push(...(await this.select('purchase_doc_lines', { in: { doc_id: ids.slice(i, i + 100) } })));
+    for (let i = 0; i < applied.length; i += 100) {
+      moves.push(...(await this.select('stock_movements', { eq: { type: 'purchase' }, in: { purchase_doc_id: applied.slice(i, i + 100) }, order: [{ column: 'created_at' }, { column: 'id' }] })));
+    }
+    return docs.map((d) => purchaseDocFromRows(d, lines.filter((l) => l.doc_id === d.id), moves.filter((m) => m.purchase_doc_id === d.id).map((m) => String(m.id))));
+  }
+
+  private async docRow(id: string): Promise<CloudRow> {
+    const [row] = await this.select('purchase_docs', { eq: { id }, limit: 1 });
+    if (!row) throw new PosError('Comprobante no encontrado');
+    return row;
+  }
+
+  async listPurchaseDocs(): Promise<PurchaseDoc[]> {
+    const docs = await this.docsFrom(await this.select('purchase_docs'));
+    return docs.sort((a, b) => (b.issuedOn || '9999').localeCompare(a.issuedOn || '9999') || b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getPurchaseDoc(id: string): Promise<PurchaseDoc | null> {
+    const [doc] = await this.docsFrom(await this.select('purchase_docs', { eq: { id }, limit: 1 }));
+    return doc ?? null;
+  }
+
+  private async mustDoc(id: string): Promise<PurchaseDoc> {
+    const doc = await this.getPurchaseDoc(id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    return doc;
+  }
+
+  async savePurchaseDraft(input: PurchaseDocInput, _user: string): Promise<PurchaseDoc> {
+    const r = cleanPurchaseDoc(input);
+    if ('error' in r) throw new PosError(r.error);
+    if (input.id) {
+      const prev = await this.mustDoc(input.id);
+      if (prev.status !== 'borrador') throw new PosError(`El comprobante ya está ${prev.status}: no se puede editar`);
+    }
+    const row = (await this.rpc('save_purchase_draft', { p_doc: purchaseDraftArg(input.id, r.doc) })) as CloudRow;
+    return this.mustDoc(String(row.id));
+  }
+
+  async deletePurchaseDraft(id: string, _user: string): Promise<void> {
+    const row = await this.docRow(id);
+    if (row.status !== 'borrador') throw new PosError('Solo se descarta un borrador; un comprobante aplicado se anula');
+    await this.rpc('delete_purchase_draft', { p_id: id });
+    const path = typeof row.photo_path === 'string' ? row.photo_path : null;
+    if (path) {
+      // Si no se pudo borrar el archivo, solo queda sin usar en el bucket.
+      await (await this.getDb()).storage.remove(PURCHASE_PHOTO_BUCKET, [path]);
+      this.files.delete(`${PURCHASE_PHOTO_BUCKET}/${path}`);
+    }
+  }
+
+  async getPurchaseDocPhoto(id: string): Promise<string | null> {
+    const [row] = await this.select('purchase_docs', { eq: { id }, limit: 1 });
+    const path = typeof row?.photo_path === 'string' ? row.photo_path : null;
+    return path ? this.file(PURCHASE_PHOTO_BUCKET, path) : null;
+  }
+
+  /** Cada foto nueva con otro nombre (la de un aplicado no se cambia ni se borra en el bucket: es su respaldo). */
+  async setPurchaseDocPhoto(id: string, photo: string | null, _user: string): Promise<void> {
+    const row = await this.docRow(id);
+    const prev = typeof row.photo_path === 'string' ? row.photo_path : null;
+    const db = await this.getDb();
+    if (photo === null) {
+      if (!prev) return;
+      if (row.status !== 'borrador') throw new PosError('La foto de un comprobante aplicado es su respaldo: no se quita');
+      await this.rpc('set_purchase_doc_photo', { p_id: id, p_path: null });
+      await db.storage.remove(PURCHASE_PHOTO_BUCKET, [prev]);
+      this.files.delete(`${PURCHASE_PHOTO_BUCKET}/${prev}`);
+      return;
+    }
+    const clean = normalizePurchasePhoto(photo);
+    if (!clean) throw new PosError('La foto no es válida o pesa demasiado');
+    const path = purchasePhotoPath(id, clean, this.now(), this.rand());
+    await this.upload(PURCHASE_PHOTO_BUCKET, path, clean);
+    await this.rpc('set_purchase_doc_photo', { p_id: id, p_path: path });
+    if (prev && prev !== path && row.status === 'borrador') {
+      await db.storage.remove(PURCHASE_PHOTO_BUCKET, [prev]);
+      this.files.delete(`${PURCHASE_PHOTO_BUCKET}/${prev}`);
+    }
+  }
+
+  async applyPurchaseDoc(input: { id: string; updateCosts?: string[]; user: string }): Promise<PurchaseDoc> {
+    const doc = await this.mustDoc(input.id);
+    if (doc.status === 'aplicado') throw new PosError('Este comprobante ya está aplicado: no se aplica dos veces');
+    if (doc.status === 'anulado') throw new PosError('Este comprobante está anulado: regístralo de nuevo si corresponde');
+    const today = localDayKey(this.now().toISOString());
+    const docs = await this.listPurchaseDocs();
+    const problem = purchaseDocProblem(doc, { products: await this.rawProducts(), docs, today });
+    if (problem) throw new PosError(`No se puede aplicar: ${problem}`);
+    await this.rpc('apply_purchase_doc', { p_id: input.id, p_update_costs: input.updateCosts ?? [] });
+    return this.mustDoc(input.id);
+  }
+
+  async voidPurchaseDoc(input: { id: string; reason: string; user: string }): Promise<PurchaseDoc> {
+    const doc = await this.mustDoc(input.id);
+    const problem = voidPurchaseProblem(doc, input.reason);
+    if (problem) throw new PosError(problem);
+    await this.rpc('void_purchase_doc', { p_id: input.id, p_reason: input.reason.trim() });
+    return this.mustDoc(input.id);
+  }
+
+  async listSupplierPayments(): Promise<SupplierPayment[]> {
+    return (await this.select('supplier_payments', { order: [{ column: 'created_at' }] })).map(supplierPaymentFromRow);
+  }
+
+  /** La base revisa saldo, medio, turno y efectivo (y deja la salida de caja) en una transacción. */
+  async registerSupplierPayment(input: { docId: string; amountCents: number; method: string; reference?: string; note?: string; user: string }): Promise<SupplierPayment> {
+    await this.docRow(input.docId);
+    const reference = input.reference?.trim() ?? '';
+    const note = input.note?.trim() ?? '';
+    const row = (await this.rpc('register_supplier_payment', {
+      p_doc_id: input.docId, p_amount_cents: input.amountCents, p_method: input.method, p_reference: reference || null, p_note: note || null,
+    })) as CloudRow;
+    return supplierPaymentFromRow(row);
+  }
+
+  // ───────────── Equipo, PIN y bitácora (bloque 176) ─────────────
+  // Quien hace cada cambio es la sesión de Supabase (el `actorId` de la app no viaja); las reglas de 0018 y 0026
+  // deciden. El PIN se manda a la base por HTTPS y se guarda como bcrypt: nunca vuelve a la app.
+
+  /** En la nube no hay un «PIN de Admin» que leer: cada usuario tiene el suyo y su hash no sale de la base. */
+  async getAdminPinHash(): Promise<string | null> {
+    return null;
+  }
+
+  async setAdminPinHash(_hash: string): Promise<void> {
+    throw new PosError('En la nube no hay PIN de Admin: cada usuario pone su PIN en «Mi PIN» y autoriza con él.');
+  }
+
+  async listUsers(): Promise<User[]> {
+    const rows = ((await this.rpc('team_members')) as CloudRow[] | null) ?? [];
+    return rows.map(userFromTeamRow);
+  }
+
+  private async userById(id: string): Promise<User> {
+    const u = (await this.listUsers()).find((x) => x.id === id);
+    if (!u) throw new PosError('No existe ese usuario');
+    return u;
+  }
+
+  /**
+   * Sin id: invita (correo, nombre, rol y permisos; la persona crea su cuenta con ese correo y el equipo la activa).
+   * Con el id de una invitación: la cambia. Con el de un usuario: `save_team_member`.
+   */
+  async saveUser(input: UserInput, _actorId: string): Promise<User> {
+    const users = await this.listUsers();
+    const nameProblem = userNameProblem(input.name, users, input.id);
+    if (nameProblem) throw new PosError(nameProblem);
+    const inviteId = input.id ? inviteIdOf(input.id) : null;
+    if (!input.id || inviteId) {
+      const before = input.id ? users.find((u) => u.id === input.id) : undefined;
+      if (input.id && !before) throw new PosError('Esa invitación ya no está pendiente');
+      const email = (input.email ?? before?.email ?? '').trim().toLowerCase();
+      if (!email) throw new PosError('En la nube, para crear un usuario escribe su correo: con él creará su cuenta');
+      const row = (await this.rpc('save_team_invite', {
+        p_id: inviteId, p_email: email, p_name: input.name, p_role: input.role, p_permissions: input.permissions ? [...input.permissions] : null,
+      })) as CloudRow;
+      return this.userById(`${INVITE_PREFIX}${String(row.id)}`);
+    }
+    await this.rpc('save_team_member', {
+      p_id: input.id, p_name: input.name, p_role: input.role, p_permissions: input.permissions ? [...input.permissions] : null, p_active: input.active ?? null,
+    });
+    return this.userById(input.id);
+  }
+
+  async setUserPin(userId: string, pin: string, _actorId: string): Promise<void> {
+    if (inviteIdOf(userId)) throw new PosError('Una invitación no tiene PIN: la persona lo pone al entrar la primera vez');
+    if (!isValidPinFormat(pin)) throw new PosError('PIN inválido: de 4 a 6 dígitos');
+    await this.rpc('set_user_pin', { p_user_id: userId, p_pin: pin });
+  }
+
+  async deactivateUser(userId: string, _actorId: string): Promise<User> {
+    const inviteId = inviteIdOf(userId);
+    if (inviteId) {
+      const before = await this.userById(userId);
+      await this.rpc('cancel_team_invite', { p_id: inviteId });
+      return { ...before, active: false };
+    }
+    await this.rpc('deactivate_team_member', { p_id: userId });
+    return this.userById(userId);
+  }
+
+  /**
+   * El PIN del ingreso se revisa en la base (`check_my_pin`, 0026) con el bloqueo de 5 errados. Solo el de quien
+   * tiene la sesión: la pantalla de ingreso de la nube solo ofrece ese usuario.
+   */
+  async checkPin(userId: string, pin: string): Promise<LoginResult> {
+    const me = (await this.rpc('claim_business_owner')) as CloudRow | null;
+    if (!me || String(me.id) !== userId) throw new PosError('En la nube solo entra la persona de la cuenta: para cambiar de usuario, sal de la nube');
+    const [r] = ((await this.rpc('check_my_pin', { p_pin: pin })) as CloudRow[] | null) ?? [];
+    switch (r?.result) {
+      case 'ok': return { kind: 'ok' };
+      case 'sin_pin': return { kind: 'needs-pin' };
+      case 'errado': return { kind: 'wrong', left: Number(r.attempts_left) };
+      case 'bloqueado': return { kind: 'locked', ms: Number(r.wait_seconds) * 1000 };
+      default: throw new PosError('La nube respondió algo inesperado al revisar el PIN');
+    }
+  }
+
+  /** `authorize_action` (0026): con el PIN de otro deja un permiso de un solo uso para la operación siguiente. */
+  async authorizeStep(input: { currentId: string | null; authorizerId: string; permission: PermissionId; pin: string }): Promise<AuthorizeStepResult> {
+    if (!input.authorizerId) return { ok: false, error: 'Elige quién autoriza' };
+    if (inviteIdOf(input.authorizerId)) return { ok: false, error: 'Ese usuario no existe o está desactivado' };
+    const [r] = ((await this.rpc('authorize_action', { p_authorizer: input.authorizerId, p_permission: input.permission, p_pin: input.pin || null })) as CloudRow[] | null) ?? [];
+    if (!r) throw new PosError('La nube respondió algo inesperado al autorizar');
+    if (r.ok !== true) return { ok: false, error: String(r.error ?? 'No se pudo autorizar') };
+    return { ok: true, user: await this.userById(input.authorizerId), by: String(r.authorized_by) };
+  }
+
+  /** La vista `activity` (0005/0006): ventas, stock, precios, turnos y las anotaciones; lo más nuevo primero. */
+  async listActivity(): Promise<ActivityEntry[]> {
+    const rows = await this.select('activity', { order: [{ column: 'at', ascending: false }], limit: MAX_ACTIVITY_ROWS });
+    return rows.map(activityFromRow);
+  }
+}
+
+/** Las filas que devuelve la base, en el orden de las líneas que mandó la app. */
+function inInputOrder(moves: StockMovement[], lines: { productId: string }[]): StockMovement[] {
+  const left = [...moves];
+  const out: StockMovement[] = [];
+  for (const l of lines) {
+    const i = left.findIndex((m) => m.productId === l.productId);
+    if (i >= 0) out.push(...left.splice(i, 1));
+  }
+  return [...out, ...left];
+}
+
+/** Ruta de la foto de un comprobante en el bucket «purchase-docs»: `<id>/foto-<fecha>-<azar>.<ext>` (como pide la 0021). */
+export function purchasePhotoPath(docId: string, dataUrl: string, now: Date, rand: string): string {
+  const ext = /^data:image\/jpe?g/i.test(dataUrl) ? 'jpg' : /^data:image\/webp/i.test(dataUrl) ? 'webp' : 'png';
+  return `${docId}/foto-${now.getTime()}-${rand.replace(/[^A-Za-z0-9]/g, '').slice(0, 8) || 'x'}.${ext}`;
 }

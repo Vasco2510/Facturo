@@ -200,7 +200,7 @@ export function RegisterProductsView({
       if (photo.changed) {
         try {
           await target.setProductPhoto(saved.id, photo.value, user);
-          if (target !== cloudRepo) productPhotos.forget(saved.id);
+          productPhotos.forget(saved.id);
         } catch (e) {
           notices.push(`El producto se guardó, pero la foto no: ${(e as Error).message}`);
         }

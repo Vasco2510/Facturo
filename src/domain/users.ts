@@ -16,6 +16,10 @@ export interface User extends PermissionSubject {
   pinHash: string | null;
   active: boolean;
   createdAt: string; // ISO
+  /** Solo en la nube (bloque 176): el correo de la cuenta (lo ve quien gestiona el equipo y cada uno el suyo). */
+  email?: string;
+  /** Solo en la nube: invitación pendiente (la persona aún no creó su cuenta con ese correo). */
+  invited?: boolean;
 }
 
 /** Lo que llega de la pantalla Equipo. Sin `permissions` se usan los del rol. */
@@ -25,6 +29,8 @@ export interface UserInput {
   role: Role;
   permissions?: readonly PermissionId[];
   active?: boolean;
+  /** Solo en la nube, al crear: el correo con que la persona creará su cuenta (invitación, bloque 176). */
+  email?: string;
 }
 
 /** Id fijo del dueño que nace de la migración (o de una instalación nueva). */

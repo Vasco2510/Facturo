@@ -20,11 +20,16 @@ function sessionStore(): KeyValueStore {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 }
 
-/** `initialUsers` llega ya leído (main.tsx) para que la pantalla de ingreso aparezca sin esperar. */
-export function App({ initialUsers }: { initialUsers: User[] }) {
+/**
+ * `initialUsers` llega ya leído (main.tsx) para que la pantalla de ingreso aparezca sin esperar. `onlyUserId` (nube,
+ * bloque 176): la persona de la cuenta de Supabase; es la única que puede entrar con su PIN en este equipo (para
+ * cambiar de persona se sale de la nube).
+ */
+export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUserId?: string }) {
   const [store] = useState(sessionStore);
   const [users, setUsers] = useState(initialUsers);
-  const [current, setCurrent] = useState<User | null>(() => sessionUser(readSession(store), initialUsers));
+  const allowed = (list: User[]) => (onlyUserId ? list.filter((u) => u.id === onlyUserId) : list);
+  const [current, setCurrent] = useState<User | null>(() => sessionUser(readSession(store), allowed(initialUsers)));
   // Módulo elegido y la última pantalla vista en cada módulo; «Mi PIN» se abre aparte.
   const [mod, setMod] = useState<AppModule>('caja');
   const [lastSection, setLastSection] = useState<Partial<Record<AppModule, ModuleSection>>>({});
@@ -76,7 +81,7 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
         <header>{brand}</header>
         <UpdateBanner />
         <main>
-          <LoginView users={users} onLogin={login} />
+          <LoginView users={allowed(users)} onLogin={login} />
         </main>
       </div>
     );
@@ -109,7 +114,7 @@ export function App({ initialUsers }: { initialUsers: User[] }) {
         <div className="row">
           <span title="Usuario que inició sesión">👤 {current.name}</span>
           <button type="button" className={`link${pinOpen ? ' selected' : ''}`} onClick={() => setPinOpen(true)}>Mi PIN</button>
-          <button type="button" className="link" onClick={logout}>Cambiar de usuario</button>
+          <button type="button" className="link" onClick={logout}>{onlyUserId ? 'Bloquear' : 'Cambiar de usuario'}</button>
         </div>
       </header>
       <UpdateBanner />

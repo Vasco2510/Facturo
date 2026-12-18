@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { localDayKey } from '../domain/closing';
 import type { Customer } from '../domain/types';
-import { NOT_IN_CLOUD_YET, MISSING_MIGRATION_TEXT } from './cloudDb';
+import { MISSING_MIGRATION_TEXT } from './cloudDb';
 import { OFFLINE_TEXT } from './cloudAuth';
 import { LocalRepository, MemoryStore } from './localRepository';
 import { PosError, type PosRepository, type ProductInput } from './repository';
@@ -237,13 +237,6 @@ describe.each(harnesses)('Contrato del catálogo: $name', (h) => {
 });
 
 describe('SupabaseRepository: lo que falta y las fallas de la nube', () => {
-  it('lo del bloque 176 dice claramente que todavía no está en la nube', async () => {
-    const repo: PosRepository = new SupabaseRepository(new FakeCloudDb());
-    await rejects(repo.registerReceipt({ lines: [], user: 'x' }), NOT_IN_CLOUD_YET);
-    await rejects(repo.listUsers(), 'usuarios del equipo (bloque 176)');
-    await rejects(repo.listMovements(), 'kardex (bloque 176)');
-  });
-
   it('sin internet: mensaje claro', async () => {
     const db = new FakeCloudDb();
     db.offline = true;

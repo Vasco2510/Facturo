@@ -47,14 +47,7 @@ export interface CloudDb {
   };
 }
 
-/** Lo que dice la app cuando falta una parte de la nube (las de los bloques 175 y 176). */
-export const NOT_IN_CLOUD_YET = 'Todavía no disponible en la nube';
-
-export function notInCloudYet(what: string): PosError {
-  return new PosError(`${NOT_IN_CLOUD_YET}: ${what}. Por ahora usa el backend local (sin VITE_BACKEND=supabase).`);
-}
-
-export const MISSING_MIGRATION_TEXT = 'La base de la nube no tiene todavía la migración 0023 (catálogo). Avisa al dueño para que la aplique.';
+export const MISSING_MIGRATION_TEXT = 'A la base de la nube le falta una migración (la app necesita hasta la 0026). Avisa al dueño para que las aplique.';
 
 /** Texto en español de una falla de la base (PostgREST / Postgres / Storage). */
 export function cloudDbErrorText(e: CloudError): string {
