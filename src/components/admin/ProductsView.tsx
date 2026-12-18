@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
+import { buildBulk, bulkDraftFrom, type BulkDraft } from '../../domain/bulkDraft';
+import { BulkEditor } from './BulkEditor';
 import { countAdjustment } from '../../domain/inventory';
-import { needsRestock } from '../../domain/restock';
 import { isValidQty, parseQty } from '../../domain/scale';
-import { formatPEN, parsePEN } from '../../domain/money';
+import { parsePEN } from '../../domain/money';
 import type { PriceChange, Product } from '../../domain/types';
-import { repo } from '../../data';
-import { ImportProducts } from './ImportProducts';
+import { applyQuickEdit, filterShowcase, planQuickEdit, SHOWCASE_STATUS_LABEL, type QuickEditDraft, type ShowcaseStatus } from '../../domain/showcase';
+import { productPhotos, repo } from '../../data';
 import { BulkPrices } from './BulkPrices';
 import { ScheduledPrices } from './ScheduledPrices';
 import { PriceChangesReport } from './PriceChangesReport';
-import { parseAltCodes, productCodes } from '../../domain/productCodes';
+import { parseAltCodes } from '../../domain/productCodes';
 import type { Supplier } from '../../domain/suppliers';
-import { parseTiers, tiersSummary, tiersText } from '../../domain/wholesale';
-import { comboSummary, comboText, parseComboText } from '../../domain/combos';
-import { lowMarginProducts, MARGIN_ALERT_LABEL, priceForMargin, type MarginRow } from '../../domain/margin';
+import { parseTiers, tiersText } from '../../domain/wholesale';
+import { comboText, parseComboText } from '../../domain/combos';
+import { lowMarginProducts } from '../../domain/margin';
 import { useSettings } from '../../settings/SettingsContext';
 import { priceList, priceListCount, priceListTitle } from '../../domain/priceList';
 import { localDayKey } from '../../domain/closing';
@@ -22,6 +23,10 @@ import { PriceListSheet } from './PriceListSheet';
 import { CatalogReview } from './CatalogReview';
 import { catalogFileName, catalogToCsv } from '../../domain/catalogExport';
 import { downloadText } from '../../export/download';
+import { productsAccess } from '../../domain/access';
+import { useSubject } from '../../session/SessionContext';
+import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
+import { ProductCard } from './ProductCard';
 
 interface Form {
   id: string;
@@ -37,11 +42,12 @@ interface Form {
   plu: string;
   supplierId: string;
   wholesale: string;
+  bulk: BulkDraft; // formas de venta a granel (bloque 151)
   combo: string; // partes de un combo: "código x cantidad, …" (bloque 68)
   active: boolean;
 }
 
-const empty: Form = { id: '', barcode: '', altCodes: '', name: '', category: '', price: '', cost: '', stock: '', minStock: '', unit: 'und', plu: '', supplierId: '', wholesale: '', combo: '', active: true };
+const empty: Form = { id: '', barcode: '', altCodes: '', name: '', category: '', price: '', cost: '', stock: '', minStock: '', unit: 'und', plu: '', supplierId: '', wholesale: '', bulk: bulkDraftFrom(), combo: '', active: true };
 const toForm = (p: Product, products: Product[]): Form => ({
   id: p.id,
   barcode: p.barcode,
@@ -56,24 +62,37 @@ const toForm = (p: Product, products: Product[]): Form => ({
   plu: p.plu ?? '',
   supplierId: p.supplierId ?? '',
   wholesale: tiersText(p.wholesale),
+  bulk: bulkDraftFrom(p),
   combo: comboText(p.combo, products),
   active: p.active,
 });
-const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 
 export function ProductsView({ user }: { user: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [form, setForm] = useState<Form>(empty);
+  const [photo, setPhoto] = useState<PhotoDraft>({ value: null, changed: false });
   const [filter, setFilter] = useState('');
   const [category, setCategory] = useState('');
-  const [showInactive, setShowInactive] = useState(false);
-  const [onlyLowMargin, setOnlyLowMargin] = useState(false);
+  const [status, setStatus] = useState<ShowcaseStatus>('activos');
+  // Fotos de las tarjetas (se guardan aparte, bloque 112): id → foto o null.
+  const [photos, setPhotos] = useState<Record<string, string | null>>({});
   const { settings } = useSettings();
   const [history, setHistory] = useState<{ productId: string; changes: PriceChange[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Resultado de la última edición rápida, junto a las tarjetas.
+  const [cardNotice, setCardNotice] = useState<string | null>(null);
+  // Qué partes puede usar (bloque 109): editar, precios, stock, importar e ingresos.
+  const access = productsAccess(useSubject());
+  // Sin «cambiar precios» el precio de un producto ya creado no se toca aquí.
+  const priceLocked = !!form.id && !access.prices;
   const reload = () => repo.listProducts().then(setProducts);
+  const loadPhoto = (id: string) => repo.getProductPhoto(id).then((value) => setPhotos((m) => ({ ...m, [id]: value })));
+  // Carga las fotos que faltan cuando aparecen productos nuevos.
+  useEffect(() => {
+    for (const p of products) if (!(p.id in photos)) loadPhoto(p.id);
+  }, [products]);
   useEffect(() => {
     reload();
     repo.listSuppliers().then(setSuppliers);
@@ -96,6 +115,8 @@ export function ProductsView({ user }: { user: string }) {
     if ('error' in tiers) return setError(tiers.error);
     const combo = parseComboText(form.combo, products);
     if ('error' in combo) return setError(combo.error);
+    const bulk = form.unit === 'kg' ? buildBulk(form.bulk) : null;
+    if (bulk && 'error' in bulk) return setError(bulk.error);
     try {
       const saved = await repo.saveProduct(
         {
@@ -110,14 +131,28 @@ export function ProductsView({ user }: { user: string }) {
           ...(form.unit === 'kg' && form.plu.trim() ? { plu: form.plu.trim() } : {}),
           supplierId: form.supplierId,
           wholesale: tiers.tiers,
+          ...(bulk && 'bulk' in bulk ? { bulk: bulk.bulk } : {}),
           combo: combo.items,
           active: form.active,
           minStock,
         },
         user,
       );
-      setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${saved.name}`);
+      let photoError = '';
+      if (photo.changed) {
+        try {
+          await repo.setProductPhoto(saved.id, photo.value, user);
+        } catch (err) {
+          photoError = ` (la foto no se guardó: ${(err as Error).message})`;
+        }
+      }
+      if (photo.changed) {
+        productPhotos.forget(saved.id); // la Caja vuelve a leerla (bloque 121)
+        loadPhoto(saved.id);
+      }
+      setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${saved.name}${photoError}`);
       setForm(empty);
+      setPhoto({ value: null, changed: false });
       if (history?.productId === saved.id) showHistory(saved.id);
       reload();
     } catch (err) {
@@ -133,6 +168,22 @@ export function ProductsView({ user }: { user: string }) {
 
   async function showHistory(productId: string) {
     setHistory({ productId, changes: await repo.listPriceChanges(productId) });
+  }
+
+  /** Edición rápida de la tarjeta (bloque 113): se revisa contra el producto recién leído y se aplica. */
+  async function quickSave(p: Product, draft: QuickEditDraft): Promise<string | null> {
+    try {
+      const fresh = (await repo.listProducts()).find((x) => x.id === p.id) ?? p;
+      const plan = planQuickEdit(fresh, draft, access);
+      if ('error' in plan) return plan.error;
+      setCardNotice(await applyQuickEdit(repo, fresh, plan, user));
+      if (history?.productId === p.id) showHistory(p.id);
+      reload();
+      return null;
+    } catch (err) {
+      reload();
+      return (err as Error).message;
+    }
   }
 
   async function receive(p: Product) {
@@ -154,20 +205,16 @@ export function ProductsView({ user }: { user: string }) {
     reload();
   }
 
-  const q = filter.trim().toLowerCase();
   const lowMargin = new Map(lowMarginProducts(products, settings.minMarginPct).map((r) => [r.productId, r]));
-  const shown = products.filter(
-    (p) => (showInactive || p.active) && (!onlyLowMargin || lowMargin.has(p.id)) && (!category || p.category === category) && (!q || p.name.toLowerCase().includes(q) || productCodes(p).some((c) => c.includes(q))),
-  );
+  const shown = filterShowcase(products, { query: filter, category, status }, new Set(lowMargin.keys()));
 
   return (
     <section>
-      <ImportProducts products={products} user={user} onDone={(n) => { setNotice(`Importados ${n} productos`); reload(); }} />
-      <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />
-      <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />
+      {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
+      {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       <PriceChangesReport products={products} />
-      <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setOnlyLowMargin(false); }} />
-      <form className="product-form" onSubmit={save}>
+      <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
+      {access.edit && <form className="product-form" onSubmit={save}>
         <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
         <input aria-label="Código de barras (escanéalo aquí)" placeholder="Código de barras (escanéalo aquí)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
         <input
@@ -177,6 +224,7 @@ export function ProductsView({ user }: { user: string }) {
           onChange={(e) => setForm({ ...form, altCodes: e.target.value })}
         />
         <input aria-label="Nombre" placeholder="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <ProductPhotoField draft={photo} onChange={setPhoto} />
         <input list="categories" aria-label="Categoría (opcional)" placeholder="Categoría (opcional)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
         <datalist id="categories">
           {categories.map((c) => (
@@ -196,11 +244,12 @@ export function ProductsView({ user }: { user: string }) {
             <option value="und">Por unidad</option>
             <option value="kg">A granel (kg)</option>
           </select>
-          <input inputMode="decimal" aria-label="Precio con IGV" placeholder={form.unit === 'kg' ? 'Precio por kg con IGV (S/)' : 'Precio con IGV (S/)'} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+          <input inputMode="decimal" aria-label="Precio con IGV" disabled={priceLocked} title={priceLocked ? 'No tienes permiso para cambiar precios' : undefined} placeholder={form.unit === 'kg' ? 'Precio por kg con IGV (S/)' : 'Precio con IGV (S/)'} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
           <input inputMode="decimal" aria-label="Costo" placeholder="Costo (opcional)" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} />
         </div>
         <input
           aria-label="Precio por mayor (opcional)"
+          disabled={priceLocked}
           placeholder={form.unit === 'kg' ? 'Precio por mayor (opcional): 5 a 4.00 = desde 5 kg a S/ 4.00 el kg' : 'Precio por mayor (opcional): 12 a 4.20; 24 a 4.00'}
           value={form.wholesale}
           onChange={(e) => setForm({ ...form, wholesale: e.target.value })}
@@ -216,6 +265,7 @@ export function ProductsView({ user }: { user: string }) {
         {form.unit === 'kg' && (
           <input inputMode="numeric" aria-label="Código de balanza (PLU)" placeholder="Código de balanza / PLU (opcional, 4 a 6 dígitos)" value={form.plu} onChange={(e) => setForm({ ...form, plu: e.target.value })} />
         )}
+        {form.unit === 'kg' && <BulkEditor draft={form.bulk} onChange={(bulk) => setForm({ ...form, bulk })} />}
         <div className="row">
           {!form.id && !form.combo.trim() && <input inputMode="decimal" aria-label="Stock inicial" placeholder={form.unit === 'kg' ? 'Stock inicial (kg)' : 'Stock inicial'} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />}
           <input inputMode="numeric" aria-label="Stock mínimo" placeholder="Stock mínimo (aviso de reposición)" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} />
@@ -230,7 +280,7 @@ export function ProductsView({ user }: { user: string }) {
         {notice && !error && <p className="ok">{notice}</p>}
         <div className="row end">
           {form.id && (
-            <button type="button" onClick={() => setForm(empty)}>
+            <button type="button" onClick={() => { setForm(empty); setPhoto({ value: null, changed: false }); }}>
               Cancelar
             </button>
           )}
@@ -238,7 +288,7 @@ export function ProductsView({ user }: { user: string }) {
             Guardar
           </button>
         </div>
-      </form>
+      </form>}
 
       <div className="row filters">
         <input aria-label="Buscar por nombre o código" placeholder="Buscar por nombre o código" value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -248,12 +298,11 @@ export function ProductsView({ user }: { user: string }) {
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
-        <label className="check">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Inactivos
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={onlyLowMargin} onChange={(e) => setOnlyLowMargin(e.target.checked)} /> Margen bajo
-        </label>
+        <select value={status} onChange={(e) => setStatus(e.target.value as ShowcaseStatus)} aria-label="Estado">
+          {(Object.keys(SHOWCASE_STATUS_LABEL) as ShowcaseStatus[]).map((k) => (
+            <option key={k} value={k}>{SHOWCASE_STATUS_LABEL[k]}</option>
+          ))}
+        </select>
         <button
           type="button"
           title="Imprime o guarda en PDF los precios de los productos activos, de la categoría elegida o de todas"
@@ -279,118 +328,39 @@ export function ProductsView({ user }: { user: string }) {
         <p className="backup-reminder">
           {lowMargin.size === 1 ? '1 producto tiene' : `${lowMargin.size} productos tienen`} margen bajo
           {settings.minMarginPct != null ? ` (menos de ${settings.minMarginPct}% o a pérdida)` : ' (se venden a pérdida o sin ganancia)'}.
-          {!onlyLowMargin && <> <button type="button" className="link" onClick={() => setOnlyLowMargin(true)}>Ver solo esos</button></>}
+          {status !== 'margen_bajo' && <> <button type="button" className="link" onClick={() => setStatus('margen_bajo')}>Ver solo esos</button></>}
         </p>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>Producto</th>
-            <th>Precio</th>
-            <th>Stock</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((p) => (
-            <ProductRow
-              key={p.id}
-              p={p}
-              products={products}
-              lowMargin={lowMargin.get(p.id)}
-              minMarginPct={settings.minMarginPct}
-              history={history?.productId === p.id ? history.changes : null}
-              onEdit={() => {
-                setForm(toForm(p, products));
-                setNotice(null);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onHistory={() => (history?.productId === p.id ? setHistory(null) : showHistory(p.id))}
-              onToggle={() => toggleActive(p)}
-              onReceive={() => receive(p)}
-              onAdjust={() => adjust(p)}
-            />
-          ))}
-          {shown.length === 0 && (
-            <tr>
-              <td colSpan={4} className="muted">Sin productos con ese filtro.</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <p className="muted">{shown.length === 1 ? '1 producto' : `${shown.length} productos`}</p>
+      {cardNotice && <p className="ok" role="status">{cardNotice}</p>}
+      <div className="product-grid">
+        {shown.map((p) => (
+          <ProductCard
+            access={access}
+            key={p.id}
+            p={p}
+            products={products}
+            photo={photos[p.id]}
+            lowMargin={lowMargin.get(p.id)}
+            minMarginPct={settings.minMarginPct}
+            history={history?.productId === p.id ? history.changes : null}
+            onQuickSave={quickSave}
+            onEdit={() => {
+              setForm(toForm(p, products));
+              setPhoto({ value: null, changed: false, forId: p.id });
+              repo.getProductPhoto(p.id).then((value) => setPhoto((d) => (d.forId === p.id && !d.changed ? { ...d, value } : d)));
+              setNotice(null);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onHistory={() => (history?.productId === p.id ? setHistory(null) : showHistory(p.id))}
+            onToggle={() => toggleActive(p)}
+            onReceive={() => receive(p)}
+            onAdjust={() => adjust(p)}
+          />
+        ))}
+      </div>
+      {shown.length === 0 && <p className="muted">Sin productos con ese filtro.</p>}
     </section>
   );
 }
 
-function ProductRow(props: { p: Product; products: Product[]; lowMargin?: MarginRow; minMarginPct: number | null; history: PriceChange[] | null; onEdit: () => void; onHistory: () => void; onToggle: () => void; onReceive: () => void; onAdjust: () => void }) {
-  const { p, history } = props;
-  const margin = p.costCents != null && p.priceCents > 0 ? Math.round(((p.priceCents - p.costCents) / p.priceCents) * 100) : null;
-  return (
-    <>
-      <tr className={[p.stock < 0 ? 'warn' : '', p.active ? '' : 'inactive'].join(' ')}>
-        <td>
-          {p.name} {!p.active && <small className="badge">inactivo</small>}
-          <br />
-          <small className="muted">
-            {p.barcode}
-            {p.altBarcodes?.length ? ` (+ ${p.altBarcodes.join(', ')})` : ''}
-            {p.category ? ` · ${p.category}` : ''}
-            {p.unit === 'kg' ? ` · por kg${p.plu ? ' · PLU ' + p.plu : ''}` : ''}
-            {p.wholesale?.length ? ` · por mayor ${tiersSummary(p.wholesale, p.unit)}` : ''}
-            {p.combo?.length ? ` · combo: ${comboSummary(p.combo, props.products)}` : ''}
-          </small>
-        </td>
-        <td>
-          {formatPEN(p.priceCents)}
-          {margin != null && (
-            <>
-              <br />
-              <small className="muted">margen {margin}%</small>
-            </>
-          )}
-          {props.lowMargin && (
-            <>
-              <br />
-              <small className="badge warn" title={`Costo ${formatPEN(props.lowMargin.costCents)}`}>{MARGIN_ALERT_LABEL[props.lowMargin.alert]}</small>
-              {props.minMarginPct != null && (
-                <small className="muted"> para {props.minMarginPct}%: {formatPEN(priceForMargin(props.lowMargin.costCents, props.minMarginPct))}</small>
-              )}
-            </>
-          )}
-        </td>
-        <td>
-          {p.stock}{p.unit === 'kg' ? ' kg' : ''}
-          {p.combo?.length ? <><br /><small className="muted">alcanza con sus partes</small></> : null}
-          {needsRestock(p) && <small className="badge warn">reponer</small>}
-          {p.minStock > 0 && <><br /><small className="muted">mín. {p.minStock}</small></>}
-        </td>
-        <td className="actions">
-          <button type="button" onClick={props.onEdit}>Editar</button>
-          <button type="button" onClick={props.onHistory}>Precios</button>
-          {p.active && !p.combo?.length && <button type="button" onClick={props.onReceive}>+ Ingreso</button>}
-          {p.active && !p.combo?.length && <button type="button" onClick={props.onAdjust}>Ajuste</button>}
-          <button type="button" onClick={props.onToggle}>{p.active ? 'Desactivar' : 'Activar'}</button>
-        </td>
-      </tr>
-      {history && (
-        <tr>
-          <td colSpan={4}>
-            {history.length === 0 ? (
-              <small className="muted">Sin cambios de precio registrados.</small>
-            ) : (
-              <ul className="plain">
-                {history.map((c) => (
-                  <li key={c.id}>
-                    <small>
-                      {when(c.createdAt)} · {formatPEN(c.oldPriceCents)} → <strong>{formatPEN(c.newPriceCents)}</strong> · {c.user}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </td>
-        </tr>
-      )}
-    </>
-  );
-}

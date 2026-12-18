@@ -106,7 +106,8 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
 
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
-      <div className="dialog">
+      {/* En el celular (bloque 119) el cobro ocupa toda la pantalla y Confirmar queda siempre a la vista abajo. */}
+      <div className="dialog dialog-full">
         <h2>Cobrar {formatPEN(totalCents)}</h2>
 
         <fieldset>
@@ -196,7 +197,7 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
         </fieldset>
 
         {error && <p className="error">{error}</p>}
-        <div className="row end">
+        <div className="row end dialog-actions">
           <button type="button" onClick={onCancel} disabled={busy}>
             Volver
           </button>

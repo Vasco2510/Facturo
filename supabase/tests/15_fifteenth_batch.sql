@@ -102,5 +102,3 @@ update products set active = false where name like 'Quince%';
 select t.eq((select count(*) from negative_stock where name like 'Quince%'), 0::bigint, 'un inactivo no sale en stock negativo');
 reset role;
 update settings set allow_negative_stock = (select allow_negative_stock from qsettings);
-
-\echo 'TODAS LAS PRUEBAS SQL PASARON'

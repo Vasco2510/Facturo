@@ -1,4 +1,4 @@
-/** Reglas del logo del negocio (Admin › Configuración › Apariencia). */
+/** Reglas del logo del negocio (Vitrina › Apariencia). */
 export const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const;
 export const MAX_LOGO_UPLOAD_BYTES = 1024 * 1024; // 1 MB antes de reducir
 export const LOGO_MAX_PX = 256;

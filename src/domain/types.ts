@@ -2,6 +2,7 @@ import type { SupplierReturnReason } from './supplierReturns';
 import type { ComboItem } from './combos';
 import type { WasteReason } from './waste';
 import type { WholesaleTier } from './wholesale';
+import type { BulkSelling } from './bulk';
 /** Montos siempre en céntimos (enteros) para evitar errores de redondeo. */
 export type Cents = number;
 
@@ -26,6 +27,8 @@ export interface Product {
   wholesale?: WholesaleTier[]; // precios por mayor (bloque 52), de menor a mayor cantidad
   /** Combo (bloque 68): al venderse descuenta estas partes. Su stock se lee como lo que alcanza con ellas. */
   combo?: ComboItem[];
+  /** Formas de vender a granel (bloque 150); solo en kg. Sin este campo se vende por peso con stock exacto. */
+  bulk?: BulkSelling;
 }
 
 /** Historial de precios: cada cambio de precio queda registrado (trazabilidad). */
@@ -60,6 +63,17 @@ export interface CartLine {
   unit?: Unit;
   discount?: DiscountInput;
   wholesale?: WholesaleTier[]; // copia del producto, para mostrar el precio por mayor en la caja
+  /** Venta a granel desde «Sin código» (bloque 151): lo que se cobra exacto y de qué forma salió. */
+  bulk?: BulkLine;
+}
+
+/** Cómo se vendió a granel una línea (bloque 151): por peso, por monto o por porción. */
+export interface BulkLine {
+  form: 'weight' | 'amount' | 'portion';
+  amountCents: Cents; // lo que se cobra por la línea, exacto (en peso, el precio por kg × peso)
+  portionId?: string;
+  count?: number; // porciones
+  text: string; // lo que hay que entregar, para el vendedor
 }
 
 export interface Payment {
@@ -81,6 +95,8 @@ export interface SaleLine {
   unitCostCents?: Cents; // costo del producto al momento de vender (bloque 56), si tenía
   /** Partes de un combo por unidad, copiadas al vender (bloque 68): devoluciones y anulaciones las usan. */
   combo?: ComboItem[];
+  /** Granel sin control de stock (bloque 151): vender, anular y devolver no mueven el stock. */
+  noStock?: true;
 }
 
 export type SaleStatus = 'completed' | 'voided';
@@ -132,7 +148,8 @@ export interface StockMovement {
   note?: string;
   user: string;
   createdAt: string;
-  receipt?: { id: string; supplier?: string; document?: string }; // solo en ingresos por recepción
+  /** Solo en ingresos por recepción. `purchaseDocId`: el comprobante de compra que la generó al aplicarse (bloque 125). */
+  receipt?: { id: string; supplier?: string; document?: string; purchaseDocId?: string };
   expiresOn?: string; // AAAA-MM-DD: vencimiento de lo recibido (bloque 57), opcional
   /** Merma con motivo (bloque 62): solo en ajustes negativos hechos como merma. */
   waste?: { reason: WasteReason; unitCostCents?: Cents };
@@ -144,7 +161,7 @@ export interface StockMovement {
 export interface NewSaleInput {
   cashier: string;
   customer: Customer | null;
-  lines: { productId: string; quantity: number; discount?: DiscountInput }[];
+  lines: { productId: string; quantity: number; discount?: DiscountInput; bulk?: Pick<BulkLine, 'form' | 'amountCents' | 'portionId' | 'count'> }[];
   saleDiscount?: DiscountInput | null;
   payments: Payment[];
 }

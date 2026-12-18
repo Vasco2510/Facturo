@@ -390,90 +390,323 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 ## Plan Facturo (agregado el 2026-12-16 18:45 UTC; ver docs/ROADMAP.md). Sprints en orden.
 
 ### Sprint 1 — Etapa A: Equipo y permisos
-105. [todo] **Roles y permisos (dominio).** `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor`; catálogo de
+105. [hecho 2026-12-16] **Roles y permisos (dominio).** `src/domain/permissions.ts`: roles `owner`, `admin`, `vendedor`; catálogo de
     permisos (id, módulo, etiqueta y explicación corta en español: vender, consultar precios, ver historial, anular y devolver,
     descuentos, ver/editar productos, cambiar precios, ajustar stock, importar en lote, registrar compras, ver movimiento del
     día, ver finanzas, registrar finanzas, ver reportes, configuración, respaldo, gestionar equipo); permisos por defecto de
     cada rol (admin = todos; vendedor = vender, consultar precios, ver historial); `can(user, permiso)` (owner siempre sí).
     Reglas: siempre queda un owner activo; solo un owner crea o cambia admins; nadie da permisos que no tiene.
     Terminado: pruebas de los valores por defecto, de `can` y de cada regla.
-106. [todo] **Usuarios con PIN.** `User` {id, nombre, rol, permisos, pinHash, activo, creado}. `listUsers`, `saveUser`,
+106. [hecho 2026-12-16] **Usuarios con PIN.** `User` {id, nombre, rol, permisos, pinHash, activo, creado}. `listUsers`, `saveUser`,
     `setUserPin`, `deactivateUser` en `PosRepository` y `LocalRepository`, con bitácora. Migración: el PIN de admin
     guardado pasa a un usuario owner «Dueño» con ese mismo hash; los nombres de cajero ya usados en ventas pasan a
     vendedores sin PIN (deben ponerlo al entrar). Terminado: pruebas de la migración y de las reglas al guardar.
-107. [todo] **Entrar con usuario y PIN.** Pantalla de ingreso (elegir usuario con botones grandes y PIN), sesión en
+107. [hecho 2026-12-16] **Entrar con usuario y PIN.** Pantalla de ingreso (elegir usuario con botones grandes y PIN), sesión en
     `sessionStorage`, «Cambiar de usuario», bloqueo de 1 minuto tras 5 PIN errados, poner PIN la primera vez. Reemplaza el
     selector de cajero (las ventas guardan el nombre del usuario) y la puerta de Admin. Terminado: pruebas del bloqueo y la
     sesión; la prueba de humo dibuja la pantalla de ingreso.
-108. [todo] **Pantalla Equipo.** El owner crea y edita usuarios: nombre, rol, PIN inicial y la lista de casillas de permisos
+108. [hecho 2026-12-16] **Pantalla Equipo.** El owner crea y edita usuarios: nombre, rol, PIN inicial y la lista de casillas de permisos
     agrupadas por módulo, cada una con su explicación; «Volver a los permisos del rol»; desactivar. Un admin con «gestionar
     equipo» solo maneja vendedores. Terminado: pruebas de qué casillas puede tocar cada rol.
-109. [todo] **Permisos en toda la app.** Menús, pestañas y botones según `can`: anular/devolver, descuentos, precios, stock,
+109. [hecho 2026-12-16] **Permisos en toda la app.** Menús, pestañas y botones según `can`: anular/devolver, descuentos, precios, stock,
     reportes, configuración, respaldo. Donde antes se pedía el PIN de admin (descuento, anulación, registrar producto en caja)
     ahora autoriza un usuario con ese permiso (elige usuario + su PIN) y queda quién autorizó. Terminado: pruebas de la
     autorización y la prueba de humo con un vendedor y un admin.
-110. [todo] **Navegación por módulos.** Cabecera con Caja · Vitrina · Cuentas · Finanzas · Equipo (solo lo que el usuario
+110. [hecho 2026-12-16] **Navegación por módulos.** Cabecera con Caja · Vitrina · Cuentas · Finanzas · Equipo (solo lo que el usuario
     puede ver). Repartir lo de Admin: Vitrina (productos, promociones, etiquetas, importar), Cuentas (historial, cierre,
     turnos, inventario, proveedores, clientes, fiado), Finanzas (por ahora reportes y contador), Configuración y Respaldo
     dentro de Equipo/ajustes. Finanzas sin contenido nuevo muestra «Pronto». Terminado: prueba de humo de cada módulo.
-111. [todo] **SQL Etapa A.** Migración `0018_*.sql`: rol `owner` y `vendedor` en `profiles`, permisos (jsonb) con
+111. [hecho 2026-12-16] **SQL Etapa A.** Migración `0018_*.sql`: rol `owner` y `vendedor` en `profiles`, permisos (jsonb) con
     `has_permission(perm)`, funciones para que el owner cree/cambie usuarios con las mismas reglas, y RLS de lo existente
     usando permisos donde hoy dice admin (sin romper las pruebas anteriores). Pruebas en `tests/16_*.sql`.
 
 ### Sprint 2 — Etapa B: Vitrina
-112. [todo] **Fotos de productos.** Subir o tomar foto (input con `capture`), reducir a máx. 512 px (reusar
+112. [hecho 2026-12-16] **Fotos de productos.** Subir o tomar foto (input con `capture`), reducir a máx. 512 px (reusar
     `resizeLogo`), validar tipo y tamaño, guardar aparte del estado (clave `pos-app/photos/<id>` en IndexedDB) para no
     agrandar cada guardado; quitar foto; el respaldo incluye las fotos. Terminado: pruebas de validación y del guardado aparte.
-113. [todo] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y
+113. [hecho 2026-12-16] **Vitrina en tarjetas.** Grilla con foto, nombre, precio, stock y avisos; filtros por categoría, estado y
     búsqueda; edición rápida en la tarjeta: nombre, precio (con historial) y stock (con motivo, como movimiento de ajuste).
     Terminado: pruebas de la edición rápida (stock solo por movimiento, precio con historial).
-114. [todo] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con
+114. [hecho 2026-12-16] **Importar que crea y actualiza.** El CSV acepta productos que ya existen (por código): vista previa con
     nuevo / cambia (qué campo, antes → después) / igual / error; el stock elige «es lo que hay» (ajuste) o «llegó» (ingreso).
     Todo o nada. Terminado: pruebas del cálculo de diferencias y del aplicar.
-115. [todo] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
+115. [hecho 2026-12-16] **Leer Excel (.xlsx) sin paquetes.** Lector propio: ZIP con `DecompressionStream('deflate-raw')`, la primera
     hoja, textos compartidos, números y fechas; filas al mismo flujo de importación. Terminado: pruebas con un .xlsx mínimo
     armado en la prueba (texto, número, celda vacía, tildes).
-116. [todo] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con
+116. [hecho 2026-12-16] **Plantilla de importación.** «Descargar plantilla» en CSV y en .xlsx (ZIP sin compresión escrito a mano) con
     las columnas y una fila de ejemplo, y una ayuda corta de cada columna. Terminado: pruebas de que la plantilla se vuelve a
     leer sin errores.
-117. [todo] **SQL Etapa B.** Migración `0019_*.sql`: `products.photo_path` y bucket `products` en Storage (lee el
+117. [hecho 2026-12-16] **SQL Etapa B.** Migración `0019_*.sql`: `products.photo_path` y bucket `products` en Storage (lee el
     personal, escribe quien edita productos), `import_products(jsonb, modo)` que crea y actualiza con las mismas reglas.
     Pruebas en `tests/17_*.sql`.
 
+### Sprint 2b — Vitrina › Apariencia (CMS de la marca, sin programar)
+Ya existe (bloques 5–7): logo, 4 colores con aviso de contraste, tipografía, tamaño de letra y vista previa en
+Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel completo para cambiar la cara del sistema.
+140. [hecho 2026-12-16] **Panel Apariencia en Vitrina.** Mover Apariencia a Vitrina › Apariencia (con el permiso «configuración») con
+    secciones claras: Marca (nombre visible y logo), Colores, Letras, Estilo, Textos, Ícono; vista previa en vivo de la
+    Caja, un ticket y una tarjeta de producto lado a lado; «Guardar», «Descartar cambios» y «Restaurar todo».
+    Terminado: prueba de humo y pruebas de descartar/restaurar.
+141. [hecho 2026-12-16] **Temas listos y modo oscuro.** 6 temas de partida (paletas que pasan WCAG AA) para elegir con un toque y luego
+    ajustar; modo claro, oscuro o automático (según el celular), cada uno con sus colores. Terminado: pruebas de contraste
+    de todos los temas y del modo automático.
+142. [hecho 2026-12-16] **Más colores y estilo.** Color de la cabecera, de los botones y de los avisos (éxito, alerta, error), texto
+    sobre botones elegido solo para que se lea, esquinas (rectas, suaves, redondas), densidad (compacta, normal, amplia) y
+    tamaño de los botones de la Caja; todo como variables CSS. Terminado: pruebas del mapeo opción → CSS y del texto legible.
+143. [hecho 2026-12-16] **Letras por parte.** Fuente para títulos y otra para el texto (de las pilas sin internet), grosor de títulos,
+    tamaño del total en la Caja; dejar listo el lugar para Google Fonts (bloque 32). Terminado: pruebas del mapeo.
+144. [hecho 2026-12-16] **Textos editables.** Nombre que se ve en la cabecera, saludo de la Caja, encabezado y pie del ticket, mensaje
+    de agradecimiento, redes o WhatsApp en el ticket, y los nombres de los módulos (Caja, Vitrina, Cuentas, Finanzas,
+    Equipo) con largo máximo y vuelta al nombre por defecto. Terminado: pruebas de valores por defecto y validación.
+145. [hecho 2026-12-16] **Ícono de la app.** Desde el logo (o un ícono con la inicial y el color principal), generar los íconos
+    192 y 512 px con canvas y un manifest propio, para que al instalar la app en el celular se vea la marca del negocio.
+    Terminado: pruebas del armado del manifest.
+146. [hecho 2026-12-16] **Versiones de la apariencia.** Cada «Guardar» deja una versión (últimas 15, con quién y cuándo) para volver a
+    una anterior; exportar e importar la apariencia en .json para pasarla a otra tienda. Queda en la bitácora.
+    Terminado: pruebas del historial y de la validación al importar.
+147. [hecho 2026-12-16] **SQL de la apariencia.** La siguiente migración libre: columnas nuevas de apariencia en `settings` (o jsonb
+    validado), historial de versiones y bucket para los íconos. Pruebas en el siguiente `tests/NN_*.sql`.
+
 ### Sprint 3 — Etapa C: Caja móvil
-118. [todo] **Consultar precio.** En la Caja, un modo «Consultar» que al escanear muestra foto, nombre, precio, precio por
+118. [hecho 2026-12-16] **Consultar precio.** En la Caja, un modo «Consultar» que al escanear muestra foto, nombre, precio, precio por
     mayor, promoción vigente y stock, sin tocar el carrito; un toque lo agrega. Terminado: pruebas de la ficha del producto.
-119. [todo] **Caja táctil para el celular.** En pantallas angostas: botón Cobrar fijo abajo con total y cantidad de
+119. [hecho 2026-12-16] **Caja táctil para el celular.** En pantallas angostas: botón Cobrar fijo abajo con total y cantidad de
     productos, carrito compacto con +/− grandes, búsqueda a un toque, diálogo de cobro a pantalla completa. Terminado: prueba
     de humo y revisión de tamaños táctiles (mín. 44 px) anotada.
-120. [todo] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
+120. [hecho 2026-12-16] **Cámara con productos apilados.** Cámara a pantalla completa que sigue escaneando: cada código suma al carrito
     con vibración y sonido, contador y total en vivo, «deshacer el último», y evita doble lectura del mismo código en
     1.5 s salvo que se confirme. Terminado: pruebas de la regla de doble lectura y del deshacer.
-121. [todo] **Fotos en la caja.** Miniatura en el carrito, la búsqueda por nombre y las teclas rápidas (carga perezosa).
+121. [hecho 2026-12-16] **Fotos en la caja.** Miniatura en el carrito, la búsqueda por nombre y las teclas rápidas (carga perezosa).
     Terminado: prueba de humo con un producto con foto.
 
 ### Sprint 4 — Etapa D: Cuentas
-122. [todo] **Movimiento del día.** Inicio de Cuentas: ventas, neto, cobros por medio, fiado y abonos, entradas y salidas de
+122. [hecho 2026-12-16] **Movimiento del día.** Inicio de Cuentas: ventas, neto, cobros por medio, fiado y abonos, entradas y salidas de
     efectivo, compras registradas y gastos del día, contra ayer y el mismo día de la semana pasada. Terminado: pruebas.
-123. [todo] **Comprobantes de compra (modelo).** `PurchaseDoc`: tipo (factura, boleta, nota de venta, guía), RUC y razón
+123. [hecho 2026-12-16] **Comprobantes de compra (modelo).** `PurchaseDoc`: tipo (factura, boleta, nota de venta, guía), RUC y razón
     social del proveedor, serie-número, fecha, condición (contado/crédito con vencimiento), base, IGV, total, líneas
     (producto, cantidad, costo unitario), foto, estado (borrador, aplicado, anulado). Validaciones: RUC, base + IGV = total
     (±1 céntimo), suma de líneas, serie-número repetido del mismo proveedor. Repositorio con migración. Terminado: pruebas.
-124. [todo] **Registrar comprobante con foto.** Tomar o subir la foto y llenar la plantilla al lado (foto con zoom); líneas
-    con escaneo o búsqueda; guardar borrador. Terminado: pruebas del armado del borrador.
-125. [todo] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción
+124. [hecho 2026-12-16] **Registrar comprobante con foto.** Tomar o subir la foto y llenar la plantilla al lado (foto con zoom); líneas
+    con escaneo o búsqueda; guardar borrador. El respaldo incluye las fotos de los comprobantes (pendiente del 123).
+    Terminado: pruebas del armado del borrador y del respaldo con fotos.
+125. [hecho 2026-12-16] **Revisar y aplicar.** Pantalla de revisión con cada chequeo en verde o rojo; «Aplicar» registra la recepción
     (ingreso con costo y proveedor), ofrece actualizar el costo de cada producto y deja el comprobante aplicado (no se aplica
     dos veces; anular revierte con movimientos). Terminado: pruebas del aplicar y del anular.
-126. [todo] **Leer el texto de la boleta.** `parseInvoiceText(texto)`: RUC, razón social, tipo y serie-número (F001-123,
+126. [hecho 2026-12-17] **Leer el texto de la boleta.** `parseInvoiceText(texto)`: RUC, razón social, tipo y serie-número (F001-123,
     B001-…), fecha, op. gravada, IGV, total y líneas probables, con confianza por campo; en la pantalla, «Pegar texto»
     llena la plantilla para revisar. Deja la interfaz lista para un lector de fotos (bloque 139). Terminado: pruebas con
     textos de facturas y boletas reales anonimizadas.
-127. [todo] **Cuentas por pagar.** Comprobantes a crédito con vencimiento, pagos parciales (medio de pago; el efectivo sale
+127. [hecho 2026-12-17] **Cuentas por pagar.** Comprobantes a crédito con vencimiento, pagos parciales (medio de pago; el efectivo sale
     del turno), saldo por proveedor y aviso de vencidos y por vencer. Terminado: pruebas de saldos y avisos.
-128. [todo] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
+128. [hecho 2026-12-17] **Lista de comprobantes.** Buscar por proveedor, número, fecha o estado; totales del período; CSV para el
     contador (con base e IGV). Terminado: pruebas del filtro y del CSV.
-129. [todo] **SQL Etapa D.** Migración `0020_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
-    pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/18_*.sql`.
+129. [hecho 2026-12-17] **SQL Etapa D.** Migración `0021_*.sql`: `purchase_docs` y líneas, `apply_purchase_doc`, `void_purchase_doc`,
+    pagos a proveedores y vista de cuentas por pagar, bucket `purchase-docs`. Pruebas en `tests/19_*.sql`.
+
+<!-- Etapa S: base de datos real (agregada el 2026-12-17 a pedido del dueño: «el MVP es poder registrar y poblar la BD
+     y probarla»). Reemplaza a los bloques 27 y 28 de «Necesitan a V45C0». El dueño ya creó el proyecto Supabase y dejó
+     en `.env.local` (ignorado por git; el repo es PÚBLICO): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (publishable,
+     `sb_publishable_…`) y SUPABASE_DB_URL (session pooler, con la clave de la BD). Autorizó instalar
+     `@supabase/supabase-js` y aplicar las migraciones a su proyecto. Reglas extra de esta etapa:
+     · NUNCA imprimir, registrar ni commitear SUPABASE_DB_URL, la clave de la BD ni ninguna clave: leerlas de
+       `.env.local` a variables de entorno del proceso (p. ej. PGPASSWORD / la URL pasada a psql) sin mostrarlas.
+     · SUPABASE_DB_URL no lleva prefijo VITE_ y jamás se usa en `src/` (llegaría al navegador).
+     · No cargar `supabase/seed.sql` (datos de demo) en el proyecto real: la BD es para los datos de verdad.
+     · Datos de prueba contra el proyecto real: con un prefijo reconocible (p. ej. `zz-prueba-`) y borrarlos al final.
+     · Para el MVP el backend Supabase funciona con internet; el modo local sigue siendo el de por defecto y el respaldo.
+       Trabajar sin conexión con sincronización queda para después del MVP. -->
+
+### Etapa S — Base de datos real (Supabase)
+172. [hecho 2026-12-17] **Crear la base en Supabase.** `scripts/db-apply.sh` (o .ps1) aplica `supabase/migrations/*.sql` en orden al
+    proyecto de SUPABASE_DB_URL con `psql` (PostgreSQL 16 en `C:\Program Files\PostgreSQL\16\bin`), cada archivo en una
+    transacción, y anota las aplicadas en una tabla `public.schema_migrations` para no repetirlas. Si una migración choca
+    con lo que Supabase ya trae (`auth`, `storage`, extensiones, versión de Postgres), corregirla de forma que
+    `bash scripts/sql-test.sh` siga pasando. Terminado: las 21 migraciones aplicadas al proyecto real, un
+    `scripts/db-check.sql` que lista tablas, funciones, políticas RLS y buckets esperados y no da faltantes, y la guía
+    en `supabase/README.md` (cómo aplicar, cómo ver qué falta).
+173. [hecho 2026-12-17] **Conexión y login con Supabase.** Instalar `@supabase/supabase-js`; `src/data/supabaseClient.ts`;
+    `.env.example` (solo nombres, sin valores); `VITE_BACKEND=local|supabase` elige el backend en `src/data/index.ts`
+    (por defecto `local`). Con Supabase: login con correo y contraseña (Supabase Auth) antes del PIN; el primer
+    usuario que entra a un negocio vacío queda como OWNER (perfil en la tabla de perfiles de las migraciones); los
+    demás usuarios del Equipo se crean desde la app. Sesión vencida o sin internet → mensaje claro, nunca pantalla en
+    blanco. Terminado: pruebas con un cliente falso de Supabase (sin red) y el build pasa con ambos backends.
+174. [hecho 2026-12-17] **SupabaseRepository I: negocio y catálogo.** Implementar `PosRepository` con Supabase para configuración y
+    apariencia (logo en Storage), productos (códigos, fotos, combos, precios por mayor y programados), categorías,
+    proveedores, clientes y promociones. Lo que falte aún lanza un error claro «todavía no disponible en la nube».
+    Pruebas de contrato: un mismo juego de pruebas corre contra `LocalRepository` y contra `SupabaseRepository` con
+    cliente falso. Terminado: esas pruebas y `scripts/supabase-smoke.ts` (o equivalente) que, contra el proyecto real,
+    crea, lee y borra un producto `zz-prueba-`.
+
+<!-- Etapa R: registro rápido por voz (agregada el 2026-12-17 a pedido del dueño: «desde el celular leer el código,
+     dictar las características y que una IA complete la ficha del producto nuevo en la BD»). Va aquí, justo después
+     de que el catálogo se guarde en la nube (174), porque es lo que el dueño necesita para poblar la base. Adelanta
+     parte del bloque 154 (marca y contenido en la ficha) y la base del 168 (capa de IA). Funciona con los dos backends. -->
+182. [hecho 2026-12-17] **Del dictado a la ficha (sin IA).** `domain/productDictation.ts`: `parseProductDictation(texto, { categories,
+    suppliers })` → borrador de producto con cada campo y su confianza (alta/media/baja): nombre, marca, contenido
+    (500 ml, 1 kg, 6 unidades, «medio litro», «un cuarto»), unidad (unidad/kg), categoría (la más parecida de las
+    existentes o una nueva propuesta), precio de venta y costo («a tres cincuenta», «S/ 3.50», «tres soles con
+    cincuenta», «cuesta 2.80 y lo vendo a 3.50»), stock inicial, stock mínimo, proveedor, vencimiento y nota. Números en
+    palabras y en cifras, coma o punto decimal, palabras de relleno del habla («eh», «este»). `productFromDraft` arma el
+    producto (nombre con marca y contenido mientras no exista el bloque 154) y lo valida como el alta normal.
+    `codeFromScan(texto)`: un EAN/UPC queda igual; un QR con GS1 Digital Link (`…/01/<GTIN>…`) da el GTIN; otro QR se
+    guarda como código interno (y si es una URL, se avisa). Terminado: ≥ 30 frases de prueba reales de bodega peruana
+    con lo que debe salir de cada una, más las del código.
+183. [hecho 2026-12-18] **Pantalla «Registrar productos» (celular).** En Vitrina, pensada para una mano y el pulgar: 1) escanear
+    (cámara existente, que también lee QR) o «sin código»; si el código ya existe, abre ese producto para completarlo;
+    2) «🎤 Dictar»: Web Speech API (`SpeechRecognition`, es-PE, texto parcial en vivo, sin paquetes); donde no exista,
+    un cuadro de texto para usar el micrófono del teclado; el texto siempre se puede corregir; 3) la plantilla se
+    llena sola con colores por confianza, cada campo editable, foto opcional (la existente); 4) «Guardar y siguiente»
+    vuelve al escáner. Aviso de posible duplicado (mismo código o nombre parecido). Contador de productos registrados en
+    la sesión. Permiso: el mismo que crear productos. Con `VITE_BACKEND=supabase` esta pantalla guarda directo en la
+    nube con `cloudRepo` (el catálogo ya funciona ahí desde el 174), aunque `repo` siga local hasta el 176: es la vía del
+    dueño para poblar la BD ya. Terminado: prueba de humo (con y sin reconocimiento de voz) y
+    pruebas de la lógica de la pantalla (estado del paso a paso, duplicados).
+184. [hecho 2026-12-18] **IA que completa la ficha.** Base del bloque 168: `AiAssistant` con proveedores intercambiables; «Sin IA»
+    (por defecto) usa `parseProductDictation`. Proveedor Anthropic a través de una función de Supabase
+    `supabase/functions/ai-proxy/` (Deno): exige sesión de Supabase, lee la clave de `ANTHROPIC_API_KEY` (secreto de
+    Supabase, nunca en el navegador ni en el repo), modelo `claude-haiku-4-5` por defecto (configurable), salida
+    estructurada con un esquema JSON de la ficha, tope de consultas por mes por negocio. Se envían solo el dictado, el
+    código y la lista de categorías/proveedores (nada de clientes). La respuesta se valida con el mismo validador; si
+    falla, no hay internet o se pasa el tope, se usa «Sin IA» y se avisa. Antes de escribir el código de la API, cargar
+    el skill `claude-api`. Terminado: pruebas con proveedor falso (sin red): armado del pedido, validación, respaldo a
+    «Sin IA» y tope; la función se puede probar localmente con un fetch falso.
+185. [necesita a V45C0: clave de Anthropic como secreto de Supabase y un access token para desplegar] **Encender la IA.**
+    Desplegar `ai-proxy` en el proyecto (`npx supabase functions deploy`, con SUPABASE_ACCESS_TOKEN de `.env.local`),
+    probar un dictado real y elegirla en Configuración › Asistente. Cubre también el bloque 171 para Anthropic.
+175. [hecho 2026-12-18] **SupabaseRepository II: caja.** Ventas vía `rpc('register_sale')`, anular, devolver, ventas en espera,
+    turnos, entradas y salidas de efectivo, fiado y abonos, historial y búsqueda de ventas. Terminado: pruebas de
+    contrato de la caja y la prueba contra el proyecto real (venta `zz-prueba-` que mueve stock y luego se anula).
+176. [hecho 2026-12-18] **SupabaseRepository III: inventario, compras y equipo.** Ingresos, ajustes, mermas, conteos, vencimientos,
+    devoluciones a proveedor, comprobantes de compra (fotos en el bucket `purchase-docs`), aplicar/anular, pagos a
+    proveedores, usuarios, permisos y bitácora. Terminado: `PosRepository` completo en Supabase (ningún «todavía no
+    disponible»), pruebas de contrato y la prueba contra el proyecto real.
+177. [hecho 2026-12-18] **Subir mis datos a la nube.** En Vitrina › Respaldo (solo OWNER, con backend Supabase): «Subir los datos de
+    este equipo a la nube» toma el estado local (o un respaldo `.json`) y lo carga en Supabase por partes, con avance,
+    sin duplicar si se repite (por id) y con resumen al final (productos, ventas, movimientos… subidos, saltados,
+    con error). Terminado: pruebas de la lógica de carga con cliente falso y una carga real de prueba `zz-prueba-`
+    que luego se borra.
+178. [hecho 2026-12-18] **Revisión de la Etapa S.** Recorrer con el backend Supabase el flujo completo (login → producto → ingreso →
+    venta → cierre → comprobante de compra → pago), anotar y corregir lo que falle; RLS: un VENDEDOR no puede leer ni
+    escribir lo que su rol no permite (probado contra el proyecto real con un usuario de prueba que luego se borra).
+    Actualizar CLAUDE.md, docs/RETOMAR.md y docs/GUIA.md (cómo cambiar de backend). Terminado: la lista del recorrido en
+    PROGRESS.md sin pendientes graves.
+
+### Etapa T — Diseño (después de la Etapa S; solo CSS, sin paquetes nuevos)
+179. [hecho 2026-12-18] **Base visual.** Sistema de profundidad y superficie con las variables del tema (sombras suaves en capas,
+    bordes redondeados según `settings.style`, vidrio difuminado `backdrop-filter` solo en la cabecera y los diálogos,
+    separadores de sección con curvas en SVG o `clip-path`, degradados sutiles, transiciones cortas). Respetar
+    `prefers-reduced-motion`, contraste ≥ 4.5:1 (`readableOn`) y los temas claro/oscuro del dueño; nada de difuminado en
+    listas largas ni en la Caja (celulares baratos). Terminado: prueba de que los nuevos tokens salen de `deriveTheme` /
+    `styleToCssVars` para cada tema de `THEME_PRESETS` y la prueba de humo pasa.
+180. [hecho 2026-12-18] **Diseño de Login, cabecera y Caja.** Aplicar la base: pantalla de entrada cuidada, cabecera de módulos,
+    carrito y total legibles a distancia, botones de cobro claros. Terminado: prueba de humo y revisión de contraste.
+181. [hecho 2026-12-18] **Diseño de Vitrina, Cuentas y Equipo.** Tablas, tarjetas de resumen, formularios y estados vacíos con la
+    misma base. Terminado: prueba de humo y revisión de contraste.
+
+<!-- MVP de la tienda (agregado el 2026-12-17; ver docs/ROADMAP.md, etapas H a K). Va antes de Finanzas a pedido del
+     dueño: es lo que necesita el primer cliente (una tienda) para empezar a usar Facturo. Ya existen y se reutilizan:
+     expiry.ts (vencimientos por recepción), velocity.ts y restock.ts (pedido sugerido), abc.ts, inventoryDays.ts,
+     margin.ts, scale.ts (granel en kg y códigos de balanza), promotions.ts, suppliers.ts (pedido por WhatsApp). -->
+
+### Sprint 7 — Etapa H: Granel y productos sin código de barras
+150. [hecho 2026-12-18] **Formas de vender a granel (modelo).** Cada producto sin código puede venderse de una o varias formas:
+    **por peso** (kg o g, escrito o leído de la balanza), **por monto** («S/ 0.50 de apio»: la cantidad se calcula con el
+    precio por kg y se guarda el monto exacto) y **por porciones** fijas con nombre, precio y cantidad aproximada
+    (`atado chico S/ 0.50 ≈ 3 tallos`, `ramita S/ 0.20`), con un monto mínimo por venta. Control de stock elegible por
+    producto: exacto, aproximado (descuenta lo estimado y el conteo corrige) o sin control (solo dinero). Migración de
+    datos (lo actual en `kg` queda «por peso», como hoy). Terminado: pruebas del cálculo por monto y por porción, del
+    redondeo y del descuento de stock aproximado.
+151. [hecho 2026-12-18] **Granel en la Caja.** Botón «Sin código» en la Caja: cuadrícula con foto de los productos sin código
+    (verduras, queso, carnes, pan…), al elegir uno se escoge la forma (peso, monto o porción) con teclado numérico grande;
+    las formas que permite el producto y la última usada aparecen primero. El vendedor ve qué entregar: «S/ 2.00 de queso =
+    167 g» o «Porción chica ≈ 3 tallos». Funciona también en la caja táctil del celular. Terminado: prueba de humo y
+    pruebas de lo que se muestra al elegir cada forma.
+152. [hecho 2026-12-18] **Guía de porciones para el mostrador.** Por producto: precio por kg, equivalencias (S/ 0.50, S/ 1, S/ 2 →
+    gramos o unidades aproximadas) con foto de referencia opcional; hoja imprimible para pegar en el mostrador. Si hay
+    balanza, con «por monto» la Caja indica hasta cuántos gramos pesar. Terminado: pruebas de la tabla de equivalencias.
+153. [hecho 2026-12-18] **Merma y margen del granel.** Lo vendido estimado contra lo comprado y lo contado: merma real por producto,
+    margen por kg y aviso si las porciones dan de más (lo vendido en dinero no alcanza al costo de lo que salió).
+    Terminado: pruebas del cálculo.
+
+### Sprint 8 — Etapa I: Catálogo base (cargar la tienda sin teclear producto por producto)
+154. [todo] **Ficha de producto más completa.** Campos nuevos, todos opcionales: marca, contenido (500 ml, 1 kg),
+    unidades por caja del proveedor (caja x 12) para pedir y recibir por caja, afectación del IGV (gravado, exonerado
+    —p. ej. verduras y frutas frescas— o inafecto), perecible y vida útil típica en días, ubicación (pasillo/estante),
+    stock máximo, alias de búsqueda y unidad SUNAT (NIU, KGM). En el proveedor: días que tarda en entregar. Migración,
+    importación/exportación CSV-Excel con las columnas nuevas. Terminado: pruebas de la migración y del import.
+155. [todo] **Plantilla de bodega peruana.** Un catálogo inicial incluido en la app (~300 productos comunes) por
+    categoría: gaseosas, aguas, fideos, insumos de cocina (arroz, azúcar, aceite, sal, conservas), embutidos, lácteos,
+    limpieza, golosinas y galletas, y verduras a granel. Cada uno con nombre, marca, contenido, categoría, afectación del
+    IGV, perecible; **sin códigos ni precios inventados**: el código se asocia al escanear el producto real (paso 157) y
+    el precio sale del costo (paso 156) o de la factura. Pantalla «Elegir de la plantilla»: marcar categorías o productos
+    y crearlos inactivos hasta tener precio. Terminado: pruebas de la plantilla (sin duplicados, campos válidos) y del alta.
+156. [todo] **Precio sugerido desde el costo.** Margen objetivo por categoría (editable), precio sugerido = costo ×
+    (1 + margen) redondeado a terminaciones de la tienda (.10, .50, .90); aplicar en lote a productos sin precio o con
+    margen bajo, con vista previa y nota en la bitácora. Terminado: pruebas del redondeo y del lote.
+157. [todo] **Alta por escaneo con base pública de productos.** Interfaz `ProductLookup` (código → nombre, marca, contenido,
+    categoría, foto) con un adaptador para Open Food Facts (gratis, sin clave ni cuenta; licencia ODbL, cita la fuente)
+    **apagado por defecto** en Configuración, con aviso de que solo se envía el código de barras. Al escanear un código
+    desconocido: buscar primero en la plantilla y luego afuera, mostrar la ficha propuesta para confirmar o corregir, y
+    asociar el código a un producto de la plantilla. Sin conexión no se rompe. Pruebas con un lookup falso (sin red).
+    Terminado: pruebas del armado de la ficha y del cruce con la plantilla.
+158. [todo] **Asistente «Cargar mi tienda».** Paso a paso: 1) elegir de la plantilla, 2) recorrer el estante escaneando
+    (cada código se asocia o crea), 3) importar la lista de precios del distribuidor (Excel/CSV, ya existe) o las facturas,
+    4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
+    cálculo de lo pendiente y prueba de humo.
+159. [todo] **SQL Etapas H e I.** Siguiente migración libre (la 0029 la tomó el bloque 150 y la 0030 el 151; usar la siguiente libre): formas de venta a granel y porciones,
+    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** Queda de este bloque: campos nuevos del producto y del proveedor y margen por categoría. **Del granel el 153 no necesitó SQL** (el reporte `domain/bulkShrink.ts` se calcula en la app con ventas, movimientos y productos de los dos backends); una vista en la base del margen del granel queda opcional, solo si hace falta para reportes pesados.
+    Pruebas en el siguiente `tests/NN_*.sql` (el 29 es del bloque 151).
+
+### Sprint 9 — Etapa J: Almacén
+160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con
+    sus pantallas: Resumen, Stock, Vencimientos, Estadísticas, Ofertas y Pedido de la semana. Inventario (recepción,
+    conteos, mermas) pasa de Cuentas a Almacén. Permisos nuevos con su explicación: «ver el almacén», «armar pedidos»,
+    «usar el asistente» (el ADMIN los trae marcados; migración de usuarios guardados). Terminado: pruebas de acceso y
+    navegación, prueba de humo.
+161. [todo] **Vencimientos por lote.** Lotes explícitos (`StockLot`: producto, vence, cantidad que queda, de qué recepción o
+    comprobante); la venta descuenta del lote que vence primero; el conteo y la merma ajustan lotes; la fecha de
+    vencimiento se pide al recibir y en las líneas del comprobante si el producto es perecible. Pantalla: vencidos, vence
+    en 7/15/30 días, valor en riesgo (a costo), «retirar vencido» (merma con motivo) y «poner en oferta». Aviso en el
+    Resumen. Migración desde las fechas actuales de recepción. Terminado: pruebas del FIFO por lote y de la migración.
+162. [todo] **Estadísticas de productos.** Más vendidos y menos vendidos (unidades, monto y ganancia), sin venta en N días,
+    ABC, por categoría y período; CSV. Reusa reportes existentes. Terminado: pruebas de los rankings.
+163. [todo] **Proyecciones.** Venta diaria esperada por producto (promedio de las últimas semanas con más peso a lo reciente
+    y ajuste por día de la semana), días hasta agotar el stock y fecha estimada, ganancia esperada diaria, semanal y
+    mensual (venta proyectada × margen), con nivel de confianza («poco historial» si hay pocas semanas). Funciona sin IA.
+    Terminado: pruebas con historiales fijos.
+164. [todo] **Pedido de la semana equilibrado.** Por producto: demanda proyectada para la semana + días de entrega del
+    proveedor + stock de seguridad − stock actual, redondeado a cajas del proveedor y con tope por vida útil (no pedir más
+    de lo que se vende antes de vencer) y por stock máximo; presupuesto opcional que prioriza lo que más vende (ABC);
+    agrupado por proveedor, editable y copiable para WhatsApp. Reemplaza/une los pedidos sugeridos de `restock` y
+    `velocity`. Terminado: pruebas de cada regla (cajas, vida útil, tope, presupuesto).
+165. [todo] **Ofertas y sobrestock: ¿conviene la promoción?** Lista de ofertas vigentes de la tienda (promociones ya
+    existentes) y sobrestock (cobertura mayor a N días, con sugerencia de ponerlo en oferta). Evaluador de promociones del
+    proveedor: «3 cajas al precio de 2», «10 % comprando 20 cajas»… → días que toma venderlo, riesgo de vencimiento,
+    dinero inmovilizado (costo mensual configurable), ahorro neto y ganancia extra; veredicto Conviene / Con cuidado /
+    No conviene y la cantidad que sí conviene. Terminado: pruebas del evaluador con casos claros en cada veredicto.
+166. [todo] **Resumen del Almacén.** Inicio del módulo: valor del stock, por agotarse, vencidos y por vencer, sobrestock,
+    pedido sugerido de la semana (monto) y lo más vendido. Terminado: pruebas del resumen.
+167. [todo] **SQL Etapa J.** Siguiente migración libre (prevista `0023_*.sql`): lotes con FIFO en `register_sale`, vistas
+    de vencimientos, sobrestock y proyección simple, permisos nuevos. Pruebas en el siguiente `tests/NN_*.sql`.
+
+### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
+168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:
+    «Sin IA» (por defecto: textos armados con reglas), Anthropic (sugerido: Claude Haiku 4.5, `claude-haiku-4-5`; ya creado en el bloque 184), o cualquier API compatible
+    con OpenAI (endpoint + modelo), para cambiar a uno más barato sin programar. Reglas fijas: los números salen siempre de
+    las funciones del dominio (la IA explica y prioriza, no calcula); se le envía un resumen sin datos personales de
+    clientes; la respuesta se valida contra un esquema y, si falla, se usa «Sin IA»; tope de gasto mensual y contador de
+    consultas; la IA nunca cambia stock, precios ni pedidos sola: propone y el usuario acepta. Pruebas con un proveedor
+    falso (sin red). Sin claves en el código. Terminado: pruebas del armado del resumen, la validación y el respaldo.
+169. [todo] **Recomendación de la semana.** En Almacén: el asistente revisa pedido, vencimientos, sobrestock, ofertas y
+    proyecciones y devuelve una lista corta de acciones («pedir 4 cajas de Inca Kola 500 ml», «poner en oferta el yogur que
+    vence el viernes») con el porqué; cada acción se acepta, edita o descarta y al aceptar abre la pantalla que la hace.
+    Terminado: pruebas con el proveedor falso y con «Sin IA».
+170. [todo] **IA para ordenar el catálogo.** Con el asistente activo: normalizar nombres importados («GASEOSA INCAKOLA
+    500ML» → «Inca Kola 500 ml»), proponer categoría, marca y contenido, y detectar duplicados; siempre como propuesta en
+    lote para revisar. Terminado: pruebas del flujo de propuestas.
+171. [necesita a V45C0: elegir proveedor de IA y crear su clave] **Conectar la IA real.** Clave guardada en el servidor
+    (función de Supabase que hace de intermediario), nunca en el navegador ni en el repo; con Supabase listo (bloque 27).
+    También sirve para el bloque 139 (leer la foto de la boleta).
 
 ### Sprint 5 — Etapa E: Finanzas
 130. [todo] **Registros financieros (modelo).** `FinanceEntry`: fecha, ingreso o egreso, categoría (ventas, otros ingresos,
@@ -494,8 +727,8 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
     editables; pago a cuenta del mes estimado, con aviso de que es una estimación para el contador. Terminado: pruebas.
 136. [todo] **Resumen del dueño.** Inicio de Finanzas: caja y banco disponibles, utilidad del mes (ventas − costo − gastos),
     próximos pagos, IGV y renta estimados. Terminado: pruebas del resumen.
-137. [todo] **SQL Etapa E.** Migración `0021_*.sql`: registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
-    del mes. Pruebas en `tests/19_*.sql`.
+137. [todo] **SQL Etapa E.** Siguiente migración libre (prevista `0024_*.sql`, tras el MVP de la tienda): registros financieros, pagos recurrentes, vistas de flujo de caja e IGV
+    del mes. Pruebas en el siguiente `tests/NN_*.sql`.
 
 ### Sprint 6 — Calidad
 138. [todo] **Revisión de calidad de los módulos nuevos.** Textos, accesibilidad, foco, celular, rendimiento con 20 000
@@ -508,11 +741,17 @@ Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho
 26. [necesita a V45C0: probar en su celular y PC] **Prueba real.** Probar la cámara en su celular
     (`npm run dev:phone`) y un lector USB en la PC; anotar en PROGRESS lo que falle.
 
-27. [necesita a V45C0: crear proyecto Supabase y claves] **SupabaseRepository.** Instalar
+178c. [necesita a V45C0: crear su cuenta en la app y estar presente] **Cierre real de la revisión de la Etapa S.** Con la 0028 aplicada
+    (`bash scripts/db-apply.sh` y `--revisar`), hacer con el dueño el checklist del bloque 178 en PROGRESS.md: crear la cuenta
+    del dueño (primera cuenta de la nube), `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL/PASSWORD`, login real con PIN,
+    invitación y activación real de un vendedor, y la prueba de RLS real con ese vendedor (que luego se borra). Terminado: el
+    checklist marcado en PROGRESS.md.
+
+27. [reemplazado por los bloques 172–178, Etapa S] **SupabaseRepository.** Instalar
     `@supabase/supabase-js`, implementar `PosRepository` con Supabase (ventas vía `rpc('register_sale')`),
     `getSettings`/`saveSettings` contra la tabla `settings` y el logo en Storage, `.env.example` con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, y selector de backend en `src/data/index.ts`.
 
-28. [necesita a V45C0: Supabase listo] **Login y roles.** Supabase Auth, tabla `profiles`, pantallas según rol.
+28. [reemplazado por el bloque 173] **Login y roles.** Supabase Auth, tabla `profiles`, pantallas según rol.
 
 29. [necesita a V45C0: decidir] **Pruebas de interfaz.** Instalar Testing Library + jsdom y probar el flujo
     escanear → cobrar → venta registrada.

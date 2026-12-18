@@ -43,7 +43,7 @@ export function ScaleEditor({ value, onChange }: { value: ScaleConfig; onChange:
           </div>
           <p className="muted">
             Formato: {value.prefixes[0] ?? '2x'} + {'P'.repeat(value.pluDigits)} (PLU) + {'V'.repeat(10 - value.pluDigits)} ({value.mode === 'weight' ? 'gramos' : 'céntimos'}) + dígito verificador.
-            Asigna el PLU a cada producto a granel en Admin › Productos. Si el 20 se usa para códigos internos, no lo pongas aquí.
+            Asigna el PLU a cada producto a granel en Vitrina › Productos. Si el 20 se usa para códigos internos, no lo pongas aquí.
           </p>
         </>
       )}

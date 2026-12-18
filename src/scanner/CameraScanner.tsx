@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { EMPTY_GATE, REPEAT_WINDOW_MS, scanGate } from '../domain/stackScan';
 
 interface Props {
   onCode: (code: string) => void;
+  /** El mismo código llegó otra vez antes de la ventana (una vez por racha): para preguntar si se suma. */
+  onRepeat?: (code: string) => void;
   /** Ms en que se ignora el mismo código para no contarlo dos veces seguidas. */
   repeatCooldownMs?: number;
+  /** Pantalla completa (Caja con productos apilados): el video ocupa todo el alto. */
+  fullScreen?: boolean;
 }
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'];
@@ -14,10 +19,12 @@ type Detector = { detect(src: CanvasImageSource): Promise<{ rawValue: string }[]
  * Escaneo continuo con la cámara trasera. Usa BarcodeDetector nativo (Chrome Android)
  * y si no existe (iPhone, Firefox) carga ZXing como respaldo.
  */
-export function CameraScanner({ onCode, repeatCooldownMs = 1500 }: Props) {
+export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WINDOW_MS, fullScreen = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onCodeRef = useRef(onCode);
   onCodeRef.current = onCode;
+  const onRepeatRef = useRef(onRepeat);
+  onRepeatRef.current = onRepeat;
   const [error, setError] = useState<string | null>(null);
   const [engine, setEngine] = useState<string>('');
 
@@ -25,13 +32,14 @@ export function CameraScanner({ onCode, repeatCooldownMs = 1500 }: Props) {
     let stopped = false;
     let stream: MediaStream | null = null;
     let stopZxing: (() => void) | null = null;
-    let last = { code: '', at: 0 };
+    let gate = EMPTY_GATE;
 
+    // Regla de doble lectura (bloque 120, función pura en domain/stackScan.ts).
     const emit = (code: string) => {
-      const now = Date.now();
-      if (code === last.code && now - last.at < repeatCooldownMs) return;
-      last = { code, at: now };
-      onCodeRef.current(code);
+      const r = scanGate(gate, code, Date.now(), repeatCooldownMs);
+      gate = r.state;
+      if (r.verdict === 'accept') onCodeRef.current(code.trim());
+      else if (r.verdict === 'repeat') onRepeatRef.current?.(code.trim());
     };
 
     async function start() {
@@ -90,7 +98,7 @@ export function CameraScanner({ onCode, repeatCooldownMs = 1500 }: Props) {
   }, [repeatCooldownMs]);
 
   return (
-    <div className="camera">
+    <div className={fullScreen ? 'camera camera-full' : 'camera'}>
       <video ref={videoRef} muted playsInline />
       <div className="camera-guide" />
       {error ? <p className="error">{error}</p> : <small className="muted">Cámara ({engine || 'iniciando'}) — apunta a los códigos uno tras otro</small>}

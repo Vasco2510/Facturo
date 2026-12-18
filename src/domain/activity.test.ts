@@ -77,7 +77,7 @@ describe('bitácora de actividad', () => {
     expect(r.exportState().activity.length).toBe(1); // la copia de antes no tenía la anotación de la restauración
     for (let i = 0; i < MAX_ACTIVITY_RECORDS + 5; i++) await r.setAdminPinHash('c'.repeat(64));
     expect(r.exportState().activity.length).toBe(MAX_ACTIVITY_RECORDS);
-  }, 20_000); // cientos de guardados: en una PC con Windows y todas las pruebas en paralelo pasa los 5 s por defecto
+  }, 60_000); // cientos de guardados: en una PC con Windows y todas las pruebas en paralelo pasa los 5 s (y a veces los 20 s)
 
   it('filtra por fecha, usuario y tipo, y exporta CSV', () => {
     const list = [

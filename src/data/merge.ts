@@ -111,6 +111,10 @@ export function mergeStates(main: State, other: State, opts: { now: Date; newId:
   addById(s.creditPayments, other.creditPayments ?? []);
   addById(s.cashMoves, other.cashMoves ?? []);
   addById(s.scheduledPrices, other.scheduledPrices ?? []);
+  // Comprobantes de compra (bloque 123): por id; sus fotos no viajan en el estado.
+  addById(s.purchaseDocs, other.purchaseDocs ?? [], (d) => ({ ...d, lines: d.lines.map((l) => ({ ...l, productId: mapProduct(l.productId) })) }));
+  // Pagos a proveedores (bloque 127): por id.
+  addById(s.supplierPayments, other.supplierPayments ?? []);
   const mainHasOpen = s.shifts.some((x) => !x.closed);
   addById(s.shifts, other.shifts ?? [], undefined, (x) => {
     if (!x.closed && mainHasOpen) {

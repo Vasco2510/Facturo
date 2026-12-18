@@ -1,7 +1,7 @@
+import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
 import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
-import { cleanTiers } from '../domain/wholesale';
 import { validateCustomer } from '../domain/customer';
 import { nameProblem } from '../domain/customers';
 import { receiptNote, receiptProblem } from '../domain/inventory';
@@ -13,24 +13,50 @@ import { localDayKey } from '../domain/closing';
 import { promotionProblem, withPromotions, type Promotion, type PromotionInput } from '../domain/promotions';
 import { DEFAULT_SETTINGS, normalizeSettings, settingsProblem, trimSettings, type Settings } from '../domain/settings';
 import type { Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale, SaleLine, SaleReturn, StockMovement } from '../domain/types';
-import { PosError, type PosRepository, type ProductInput } from './repository';
+import type { ImportRow } from '../domain/csvImport';
+import { importMovementNote, importPlanProblem, importSummaryText, planImport, type ImportAccess, type ImportPlan, type ImportStockMode } from '../domain/importPlan';
+import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput } from './repository';
 import { SEED_PRODUCTS } from './seed';
 import { isQuotaError } from './storageUsage';
-import { cleanAltCodes, codeClash, findByCode } from '../domain/productCodes';
+import { normalizePhoto, photoKey } from '../domain/productPhoto';
+import { findByCode } from '../domain/productCodes';
+import { resolveProductSave } from '../domain/productSave';
 import { formatPEN } from '../domain/money';
 import { mergeStates, type MergeReport } from './merge';
 import { cleanSupplier, type Supplier, type SupplierInput } from '../domain/suppliers';
 import { creditAccounts, creditBalance, creditPaymentProblem, creditSaleProblem, creditStatement, custKey, saleCreditCents, saleCreditRefundCents, type CreditAccount, type CreditPayment, type StatementEntry } from '../domain/credit';
-import { cleanCombo, comboUnitCost, expandQty, withComboStock } from '../domain/combos';
+import { comboUnitCost, expandQty, withComboStock } from '../domain/combos';
 import { supplierReturnNote, supplierReturnProblem, type SupplierReturnInput, type SupplierReturnReason } from '../domain/supplierReturns';
 import { cashMoveProblem, type CashMove } from '../domain/cashMoves';
 import { duePrices, scheduledPriceProblem, scheduledPriceText, wholesaleConflict, type ScheduledPrice } from '../domain/scheduledPrices';
 import { bulkPricePlan, bulkPriceProblem, bulkPriceText, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { wasteNote, wasteProblem, type WasteReason } from '../domain/waste';
 import { categoryCountNote, categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
+import { deactivateProblem, userChangeProblem, type PermissionId } from '../domain/permissions';
+import { authorize, authorizedByText } from '../domain/authorize';
+import { tryLogin, type LoginResult } from '../domain/login';
+import { hashPin, isValidPinFormat } from '../domain/pin';
+import { MIGRATED_OWNER_ID, buildUser, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
+import { addAppearanceVersion, appearanceDataOf, appearanceSaveNote, formatVersionDate, normalizeAppearanceVersions, type AppearanceSaveOptions, type AppearanceVersion } from '../domain/appearanceVersions';
+import {
+  cleanPurchaseDoc,
+  costChangeText,
+  costUpdateOffers,
+  purchaseDocProblem,
+  purchaseDocReference,
+  purchaseVoidNote,
+  normalizePurchaseDocs,
+  normalizePurchasePhoto,
+  purchaseDocText,
+  purchasePhotoKey,
+  voidPurchaseProblem,
+  type PurchaseDoc,
+  type PurchaseDocInput,
+} from '../domain/purchaseDocs';
+import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 17;
 
 export interface State {
   version: number;
@@ -49,13 +75,21 @@ export interface State {
   creditPayments: CreditPayment[];
   cashMoves: CashMove[];
   scheduledPrices: ScheduledPrice[];
+  /** Usuarios del equipo con PIN (bloque 106). */
+  users: User[];
+  /** Versiones de la apariencia, la más nueva primero (bloque 146). */
+  appearanceVersions: AppearanceVersion[];
+  /** Comprobantes de compra (bloque 123); la foto de cada uno vive aparte (`purchasePhotoKey`). */
+  purchaseDocs: PurchaseDoc[];
+  /** Pagos a proveedores de los comprobantes a crédito (bloque 127). */
+  supplierPayments: SupplierPayment[];
 }
 
 /**
  * Lleva datos guardados con versiones anteriores a la forma actual.
  * Cada bloque que agregue campos debe sumar un paso aquí y una prueba.
  */
-export function migrateState(raw: Record<string, unknown>): State {
+export function migrateState(raw: Record<string, unknown>, now = new Date().toISOString()): State {
   const s = { ...raw } as Record<string, unknown>;
   let v = typeof s.version === 'number' ? s.version : 1;
   if (v < 2) {
@@ -102,6 +136,34 @@ export function migrateState(raw: Record<string, unknown>): State {
     // Precios programados (bloque 72).
     v = 12;
   }
+  if (v < 13) {
+    // Usuarios con PIN (bloque 106): el PIN de Admin pasa a un owner «Dueño» y los cajeros de las ventas a vendedores sin PIN.
+    if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, Array.isArray(s.sales) ? (s.sales as { cashier?: unknown; createdAt?: unknown }[]) : [], now);
+    v = 13;
+  }
+  if (v < 14) {
+    // Versiones de la apariencia (bloque 146): empieza vacío; el primer guardado deja también cómo estaba.
+    v = 14;
+  }
+  if (v < 15) {
+    // Comprobantes de compra (bloque 123): empieza sin ninguno.
+    v = 15;
+  }
+  if (v < 16) {
+    // Cuentas por pagar (bloque 127): empieza sin pagos a proveedores; los comprobantes a crédito ya aplicados
+    // quedan con todo su total por pagar.
+    v = 16;
+  }
+  if (v < 17) {
+    // Formas de vender a granel (bloque 150): lo que ya estaba en kg queda «por peso» con stock exacto, como hasta hoy.
+    s.products = ((s.products as Record<string, unknown>[] | undefined) ?? []).map((p) => (p.unit === 'kg' && !p.bulk ? { ...p, bulk: { ...DEFAULT_BULK, portions: [] } } : p));
+    v = 17;
+  }
+  s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
+  s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
+  s.appearanceVersions = normalizeAppearanceVersions(s.appearanceVersions);
+  if (!Array.isArray(s.users)) s.users = usersFromLegacy((s.adminPinHash as string | null) ?? null, [], now);
+  s.users = (s.users as unknown[]).map((u) => normalizeUser(u, now)).filter((u): u is User => u != null);
   if (!Array.isArray(s.scheduledPrices)) s.scheduledPrices = [];
   if (!Array.isArray(s.cashMoves)) s.cashMoves = [];
   if (!Array.isArray(s.creditPayments)) s.creditPayments = [];
@@ -158,6 +220,20 @@ export interface LocalRepositoryOptions {
   allowNegativeStock?: boolean;
   now?: () => Date;
   newId?: () => string;
+  /**
+   * Dónde se cuentan los PIN errados del ingreso y de las autorizaciones (bloque 176). Por defecto el localStorage
+   * del navegador (como antes, para que recargar no salte el bloqueo); sin él, una memoria de paso.
+   */
+  attempts?: LoginAttemptsStore;
+}
+
+export type LoginAttemptsStore = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
+
+function defaultAttemptsStore(): LoginAttemptsStore {
+  const ls = (globalThis as { localStorage?: LoginAttemptsStore }).localStorage;
+  if (ls) return ls;
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
 }
 
 const KEY = 'pos-app/state/v1';
@@ -176,7 +252,8 @@ function noCombo(p: Product) {
 }
 
 export class LocalRepository implements PosRepository {
-  private opts: Required<LocalRepositoryOptions>;
+  private opts: Required<Omit<LocalRepositoryOptions, 'attempts'>>;
+  private attempts: LoginAttemptsStore;
   /**
    * Partes ya leídas (bloque 53): si el texto guardado no cambió, se reusan sin volver a leerlo, y al guardar
    * solo se escriben los meses que cambiaron. Por eso las ventas y movimientos ya guardados no se modifican
@@ -190,6 +267,7 @@ export class LocalRepository implements PosRepository {
       now: opts.now ?? (() => new Date()),
       newId: opts.newId ?? (() => crypto.randomUUID()),
     };
+    this.attempts = opts.attempts ?? defaultAttemptsStore();
   }
 
   private readParts(kind: PartKind, months: unknown): unknown[] {
@@ -197,7 +275,7 @@ export class LocalRepository implements PosRepository {
     for (const m of Array.isArray(months) ? months : []) {
       const key = partKey(kind, String(m));
       const raw = this.store.getItem(key);
-      if (raw == null) throw new Error(`Faltan datos guardados: ${kind === 'sales' ? 'ventas' : 'movimientos'} de ${m}. Restaura un respaldo en Admin › Respaldo.`);
+      if (raw == null) throw new Error(`Faltan datos guardados: ${kind === 'sales' ? 'ventas' : 'movimientos'} de ${m}. Restaura un respaldo en Equipo › Respaldo.`);
       let c = this.parts.get(key);
       if (!c || c.raw !== raw) {
         c = { raw, items: JSON.parse(raw) as unknown[] };
@@ -218,7 +296,7 @@ export class LocalRepository implements PosRepository {
         const { parts, ...core } = parsed as Record<string, unknown> & { parts: Record<PartKind, unknown> };
         full = { ...core, sales: this.readParts('sales', parts?.sales), movements: this.readParts('movements', parts?.movements) };
       }
-      const migrated = migrateState(full);
+      const migrated = migrateState(full, this.opts.now().toISOString());
       // Datos de antes (todo en una clave) pasan a partes la primera vez, si el almacenamiento lo permite.
       const applied = this.applyDuePrices(migrated);
       if (applied || parsed.version !== migrated.version || (!split && this.store.writeMany)) this.save(migrated);
@@ -241,6 +319,10 @@ export class LocalRepository implements PosRepository {
       creditPayments: [],
       cashMoves: [],
       scheduledPrices: [],
+      users: usersFromLegacy(null, [], this.opts.now().toISOString()),
+      appearanceVersions: [],
+      purchaseDocs: [],
+      supplierPayments: [],
     };
     this.save(fresh);
     return fresh;
@@ -253,7 +335,7 @@ export class LocalRepository implements PosRepository {
     } catch (e) {
       this.parts.clear();
       // Nada quedó a medias: el estado se vuelve a leer del almacenamiento en cada operación.
-      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador: no se guardó. Descarga un respaldo en Admin › Respaldo y avisa al administrador.');
+      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador: no se guardó. Descarga un respaldo en Equipo › Respaldo y avisa al administrador.');
       throw e;
     }
   }
@@ -358,6 +440,273 @@ export class LocalRepository implements PosRepository {
     return report;
   }
 
+  /** Foto de un producto (bloque 112): vive en su propia clave, fuera del estado. */
+  async getProductPhoto(productId: string): Promise<string | null> {
+    return normalizePhoto(this.store.getItem(photoKey(productId)));
+  }
+
+  async setProductPhoto(productId: string, photo: string | null, user: string): Promise<void> {
+    const s = this.load();
+    const p = s.products.find((x) => x.id === productId);
+    if (!p) throw new PosError('Producto no encontrado');
+    const had = this.store.getItem(photoKey(productId)) != null;
+    if (photo === null) {
+      if (!had) return;
+      this.store.removeItem?.(photoKey(productId));
+      this.note(s, 'producto', user, `Quitó la foto de "${p.name}"`);
+      this.save(s);
+      return;
+    }
+    const clean = normalizePhoto(photo);
+    if (!clean) throw new PosError('La foto no es válida o pesa demasiado');
+    try {
+      this.store.setItem(photoKey(productId), clean);
+    } catch (e) {
+      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador para la foto. Descarga un respaldo en Equipo › Respaldo y avisa al administrador.');
+      throw e;
+    }
+    this.note(s, 'producto', user, `${had ? 'Cambió' : 'Puso'} la foto de "${p.name}"`);
+    this.save(s);
+  }
+
+  /** Todas las fotos de los productos que existen (para el respaldo). Solo en el backend local. */
+  exportPhotos(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const p of this.load().products) {
+      const photo = normalizePhoto(this.store.getItem(photoKey(p.id)));
+      if (photo) out[p.id] = photo;
+    }
+    return out;
+  }
+
+  /**
+   * Al restaurar un respaldo: guarda sus fotos (ya revisadas con `cleanBackupPhotos`). Las fotos que este
+   * equipo tenía y el respaldo no trae se dejan como están (no se pierde nada si luego se deshace).
+   */
+  importPhotos(photos: Record<string, string>): number {
+    let n = 0;
+    for (const [id, raw] of Object.entries(photos)) {
+      const photo = normalizePhoto(raw);
+      if (!photo) continue;
+      this.store.setItem(photoKey(id), photo);
+      n++;
+    }
+    return n;
+  }
+
+  /** Fotos de los comprobantes que existen y dicen tener foto (para el respaldo, bloque 124). Solo en el backend local. */
+  exportPurchasePhotos(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const d of this.load().purchaseDocs) {
+      if (!d.hasPhoto) continue;
+      const photo = normalizePurchasePhoto(this.store.getItem(purchasePhotoKey(d.id)));
+      if (photo) out[d.id] = photo;
+    }
+    return out;
+  }
+
+  /**
+   * Al restaurar un respaldo: guarda las fotos de sus comprobantes (ya revisadas con `cleanBackupPurchasePhotos`) y
+   * marca esos comprobantes con foto. Como con los productos, las que el respaldo no trae se dejan como están.
+   */
+  importPurchasePhotos(photos: Record<string, string>): number {
+    const s = this.load();
+    let n = 0;
+    for (const [id, raw] of Object.entries(photos)) {
+      const photo = normalizePurchasePhoto(raw);
+      const doc = s.purchaseDocs.find((d) => d.id === id);
+      if (!photo || !doc) continue;
+      this.store.setItem(purchasePhotoKey(id), photo);
+      doc.hasPhoto = true;
+      n++;
+    }
+    if (n) this.save(s);
+    return n;
+  }
+
+  /** Comprobantes de compra (bloque 123), el más nuevo primero (por fecha de emisión y luego de registro). */
+  async listPurchaseDocs(): Promise<PurchaseDoc[]> {
+    return structuredClone(this.load().purchaseDocs).sort((a, b) => (b.issuedOn || '9999').localeCompare(a.issuedOn || '9999') || b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getPurchaseDoc(id: string): Promise<PurchaseDoc | null> {
+    const d = this.load().purchaseDocs.find((x) => x.id === id);
+    return d ? structuredClone(d) : null;
+  }
+
+  /**
+   * Crea o edita un borrador. Solo se revisa la forma (`cleanPurchaseDoc`): los chequeos de negocio
+   * (`purchaseDocChecks`) los muestra la revisión y se exigen al aplicar (bloque 125). Un comprobante aplicado o
+   * anulado ya no se edita.
+   */
+  async savePurchaseDraft(input: PurchaseDocInput, user: string): Promise<PurchaseDoc> {
+    const r = cleanPurchaseDoc(input);
+    if ('error' in r) throw new PosError(r.error);
+    const s = this.load();
+    const at = this.opts.now().toISOString();
+    if (input.id) {
+      const i = s.purchaseDocs.findIndex((x) => x.id === input.id);
+      if (i < 0) throw new PosError('Comprobante no encontrado');
+      const prev = s.purchaseDocs[i];
+      if (prev.status !== 'borrador') throw new PosError(`El comprobante ya está ${prev.status}: no se puede editar`);
+      s.purchaseDocs[i] = { ...r.doc, id: prev.id, hasPhoto: prev.hasPhoto, status: 'borrador', createdAt: prev.createdAt, createdBy: prev.createdBy, updatedAt: at };
+      this.save(s);
+      return structuredClone(s.purchaseDocs[i]);
+    }
+    const doc: PurchaseDoc = { ...r.doc, id: this.opts.newId(), hasPhoto: false, status: 'borrador', createdAt: at, createdBy: user, updatedAt: at };
+    s.purchaseDocs.push(doc);
+    this.note(s, 'producto', user, `Empezó el comprobante de compra ${purchaseDocText(doc)}`);
+    this.save(s);
+    return structuredClone(doc);
+  }
+
+  /** Descarta un borrador (nunca movió stock) junto con su foto. Los aplicados no se borran: se anulan (bloque 125). */
+  async deletePurchaseDraft(id: string, user: string): Promise<void> {
+    const s = this.load();
+    const prev = s.purchaseDocs.find((x) => x.id === id);
+    if (!prev) throw new PosError('Comprobante no encontrado');
+    if (prev.status !== 'borrador') throw new PosError('Solo se descarta un borrador; un comprobante aplicado se anula');
+    s.purchaseDocs = s.purchaseDocs.filter((x) => x.id !== id);
+    this.note(s, 'producto', user, `Descartó el borrador ${purchaseDocText(prev)}`);
+    this.save(s);
+    this.store.removeItem?.(purchasePhotoKey(id));
+  }
+
+  /** Foto del comprobante: vive en su propia clave, fuera del estado (como las fotos de productos). */
+  async getPurchaseDocPhoto(id: string): Promise<string | null> {
+    return normalizePurchasePhoto(this.store.getItem(purchasePhotoKey(id)));
+  }
+
+  /** Pone (data URL ya reducido) o quita (null) la foto. Se puede poner aunque esté aplicado, pero no quitar. */
+  async setPurchaseDocPhoto(id: string, photo: string | null, user: string): Promise<void> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((x) => x.id === id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    if (photo === null) {
+      if (!doc.hasPhoto) return;
+      if (doc.status !== 'borrador') throw new PosError('La foto de un comprobante aplicado es su respaldo: no se quita');
+      this.store.removeItem?.(purchasePhotoKey(id));
+      doc.hasPhoto = false;
+      this.save(s);
+      return;
+    }
+    const clean = normalizePurchasePhoto(photo);
+    if (!clean) throw new PosError('La foto no es válida o pesa demasiado');
+    try {
+      this.store.setItem(purchasePhotoKey(id), clean);
+    } catch (e) {
+      if (isQuotaError(e)) throw new PosError('No queda espacio en este navegador para la foto. Descarga un respaldo en Equipo › Respaldo y avisa al administrador.');
+      throw e;
+    }
+    const had = doc.hasPhoto;
+    doc.hasPhoto = true;
+    this.note(s, 'producto', user, `${had ? 'Cambió' : 'Puso'} la foto de ${purchaseDocText(doc)}`);
+    this.save(s);
+  }
+
+  /**
+   * Aplica un comprobante (bloque 125): exige que pasen todos los chequeos de nivel `error`, registra la recepción
+   * (ingreso con proveedor y documento, como en Inventario), actualiza el costo de los productos elegidos en
+   * `updateCosts` (al costo con IGV del comprobante, con nota en la bitácora) y lo deja aplicado. Todo en una sola
+   * escritura: entra completo o no entra. Un comprobante aplicado o anulado no se vuelve a aplicar.
+   */
+  async applyPurchaseDoc(input: { id: string; updateCosts?: string[]; user: string }): Promise<PurchaseDoc> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((x) => x.id === input.id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    if (doc.status === 'aplicado') throw new PosError('Este comprobante ya está aplicado: no se aplica dos veces');
+    if (doc.status === 'anulado') throw new PosError('Este comprobante está anulado: regístralo de nuevo si corresponde');
+    const today = localDayKey(this.opts.now().toISOString());
+    const problem = purchaseDocProblem(doc, { products: s.products, docs: s.purchaseDocs, today });
+    if (problem) throw new PosError(`No se puede aplicar: ${problem}`);
+    const text = purchaseDocText(doc);
+    const movements = this.receive(s, {
+      lines: doc.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+      supplier: doc.supplierName,
+      document: purchaseDocReference(doc),
+      user: input.user,
+      purchaseDocId: doc.id,
+    });
+    const wanted = new Set(input.updateCosts ?? []);
+    const costNotes: string[] = [];
+    for (const o of costUpdateOffers(doc, s.products)) {
+      if (!wanted.has(o.productId) || !o.changed) continue;
+      const p = s.products.find((x) => x.id === o.productId)!;
+      p.costCents = o.newCents;
+      costNotes.push(costChangeText(o));
+    }
+    const at = this.opts.now().toISOString();
+    Object.assign(doc, { status: 'aplicado', updatedAt: at, applied: { at, user: input.user, movementIds: movements.map((m) => m.id) } });
+    this.note(s, 'producto', input.user, `Aplicó ${text}: ingresaron ${doc.lines.length} ${doc.lines.length === 1 ? 'producto' : 'productos'}`);
+    for (const c of costNotes) this.note(s, 'producto', input.user, `${c} (${purchaseDocReference(doc)})`);
+    this.save(s);
+    return structuredClone(doc);
+  }
+
+  /**
+   * Anula un comprobante aplicado (bloque 125): por cada ingreso que generó deja un ajuste que lo revierte (el kardex
+   * no se borra), y lo marca anulado con quién, cuándo y el motivo. Los costos actualizados no se tocan. Una sola
+   * escritura.
+   */
+  async voidPurchaseDoc(input: { id: string; reason: string; user: string }): Promise<PurchaseDoc> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((x) => x.id === input.id);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    const problem = voidPurchaseProblem(doc, input.reason);
+    if (problem) throw new PosError(problem);
+    const reason = input.reason.trim();
+    const ids = new Set(doc.applied?.movementIds ?? []);
+    const received = s.movements.filter((m) => ids.has(m.id));
+    const note = purchaseVoidNote(doc, reason);
+    for (const m of received) {
+      const p = s.products.find((x) => x.id === m.productId);
+      if (!p) continue; // producto que ya no existe: no hay stock que revertir
+      p.stock = roundQty(p.stock - m.quantity);
+      s.movements.push(this.movement(p.id, 'adjustment', -m.quantity, p.stock, input.user, undefined, note));
+    }
+    const at = this.opts.now().toISOString();
+    Object.assign(doc, { status: 'anulado', updatedAt: at, voided: { at, user: input.user, reason } });
+    this.note(s, 'producto', input.user, `Anuló ${purchaseDocText(doc)}: ${reason}`);
+    this.save(s);
+    return structuredClone(doc);
+  }
+
+  async listSupplierPayments(): Promise<SupplierPayment[]> {
+    return structuredClone(this.load().supplierPayments).sort((a, b) => a.at.localeCompare(b.at));
+  }
+
+  /**
+   * Pago a un proveedor (bloque 127): parcial o total, de un comprobante aplicado a crédito y sin pasar el saldo.
+   * En efectivo el dinero sale de la caja: exige un turno abierto con suficiente y deja la salida en ese turno
+   * (marcada con el pago, para que no cuente como gasto). Pago, salida y bitácora en una sola escritura.
+   */
+  async registerSupplierPayment(input: { docId: string; amountCents: number; method: string; reference?: string; note?: string; user: string }): Promise<SupplierPayment> {
+    const s = this.load();
+    const doc = s.purchaseDocs.find((d) => d.id === input.docId);
+    if (!doc) throw new PosError('Comprobante no encontrado');
+    const at = this.opts.now().toISOString();
+    const shift = s.shifts.find((x) => !x.closed);
+    const cash = shift ? shiftCash(s.sales, shift.openingFloatCents, shift.openedAt, at + '￿', s.creditPayments, s.cashMoves).expectedCents : null;
+    const balance = docBalance(doc, s.supplierPayments);
+    const problem = supplierPaymentProblem(doc, input, balance, cash);
+    if (problem) throw new PosError(problem);
+    const reference = input.reference?.trim() ?? '';
+    const note = input.note?.trim() ?? '';
+    const p: SupplierPayment = {
+      id: this.opts.newId(), docId: doc.id, at, amountCents: input.amountCents, method: input.method as SupplierPayment['method'], user: input.user,
+      ...(reference ? { reference } : {}), ...(note ? { note } : {}),
+    };
+    if (p.method === 'efectivo' && shift) {
+      const m: CashMove = { id: this.opts.newId(), at, shiftId: shift.id, direction: 'out', amountCents: p.amountCents, reason: supplierCashMoveReason(doc), user: input.user, supplierPaymentId: p.id };
+      s.cashMoves.push(m);
+      p.cashMoveId = m.id;
+    }
+    s.supplierPayments.push(p);
+    this.note(s, 'producto', input.user, supplierPaymentText(doc, p, balance - p.amountCents));
+    this.save(s);
+    return structuredClone(p);
+  }
+
   /** Bitácora de actividad: quién hizo qué y cuándo, lo más reciente primero. */
   async listActivity() {
     return buildActivity(this.load());
@@ -450,87 +799,46 @@ export class LocalRepository implements PosRepository {
     return out;
   }
 
-  /** Valida y aplica un alta o edición sobre el estado en memoria (no guarda). */
-  private applyProduct(s: State, input: ProductInput, user: string, initialNote = 'Stock inicial'): Product {
-    const barcode = input.barcode.trim();
-    const name = input.name.trim();
-    if (!barcode || !name) throw new PosError('El código y el nombre son obligatorios');
-    if (!Number.isInteger(input.priceCents) || input.priceCents < 0) throw new PosError('El precio no puede ser negativo');
-    if (input.costCents != null && (!Number.isInteger(input.costCents) || input.costCents < 0)) throw new PosError('El costo no puede ser negativo');
-    if (input.minStock != null && (!Number.isInteger(input.minStock) || input.minStock < 0)) throw new PosError('El stock mínimo debe ser un entero desde 0');
-    if (input.unit !== 'und' && input.unit !== 'kg') throw new PosError('Unidad inválida');
-    const plu = input.unit === 'kg' ? input.plu?.trim() || undefined : undefined;
-    if (plu != null) {
-      if (!/^\d{4,6}$/.test(plu)) throw new PosError('El código de balanza (PLU) debe tener de 4 a 6 dígitos');
-      const other = s.products.find((p) => p.plu === plu && p.id !== input.id);
-      if (other) throw new PosError(`El PLU ${plu} ya es de "${other.name}"`);
-    }
-    const alts = cleanAltCodes(barcode, input.altBarcodes);
-    if ('error' in alts) throw new PosError(alts.error);
-    const clash = codeClash(s.products, [barcode, ...alts.codes], input.id);
-    if (clash) throw new PosError(`El código ${clash.code} ya es de "${clash.owner.name}"`);
-    let wholesale: Product['wholesale'];
-    if (input.wholesale !== undefined) {
-      const w = cleanTiers(input.wholesale, input.priceCents, input.unit);
-      if ('error' in w) throw new PosError(w.error);
-      wholesale = w.tiers;
-    }
-    let combo: Product['combo'];
-    if (input.combo !== undefined) {
-      const c = cleanCombo(input.combo, { id: input.id, unit: input.unit }, s.products);
-      if ('error' in c) throw new PosError(c.error);
-      combo = c.combo;
-      if (combo.length && input.id) {
-        const parent = s.products.find((p) => p.combo?.some((it) => it.productId === input.id));
-        if (parent) throw new PosError(`Este producto es parte del combo "${parent.name}": no puede ser combo`);
+  /** Importar que crea y actualiza (bloque 114): todo o nada, una sola escritura. */
+  async applyImport(input: { rows: ImportRow[]; mode: ImportStockMode; access: ImportAccess; user: string }): Promise<ImportPlan> {
+    const s = this.load();
+    const plan = planImport(input.rows, s.products, input.mode, input.access);
+    const problem = importPlanProblem(plan);
+    if (problem) throw new PosError(problem);
+    const note = importMovementNote(input.mode);
+    for (const l of plan.lines) {
+      try {
+        if (l.create) {
+          this.applyProduct(s, { ...l.create, unit: 'und', active: true }, input.user, 'Stock inicial (importación)');
+        } else if (l.update) {
+          const { productId, movement, ...fields } = l.update;
+          const prev = s.products.find((x) => x.id === productId)!;
+          if (Object.keys(fields).length) this.applyProduct(s, { ...prev, ...fields }, input.user);
+          if (movement) {
+            const p = s.products.find((x) => x.id === productId)!;
+            noCombo(p);
+            p.stock = roundQty(p.stock + movement.quantity);
+            s.movements.push(this.movement(p.id, movement.type, movement.quantity, p.stock, input.user, undefined, note));
+          }
+        }
+      } catch (e) {
+        throw new PosError(`Fila ${l.line} (${l.barcode}): ${(e as Error).message}`);
       }
-      if (combo.length && input.wholesale?.length) throw new PosError('Un combo no lleva precio por mayor');
     }
-    const supplierId = input.supplierId?.trim() || undefined;
-    if (supplierId && !s.suppliers.some((x) => x.id === supplierId)) throw new PosError('Ese proveedor ya no existe');
-    const category = input.category?.trim() || undefined;
-    const clean = { ...input, barcode, name, category, plu, ...(input.altBarcodes !== undefined ? { altBarcodes: alts.codes } : {}) };
-    if (clean.altBarcodes?.length === 0) delete clean.altBarcodes;
-    if (clean.category === undefined) delete clean.category;
-    if (clean.plu === undefined) delete clean.plu;
-    if (clean.costCents == null) delete clean.costCents;
-    if (input.wholesale !== undefined) {
-      if (wholesale?.length) clean.wholesale = wholesale;
-      else delete clean.wholesale;
-    }
-    if ('supplierId' in input) {
-      if (supplierId) clean.supplierId = supplierId;
-      else delete clean.supplierId;
-    }
-    if (input.combo !== undefined) {
-      if (combo?.length) clean.combo = combo;
-      else delete clean.combo;
-    }
+    this.note(s, 'producto', input.user, importSummaryText(plan, input.mode));
+    this.save(s);
+    return plan;
+  }
 
+  /** Valida (`resolveProductSave`, igual que en la nube) y aplica un alta o edición sobre el estado en memoria (no guarda). */
+  private applyProduct(s: State, input: ProductInput, user: string, initialNote = 'Stock inicial'): Product {
+    const r = resolveProductSave(s, input);
+    if ('error' in r) throw new PosError(r.error);
     let product: Product;
-    if (input.id) {
-      const i = s.products.findIndex((p) => p.id === input.id);
-      if (i < 0) throw new PosError('Producto no encontrado');
-      const prev = s.products[i];
-      const { stock: _ignored, ...rest } = clean;
-      // El stock solo cambia por movimientos, nunca editando el producto.
-      product = { ...prev, ...rest, id: prev.id, stock: prev.stock, minStock: rest.minStock ?? prev.minStock };
-      if (!('category' in rest)) delete product.category;
-      if (!('plu' in rest)) delete product.plu;
-      if (!('costCents' in rest)) delete product.costCents;
-      // Si el formulario mandó la lista de códigos extra (aunque vacía), manda esa lista.
-      if (input.altBarcodes !== undefined && !('altBarcodes' in rest)) delete product.altBarcodes;
-      // Igual con el proveedor: si vino el campo vacío, el producto queda sin proveedor habitual.
-      if ('supplierId' in input && !('supplierId' in rest)) delete product.supplierId;
-      if (input.wholesale !== undefined && !('wholesale' in rest)) delete product.wholesale;
-      if (input.combo !== undefined && !('combo' in rest)) delete product.combo;
-      if (product.combo?.length && product.unit !== 'und') throw new PosError('Un combo se vende por unidad');
-      if (product.combo?.length && !prev.combo?.length && prev.stock !== 0) throw new PosError(`"${prev.name}" tiene stock propio (${prev.stock}): déjalo en 0 con un ajuste antes de volverlo combo`);
-      // Un cambio de precio que deja un precio por mayor igual o más caro se rechaza.
-      if (product.wholesale?.length) {
-        const w = cleanTiers(product.wholesale, product.priceCents, product.unit);
-        if ('error' in w) throw new PosError(w.error);
-      }
+    if (r.kind === 'update') {
+      const { prev } = r;
+      product = r.product;
+      const i = s.products.findIndex((p) => p.id === prev.id);
       if (prev.priceCents !== product.priceCents) {
         s.priceChanges.push({ id: this.opts.newId(), productId: prev.id, oldPriceCents: prev.priceCents, newPriceCents: product.priceCents, user, createdAt: this.opts.now().toISOString() });
       }
@@ -538,12 +846,9 @@ export class LocalRepository implements PosRepository {
       const changed = productChangeText(prev, product, (id) => s.suppliers.find((x) => x.id === id)?.name ?? 'otro');
       if (changed) this.note(s, 'producto', user, changed);
     } else {
-      const { stock: initial = 0, ...rest } = clean;
-      if (!Number.isFinite(initial) || initial < 0) throw new PosError('Stock inicial inválido');
-      if (rest.combo?.length && initial !== 0) throw new PosError('Un combo no lleva stock propio: se cuenta con el de sus partes');
-      product = { ...rest, id: this.opts.newId(), stock: initial, minStock: rest.minStock ?? 0 };
+      product = { ...r.product, id: this.opts.newId() };
       s.products.push(product);
-      if (initial !== 0) s.movements.push(this.movement(product.id, 'purchase', initial, initial, user, undefined, initialNote));
+      if (r.initialStock !== 0) s.movements.push(this.movement(product.id, 'purchase', r.initialStock, r.initialStock, user, undefined, initialNote));
     }
     return product;
   }
@@ -693,9 +998,19 @@ export class LocalRepository implements PosRepository {
   }
 
   async registerReceipt(input: { lines: { productId: string; quantity: number; expiresOn?: string }[]; supplier?: string; document?: string; user: string }) {
+    const s = this.load();
+    const created = this.receive(s, input);
+    this.save(s); // una sola escritura: la recepción entra completa o no entra
+    return created;
+  }
+
+  /**
+   * La recepción sobre el estado en memoria (no guarda): un movimiento `purchase` por línea con proveedor y documento.
+   * La usan la recepción de Inventario y el aplicar de un comprobante (bloque 125, con `purchaseDocId`).
+   */
+  private receive(s: State, input: { lines: { productId: string; quantity: number; expiresOn?: string }[]; supplier?: string; document?: string; user: string; purchaseDocId?: string }): StockMovement[] {
     const problem = receiptProblem(input.lines);
     if (problem) throw new PosError(problem);
-    const s = this.load();
     for (const l of input.lines) {
       const p = s.products.find((x) => x.id === l.productId);
       if (!p) throw new PosError('Producto no encontrado');
@@ -703,7 +1018,12 @@ export class LocalRepository implements PosRepository {
     }
     const note = receiptNote(input.supplier, input.document);
     // Datos de la recepción también como campos, para agrupar compras sin leer la nota.
-    const receipt = { id: this.opts.newId(), ...(input.supplier?.trim() ? { supplier: input.supplier.trim() } : {}), ...(input.document?.trim() ? { document: input.document.trim() } : {}) };
+    const receipt: NonNullable<StockMovement['receipt']> = {
+      id: this.opts.newId(),
+      ...(input.supplier?.trim() ? { supplier: input.supplier.trim() } : {}),
+      ...(input.document?.trim() ? { document: input.document.trim() } : {}),
+      ...(input.purchaseDocId ? { purchaseDocId: input.purchaseDocId } : {}),
+    };
     const created: StockMovement[] = [];
     for (const l of input.lines) {
       const p = s.products.find((x) => x.id === l.productId)!;
@@ -712,7 +1032,6 @@ export class LocalRepository implements PosRepository {
       s.movements.push(m);
       created.push(m);
     }
-    this.save(s); // una sola escritura: la recepción entra completa o no entra
     return created;
   }
 
@@ -864,8 +1183,13 @@ export class LocalRepository implements PosRepository {
     // Junta líneas repetidas y recalcula todo desde el catálogo.
     const qtyById = new Map<string, number>();
     const discById = new Map<string, DiscountInput>();
+    const bulkById = new Map<string, NewSaleInput['lines'][number]['bulk']>();
     for (const l of input.lines) {
       if (!(l.quantity > 0)) throw new PosError('Cantidad inválida');
+      if (l.bulk) {
+        if (input.lines.filter((x) => x.productId === l.productId).length > 1) throw new PosError('Producto a granel repetido: júntalo en una sola línea');
+        bulkById.set(l.productId, l.bulk);
+      }
       if (qtyById.has(l.productId) && (l.discount || discById.has(l.productId))) throw new PosError('Producto repetido con descuento: júntalo en una sola línea');
       qtyById.set(l.productId, roundQty((qtyById.get(l.productId) ?? 0) + l.quantity));
       // Un descuento que dice venir de una promoción no se acepta de la caja: se recalcula abajo.
@@ -877,15 +1201,26 @@ export class LocalRepository implements PosRepository {
       if (!p || !p.active) throw new PosError('Producto no disponible');
       // Un combo (bloque 68) copia sus partes y su costo es el de ellas.
       const unitCost = p.combo?.length ? comboUnitCost(p.combo, s.products) : p.costCents;
+      // A granel (bloque 151): cantidad y total salen del catálogo, no de la caja; por monto o porción el total es exacto.
+      let lineQty = quantity;
+      let lineTotalCents = lineTotal({ unitPriceCents: p.priceCents, quantity });
+      const bulkRef = bulkById.get(productId);
+      if (bulkRef) {
+        const b = sellFromRef(p, { form: bulkRef.form, quantity, amountCents: bulkRef.amountCents, portionId: bulkRef.portionId, count: bulkRef.count });
+        if ('error' in b) throw new PosError(b.error);
+        lineQty = b.quantity;
+        lineTotalCents = b.totalCents;
+      }
       lines.push({
-        productId, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity, lineTotalCents: lineTotal({ unitPriceCents: p.priceCents, quantity }),
+        productId, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity: lineQty, lineTotalCents,
+        ...(bulkRef && isStockFree(p) ? { noStock: true as const } : {}),
         ...(unitCost != null ? { unitCostCents: unitCost } : {}),
         ...(p.combo?.length ? { combo: p.combo.map((it) => ({ ...it })) } : {}),
       });
     }
     if (!this.opts.allowNegativeStock) {
       // Lo que se necesita de cada producto, con los combos abiertos en sus partes.
-      for (const [productId, need] of expandQty(lines)) {
+      for (const [productId, need] of expandQty(lines.filter((l) => !l.noStock))) {
         const p = s.products.find((x) => x.id === productId);
         if (!p) throw new PosError('Una parte del combo ya no existe');
         if (p.stock < need) {
@@ -898,7 +1233,14 @@ export class LocalRepository implements PosRepository {
     // Promociones vigentes donde no hay descuento manual (no se suman).
     const prodOf = (id: string) => s.products.find((x) => x.id === id)!;
     const priced = withPromotions(
-      lines.map((l) => ({ ...l, unit: prodOf(l.productId).unit, wholesale: prodOf(l.productId).wholesale, discount: discById.get(l.productId) })),
+      lines.map((l) => ({
+        ...l,
+        unit: prodOf(l.productId).unit,
+        // A granel por monto o porción el precio ya está dicho: sin precio por mayor (bloque 151).
+        wholesale: bulkById.get(l.productId) && bulkById.get(l.productId)!.form !== 'weight' ? undefined : prodOf(l.productId).wholesale,
+        bulk: bulkById.has(l.productId) ? { form: bulkById.get(l.productId)!.form, amountCents: l.lineTotalCents } : undefined,
+        discount: discById.get(l.productId),
+      })),
       s.promotions,
       localDayKey(this.opts.now().toISOString()),
     );
@@ -974,7 +1316,7 @@ export class LocalRepository implements PosRepository {
     for (const [productId, back] of returnableQty(sale)) {
       if (back <= 0) continue;
       const line = sale.lines.find((l) => l.productId === productId);
-      for (const part of this.stockParts({ productId, quantity: back, combo: line?.combo })) {
+      for (const part of this.stockParts({ productId, quantity: back, combo: line?.combo, noStock: line?.noStock })) {
         const p = s.products.find((x) => x.id === part.productId);
         if (!p) continue; // producto borrado: la venta se anula igual, sin movimiento
         p.stock = roundQty(p.stock + part.quantity);
@@ -1005,7 +1347,7 @@ export class LocalRepository implements PosRepository {
     const ret: SaleReturn = { id: this.opts.newId(), at: this.opts.now().toISOString(), user: input.user, reason: why, lines: plan.lines, refundCents: plan.refundCents, refundMethod: input.refundMethod };
     for (const l of plan.lines) {
       const line = sale.lines.find((x) => x.productId === l.productId);
-      for (const part of this.stockParts({ productId: l.productId, quantity: l.quantity, combo: line?.combo })) {
+      for (const part of this.stockParts({ productId: l.productId, quantity: l.quantity, combo: line?.combo, noStock: line?.noStock })) {
         const p = s.products.find((x) => x.id === part.productId);
         if (!p) continue;
         p.stock = roundQty(p.stock + part.quantity);
@@ -1036,23 +1378,121 @@ export class LocalRepository implements PosRepository {
     const s = this.load();
     this.note(s, 'seguridad', 'Admin', s.adminPinHash ? 'Cambió el PIN de Admin' : 'Creó el PIN de Admin');
     s.adminPinHash = hash;
+    // Mientras descuento, anulación y registro en caja pidan el PIN de Admin (hasta el bloque 109), el dueño lo comparte.
+    const owner = s.users.find((u) => u.id === MIGRATED_OWNER_ID);
+    if (owner) owner.pinHash = hash;
     this.save(s);
+  }
+
+  /** Usuarios del equipo, en el orden en que se crearon (bloque 106). */
+  async listUsers() {
+    return this.load().users.map((u) => ({ ...u, permissions: [...u.permissions] }));
+  }
+
+  /** Quién hace el cambio: debe existir y estar activo. */
+  private actor(s: State, actorId: string): User {
+    const a = s.users.find((u) => u.id === actorId);
+    if (!a || !a.active) throw new PosError('Usuario no válido o desactivado');
+    return a;
+  }
+
+  async saveUser(input: UserInput, actorId: string) {
+    const s = this.load();
+    const actor = this.actor(s, actorId);
+    const before = input.id ? s.users.find((u) => u.id === input.id) ?? null : null;
+    if (input.id && !before) throw new PosError('No existe ese usuario');
+    let next: User;
+    try {
+      next = buildUser(input, before, { id: this.opts.newId(), now: this.opts.now().toISOString() });
+    } catch (e) {
+      throw new PosError((e as Error).message);
+    }
+    const nameProblem = userNameProblem(next.name, s.users, next.id);
+    if (nameProblem) throw new PosError(nameProblem);
+    const problem = userChangeProblem(actor, s.users, next);
+    if (problem) throw new PosError(problem);
+    const text = userChangeText(before, next);
+    if (!text) return { ...next };
+    if (before) s.users = s.users.map((u) => (u.id === next.id ? next : u));
+    else s.users.push(next);
+    this.note(s, 'equipo', actor.name, text);
+    this.save(s);
+    return { ...next };
+  }
+
+  /**
+   * Pone o cambia el PIN (se guarda su hash SHA-256). Cada uno puede poner el suyo; el de otro lo cambia quien puede
+   * editar a ese usuario (mismas reglas que al guardarlo).
+   */
+  async setUserPin(userId: string, pin: string, actorId: string) {
+    if (!isValidPinFormat(pin)) throw new PosError('PIN inválido: de 4 a 6 dígitos');
+    const pinHash = await hashPin(pin);
+    const s = this.load();
+    const actor = this.actor(s, actorId);
+    const target = s.users.find((u) => u.id === userId);
+    if (!target) throw new PosError('No existe ese usuario');
+    if (!target.active) throw new PosError('El usuario está desactivado');
+    if (actor.id !== target.id) {
+      const problem = userChangeProblem(actor, s.users, target);
+      if (problem) throw new PosError(problem);
+    }
+    const self = actor.id === target.id;
+    const what = target.pinHash ? 'Cambió el PIN' : 'Puso el PIN';
+    this.note(s, 'equipo', actor.name, self ? `${what} propio` : `${what} de ${target.name}`);
+    target.pinHash = pinHash;
+    if (target.id === MIGRATED_OWNER_ID) s.adminPinHash = pinHash;
+    this.save(s);
+  }
+
+  /** PIN de quien entra, contra el hash de este equipo y con el bloqueo de 5 errados (domain/login.ts). */
+  async checkPin(userId: string, pin: string): Promise<LoginResult> {
+    const u = this.load().users.find((x) => x.id === userId && x.active);
+    if (!u) throw new PosError('Ese usuario no existe o está desactivado');
+    return tryLogin(u, pin, this.attempts, this.opts.now());
+  }
+
+  /** Autorización de un paso (domain/authorize.ts): sin PIN si es quien está en la caja; si no, con el PIN del que autoriza. */
+  async authorizeStep(input: { currentId: string | null; authorizerId: string; permission: PermissionId; pin: string }): Promise<AuthorizeStepResult> {
+    const users = this.load().users;
+    const current = users.find((u) => u.id === input.currentId) ?? null;
+    const r = await authorize({ users, current, authorizerId: input.authorizerId, permission: input.permission, pin: input.pin, store: this.attempts, now: this.opts.now() });
+    if (!r.ok) return r;
+    return { ok: true, user: { ...r.user, permissions: [...r.user.permissions] }, by: authorizedByText(r.user, current) };
+  }
+
+  async deactivateUser(userId: string, actorId: string) {
+    const s = this.load();
+    const actor = this.actor(s, actorId);
+    const problem = deactivateProblem(actor, s.users, userId);
+    if (problem) throw new PosError(problem);
+    const target = s.users.find((u) => u.id === userId)!;
+    if (!target.active) return { ...target };
+    target.active = false;
+    this.note(s, 'equipo', actor.name, `Desactivó el usuario ${target.name}`);
+    this.save(s);
+    return { ...target };
   }
 
   async getSettings() {
     return this.load().settings;
   }
 
-  async saveSettings(settings: Settings, user = 'Admin') {
+  async saveSettings(settings: Settings, user = 'Admin', opts?: AppearanceSaveOptions) {
     const clean = trimSettings(normalizeSettings(settings));
     const problem = settingsProblem(clean);
     if (problem) throw new PosError(problem);
     const s = this.load();
     const changed = settingsChangeText(s.settings, clean);
-    if (changed) this.note(s, 'configuracion', user, changed);
+    const how = appearanceSaveNote(opts, formatVersionDate);
+    if (changed) this.note(s, 'configuracion', user, how ? `${how} · ${changed}` : changed);
+    s.appearanceVersions = addAppearanceVersion(s.appearanceVersions, appearanceDataOf(s.settings), appearanceDataOf(clean), { at: this.opts.now().toISOString(), user, newId: this.opts.newId, ...opts });
     s.settings = clean;
     this.save(s);
     return clean;
+  }
+
+  async listAppearanceVersions() {
+    return structuredClone(this.load().appearanceVersions);
   }
 
   async getOpenShift() {
@@ -1098,7 +1538,8 @@ export class LocalRepository implements PosRepository {
   }
 
   /** Qué stock mueve una línea: el producto, o las partes de un combo (bloque 68). */
-  private stockParts(l: { productId: string; quantity: number; combo?: { productId: string; quantity: number }[] }): { productId: string; quantity: number }[] {
+  private stockParts(l: { productId: string; quantity: number; combo?: { productId: string; quantity: number }[]; noStock?: boolean }): { productId: string; quantity: number }[] {
+    if (l.noStock) return []; // granel sin control de stock (bloque 151)
     if (!l.combo?.length) return [{ productId: l.productId, quantity: l.quantity }];
     return l.combo.map((it) => ({ productId: it.productId, quantity: roundQty(l.quantity * it.quantity) }));
   }
