@@ -242,6 +242,9 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(BulkShrinkReport, { refresh: 0 }))).toContain('Cargando');
     expect(wrap(createElement(ShiftPanel, { user: 'Caja 1', sales: [] }))).toContain('Turno de caja');
     expect(wrap(createElement(LabelsView))).toContain('Imprimir etiquetas');
+    // Bloque 155: elegir de la plantilla de bodega.
+    const { PantryTemplateView } = await import('./components/admin/PantryTemplateView');
+    expect(wrap(createElement(PantryTemplateView, { user: 'Dueño' }))).toContain('Cargando');
     // Bloque 152: guía de porciones (sin productos a granel aún, avisa cómo crearlos).
     const { PortionGuideView } = await import('./components/admin/PortionGuideView');
     expect(wrap(createElement(PortionGuideView))).toContain('Guía de porciones');
@@ -386,7 +389,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

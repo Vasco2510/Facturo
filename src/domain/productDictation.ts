@@ -125,6 +125,9 @@ const CATEGORY_WORDS: readonly [string, string[]][] = [
   ['Mascotas', ['comida para perro', 'comida para gato', 'croquetas']],
 ];
 
+/** Las categorías que reconoce el dictado (las usa también la plantilla de bodega, bloque 155). */
+export const KNOWN_CATEGORIES: readonly string[] = CATEGORY_WORDS.map(([name]) => name);
+
 /** Otros nombres con los que el negocio puede llamar a la misma categoría. */
 const CATEGORY_SYNONYMS: Record<string, string[]> = {
   'Abarrotes': ['abarrote', 'despensa', 'comestible', 'vivere', 'basico'],

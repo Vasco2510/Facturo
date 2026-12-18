@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 10:40 UTC — Bloque 155: Plantilla de bodega peruana
+**Sin migración nueva (nada que aplicar al proyecto real): el alta usa `repo.importProducts`, que ya existe en los dos backends (`save_products` en la nube).**
+- **`src/domain/pantryTemplate.ts`:** catálogo incluido en la app (`PANTRY_TEMPLATE`, más de 300 productos en 19 grupos: gaseosas, aguas y jugos, fideos, arroz/azúcar/aceite/sal, conservas y condimentos, huevos, embutidos, lácteos, limpieza, hogar, cuidado personal, galletas, golosinas, snacks, panadería, verduras y frutas a granel). Cada ítem: nombre genérico, marca (solo texto), contenido, categoría, unidad, IGV (frutas y verduras frescas exoneradas) y perecible con vida útil. **Sin códigos de barras ni precios.** Las marcas salen de `KNOWN_BRANDS` y las categorías de la nueva `KNOWN_CATEGORIES` (exportada de `productDictation.ts`, sin duplicar listas).
+- **`pantryProductInputs(items, existing)`:** arma el alta: omite los que ya existen (mismo nombre completo `productLabel`, activos o no), repite una vez los elegidos dos veces, y crea cada producto **inactivo**, con precio 0, sin stock, nota «De la plantilla: falta código y precio» y un código interno consecutivo (200…, el mismo esquema que «Sin código»; `nextInternalCode`). La ficha se limpia con `cleanProfile`.
+- **Pantalla Vitrina › Plantilla** («Elegir de la plantilla», `components/admin/PantryTemplateView.tsx`, permiso `productos`): marcar grupos o productos, buscar, ver los que ya están, «Crear N inactivos». Agregada a `APP_MODULES`/`ModuleView`.
+- **Pruebas:** `src/domain/pantryTemplate.test.ts` (9: tamaño y sin duplicados, marcas y categorías conocidas, campos válidos, alta inactiva con códigos internos válidos y únicos, validación con `resolveProductSave` uno tras otro, omitir existentes, alta real por `LocalRepository.importProducts` e inactivos fuera de la búsqueda), `access.test.ts` y `smoke.test.tsx` (pantalla nueva).
+- Nota: el aviso de la bitácora al importar dice «desde CSV» (texto de `importProducts`); la nota de cada producto aclara que viene de la plantilla.
+- Estado: `npm test` 1073 pruebas pasan, `tsc` y `npm run build` bien. No se tocó `supabase/`.
+
 ## 2026-12-18 10:10 UTC — Bloque 154b: Nombre completo en todas partes
 **Migración nueva `0032_nombre_completo.sql` (NO aplicada: la aplica la sesión principal con `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»); las 0001–0031 ya están en el proyecto real).**
 - **`productLabel`** (nombre + marca + contenido, sin repetir lo que el nombre ya dice, sin tildes ni mayúsculas al comparar) ya cubría los productos viejos con todo en el nombre; se añadió `labelOrId(p, respaldo)` para productos que pueden estar borrados. Los datos guardados no cambian.
