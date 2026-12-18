@@ -13,6 +13,7 @@ import { CameraScanner } from '../../scanner/CameraScanner';
 import { ScanInput } from '../../scanner/ScanInput';
 import { scanFeedback } from '../../scanner/feedback';
 import { ExpiryView } from './ExpiryView';
+import { BulkShrinkReport } from './BulkShrinkReport';
 import { WasteReport } from './WasteReport';
 import { WASTE_REASONS, wasteLabel, wasteProblem, type WasteReason } from '../../domain/waste';
 import { PurchasesView } from './PurchasesView';
@@ -293,6 +294,7 @@ function Waste({ user }: { user: string }) {
         )}
       </div>
       <WasteReport refresh={refresh} />
+      <BulkShrinkReport refresh={refresh} />
     </>
   );
 }

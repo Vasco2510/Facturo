@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-18 (bloque 152: guía de porciones; antes, 151: granel en la Caja; migraciones 0001–0029 aplicadas al proyecto real, **0030 sin aplicar** (la aplica la sesión principal); función `ai-proxy` sin desplegar; falta la cuenta del dueño para las pruebas reales).
+**Última actualización:** 2026-12-18 (bloque 153: merma y margen del granel; antes, 152: guía de porciones; 151: granel en la Caja; migraciones 0001–0029 aplicadas al proyecto real, **0030 sin aplicar** (la aplica la sesión principal); función `ai-proxy` sin desplegar; falta la cuenta del dueño para las pruebas reales).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -17,7 +17,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129, 140–147, 150–152, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+- **Hecho:** bloques 0–129, 140–147, 150–153, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
   PIN). SQL de Supabase hasta la migración 0030 (0030 = bloque 151: `register_sale` acepta `bulk` por línea (monto, porción, peso) y la base recalcula; 0029 = bloque 150: `products.bulk`; 0028 = bloque 178: recepción, merma, conteo, devolución a proveedor y precios en lote piden su casilla de permiso en vez de «administrador», limpieza de pruebas solo del dueño, `ai_release_query` con permiso y anon sin EXECUTE en `public`; 0027 = bloque 177: `import_history`, la carga de la historia del equipo, solo el dueño; 0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0029 ya aplicadas al proyecto real** (0029 = bloque 150, formas de venta a granel); la **0030** (bloque 151: `register_sale` con granel por monto y porción, `sale_items.no_stock`) falta (la aplica la sesión principal): `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
   pruebas contra el proyecto real (producto y venta `zz-prueba-`): `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` (cuenta
@@ -38,7 +38,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
    185 (encender la IA) espera al dueño.
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
-   - H Granel 150–153 (150–152 hechos): vender sin código por peso, monto o porción.
+   - H Granel 150–153 (150–153 hechos): vender sin código por peso, monto o porción.
    - I Catálogo base 154–159: ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
      apagado por defecto), asistente «Cargar mi tienda».
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,

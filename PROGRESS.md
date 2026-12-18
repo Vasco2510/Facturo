@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 12:40 UTC — Bloque 153: Merma y margen del granel
+Sin migración nueva (nada por aplicar al proyecto real; la 0030 sigue pendiente de aplicar por la sesión principal). Sin datos persistidos nuevos: todo se calcula con ventas, movimientos y productos de cualquiera de los dos backends.
+- **Dominio `domain/bulkShrink.ts`:** `bulkShrinkReport(products, sales, movements, from, to, dayOf)` por producto en kg: comprado (recepciones, neto de anulaciones de comprobantes), vendido estimado (neto de devoluciones; sin anuladas), cobrado (neto de descuentos), merma real = mermas con motivo (reutiliza `wasteReport`) − correcciones de los conteos, % de merma sobre lo que salió, costo por kg (el de las ventas o el actual) y margen por kg real contra el de lista (`marginPct` de `margin.ts`). Avisos: `no-alcanza` (lo cobrado no cubre el costo de lo que salió: las porciones dan de más), `porcion-bajo-costo` (una porción sale bajo el costo por kg) y `merma-alta` (≥ 10 %).
+- **Pantalla:** `admin/BulkShrinkReport.tsx` debajo de las mermas en Cuentas › Inventario › Mermas (permiso «Ajustar stock»): período, cobrado y costo totales, tabla con avisos.
+- **Pruebas:** `bulkShrink.test.ts` (5: sumas y merma real, aviso de no alcanza, porción bajo costo, conteo con sobrante/anuladas/devoluciones/otros días/unidades, sin costo) y humo. `npm test`: 137 archivos, 1031 OK; `npm run build` OK. No se revisó a ojo en navegador.
+
 ## 2026-12-18 12:00 UTC — Bloque 152: Guía de porciones para el mostrador
 Sin migración nueva ni datos persistidos nuevos (nada por aplicar al proyecto real): la guía se calcula con `Product.bulk` y el precio por kg.
 - **Dominio `domain/portionGuide.ts`:** `productGuide` (tabla de equivalencias: por cada monto S/ 0.50, 1, 2, 5, 10 los gramos al gramo más cercano con `gramsForAmount`, la misma cuenta de la Caja; unidades aproximadas a partir de la primera porción con unidades; respeta el monto mínimo; más las porciones fijas con precio y peso), `buildGuides`, `guideProducts`, `parseGuideAmounts`/`cleanGuideAmounts`, `weighUpToText`.

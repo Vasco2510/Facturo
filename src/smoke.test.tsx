@@ -238,6 +238,8 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(ExpiryView))).toContain('Avisar con');
     expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Mermas');
     expect(wrap(createElement(WasteReport, { refresh: 0 }))).toContain('Cargando');
+    const { BulkShrinkReport } = await import('./components/admin/BulkShrinkReport');
+    expect(wrap(createElement(BulkShrinkReport, { refresh: 0 }))).toContain('Cargando');
     expect(wrap(createElement(ShiftPanel, { user: 'Caja 1', sales: [] }))).toContain('Turno de caja');
     expect(wrap(createElement(LabelsView))).toContain('Imprimir etiquetas');
     // Bloque 152: guía de porciones (sin productos a granel aún, avisa cómo crearlos).

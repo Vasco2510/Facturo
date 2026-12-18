@@ -624,7 +624,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 152. [hecho 2026-12-18] **Guía de porciones para el mostrador.** Por producto: precio por kg, equivalencias (S/ 0.50, S/ 1, S/ 2 →
     gramos o unidades aproximadas) con foto de referencia opcional; hoja imprimible para pegar en el mostrador. Si hay
     balanza, con «por monto» la Caja indica hasta cuántos gramos pesar. Terminado: pruebas de la tabla de equivalencias.
-153. [todo] **Merma y margen del granel.** Lo vendido estimado contra lo comprado y lo contado: merma real por producto,
+153. [hecho 2026-12-18] **Merma y margen del granel.** Lo vendido estimado contra lo comprado y lo contado: merma real por producto,
     margen por kg y aviso si las porciones dan de más (lo vendido en dinero no alcanza al costo de lo que salió).
     Terminado: pruebas del cálculo.
 
@@ -654,7 +654,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
     cálculo de lo pendiente y prueba de humo.
 159. [todo] **SQL Etapas H e I.** Siguiente migración libre (la 0029 la tomó el bloque 150 y la 0030 el 151; usar la siguiente libre): formas de venta a granel y porciones,
-    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** Queda de este bloque: campos nuevos del producto y del proveedor, margen por categoría y, del granel, solo lo que traiga el 153 (merma y margen).
+    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** Queda de este bloque: campos nuevos del producto y del proveedor y margen por categoría. **Del granel el 153 no necesitó SQL** (el reporte `domain/bulkShrink.ts` se calcula en la app con ventas, movimientos y productos de los dos backends); una vista en la base del margen del granel queda opcional, solo si hace falta para reportes pesados.
     Pruebas en el siguiente `tests/NN_*.sql` (el 29 es del bloque 151).
 
 ### Sprint 9 — Etapa J: Almacén
