@@ -27,6 +27,8 @@ import { productsAccess } from '../../domain/access';
 import { useSubject } from '../../session/SessionContext';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ProductCard } from './ProductCard';
+import { ProfileFields } from './ProfileFields';
+import { EMPTY_PROFILE_TEXT, parseProfileText, profileToText, type ProfileText } from '../../domain/productProfile';
 
 interface Form {
   id: string;
@@ -43,11 +45,12 @@ interface Form {
   supplierId: string;
   wholesale: string;
   bulk: BulkDraft; // formas de venta a granel (bloque 151)
+  profile: ProfileText; // ficha completa (bloque 154)
   combo: string; // partes de un combo: "código x cantidad, …" (bloque 68)
   active: boolean;
 }
 
-const empty: Form = { id: '', barcode: '', altCodes: '', name: '', category: '', price: '', cost: '', stock: '', minStock: '', unit: 'und', plu: '', supplierId: '', wholesale: '', bulk: bulkDraftFrom(), combo: '', active: true };
+const empty: Form = { id: '', barcode: '', altCodes: '', name: '', category: '', price: '', cost: '', stock: '', minStock: '', unit: 'und', plu: '', supplierId: '', wholesale: '', bulk: bulkDraftFrom(), profile: { ...EMPTY_PROFILE_TEXT }, combo: '', active: true };
 const toForm = (p: Product, products: Product[]): Form => ({
   id: p.id,
   barcode: p.barcode,
@@ -63,6 +66,7 @@ const toForm = (p: Product, products: Product[]): Form => ({
   supplierId: p.supplierId ?? '',
   wholesale: tiersText(p.wholesale),
   bulk: bulkDraftFrom(p),
+  profile: profileToText(p),
   combo: comboText(p.combo, products),
   active: p.active,
 });
@@ -117,6 +121,8 @@ export function ProductsView({ user }: { user: string }) {
     if ('error' in combo) return setError(combo.error);
     const bulk = form.unit === 'kg' ? buildBulk(form.bulk) : null;
     if (bulk && 'error' in bulk) return setError(bulk.error);
+    const prof = parseProfileText(form.profile, { all: true });
+    if (prof.errors.length) return setError(`Ficha: ${prof.errors.join('; ')}`);
     try {
       const saved = await repo.saveProduct(
         {
@@ -133,6 +139,7 @@ export function ProductsView({ user }: { user: string }) {
           wholesale: tiers.tiers,
           ...(bulk && 'bulk' in bulk ? { bulk: bulk.bulk } : {}),
           combo: combo.items,
+          ...prof.profile,
           active: form.active,
           minStock,
         },
@@ -225,6 +232,7 @@ export function ProductsView({ user }: { user: string }) {
         />
         <input aria-label="Nombre" placeholder="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <ProductPhotoField draft={photo} onChange={setPhoto} />
+        <ProfileFields value={form.profile} unit={form.unit} onChange={(profile) => setForm({ ...form, profile })} />
         <input list="categories" aria-label="Categoría (opcional)" placeholder="Categoría (opcional)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
         <datalist id="categories">
           {categories.map((c) => (

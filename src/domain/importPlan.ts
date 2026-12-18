@@ -1,5 +1,6 @@
 import type { ImportRow } from './csvImport';
 import { formatPEN } from './money';
+import { cleanProfile, PROFILE_KEYS, PROFILE_LABEL, profileOf, profileValueText, sameProfileValue, type ProductProfile, type ProfileKey } from './productProfile';
 import { wholesaleConflict } from './scheduledPrices';
 import { roundQty } from './scale';
 import type { Cents, Product } from './types';
@@ -42,7 +43,7 @@ export const IMPORT_STATUS_LABEL: Record<ImportStatus, string> = {
   error: 'Error',
 };
 
-export type ImportField = 'name' | 'price' | 'category' | 'cost' | 'min' | 'stock';
+export type ImportField = 'name' | 'price' | 'category' | 'cost' | 'min' | 'stock' | ProfileKey;
 
 export const IMPORT_FIELD_LABEL: Record<ImportField, string> = {
   name: 'Nombre',
@@ -51,6 +52,7 @@ export const IMPORT_FIELD_LABEL: Record<ImportField, string> = {
   cost: 'Costo',
   min: 'Mínimo',
   stock: 'Stock',
+  ...PROFILE_LABEL,
 };
 
 /** Un campo que cambia: antes → después, ya en texto para mostrar. */
@@ -61,7 +63,7 @@ export interface ImportChange {
 }
 
 /** Datos para crear un producto nuevo. */
-export interface ImportCreate {
+export interface ImportCreate extends ProductProfile {
   barcode: string;
   name: string;
   priceCents: Cents;
@@ -72,7 +74,7 @@ export interface ImportCreate {
 }
 
 /** Cambios de un producto que ya existe (solo lo que cambia). */
-export interface ImportUpdate {
+export interface ImportUpdate extends ProductProfile {
   productId: string;
   name?: string;
   priceCents?: Cents;
@@ -116,6 +118,12 @@ function planNew(row: ImportRow, errors: string[]): ImportLine {
   if (row.priceCents == null) errors.push('falta el precio (producto nuevo)');
   const stock = row.stock ?? 0;
   if (!Number.isInteger(stock)) errors.push('stock inicial entero (el producto nuevo se vende por unidad)');
+  let profile: ProductProfile = {};
+  if (row.profile) {
+    const c = cleanProfile(row.profile, { unit: 'und', minStock: row.minStock });
+    if ('error' in c) errors.push(c.error);
+    else profile = c.profile;
+  }
   if (errors.length) return { ...line, status: 'error' };
   line.create = {
     barcode: row.barcode,
@@ -125,6 +133,7 @@ function planNew(row: ImportRow, errors: string[]): ImportLine {
     ...(row.category ? { category: row.category } : {}),
     ...(row.costCents != null ? { costCents: row.costCents } : {}),
     ...(row.minStock != null ? { minStock: row.minStock } : {}),
+    ...profile,
   };
   return line;
 }
@@ -156,6 +165,18 @@ function planExisting(row: ImportRow, p: Product, mode: ImportStockMode, access:
   if (row.minStock != null && row.minStock !== p.minStock) {
     update.minStock = row.minStock;
     line.changes.push({ field: 'min', before: String(p.minStock), after: String(row.minStock) });
+  }
+  if (row.profile) {
+    const now = profileOf(p);
+    const c = cleanProfile({ ...now, ...row.profile }, { unit: p.unit, minStock: update.minStock ?? p.minStock });
+    if ('error' in c) errors.push(c.error);
+    else {
+      for (const k of PROFILE_KEYS) {
+        if (sameProfileValue(k, now, c.profile)) continue;
+        (update as unknown as Record<string, unknown>)[k] = c.profile[k];
+        line.changes.push({ field: k, before: profileValueText(k, p), after: profileValueText(k, c.profile) });
+      }
+    }
   }
   if (row.stock != null) {
     const quantity = mode === 'conteo' ? roundQty(row.stock - p.stock) : row.stock;

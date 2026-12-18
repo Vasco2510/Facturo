@@ -16,6 +16,7 @@ import type { CashShift } from './shifts';
 import { cashMoveText, type CashMove } from './cashMoves';
 import type { Settings } from './settings';
 import type { PriceChange, Product, Sale, StockMovement } from './types';
+import { profileChangeParts } from './productProfile';
 
 export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
 
@@ -195,6 +196,7 @@ export function productChangeText(prev: Product, next: Product, supplierName: (i
   if (prev.minStock !== next.minStock) parts.push(`stock mínimo: ${next.minStock}`);
   if (tiersText(prev.wholesale) !== tiersText(next.wholesale)) parts.push(`por mayor: ${tiersSummary(next.wholesale, next.unit) || 'ninguno'}`);
   if ((prev.supplierId ?? '') !== (next.supplierId ?? '')) parts.push(`proveedor habitual: ${next.supplierId ? supplierName(next.supplierId) : 'ninguno'}`);
+  parts.push(...profileChangeParts(prev, next));
   if (prev.active !== next.active) parts.push(next.active ? 'reactivado' : 'desactivado');
   return parts.length ? `${next.name}: ${parts.join(' · ')}` : null;
 }

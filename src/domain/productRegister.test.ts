@@ -80,8 +80,9 @@ describe('registrar productos: el paso a paso', () => {
   it('el dictado llena la plantilla con la confianza de cada campo', () => {
     const s = dictated('gaseosa coca cola de 500 ml me cuesta 2.80 y la vendo a 3.50 tengo 24 proveedor distribuidora lindley');
     expect(s.step).toBe('revisar');
-    expect(s.form.name).toMatch(/coca.cola/i);
-    expect(s.form.name).toContain('500 ml');
+    expect(s.form.name).toBe('Gaseosa');
+    expect(s.form.brand).toMatch(/coca.cola/i);
+    expect(s.form.content).toBe('500 ml');
     expect(s.form.price).toBe('3.50');
     expect(s.form.cost).toBe('2.80');
     expect(s.form.stock).toBe('24');
@@ -170,6 +171,22 @@ describe('registrar productos: guardar', () => {
     expect(plan.input).toMatchObject({ barcode: '7750885001236', priceCents: 350, costCents: 280, stock: 24, supplierId: 's1', category: 'Bebidas', unit: 'und', active: true });
     expect(plan.receipt).toBeUndefined();
     expect(plan.newSupplier).toBeUndefined();
+  });
+
+  it('marca, contenido y nota van a su campo de la ficha, no dentro del nombre', () => {
+    const s = editField(dictated('gaseosa coca cola de 500 ml a 3.50 tengo 24'), 'note', 'La trae el de los lunes');
+    const plan = planSave(s, saveCtx);
+    if (!('kind' in plan) || plan.kind !== 'create') throw new Error(JSON.stringify(plan));
+    expect(plan.input.name).toBe('Gaseosa');
+    expect(plan.input).toMatchObject({ brand: expect.stringMatching(/coca.cola/i), content: '500 ml', note: 'La trae el de los lunes' });
+    expect(plan.notices.join(' ')).not.toMatch(/nota/i);
+    // Al editar un producto existente, borrar la marca la quita.
+    const open = scanCode(initialRegisterState(), '7751271001236', [P({ id: 'z', barcode: '7751271001236', name: 'Detergente', brand: 'Ace', content: '1 kg' })], suppliers);
+    expect(open.form).toMatchObject({ brand: 'Ace', content: '1 kg' });
+    const plan2 = planSave(editField(open, 'brand', ''), { ...saveCtx, products: [P({ id: 'z', barcode: '7751271001236', name: 'Detergente', brand: 'Ace', content: '1 kg' })] });
+    if (!('kind' in plan2) || plan2.kind !== 'update') throw new Error(JSON.stringify(plan2));
+    expect(plan2.input.brand).toBeUndefined();
+    expect(plan2.input.content).toBe('1 kg');
   });
 
   it('un proveedor nuevo se pide crear; después el mismo plan lo usa', () => {

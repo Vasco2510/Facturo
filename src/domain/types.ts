@@ -3,6 +3,7 @@ import type { ComboItem } from './combos';
 import type { WasteReason } from './waste';
 import type { WholesaleTier } from './wholesale';
 import type { BulkSelling } from './bulk';
+import type { ProductProfile } from './productProfile';
 /** Montos siempre en céntimos (enteros) para evitar errores de redondeo. */
 export type Cents = number;
 
@@ -10,7 +11,8 @@ import type { AppliedDiscount, DiscountInput } from './discount';
 
 export type Unit = 'und' | 'kg';
 
-export interface Product {
+/** La ficha completa (bloque 154: marca, contenido, nota, unidades por caja, IGV, perecible, ubicación, stock máximo, alias, unidad SUNAT) viene de `ProductProfile`. */
+export interface Product extends ProductProfile {
   id: string;
   barcode: string;
   name: string;

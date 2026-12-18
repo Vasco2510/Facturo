@@ -1,5 +1,6 @@
 import { readXlsxTable } from './xlsx';
 import { parsePEN } from './money';
+import { parseProfileText, type ProfileInput, type ProfileKey, type ProfileText } from './productProfile';
 import { parseQty, roundQty } from './scale';
 import type { Cents } from './types';
 
@@ -53,12 +54,20 @@ export interface ImportRow {
   category?: string;
   costCents?: Cents;
   minStock?: number;
+  /** Ficha (bloque 154): solo los campos que el archivo trae con valor. */
+  profile?: ProfileInput;
   /** Errores de la fila que se ven sin mirar Productos (formato, código repetido en el archivo…). */
   errors: string[];
 }
 
 const COLS = { codigo: 'barcode', nombre: 'name', precio: 'price', stock: 'stock', categoria: 'category', costo: 'cost', minimo: 'min', stock_minimo: 'min' } as const;
 type ColKey = (typeof COLS)[keyof typeof COLS];
+/** Columnas de la ficha (bloque 154), con los nombres que usa también la exportación del catálogo. */
+export const PROFILE_COLS: Record<string, ProfileKey> = {
+  marca: 'brand', contenido: 'content', nota: 'note', unidades_caja: 'caseUnits', unidades_por_caja: 'caseUnits', caja: 'caseUnits',
+  igv: 'igv', perecible: 'perishable', vida_util_dias: 'shelfLifeDays', vida_util: 'shelfLifeDays', ubicacion: 'location',
+  stock_maximo: 'maxStock', maximo: 'maxStock', alias: 'aliases', unidad_sunat: 'sunatUnit', sunat: 'sunatUnit',
+};
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, '_');
 
 /** Máximo de filas por archivo. */
@@ -74,12 +83,15 @@ export function parseProductTable(table: string[][]): { rows: ImportRow[] } | { 
   const all = table.filter((r) => r.some((c) => String(c ?? '').trim() !== ''));
   if (all.length < 2) return { error: 'El archivo está vacío o solo tiene el encabezado.' };
   const idx: Partial<Record<ColKey, number>> = {};
+  const pidx: Partial<Record<ProfileKey, number>> = {};
   all[0].map((h) => fold(String(h ?? ''))).forEach((h, i) => {
     const key = COLS[h as keyof typeof COLS];
     if (key && idx[key] == null) idx[key] = i;
+    const pkey = Object.prototype.hasOwnProperty.call(PROFILE_COLS, h) ? PROFILE_COLS[h] : undefined;
+    if (pkey && pidx[pkey] == null) pidx[pkey] = i;
   });
   if (idx.barcode == null) return { error: 'Falta la columna «codigo» en el encabezado (por ejemplo: codigo;nombre;precio;stock).' };
-  if (Object.keys(idx).length < 2) return { error: 'Además del código, el encabezado debe traer qué cambiar: nombre, precio, stock, categoria, costo o minimo.' };
+  if (Object.keys(idx).length + Object.keys(pidx).length < 2) return { error: 'Además del código, el encabezado debe traer qué cambiar: nombre, precio, stock, categoria, costo, minimo o un dato de la ficha (marca, contenido, igv…).' };
   if (all.length - 1 > MAX_IMPORT_ROWS) return { error: `Máximo ${MAX_IMPORT_ROWS} productos por archivo.` };
 
   const seen = new Map<string, number>();
@@ -119,6 +131,13 @@ export function parseProductTable(table: string[][]): { rows: ImportRow[] } | { 
       const m = Number(min);
       if (!Number.isInteger(m) || m < 0) errors.push('mínimo inválido');
       else row.minStock = m;
+    }
+    if (Object.keys(pidx).length) {
+      const texts: Partial<ProfileText> = {};
+      for (const k of Object.keys(pidx) as ProfileKey[]) texts[k] = String(cells[pidx[k]!] ?? '');
+      const r = parseProfileText(texts);
+      for (const e of r.errors) errors.push(e);
+      if (Object.keys(r.profile).length) row.profile = r.profile;
     }
     if (barcode) {
       const prev = seen.get(barcode);

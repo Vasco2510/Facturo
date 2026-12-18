@@ -3,6 +3,7 @@
  * Funciones puras: las prueba `cloudRows.test.ts` y las usa `SupabaseRepository`.
  */
 import { cleanBulk, type BulkSelling } from '../domain/bulk';
+import { cleanProfile, type IgvKind, type ProductProfile } from '../domain/productProfile';
 import type { AppearanceData, AppearanceVersion, AppearanceVersionReason } from '../domain/appearanceVersions';
 import type { Promotion, PromotionInput } from '../domain/promotions';
 import { normalizeSettings, type Settings } from '../domain/settings';
@@ -57,6 +58,33 @@ export function bulkToRow(b: BulkSelling): CloudRow {
   };
 }
 
+/** Columnas de la ficha en `products` (migración 0031). */
+export const PROFILE_COLUMNS = ['brand', 'content', 'note', 'case_units', 'igv_kind', 'perishable', 'shelf_life_days', 'location', 'max_stock', 'aliases', 'sunat_unit'] as const;
+
+/** La ficha de una fila de la base; lo que viene dañado o con el valor de siempre se ignora. */
+export function profileFromRow(r: CloudRow, unit: 'und' | 'kg'): ProductProfile {
+  const igv = r.igv_kind === 'exonerado' || r.igv_kind === 'inafecto' ? (r.igv_kind as IgvKind) : undefined;
+  const c = cleanProfile(
+    {
+      brand: str(r.brand), content: str(r.content), note: str(r.note), caseUnits: numOrUndef(r.case_units), igv,
+      perishable: r.perishable === true ? true : undefined, shelfLifeDays: numOrUndef(r.shelf_life_days),
+      location: str(r.location), maxStock: numOrUndef(r.max_stock),
+      aliases: arr(r.aliases).filter((a): a is string => typeof a === 'string'), sunatUnit: str(r.sunat_unit),
+    },
+    { unit },
+  );
+  return 'profile' in c ? c.profile : {};
+}
+
+/** La ficha como columnas de `products` (siempre todas: la base deja exactamente esto). */
+export function profileToRow(p: ProductProfile): CloudRow {
+  return {
+    brand: p.brand ?? null, content: p.content ?? null, note: p.note ?? null, case_units: p.caseUnits ?? null,
+    igv_kind: p.igv ?? 'gravado', perishable: p.perishable ?? false, shelf_life_days: p.shelfLifeDays ?? null,
+    location: p.location ?? null, max_stock: p.maxStock ?? null, aliases: p.aliases ?? [], sunat_unit: p.sunatUnit ?? null,
+  };
+}
+
 /** Una fila de la vista `catalog_products` (migración 0023). */
 export function productFromRow(r: CloudRow): Product {
   const p: Product = {
@@ -85,7 +113,7 @@ export function productFromRow(r: CloudRow): Product {
   if (combo.length) p.combo = combo;
   const bulk = bulkFromRow(r.bulk);
   if (bulk && p.unit === 'kg') p.bulk = bulk;
-  return p;
+  return { ...p, ...profileFromRow(r, p.unit) };
 }
 
 /**
@@ -109,6 +137,7 @@ export function productSaveRow(p: Omit<Product, 'id' | 'stock'> & { id?: string 
     wholesale: (p.wholesale ?? []).map((t) => ({ min_qty: t.minQty, price_cents: t.priceCents })),
     combo: (p.combo ?? []).map((c) => ({ product_id: c.productId, quantity: c.quantity })),
     bulk: p.bulk ? bulkToRow(p.bulk) : null,
+    ...profileToRow(p),
     ...(p.id ? {} : { stock: opts.initialStock ?? 0, stock_note: opts.stockNote ?? 'Stock inicial' }),
   };
 }
@@ -153,11 +182,13 @@ export function supplierFromRow(r: CloudRow): Supplier {
   if (phone) s.phone = phone;
   const note = str(r.note);
   if (note) s.note = note;
+  const lead = numOrUndef(r.lead_days);
+  if (lead != null) s.leadDays = lead;
   return s;
 }
 
 export function supplierRow(s: Omit<Supplier, 'id'>): CloudRow {
-  return { name: s.name, phone: s.phone ?? null, note: s.note ?? null };
+  return { name: s.name, phone: s.phone ?? null, note: s.note ?? null, lead_days: s.leadDays ?? null };
 }
 
 export function customerFromRow(r: CloudRow): Customer {

@@ -12,6 +12,7 @@ import { cleanBulk } from './bulk';
 import { cleanCombo } from './combos';
 import { cleanAltCodes, codeClash } from './productCodes';
 import type { Product } from './types';
+import { cleanProfile, profileOf, withProfile } from './productProfile';
 import { cleanTiers } from './wholesale';
 
 /** Lo que llega del formulario (igual que `ProductInput` del repositorio). */
@@ -113,18 +114,25 @@ export function resolveProductSave(ctx: ProductSaveContext, input: ProductSaveIn
     if (input.bulk !== undefined && !('bulk' in rest)) delete product.bulk;
     // Si el producto deja de ser de kg, ya no hay formas de venta a granel.
     if (product.unit !== 'kg') delete product.bulk;
-    if (product.combo?.length && product.unit !== 'und') return fail('Un combo se vende por unidad');
-    if (product.combo?.length && !prev.combo?.length && prev.stock !== 0) return fail(`"${prev.name}" tiene stock propio (${prev.stock}): déjalo en 0 con un ajuste antes de volverlo combo`);
+    // La ficha (bloque 154) se limpia completa con el producto ya armado: así un campo borrado en el formulario se quita.
+    const prof = cleanProfile(profileOf(product), { unit: product.unit, minStock: product.minStock });
+    if ('error' in prof) return fail(prof.error);
+    const full = withProfile(product, prof.profile);
+    if (full.combo?.length && full.unit !== 'und') return fail('Un combo se vende por unidad');
+    if (full.combo?.length && !prev.combo?.length && prev.stock !== 0) return fail(`"${prev.name}" tiene stock propio (${prev.stock}): déjalo en 0 con un ajuste antes de volverlo combo`);
     // Un cambio de precio que deja un precio por mayor igual o más caro se rechaza.
-    if (product.wholesale?.length) {
-      const w = cleanTiers(product.wholesale, product.priceCents, product.unit);
+    if (full.wholesale?.length) {
+      const w = cleanTiers(full.wholesale, full.priceCents, full.unit);
       if ('error' in w) return fail(w.error);
     }
-    return { kind: 'update', prev, product };
+    return { kind: 'update', prev, product: full };
   }
   const { stock: initial = 0, id: _noId, ...rest } = clean;
   void _noId;
   if (!Number.isFinite(initial) || initial < 0) return fail('Stock inicial inválido');
   if (rest.combo?.length && initial !== 0) return fail('Un combo no lleva stock propio: se cuenta con el de sus partes');
-  return { kind: 'create', product: { ...rest, stock: initial, minStock: rest.minStock ?? 0 }, initialStock: initial };
+  const created = { ...rest, stock: initial, minStock: rest.minStock ?? 0 };
+  const prof = cleanProfile(profileOf(created), { unit: created.unit, minStock: created.minStock });
+  if ('error' in prof) return fail(prof.error);
+  return { kind: 'create', product: withProfile(created, prof.profile), initialStock: initial };
 }

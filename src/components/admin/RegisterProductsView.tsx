@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { catalogCanReceive, catalogRepo, cloudRepo, productPhotos } from '../../data';
 import { createAssistant } from '../../data/aiClient';
@@ -205,8 +206,8 @@ export function RegisterProductsView({
           notices.push(`El producto se guardó, pero la foto no: ${(e as Error).message}`);
         }
       }
-      setLastSaved({ text: `${plan.kind === 'create' ? 'Guardado' : 'Actualizado'}: ${saved.name} · ${formatPEN(saved.priceCents)}`, notices });
-      setState((s) => afterSave(s, saved));
+      setLastSaved({ text: `${plan.kind === 'create' ? 'Guardado' : 'Actualizado'}: ${productLabel(saved)} · ${formatPEN(saved.priceCents)}`, notices });
+      setState((s) => afterSave(s, { id: saved.id, name: productLabel(saved) }));
       setProducts(await target.listProducts());
     } catch (e) {
       setState((s) => ({ ...s, error: (e as Error).message }));
@@ -322,10 +323,23 @@ export function RegisterProductsView({
           {aiNotice && <p className="muted" role="status">{aiNotice}</p>}
           {state.warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
           {state.leftover.length > 0 && <p className="muted">No entendí: «{state.leftover.join(' · ')}»</p>}
-          {state.note && <p className="muted">Nota dicha: «{state.note}»</p>}
           <label className={cls('name')}>
             <span>Nombre <Mark f="name" /></span>
             <input value={state.form.name} maxLength={80} onChange={(e) => field('name', e.target.value)} />
+          </label>
+          <div className="reg-grid">
+            <label className={cls('brand')}>
+              <span>Marca <Mark f="brand" /></span>
+              <input value={state.form.brand} maxLength={40} placeholder="opcional" onChange={(e) => field('brand', e.target.value)} />
+            </label>
+            <label className={cls('content')}>
+              <span>Contenido <Mark f="content" /></span>
+              <input value={state.form.content} maxLength={30} placeholder="500 ml, 1 kg…" onChange={(e) => field('content', e.target.value)} />
+            </label>
+          </div>
+          <label className={cls('note')}>
+            <span>Nota <Mark f="note" /></span>
+            <input value={state.form.note} maxLength={200} placeholder="opcional: lo trae el de los lunes…" onChange={(e) => field('note', e.target.value)} />
           </label>
           <div className="reg-grid">
             <label className={cls('price')}>

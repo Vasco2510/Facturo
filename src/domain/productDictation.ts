@@ -739,8 +739,18 @@ export function guessCategory(text: string, brand: string | undefined, categorie
 // ---------------------------------------------------------------------------------------------------------------
 // Del borrador al producto
 
-/** Nombre final mientras no exista el bloque 154 (marca y contenido en su propio campo): «Gaseosa Inca Kola 500 ml». */
-export function draftProductName(draft: Pick<ProductDraft, 'name' | 'brand' | 'content'>): string {
+/**
+ * Nombre del producto (bloque 154): solo el nombre, «Gaseosa»; la marca, el contenido y la nota van en su propio campo
+ * de la ficha. Si el dictado no trajo nombre, se usa la marca (el producto se llama como ella).
+ */
+export function draftProductName(draft: Pick<ProductDraft, 'name' | 'brand'>): string {
+  const name = draft.name?.value.trim().replace(/\s+/g, ' ') ?? '';
+  if (name) return capitalize(name);
+  return capitalize(draft.brand?.value.trim().replace(/\s+/g, ' ') ?? '');
+}
+
+/** Nombre completo para mostrar y buscar: «Gaseosa Inca Kola 500 ml» (nombre + marca + contenido, sin repetir). */
+export function draftFullName(draft: Pick<ProductDraft, 'name' | 'brand' | 'content'>): string {
   const parts: string[] = [];
   const name = draft.name?.value.trim() ?? '';
   if (name) parts.push(name);
@@ -764,7 +774,6 @@ export type DraftProductResult =
     initialStock: number;
     /** Vencimiento del stock inicial (para su recepción). */
     expiry?: string;
-    note?: string;
     /** Proveedor dicho que todavía no existe: la pantalla puede crearlo y volver a armar el producto. */
     newSupplier?: string;
     /** Categoría propuesta que todavía no existe en el catálogo (las categorías son texto libre). */
@@ -793,6 +802,10 @@ export function productFromDraft(draft: ProductDraft, ctx: DraftProductContext):
     ...(draft.costCents ? { costCents: draft.costCents.value } : {}),
     ...(draft.category?.value.name.trim() ? { category: draft.category.value.name.trim() } : {}),
     ...(supplier && !supplier.isNew && supplier.id ? { supplierId: supplier.id } : {}),
+    // Marca, contenido y nota van a su campo de la ficha (bloque 154), no dentro del nombre.
+    ...(draft.brand?.value.trim() ? { brand: draft.brand.value.trim() } : {}),
+    ...(draft.content?.value.label.trim() ? { content: draft.content.value.label.trim() } : {}),
+    ...(draft.note?.value.trim() ? { note: draft.note.value.trim() } : {}),
   };
   const r = resolveProductSave({ products: ctx.products, suppliers: ctx.suppliers }, input);
   if ('error' in r) return r;
@@ -801,7 +814,6 @@ export function productFromDraft(draft: ProductDraft, ctx: DraftProductContext):
     input,
     initialStock: r.initialStock,
     ...(draft.expiry && r.initialStock > 0 ? { expiry: draft.expiry.value } : {}),
-    ...(draft.note ? { note: draft.note.value } : {}),
     ...(supplier?.isNew ? { newSupplier: supplier.name } : {}),
     ...(draft.category?.value.isNew ? { newCategory: draft.category.value.name } : {}),
   };

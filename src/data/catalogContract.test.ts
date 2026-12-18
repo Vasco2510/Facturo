@@ -134,6 +134,51 @@ describe.each(harnesses)('Contrato del catálogo: $name', (h) => {
     expect(other.bulk).toEqual({ byWeight: false, byAmount: true, stockControl: 'none', portions: [] });
   });
 
+  it('ficha (bloque 154): marca, contenido, caja, IGV, perecible, ubicación, máximo, alias y unidad SUNAT ida y vuelta; se limpian y se pueden borrar', async () => {
+    const { repo } = h.make();
+    const p = await repo.saveProduct(product({
+      barcode: 'K-FICHA', name: 'Gaseosa', brand: '  Inca  Kola ', content: '500 ml', note: 'La trae el de los lunes', caseUnits: 12, igv: 'exonerado',
+      perishable: true, shelfLifeDays: 90, location: 'Pasillo 2', maxStock: 48, minStock: 6, aliases: ['cola', 'Cola', 'gaseosa negra'], sunatUnit: 'niu',
+    }), USER);
+    const want = {
+      brand: 'Inca Kola', content: '500 ml', note: 'La trae el de los lunes', caseUnits: 12, igv: 'exonerado', perishable: true, shelfLifeDays: 90,
+      location: 'Pasillo 2', maxStock: 48, aliases: ['cola', 'gaseosa negra'],
+    };
+    expect(p).toMatchObject(want);
+    expect(p.sunatUnit).toBeUndefined(); // NIU es lo de siempre en un producto por unidad
+    expect(await repo.findProductByBarcode('K-FICHA')).toMatchObject(want);
+    expect((await repo.listProducts()).find((x) => x.id === p.id)).toMatchObject(want);
+    // Sin ficha, el producto queda como antes (IGV gravado, no perecible).
+    const plain = await repo.saveProduct(product({ barcode: 'K-LISA' }), USER);
+    for (const k of ['brand', 'content', 'note', 'caseUnits', 'igv', 'perishable', 'shelfLifeDays', 'location', 'maxStock', 'aliases', 'sunatUnit'] as const) expect(plain[k]).toBeUndefined();
+    // Borrar un dato al editar lo quita; gravado vuelve a ser el valor de siempre.
+    const edited = await repo.saveProduct({ ...p, brand: '', caseUnits: undefined, igv: 'gravado', perishable: false, shelfLifeDays: undefined, aliases: [] }, USER);
+    expect(edited.brand).toBeUndefined();
+    expect(edited.caseUnits).toBeUndefined();
+    expect(edited.igv).toBeUndefined();
+    expect(edited.perishable).toBeUndefined();
+    expect(edited.aliases).toBeUndefined();
+    expect(await repo.findProductByBarcode('K-FICHA')).toMatchObject({ content: '500 ml', location: 'Pasillo 2', maxStock: 48 });
+    // Reglas.
+    await rejects(repo.saveProduct(product({ barcode: 'K-C1', caseUnits: 1 }), USER), /unidades por caja/);
+    await rejects(repo.saveProduct(product({ barcode: 'K-C2', igv: 'otro' as never }), USER), /IGV/);
+    await rejects(repo.saveProduct(product({ barcode: 'K-C3', minStock: 10, maxStock: 5 }), USER), /stock máximo/);
+    await rejects(repo.saveProduct(product({ barcode: 'K-C4', shelfLifeDays: 0 }), USER), /vida útil/);
+    await rejects(repo.saveProduct(product({ barcode: 'K-C5', sunatUnit: 'UNIDAD' }), USER), /SUNAT/);
+    await rejects(repo.saveProduct(product({ barcode: 'K-C6', brand: 'x'.repeat(41) }), USER), /marca/i);
+  });
+
+  it('proveedor: los días que tarda en entregar se guardan y se validan igual', async () => {
+    const { repo } = h.make();
+    const s = await repo.saveSupplier({ name: 'Mayorista Sur', leadDays: 3 }, USER);
+    expect(s.leadDays).toBe(3);
+    expect((await repo.listSuppliers()).find((x) => x.id === s.id)?.leadDays).toBe(3);
+    const same = await repo.saveSupplier({ id: s.id, name: 'Mayorista Sur' }, USER);
+    expect(same.leadDays).toBeUndefined();
+    await rejects(repo.saveSupplier({ name: 'Otro', leadDays: -1 }, USER), /días de entrega/);
+    await rejects(repo.saveSupplier({ name: 'Otro', leadDays: 1.5 }, USER), /días de entrega/);
+  });
+
   it('combo: su stock es lo que alcanza con sus partes', async () => {
     const { repo } = h.make();
     const pan = await repo.saveProduct(product({ barcode: 'K-PAN', name: 'Pan K', priceCents: 50, stock: 10 }), USER);

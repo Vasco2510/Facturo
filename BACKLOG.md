@@ -629,7 +629,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     Terminado: pruebas del cálculo.
 
 ### Sprint 8 — Etapa I: Catálogo base (cargar la tienda sin teclear producto por producto)
-154. [todo] **Ficha de producto más completa.** Campos nuevos, todos opcionales: marca, contenido (500 ml, 1 kg),
+154. [hecho 2026-12-18] **Ficha de producto más completa.** Campos nuevos, todos opcionales: marca, contenido (500 ml, 1 kg),
     unidades por caja del proveedor (caja x 12) para pedir y recibir por caja, afectación del IGV (gravado, exonerado
     —p. ej. verduras y frutas frescas— o inafecto), perecible y vida útil típica en días, ubicación (pasillo/estante),
     stock máximo, alias de búsqueda y unidad SUNAT (NIU, KGM). En el proveedor: días que tarda en entregar. Migración,
@@ -654,8 +654,8 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
     cálculo de lo pendiente y prueba de humo.
 159. [todo] **SQL Etapas H e I.** Siguiente migración libre (la 0029 la tomó el bloque 150 y la 0030 el 151; usar la siguiente libre): formas de venta a granel y porciones,
-    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** Queda de este bloque: campos nuevos del producto y del proveedor y margen por categoría. **Del granel el 153 no necesitó SQL** (el reporte `domain/bulkShrink.ts` se calcula en la app con ventas, movimientos y productos de los dos backends); una vista en la base del margen del granel queda opcional, solo si hace falta para reportes pesados.
-    Pruebas en el siguiente `tests/NN_*.sql` (el 29 es del bloque 151).
+    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** **Ya hecho en el bloque 154 (migración 0031, `tests/30_ficha_de_producto.sql`): `products` con marca, contenido, nota, unidades por caja, `igv_kind`, perecible y vida útil, ubicación, stock máximo, alias y unidad SUNAT; `suppliers.lead_days`; `pos_profile_problem` + `products_profile_guard`, `catalog_products`, `save_products` y `products_activity` actualizados: no repetirlo.** Queda de este bloque: margen por categoría (bloque 156). **Del granel el 153 no necesitó SQL** (el reporte `domain/bulkShrink.ts` se calcula en la app con ventas, movimientos y productos de los dos backends); una vista en la base del margen del granel queda opcional, solo si hace falta para reportes pesados.
+    Pruebas en el siguiente `tests/NN_*.sql` (el 29 es del bloque 151 y el 30 del 154).
 
 ### Sprint 9 — Etapa J: Almacén
 160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con

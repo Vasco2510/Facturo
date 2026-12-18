@@ -65,7 +65,8 @@ describe('AiAssistant: con proveedor', () => {
     // Y el borrador sirve para el alta normal.
     const made = productFromDraft(r.draft, { barcode: '7750182', products: [], suppliers: CTX.suppliers });
     expect('error' in made).toBe(false);
-    expect('input' in made && made.input.name).toBe('Gaseosa Inca Kola 500 ml');
+    expect('input' in made && made.input).toMatchObject({ name: 'Gaseosa', brand: 'Inca Kola', content: '500 ml' });
+    expect('input' in made && made.input.name).not.toContain('500');
   });
 
   it('al proveedor solo le llega el dictado, el código y los nombres de categorías y proveedores', async () => {

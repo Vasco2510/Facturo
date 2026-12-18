@@ -22,10 +22,10 @@ describe('exportar catálogo', () => {
 
   it('ordena por categoría y nombre, sin categoría al final, y escapa celdas', () => {
     expect(lines.slice(1)).toEqual([
-      "c4;'=Combo;9.00;0;Abarrotes;7.80;0;und;si;;;;si;13.3",
-      'c2;Arroz;4.80;20;Abarrotes;3.90;5;und;si;"Mayorista; Lima";111 222;;no;18.8',
-      'c1;Zanahoria;2.50;3.5;Verduras;2.00;0;kg;si;;;12;no;20',
-      'c3;Vela;0.50;0;;;0;und;no;;;;no;',
+      "c4;'=Combo;9.00;0;Abarrotes;7.80;0;und;si;;;;si;13.3;;;;gravado;no;;;;;NIU;",
+      'c2;Arroz;4.80;20;Abarrotes;3.90;5;und;si;"Mayorista; Lima";111 222;;no;18.8;;;;gravado;no;;;;;NIU;',
+      'c1;Zanahoria;2.50;3.5;Verduras;2.00;0;kg;si;;;12;no;20;;;;gravado;no;;;;;KGM;',
+      'c3;Vela;0.50;0;;;0;und;no;;;;no;;;;;gravado;no;;;;;NIU;',
     ]);
   });
 

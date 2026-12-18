@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  codeFromScan, contentLabel, draftProductName, guessCategory, normalizeDictation, parseProductDictation, productFromDraft,
+  codeFromScan, contentLabel, draftFullName, draftProductName, guessCategory, normalizeDictation, parseProductDictation, productFromDraft,
   type ProductDraft,
 } from './productDictation';
 import type { Product } from './types';
@@ -26,7 +26,7 @@ interface Expected {
   expiry?: string | null;
   note?: string | null;
   leftover?: string[];
-  /** Nombre final que arma `draftProductName`. */
+  /** Nombre completo (nombre + marca + contenido) que arma `draftFullName`. */
   full?: string;
 }
 
@@ -46,7 +46,7 @@ function check(phrase: string, exp: Expected) {
     expiry: d.expiry?.value ?? null,
     note: d.note?.value ?? null,
     leftover: d.leftover,
-    full: draftProductName(d),
+    full: draftFullName(d),
   } as Record<string, unknown>;
   const want: Record<string, unknown> = {};
   const picked: Record<string, unknown> = {};
@@ -222,7 +222,7 @@ describe('productFromDraft', () => {
     const d = parseProductDictation('leche gloria evaporada 400 gramos cuesta 3.20 y lo vendo a 3.80 stock 48 mínimo 12 lo trae alicorp vence el 1 de junio del 2027', ctx);
     const r = productFromDraft(d, { barcode: '7755006012344', products: [], suppliers: ctx.suppliers });
     expect(r).toEqual({
-      input: { barcode: '7755006012344', name: 'Leche evaporada Gloria 400 g', priceCents: 380, unit: 'und', active: true, stock: 48, minStock: 12, costCents: 320, category: 'Lácteos', supplierId: 's1' },
+      input: { barcode: '7755006012344', name: 'Leche evaporada', brand: 'Gloria', content: '400 g', priceCents: 380, unit: 'und', active: true, stock: 48, minStock: 12, costCents: 320, category: 'Lácteos', supplierId: 's1' },
       initialStock: 48,
       expiry: '2027-06-01',
     });
@@ -231,7 +231,7 @@ describe('productFromDraft', () => {
   it('proveedor y categoría nuevos vuelven aparte', () => {
     const d = parseProductDictation('cerveza pilsen 630 ml a 7 soles proveedor backus', ctx);
     const r = productFromDraft(d, { barcode: '123', products: [], suppliers: ctx.suppliers });
-    expect(r).toMatchObject({ input: { name: 'Cerveza Pilsen 630 ml', category: 'Licores' }, newSupplier: 'Backus', newCategory: 'Licores' });
+    expect(r).toMatchObject({ input: { name: 'Cerveza', brand: 'Pilsen', content: '630 ml', category: 'Licores' }, newSupplier: 'Backus', newCategory: 'Licores' });
     expect('error' in r || 'supplierId' in r.input).toBe(false);
   });
 
@@ -256,7 +256,18 @@ describe('productFromDraft', () => {
     d.stock = { value: 10, confidence: 'alta' };
     d.brand = { value: 'Casino', confidence: 'alta' };
     d.name = { value: 'Galleta Casino menta', confidence: 'alta' };
-    expect(productFromDraft(d, { barcode: '1', products: [], suppliers: [] })).toMatchObject({ input: { name: 'Galleta Casino menta', stock: 10 } });
+    expect(productFromDraft(d, { barcode: '1', products: [], suppliers: [] })).toMatchObject({ input: { name: 'Galleta Casino menta', brand: 'Casino', stock: 10 } });
+  });
+
+  it('el nombre es solo el nombre; sin nombre dictado se usa la marca (ficha del bloque 154)', () => {
+    const d = parseProductDictation('gaseosa inca kola de 500 ml a 2.50', ctx);
+    expect(draftProductName(d)).toBe('Gaseosa');
+    expect(draftFullName(d)).toBe('Gaseosa Inca Kola 500 ml');
+    expect(draftProductName({ brand: { value: 'Gloria', confidence: 'alta' } })).toBe('Gloria');
+    const r = productFromDraft(d, { barcode: '1', products: [], suppliers: [] });
+    expect(r).toMatchObject({ input: { name: 'Gaseosa', brand: 'Inca Kola', content: '500 ml' } });
+    const withNote: ProductDraft = { ...d, note: { value: 'La trae el de los lunes', confidence: 'alta' } };
+    expect(productFromDraft(withNote, { barcode: '1', products: [], suppliers: [] })).toMatchObject({ input: { note: 'La trae el de los lunes' } });
   });
 
   it('el vencimiento solo va si hay stock inicial', () => {

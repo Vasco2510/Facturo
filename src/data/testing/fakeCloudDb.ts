@@ -11,6 +11,7 @@ import { CASH_FUNCTIONS, FakeCash } from './fakeCloudCash';
 import { FakeImport, IMPORT_FUNCTIONS } from './fakeCloudImport';
 import { FakeStock, STOCK_FUNCTIONS } from './fakeCloudStock';
 import type { CloudDb, CloudResult, CloudRow, CloudSelect, CloudValue } from '../cloudDb';
+import { PROFILE_COLUMNS } from '../cloudRows';
 
 const NETWORK: CloudError = { message: 'TypeError: Failed to fetch', status: 0 };
 const clone = <T>(v: T): T => structuredClone(v);
@@ -212,6 +213,7 @@ export class FakeCloudDb implements CloudDb {
       barcode: x.barcode, name: x.name, price_cents: x.price_cents, cost_cents: x.cost_cents ?? null, unit: x.unit,
       active: x.active, category: x.category ?? null, plu: x.plu ?? null, min_stock: x.min_stock ?? 0, supplier_id: x.supplier_id ?? null,
       bulk: x.bulk ?? null,
+      ...Object.fromEntries(PROFILE_COLUMNS.map((c) => [c, x[c] ?? null])),
     };
     let id = x.id as string | null;
     if (!id) {

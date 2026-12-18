@@ -15,11 +15,13 @@ import { isValidDay } from './expiry';
 import { parsePEN } from './money';
 import {
   codeFromScan,
+  contentLabel,
   draftProductName,
   parseProductDictation,
   productFromDraft,
   type Confidence,
   type DictationContext,
+  type DraftContent,
   type ProductDraft,
 } from './productDictation';
 import { resolveProductSave, type ProductSaveInput } from './productSave';
@@ -28,11 +30,15 @@ import type { Product, Unit } from './types';
 
 export type RegisterStep = 'escanear' | 'dictar' | 'revisar';
 
-export type RegisterField = 'name' | 'price' | 'cost' | 'category' | 'supplier' | 'stock' | 'minStock' | 'unit' | 'expiry';
+export type RegisterField = 'name' | 'brand' | 'content' | 'note' | 'price' | 'cost' | 'category' | 'supplier' | 'stock' | 'minStock' | 'unit' | 'expiry';
 
 /** Plantilla del producto, como texto. */
 export interface RegisterForm {
   name: string;
+  /** Marca, contenido («500 ml») y nota: campos propios de la ficha (bloque 154), ya no van dentro del nombre. */
+  brand: string;
+  content: string;
+  note: string;
   price: string;
   cost: string;
   category: string;
@@ -70,14 +76,12 @@ export interface RegisterState {
   leftover: string[];
   /** Avisos del dictado (costo mayor que el precio, fecha pasada…). */
   warnings: string[];
-  /** Nota dicha («lo trae el de los lunes»): se muestra; la ficha todavía no tiene notas (bloque 154). */
-  note?: string;
   error?: string;
   /** Productos guardados en esta sesión de la pantalla (el más nuevo al final). */
   saved: RegisteredItem[];
 }
 
-export const EMPTY_FORM: RegisterForm = { name: '', price: '', cost: '', category: '', supplier: '', stock: '', minStock: '', unit: 'und', expiry: '' };
+export const EMPTY_FORM: RegisterForm = { name: '', brand: '', content: '', note: '', price: '', cost: '', category: '', supplier: '', stock: '', minStock: '', unit: 'und', expiry: '' };
 
 export function initialRegisterState(): RegisterState {
   return { step: 'escanear', barcode: '', codeSource: 'escaneo', transcript: '', form: { ...EMPTY_FORM }, marks: {}, leftover: [], warnings: [], saved: [] };
@@ -101,6 +105,9 @@ export function productByCode(products: readonly Product[], code: string): Produ
 export function formFromProduct(p: Product, suppliers: readonly { id: string; name: string }[]): RegisterForm {
   return {
     name: p.name,
+    brand: p.brand ?? '',
+    content: p.content ?? '',
+    note: p.note ?? '',
     price: centsText(p.priceCents),
     cost: centsText(p.costCents),
     category: p.category ?? '',
@@ -152,8 +159,6 @@ export function backToDictation(state: RegisterState): RegisterState {
   return { ...state, step: 'dictar', error: undefined };
 }
 
-const RANK: Record<Confidence, number> = { baja: 0, media: 1, alta: 2 };
-const lowest = (cs: Confidence[]): Confidence => cs.reduce((a, b) => (RANK[b] < RANK[a] ? b : a), 'alta');
 
 /**
  * Paso 2 → 3: lee el dictado y llena la plantilla. Lo que se dijo reemplaza al campo; lo que no se dijo queda como
@@ -168,9 +173,11 @@ export function applyDictation(state: RegisterState, ctx: DictationContext, made
     (form as Record<RegisterField, string>)[field] = value;
     marks[field] = confidence;
   };
-  const nameParts = [d.name, d.brand, d.content].filter((f) => f != null);
   const name = draftProductName(d);
-  if (name) set('name', name, lowest(nameParts.map((f) => f!.confidence)));
+  if (name) set('name', name, (d.name ?? d.brand)!.confidence);
+  if (d.brand) set('brand', d.brand.value, d.brand.confidence);
+  if (d.content) set('content', d.content.value.label, d.content.confidence);
+  if (d.note) set('note', d.note.value, d.note.confidence);
   if (d.priceCents) set('price', centsText(d.priceCents.value), d.priceCents.confidence);
   if (d.costCents) set('cost', centsText(d.costCents.value), d.costCents.confidence);
   if (d.category) set('category', d.category.value.name, d.category.confidence);
@@ -189,7 +196,6 @@ export function applyDictation(state: RegisterState, ctx: DictationContext, made
     marks,
     leftover: d.leftover,
     warnings: d.warnings,
-    ...(d.note ? { note: d.note.value } : { note: undefined }),
     error: undefined,
   };
 }
@@ -282,6 +288,23 @@ function parseQty(text: string): number | null {
   return Number(t);
 }
 
+/**
+ * El contenido escrito a mano como `DraftContent`: «500 ml», «1.5 L», «250 g», «1 kg», «6 und» quedan medidos; otro
+ * texto («x 6», «pack familiar») se guarda tal cual (cantidad 0).
+ */
+export function contentFromText(text: string): DraftContent {
+  const t = text.trim().replace(/\s+/g, ' ');
+  const m = /^(\d+(?:[.,]\d+)?)\s*(ml|l|lt|lts|litros?|g|gr|grs|gramos?|kg|kgs|kilos?|und|un|unid|unidades)$/i.exec(t);
+  if (!m) return { amount: 0, unit: 'und', label: t };
+  const n = Number(m[1].replace(',', '.'));
+  const u = m[2].toLowerCase();
+  if (/^(ml)$/.test(u)) return { amount: n, unit: 'ml', label: contentLabel({ amount: n, unit: 'ml' }) };
+  if (/^(l|lt|lts|litros?)$/.test(u)) return { amount: n * 1000, unit: 'ml', label: contentLabel({ amount: n * 1000, unit: 'ml' }) };
+  if (/^(g|gr|grs|gramos?)$/.test(u)) return { amount: n, unit: 'g', label: contentLabel({ amount: n, unit: 'g' }) };
+  if (/^(kg|kgs|kilos?)$/.test(u)) return { amount: n * 1000, unit: 'g', label: contentLabel({ amount: n * 1000, unit: 'g' }) };
+  return { amount: n, unit: 'und', label: contentLabel({ amount: n, unit: 'und' }) };
+}
+
 /** La plantilla como borrador del dictado (para `productFromDraft`), o el error del campo que no se entiende. */
 export function draftFromForm(form: RegisterForm, suppliers: readonly { id: string; name: string }[]): ProductDraft | { error: string } {
   const alta = 'alta' as const;
@@ -304,6 +327,9 @@ export function draftFromForm(form: RegisterForm, suppliers: readonly { id: stri
   return {
     text: '',
     name: { value: form.name.trim(), confidence: alta },
+    ...(form.brand.trim() ? { brand: { value: form.brand.trim(), confidence: alta } } : {}),
+    ...(form.content.trim() ? { content: { value: contentFromText(form.content), confidence: alta } } : {}),
+    ...(form.note.trim() ? { note: { value: form.note.trim(), confidence: alta } } : {}),
     unit: { value: form.unit, confidence: alta },
     priceCents: { value: price, confidence: alta },
     ...(cost != null ? { costCents: { value: cost, confidence: alta } } : {}),
@@ -342,6 +368,10 @@ export function planSave(state: RegisterState, ctx: SaveContext): SavePlan {
     const input: ProductSaveInput = {
       ...rest,
       name: draftProductName(draft),
+      // Con la clave presente aunque vacía: borrar un dato de la ficha lo quita del producto.
+      brand: draft.brand?.value,
+      content: draft.content?.value.label,
+      note: draft.note?.value,
       priceCents,
       minStock: draft.minStock?.value ?? 0,
       ...(draft.costCents ? { costCents: draft.costCents.value } : {}),
@@ -365,7 +395,6 @@ export function planSave(state: RegisterState, ctx: SaveContext): SavePlan {
       notices.push('El vencimiento todavía no se guarda en la nube (llega con el bloque 176): el stock entra sin fecha.');
     }
   }
-  if (state.note) notices.push(`La nota «${state.note}» no se guarda: la ficha todavía no tiene notas.`);
   return { kind: 'create', input, ...(receipt ? { receipt } : {}), ...(newSupplier ? { newSupplier } : {}), notices };
 }
 

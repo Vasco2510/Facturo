@@ -1,4 +1,5 @@
 import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
+import { cleanProfile, profileOf, withProfile } from '../domain/productProfile';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
 import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
@@ -56,7 +57,7 @@ import {
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export interface State {
   version: number;
@@ -158,6 +159,20 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     // Formas de vender a granel (bloque 150): lo que ya estaba en kg queda «por peso» con stock exacto, como hasta hoy.
     s.products = ((s.products as Record<string, unknown>[] | undefined) ?? []).map((p) => (p.unit === 'kg' && !p.bulk ? { ...p, bulk: { ...DEFAULT_BULK, portions: [] } } : p));
     v = 17;
+  }
+  if (v < 18) {
+    // Ficha de producto más completa (bloque 154): todos los campos nuevos son opcionales, así que los productos de antes
+    // quedan igual (IGV gravado, no perecible, sin marca ni ubicación). Aquí solo se descarta lo que no sirva, por si un
+    // respaldo viene armado a mano; los proveedores sin días de entrega quedan sin ese dato.
+    s.products = ((s.products as Product[] | undefined) ?? []).map((p) => {
+      const c = cleanProfile(profileOf(p), { unit: p.unit === 'kg' ? 'kg' : 'und', minStock: p.minStock });
+      return withProfile(p, 'profile' in c ? c.profile : {});
+    });
+    s.suppliers = ((s.suppliers as Supplier[] | undefined) ?? []).map((x) => {
+      const { leadDays, ...rest } = x;
+      return Number.isInteger(leadDays) && leadDays! >= 0 && leadDays! <= 365 ? x : rest;
+    });
+    v = 18;
   }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
@@ -1147,7 +1162,7 @@ export class LocalRepository implements PosRepository {
       if (i < 0) throw new PosError('Proveedor no encontrado');
       const prev = s.suppliers[i];
       s.suppliers[i] = { ...r.supplier, id: prev.id };
-      if (prev.name !== r.supplier.name || prev.phone !== r.supplier.phone || prev.note !== r.supplier.note) {
+      if (prev.name !== r.supplier.name || prev.phone !== r.supplier.phone || prev.note !== r.supplier.note || prev.leadDays !== r.supplier.leadDays) {
         this.note(s, 'producto', user, prev.name !== r.supplier.name ? `Proveedor "${prev.name}" ahora se llama "${r.supplier.name}"` : `Editó el proveedor ${r.supplier.name}`);
       }
       this.save(s);

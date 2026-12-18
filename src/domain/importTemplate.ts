@@ -30,7 +30,7 @@ export const TEMPLATE_COLUMNS: TemplateColumn[] = [
 ];
 
 /** Aviso general de la plantilla (va en la hoja Ayuda y en la pantalla). */
-export const TEMPLATE_NOTE = 'Borra la fila de ejemplo y escribe un producto por fila. Una celda vacía deja el dato como está. Puedes quitar las columnas que no uses, menos codigo.';
+export const TEMPLATE_NOTE = 'Borra la fila de ejemplo y escribe un producto por fila. Una celda vacía deja el dato como está. Puedes quitar las columnas que no uses, menos codigo. Opcionales de la ficha: marca, contenido, unidades_caja, igv (gravado, exonerado o inafecto), perecible (si o no), vida_util_dias, ubicacion, stock_maximo, alias (separados por |), unidad_sunat y nota.';
 
 export const TEMPLATE_CSV_NAME = 'plantilla-productos.csv';
 export const TEMPLATE_XLSX_NAME = 'plantilla-productos.xlsx';

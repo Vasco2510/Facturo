@@ -12,8 +12,8 @@ describe('migración a la versión 17 (formas de vender a granel)', () => {
         { id: 'c', barcode: '3', name: 'Apio', priceCents: 600, stock: 5, unit: 'kg', active: true, minStock: 0, bulk: { byWeight: false, byAmount: true, portions: [], stockControl: 'none' } },
       ],
     });
-    expect(SCHEMA_VERSION).toBe(17);
-    expect(m.version).toBe(17);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(17);
+    expect(m.version).toBe(SCHEMA_VERSION);
     expect(m.products[0].bulk).toEqual({ byWeight: true, byAmount: false, portions: [], stockControl: 'exact' });
     expect(m.products[1].bulk).toBeUndefined();
     expect(m.products[2].bulk).toEqual({ byWeight: false, byAmount: true, portions: [], stockControl: 'none' });
