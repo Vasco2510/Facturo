@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 09:10 UTC — Bloque 179: Base visual
+Solo CSS y funciones puras; sin paquetes ni fuentes externas. Módulo nuevo `src/domain/surface.ts` (+ `surface.test.ts`, 12 pruebas).
+- **Tokens nuevos** (`themeSurfaceVars`): `--surface-1/2/3`, `--shadow-1/2/3` (2–3 capas, más densas en oscuro), `--glass-header`, `--on-glass`, `--glass-card`, `--glass-border`, `--glass-scrim`, `--glass-blur`, `--grad-btn`, `--grad-header`, `--grad-page`, `--focus`, `--focus-ring`, `--dur-fast/--dur/--dur-slow`, `--ease`. De `styleSurfaceVars`: `--radius-lg`, `--radius-dialog`, `--radius-sheet`, `--curve-height` (0 con esquinas rectas). `applyTheme`/`applyStyle` los aplican.
+- **CSS** (bloque al final de `styles.css`, construye sobre lo existente y mantiene las clases): foco `:focus-visible` con anillo de dos capas; transiciones de 150–200 ms en controles; sombras en tarjetas/formularios (no en listas ni Caja); vidrio con `backdrop-filter` solo en la cabecera (ahora fija arriba) y los diálogos, con respaldo `@supports` (fondo sólido); la Caja y `.dialog-full` sin difuminado; `.curve-divider` (clip-path) para separar secciones; `prefers-reduced-motion` apaga transiciones.
+- **Pruebas** con cada tema de `THEME_PRESETS` (claro y oscuro): todos los tokens existen, sombras en capas y crecientes, texto ≥ 4.5:1 sobre el vidrio en el peor caso, degradados sin perder contraste, foco ≥ 3:1, duraciones 150–250 ms, radios según estilo.
+- `npm test`: 131 archivos, 976 pruebas OK; `npm run build` (tsc + vite) OK. No se revisó a ojo en navegador (sin servidor); queda para los bloques 180–181.
+
 ## 2026-12-18 08:50 UTC — Bloque 178: Revisión de la Etapa S
 Sin cuenta del dueño no hay sesión real, así que la revisión se hizo con la base falsa (TypeScript) y con Postgres local (SQL). Nada se tocó en
 el proyecto real. **Migración nueva `0028_permisos_por_casilla_y_seguridad.sql` (NO aplicada: la aplica la sesión principal con

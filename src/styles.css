@@ -435,3 +435,78 @@ td.num, th.num { text-align: right; }
 .reg-actions button.primary { flex: 2 1 12rem; font-size: 1.3rem; }
 .reg-mic.listening { background: var(--err); color: var(--on-err); border-color: var(--err); }
 @media (min-width: 720px) { .reg-actions { position: sticky; border-radius: var(--radius-card); } }
+
+/* ===== Base visual (bloque 179) =====
+   Todo sale de variables que calcula src/domain/surface.ts (applyTheme/applyStyle las ponen en :root); los valores de
+   aquí son solo el respaldo del tema claro de fábrica. Sin colores fijos en las reglas de abajo. */
+:root {
+  --surface-1: var(--card);
+  --surface-2: var(--card);
+  --surface-3: var(--border-soft);
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-2: 0 2px 4px rgba(15, 23, 42, 0.07), 0 6px 14px rgba(15, 23, 42, 0.1);
+  --shadow-3: 0 4px 8px rgba(15, 23, 42, 0.08), 0 12px 28px rgba(15, 23, 42, 0.14), 0 24px 48px rgba(15, 23, 42, 0.07);
+  --glass-header: var(--header);
+  --on-glass: var(--on-header);
+  --glass-card: var(--card);
+  --glass-border: var(--border-soft);
+  --glass-scrim: rgba(15, 23, 42, 0.5);
+  --glass-blur: 12px;
+  --grad-btn: none;
+  --grad-header: none;
+  --grad-page: none;
+  --focus: var(--accent);
+  --focus-ring: 0 0 0 2px var(--card), 0 0 0 4px var(--focus);
+  --dur-fast: 150ms;
+  --dur: 200ms;
+  --dur-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --radius-lg: 14px;
+  --radius-dialog: 18px;
+  --radius-sheet: 24px;
+  --curve-height: 22px;
+}
+body { background: var(--grad-page), var(--bg); background-repeat: no-repeat; min-height: 100vh; }
+
+/* Foco visible para teclado, lector y escáner USB: anillo de dos capas que se ve sobre claro y oscuro. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: var(--focus-ring); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+
+/* Transiciones cortas, solo en controles (no en listas largas). */
+button, input, select, textarea, .card, .tabs button { transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), box-shadow var(--dur) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+button:not(:disabled):active { transform: translateY(1px); }
+button.primary { background-image: var(--grad-btn); box-shadow: var(--shadow-1); }
+button.primary:hover:not(:disabled) { box-shadow: var(--shadow-2); }
+button.selected { box-shadow: var(--shadow-1); }
+
+/* Elevación: tarjetas y formularios sí; listas largas (.cart li, .sales li, tablas) y la Caja se quedan planas. */
+.card, .product-form, .narrow, .login-user { background: var(--surface-1); box-shadow: var(--shadow-1); border: 1px solid var(--border-soft); }
+.card.inset { background: var(--surface-3); box-shadow: none; }
+.card .card, .totals .card, .cart .card, .sales .card, table .card { box-shadow: none; }
+.card:hover.raise, .login-user:hover { box-shadow: var(--shadow-2); }
+
+/* Vidrio difuminado SOLO en la cabecera y los diálogos; sin respaldo de difuminado el fondo es sólido. */
+.app > header { position: sticky; top: 0; z-index: 8; background: var(--grad-header), var(--header); border: 1px solid var(--border-soft); box-shadow: var(--shadow-1); border-radius: var(--radius-lg); }
+.dialog { background: var(--card); border: 1px solid var(--glass-border); box-shadow: var(--shadow-3); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
+.dialog-backdrop { background: var(--glass-scrim); }
+@media (min-width: 700px) { .dialog { border-radius: var(--radius-dialog); } }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app > header { background: var(--glass-header); color: var(--on-glass); -webkit-backdrop-filter: saturate(1.4) blur(var(--glass-blur)); backdrop-filter: saturate(1.4) blur(var(--glass-blur)); }
+  .dialog:not(.dialog-full) { background: var(--glass-card); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
+  .dialog-backdrop { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+}
+/* La Caja (cobro a pantalla completa, barra inferior, totales) va sin difuminado: celulares baratos. */
+.dialog-full, .cash-bar, .totals, .checkout, .stack-camera { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dialog-full { border-radius: 0; }
+
+/* Separadores de sección con curva: <div class="curve-divider" aria-hidden="true"></div> (o .flip para arriba). */
+.curve-divider { height: var(--curve-height); background: var(--curve-fill, var(--surface-1)); clip-path: ellipse(55% 100% at 50% 0%); margin-top: -1px; pointer-events: none; }
+.curve-divider.flip { clip-path: ellipse(55% 100% at 50% 100%); margin-top: 0; margin-bottom: -1px; }
+.curve-divider.on-bg { --curve-fill: var(--bg); }
+.curve-divider.on-header { --curve-fill: var(--header); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  button:not(:disabled):active { transform: none; }
+}

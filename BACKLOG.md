@@ -592,7 +592,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     PROGRESS.md sin pendientes graves.
 
 ### Etapa T — Diseño (después de la Etapa S; solo CSS, sin paquetes nuevos)
-179. [todo] **Base visual.** Sistema de profundidad y superficie con las variables del tema (sombras suaves en capas,
+179. [hecho 2026-12-18] **Base visual.** Sistema de profundidad y superficie con las variables del tema (sombras suaves en capas,
     bordes redondeados según `settings.style`, vidrio difuminado `backdrop-filter` solo en la cabecera y los diálogos,
     separadores de sección con curvas en SVG o `clip-path`, degradados sutiles, transiciones cortas). Respetar
     `prefers-reduced-motion`, contraste ≥ 4.5:1 (`readableOn`) y los temas claro/oscuro del dueño; nada de difuminado en

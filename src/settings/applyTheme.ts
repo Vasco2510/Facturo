@@ -1,10 +1,12 @@
 import { isDarkTheme, themeToCssVars, type Theme } from '../domain/theme';
 import { styleToCssVars, type Style } from '../domain/style';
+import { styleSurfaceVars, themeSurfaceVars } from '../domain/surface';
 import { typographyToCssVars, type Typography } from '../domain/typography';
 
 /** Aplica los colores de la marca a toda la app (variables CSS en :root) y al color de la barra del navegador. */
 export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement) {
   for (const [k, v] of Object.entries(themeToCssVars(theme))) root.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(themeSurfaceVars(theme))) root.style.setProperty(k, v); // bloque 179
   // Para que los controles del navegador (casillas, listas, barras) también vayan en claro u oscuro.
   root.style.setProperty('color-scheme', isDarkTheme(theme) ? 'dark' : 'light');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary);
@@ -18,6 +20,7 @@ export function applyTypography(t: Typography, root: HTMLElement = document.docu
 /** Aplica esquinas, densidad y tamaño de los botones de la Caja (bloque 142). */
 export function applyStyle(s: Style, root: HTMLElement = document.documentElement) {
   for (const [k, v] of Object.entries(styleToCssVars(s))) root.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(styleSurfaceVars(s))) root.style.setProperty(k, v); // bloque 179
 }
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
