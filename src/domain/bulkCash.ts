@@ -5,7 +5,8 @@
  */
 import { bulkOf, MAX_PORTIONS, sellByAmount, sellByPortion, sellByWeight, type BulkSale } from './bulk';
 import { formatPEN, parsePEN } from './money';
-import { parseQty } from './scale';
+import { parseQty, type ScaleConfig } from './scale';
+import { weighUpToText } from './portionGuide';
 import type { Cents, Product } from './types';
 
 /** Qué se está escogiendo: peso, monto o una porción concreta. */
@@ -80,10 +81,12 @@ export interface BulkPreview {
   /** Lo que ve el vendedor: qué entregar, o por qué todavía no se puede. */
   text: string;
   error: boolean;
+  /** Con balanza y venta por monto: «Pesa hasta 167 g» (bloque 152). */
+  weighHint?: string;
 }
 
 /** Qué entregar y cuánto cobrar con lo que lleva escrito el teclado (vacío = todavía nada). */
-export function bulkPreview(p: Product, choice: BulkChoice, typed: string): BulkPreview {
+export function bulkPreview(p: Product, choice: BulkChoice, typed: string, scale?: Pick<ScaleConfig, 'enabled'>): BulkPreview {
   const empty = (text: string): BulkPreview => ({ sale: null, text, error: false });
   let r: BulkSale | { error: string };
   if (choice.form === 'weight') {
@@ -100,7 +103,8 @@ export function bulkPreview(p: Product, choice: BulkChoice, typed: string): Bulk
     if (!Number.isInteger(count) || count < 1) return { sale: null, text: 'Escribe cuántas porciones (1, 2, 3…)', error: true };
     r = sellByPortion(p, choice.portionId, count);
   }
-  return 'error' in r ? { sale: null, text: r.error, error: true } : { sale: r, text: r.text, error: false };
+  if ('error' in r) return { sale: null, text: r.error, error: true };
+  return { sale: r, text: r.text, error: false, ...(scale?.enabled && r.form === 'amount' ? { weighHint: weighUpToText(r.grams) } : {}) };
 }
 
 // ── Lo último que se usó (se guarda en el navegador) ────────────────────────

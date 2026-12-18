@@ -26,6 +26,7 @@ export type ModuleSection =
   | 'registrar'
   | 'promociones'
   | 'etiquetas'
+  | 'porciones'
   | 'importar'
   | 'apariencia'
   | 'movimiento'
@@ -75,6 +76,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'registrar', label: 'Registrar', anyOf: ['productos'] },
       { id: 'promociones', label: 'Promociones', anyOf: ['cambiar_precios'] },
       { id: 'etiquetas', label: 'Etiquetas', anyOf: ['productos', 'cambiar_precios'] },
+      // Guía de porciones para el mostrador (bloque 152).
+      { id: 'porciones', label: 'Porciones', anyOf: ['productos', 'cambiar_precios'] },
       { id: 'importar', label: 'Importar', anyOf: ['importar_lote'] },
       // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
       { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },

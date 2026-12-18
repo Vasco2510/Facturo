@@ -511,6 +511,23 @@ button.selected { box-shadow: var(--shadow-1); }
   button:not(:disabled):active { transform: none; }
 }
 
+/* Guía de porciones (bloque 152) */
+.portion-sheet { color: #000; background: #fff; padding: 0.5rem; }
+.portion-title { font-size: 16pt; margin: 0 0 4mm; }
+.portion-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4mm; }
+.portion-card { border: 1px solid #555; padding: 3mm; break-inside: avoid; }
+.portion-card header { display: flex; align-items: center; gap: 3mm; }
+.portion-card h2 { margin: 0; font-size: 14pt; }
+.portion-kg { font-size: 12pt; }
+.portion-card table { width: 100%; border-collapse: collapse; margin-top: 2mm; font-size: 11pt; }
+.portion-card th, .portion-card td { border-top: 1px solid #bbb; padding: 1mm 2mm; text-align: left; }
+.portion-card th { white-space: nowrap; }
+.portion-card .portion-fixed th { font-style: italic; }
+.portion-card small { color: #444; }
+.portion-preview { margin-top: 1rem; max-width: 760px; }
+.bulk-weigh { font-size: 1.3rem; color: var(--accent); }
+@media (max-width: 600px) { .portion-cards { grid-template-columns: 1fr; } }
+
 /* ===== Diseño de Login, cabecera y Caja (bloque 180) =====
    Solo variables del tema (nada de colores fijos). La Caja va plana: sin difuminado ni sombras pesadas. */
 

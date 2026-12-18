@@ -22,6 +22,7 @@ import { LabelsView } from './admin/LabelsView';
 import { ProductsView } from './admin/ProductsView';
 import { PromotionsView } from './admin/PromotionsView';
 import { RegisterProductsView } from './admin/RegisterProductsView';
+import { PortionGuideView } from './admin/PortionGuideView';
 import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
 import { ShiftsReport } from './admin/ShiftsReport';
@@ -88,6 +89,7 @@ export function ModuleView({
       {section === 'registrar' && <RegisterProductsView user={name} />}
       {section === 'promociones' && <PromotionsView user={name} />}
       {section === 'etiquetas' && <LabelsView />}
+      {section === 'porciones' && <PortionGuideView />}
       {section === 'importar' && <ImportView user={name} />}
       {section === 'apariencia' && <AppearanceView />}
       {section === 'movimiento' && <DayMovementView />}

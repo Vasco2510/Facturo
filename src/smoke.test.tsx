@@ -240,6 +240,13 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(WasteReport, { refresh: 0 }))).toContain('Cargando');
     expect(wrap(createElement(ShiftPanel, { user: 'Caja 1', sales: [] }))).toContain('Turno de caja');
     expect(wrap(createElement(LabelsView))).toContain('Imprimir etiquetas');
+    // Bloque 152: guía de porciones (sin productos a granel aún, avisa cómo crearlos).
+    const { PortionGuideView } = await import('./components/admin/PortionGuideView');
+    expect(wrap(createElement(PortionGuideView))).toContain('Guía de porciones');
+    const { PortionGuideSheet } = await import('./print/PortionGuideSheet');
+    const { productGuide } = await import('./domain/portionGuide');
+    const hoja = wrap(createElement(PortionGuideSheet, { guides: [productGuide({ id: 'q', barcode: 'Q', name: 'Queso', priceCents: 1200, unit: 'kg', stock: 1, minStock: 0, active: true })!], businessName: 'Bodega' })).replace(/<!-- -->/g, '');
+    for (const text of ['portion-card', 'Queso', 'el kg', '83 g', 'Bodega']) expect(hoja).toContain(text);
     expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Buscar cliente');
     expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Fiado');
     expect(wrap(createElement(CreditView, { user: 'Admin' }))).toContain('Nadie debe nada');
@@ -377,7 +384,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

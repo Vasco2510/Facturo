@@ -7,6 +7,7 @@ import {
 } from '../domain/bulkCash';
 import { formatPEN } from '../domain/money';
 import type { Product } from '../domain/types';
+import { useSettings } from '../settings/SettingsContext';
 import { ProductThumb } from './ProductThumb';
 
 /**
@@ -96,7 +97,8 @@ export function BulkEntry({ product, lastKey, onBack, onAdd, initial }: {
   const options = useMemo(() => bulkOptions(product, lastKey), [product, lastKey]);
   const [choice, setChoice] = useState<BulkChoice | undefined>(initial?.choice ?? options[0]?.choice);
   const [typed, setTyped] = useState(initial?.typed ?? '');
-  const preview = choice ? bulkPreview(product, choice, typed) : null;
+  const { settings } = useSettings();
+  const preview = choice ? bulkPreview(product, choice, typed, settings.scale) : null;
   const mode = choice ? MODE_OF[choice.form] : 'kg';
   const press = (k: KeypadKey) => setTyped((t) => keypadPress(t, k, mode));
   const b = bulkOf(product);
@@ -135,6 +137,7 @@ export function BulkEntry({ product, lastKey, onBack, onAdd, initial }: {
               {choice.form === 'amount' ? 'S/ ' : ''}{typed || (choice.form === 'portion' ? '1' : '0')}{choice.form === 'weight' ? ' kg' : choice.form === 'portion' ? ' porción(es)' : ''}
             </span>
             <span className={preview?.error ? 'bulk-give error' : 'bulk-give'}>{preview?.text}</span>
+            {preview?.weighHint && <strong className="bulk-weigh">{preview.weighHint}</strong>}
             {preview?.sale && <strong className="bulk-charge">Cobrar {formatPEN(preview.sale.totalCents)}</strong>}
             {min ? <small className="muted">Monto mínimo de venta: {formatPEN(min)}</small> : null}
             {stockNote && <small className="muted">{stockNote}</small>}

@@ -621,7 +621,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     las formas que permite el producto y la última usada aparecen primero. El vendedor ve qué entregar: «S/ 2.00 de queso =
     167 g» o «Porción chica ≈ 3 tallos». Funciona también en la caja táctil del celular. Terminado: prueba de humo y
     pruebas de lo que se muestra al elegir cada forma.
-152. [todo] **Guía de porciones para el mostrador.** Por producto: precio por kg, equivalencias (S/ 0.50, S/ 1, S/ 2 →
+152. [hecho 2026-12-18] **Guía de porciones para el mostrador.** Por producto: precio por kg, equivalencias (S/ 0.50, S/ 1, S/ 2 →
     gramos o unidades aproximadas) con foto de referencia opcional; hoja imprimible para pegar en el mostrador. Si hay
     balanza, con «por monto» la Caja indica hasta cuántos gramos pesar. Terminado: pruebas de la tabla de equivalencias.
 153. [todo] **Merma y margen del granel.** Lo vendido estimado contra lo comprado y lo contado: merma real por producto,

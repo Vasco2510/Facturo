@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 12:00 UTC — Bloque 152: Guía de porciones para el mostrador
+Sin migración nueva ni datos persistidos nuevos (nada por aplicar al proyecto real): la guía se calcula con `Product.bulk` y el precio por kg.
+- **Dominio `domain/portionGuide.ts`:** `productGuide` (tabla de equivalencias: por cada monto S/ 0.50, 1, 2, 5, 10 los gramos al gramo más cercano con `gramsForAmount`, la misma cuenta de la Caja; unidades aproximadas a partir de la primera porción con unidades; respeta el monto mínimo; más las porciones fijas con precio y peso), `buildGuides`, `guideProducts`, `parseGuideAmounts`/`cleanGuideAmounts`, `weighUpToText`.
+- **Pantalla Vitrina › Porciones (`admin/PortionGuideView.tsx`, mismos permisos que Etiquetas):** montos editables, elegir productos (o todos), foto de referencia opcional (la del producto), vista previa e «Imprimir guía» A4 con `printElement` (`print/PortionGuideSheet.tsx`, estilos `.portion-*` en `styles.css`, antes del bloque 180 para no romper `cashDesign.test`).
+- **Caja con balanza:** `bulkPreview(..., settings.scale)` devuelve `weighHint` («Pesa hasta 167 g») solo al vender por monto con la balanza activada; `BulkEntry` lo muestra.
+- **Pruebas:** `portionGuide.test.ts` (7), accesos (`access.test.ts`, humo: pestaña Porciones, la pantalla y la hoja). `npm test`: 136 archivos, 1026 OK; `npm run build` OK. No se revisó a ojo en navegador.
+
 ## 2026-12-18 11:20 UTC — Bloque 151: Granel en la Caja
 Botón «Sin código» en la Caja y venta a granel por peso, monto o porción en los dos backends. **Migración nueva `0030_granel_en_la_caja.sql` (NO aplicada: la aplica la sesión principal con `bash scripts/db-apply.sh` y luego `--revisar`; las 0001–0029 ya están en el proyecto real).**
 - **Caja (`components/BulkCash.tsx`):** pantalla completa (sin difuminado, botones grandes del 180). Cuadrícula con foto de los productos en kg activos, los usados hace poco primero y buscador; al elegir uno salen sus formas (peso, monto, cada porción) con la última usada primero, teclado numérico grande, montos rápidos (S/ 0.50, 1, 2, 5) y lo que hay que entregar: «S/ 2.00 de Queso = 167 g», «Atado chico ≈ 3 unidades de Apio = S/ 0.50», más «Cobrar S/ …», monto mínimo y nota de stock. Lo último usado vive en `localStorage` (`pos-app/bulk-last`). El carrito muestra «Entregar: …» en cada línea a granel.
