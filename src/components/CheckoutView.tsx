@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { cartReducer, lineTotal, linesOverStock } from '../domain/cart';
+import { bulkConflict, cartReducer, lineTotal, linesOverStock } from '../domain/cart';
+import type { BulkSale } from '../domain/bulk';
 import { checkoutTotals, discountLabel, isAutoDiscount, type DiscountInput } from '../domain/discount';
 import { loadCart, refreshCart, saveCart } from '../domain/cartStorage';
 import { formatPEN } from '../domain/money';
@@ -25,6 +26,7 @@ import { ScanInput } from '../scanner/ScanInput';
 import { scanFeedback } from '../scanner/feedback';
 import { CheckoutDialog } from './CheckoutDialog';
 import { DiscountForm } from './DiscountForm';
+import { BulkCash } from './BulkCash';
 import { ProductSearch } from './ProductSearch';
 import { QuickRegister } from './QuickRegister';
 import { canBeAuthorized } from '../domain/authorize';
@@ -41,6 +43,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const [scans, setScans] = useState<ScanEntry[]>([]);
   const [repeat, setRepeat] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  // «Sin código» (bloque 151): granel por peso, monto o porción.
+  const [bulking, setBulking] = useState(false);
   const { settings } = useSettings();
   // Permisos (bloque 109): sin sesión (pruebas) se puede todo, como antes del login.
   const { user: me, users } = useSession();
@@ -266,6 +270,17 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     setMessage({ text: `Se quitó ${r.undone.quantity > 1 ? r.undone.quantity + ' × ' : ''}${r.undone.name}.`, kind: 'ok' });
   }
 
+  /** Agrega al carrito lo que se eligió en «Sin código»; si ya hay de ese producto de otra forma, avisa y no mezcla. */
+  function addBulk(product: Product, sale: BulkSale) {
+    const problem = bulkConflict(linesRef.current, product, sale);
+    if (problem) return setMessage({ text: problem, kind: 'error' });
+    setLastSale(null);
+    dispatch({ type: 'addBulk', product, sale });
+    setBulking(false);
+    setMessage({ text: sale.text, kind: 'ok' });
+    inputRef.current?.focus();
+  }
+
   /** Un toque en la ficha agrega el producto al carrito (a granel pide el peso). */
   function addFromCard(product: Product) {
     let qty = 1;
@@ -334,6 +349,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         <ScanInput ref={inputRef} onCode={handleCode} />
         <button type="button" onClick={() => (camera ? closeCamera() : openCamera())}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
         <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}>🔍 Buscar</button>
+        {mayCharge && (
+          <button type="button" className="bulk-open" title="Vender por peso, monto o porción lo que no tiene código: verduras, queso, carnes, pan" onClick={() => setBulking(true)}>
+            🥬 Sin código
+          </button>
+        )}
         {mayConsult && (
           <button
             type="button"
@@ -351,6 +371,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         )}
       </div>
       {consulting && mayConsult && <p className="muted consult-hint">Modo Consultar: lo que escanees o busques muestra su precio y stock, sin agregarse al carrito.</p>}
+      {bulking && <BulkCash onAdd={addBulk} onClose={() => { setBulking(false); inputRef.current?.focus(); }} />}
       {card && <PriceCardView card={card.view} onAdd={() => addFromCard(card.product)} onClose={() => setCard(null)} />}
       <QuickKeysBar keys={settings.quickKeys} onPick={(b) => void handleCode(b.barcode)} />
       {searching && (
@@ -468,6 +489,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               <small>
                 {formatPEN(l.unitPriceCents)} {l.unit === 'kg' ? 'por kg' : 'c/u'}{l.quantity > l.stock ? ` · stock registrado: ${l.stock}` : ''}
               </small>
+              {l.bulk && <small className="bulk-line-text">Entregar: {l.bulk.text}</small>}
               {lowAfter.get(l.productId)?.map((w) => (
                 <small key={w.productId} className="low-after" title={`Mínimo: ${w.minStock}`}>
                   ⚠ {w.productId === l.productId ? 'Quedarán' : `${w.name}: quedarán`} {w.remaining}{w.remaining < 0 ? ' (menos de cero)' : ''}, mínimo {w.minStock}: reponer
@@ -632,7 +654,12 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               cashier,
               customer,
               payments,
-              lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.discount ? { discount: l.discount } : {}) })),
+              lines: lines.map((l) => ({
+                productId: l.productId,
+                quantity: l.quantity,
+                ...(l.discount ? { discount: l.discount } : {}),
+                ...(l.bulk ? { bulk: { form: l.bulk.form, amountCents: l.bulk.amountCents, ...(l.bulk.portionId ? { portionId: l.bulk.portionId, count: l.bulk.count } : {}) } } : {}),
+              })),
               saleDiscount,
             });
             setSaleDiscount(null);

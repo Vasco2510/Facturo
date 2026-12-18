@@ -92,6 +92,11 @@ type Priced = Pick<Product, 'name' | 'priceCents' | 'unit' | 'bulk'>;
 
 const gramsText = (g: number) => (g >= 1000 ? `${roundQty(g / 1000)} kg` : `${g} g`);
 
+/** «750 g de Queso = S/ 12.00»: lo que se entrega por un peso. */
+export function weightText(name: string, kg: number, totalCents: Cents): string {
+  return `${gramsText(Math.round(kg * 1000))} de ${name} = ${formatPEN(totalCents)}`;
+}
+
 /** Gramos que corresponden a un monto, redondeados al gramo más cercano. */
 export function gramsForAmount(amountCents: Cents, pricePerKgCents: Cents): number {
   return pricePerKgCents > 0 ? Math.round((amountCents * 1000) / pricePerKgCents) : 0;
@@ -111,7 +116,7 @@ export function sellByWeight(p: Priced, kg: number): BulkSale | { error: string 
   const grams = Math.round(quantity * 1000);
   const min = minAmountProblem(b, totalCents);
   if (min) return { error: min };
-  return { form: 'weight', quantity, totalCents, grams, text: `${gramsText(grams)} de ${p.name} = ${formatPEN(totalCents)}` };
+  return { form: 'weight', quantity, totalCents, grams, text: weightText(p.name, quantity, totalCents) };
 }
 
 /**
@@ -159,4 +164,26 @@ export function stockToDeduct(p: Pick<Product, 'unit' | 'bulk'>, sale: Pick<Bulk
 export function stockIsEstimated(p: Pick<Product, 'unit' | 'bulk'>, form: BulkSale['form']): boolean {
   const b = bulkOf(p);
   return !!b && b.stockControl === 'approx' && form !== 'weight';
+}
+
+/** Lo que la Caja manda por cada línea a granel: el repositorio (y la base) recalculan cantidad y total con el catálogo. */
+export interface BulkRef {
+  form: BulkSale['form'];
+  quantity?: number; // solo por peso (kg)
+  amountCents?: Cents; // solo por monto
+  portionId?: string; // solo por porción
+  count?: number;
+}
+
+/** Recalcula una venta a granel desde su referencia: una sola puerta para la Caja, el carrito recuperado y los repositorios. */
+export function sellFromRef(p: Priced, ref: BulkRef): BulkSale | { error: string } {
+  if (ref.form === 'weight') return sellByWeight(p, ref.quantity ?? 0);
+  if (ref.form === 'amount') return sellByAmount(p, ref.amountCents ?? 0);
+  if (ref.form === 'portion') return sellByPortion(p, ref.portionId ?? '', ref.count ?? 1);
+  return { error: 'Forma de venta inválida' };
+}
+
+/** La línea de venta no mueve stock: el producto se controla «sin control» (solo dinero). */
+export function isStockFree(p: Pick<Product, 'unit' | 'bulk'>): boolean {
+  return bulkOf(p)?.stockControl === 'none';
 }

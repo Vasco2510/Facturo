@@ -299,6 +299,43 @@ describe('pantallas (render en servidor)', () => {
     const camRepeat = renderToString(createElement(StackCamera, { ...camProps, repeat: '7750000000999', stack: [], onPay: undefined }));
     for (const text of ['¿Lleva otro igual?', 'Sumar otro', 'Apunta a un código']) expect(camRepeat).toContain(text);
     expect(camRepeat).not.toContain('>Cobrar<');
+    // Bloque 151: «Sin código». El botón está en la Caja; la cuadrícula, las formas de venta y el teclado se dibujan.
+    expect(vendorAlone).toContain('Sin código');
+    const { BulkGrid, BulkEntry } = await import('./components/BulkCash');
+    // El servidor separa los textos con comentarios y el formato de moneda usa un espacio duro: se aplana para comparar.
+    const flat = (html: string) => html.replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    const apioG = { id: 'g1', barcode: '2000000000151', name: 'Apio', category: 'Verduras', priceCents: 600, unit: 'kg' as const, stock: 4, minStock: 0, active: true, bulk: { byWeight: true, byAmount: true, stockControl: 'approx' as const, minAmountCents: 20, portions: [{ id: 'p1', name: 'Atado chico', priceCents: 50, grams: 150, pieces: 3 }] } };
+    const quesoG = { id: 'g2', barcode: '2000000000152', name: 'Queso fresco', priceCents: 1200, unit: 'kg' as const, stock: 2, minStock: 0, active: true };
+    const galletaG = { id: 'g3', barcode: '7750000000151', name: 'Galleta', priceCents: 100, unit: 'und' as const, stock: 9, minStock: 0, active: true };
+    const grid = flat(wrap(createElement(BulkGrid, { products: [galletaG, quesoG, apioG], recentIds: ['g2'], onPick: () => {}, onClose: () => {} })));
+    for (const text of ['bulk-grid', 'bulk-tile', 'Apio', 'Queso fresco', 'S/ 12.00 / kg', 'product-thumb']) expect(grid).toContain(text);
+    expect(grid).not.toContain('Galleta');
+    expect(grid.indexOf('Queso fresco')).toBeLessThan(grid.indexOf('Apio')); // el usado hace poco, primero
+    const entry = (product: typeof apioG | typeof quesoG, initial: { choice?: { form: 'weight' } | { form: 'amount' } | { form: 'portion'; portionId: string }; typed?: string }, lastKey?: string) =>
+      flat(wrap(createElement(BulkEntry, { product, lastKey, initial, onBack: () => {}, onAdd: () => {} })));
+    const porMonto = entry(apioG, { choice: { form: 'amount' }, typed: '1' });
+    for (const text of ['Por peso', 'Por monto', 'Atado chico', 'bulk-keypad', 'Montos rápidos', 'Cobrar', 'de Apio = ', '167 g', 'Agregar al carrito']) expect(porMonto).toContain(text);
+    const porcion = entry(apioG, { choice: { form: 'portion', portionId: 'p1' }, typed: '2' });
+    expect(porcion).toContain('2 × Atado chico ≈ 6 unidades');
+    expect(porcion).toContain('Stock aproximado');
+    expect(porcion).not.toContain('Montos rápidos');
+    const porPeso = entry(quesoG, { typed: '0.5' });
+    for (const text of ['500 g de Queso fresco', 'Cobrar', 'bulk-form selected']) expect(porPeso).toContain(text);
+    expect(porPeso).not.toContain('Por monto'); // el queso solo se vende por peso
+    // La última forma usada sale primero entre las opciones.
+    const ultima = entry(apioG, {}, 'portion:p1');
+    expect(ultima.indexOf('Atado chico')).toBeLessThan(ultima.indexOf('Por peso'));
+    // Una línea a granel en el carrito dice qué entregar.
+    const cartPrev = storage.getItem('pos-app/cart');
+    storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: 'g2', barcode: '2000000000152', name: 'Queso fresco', unitPriceCents: 1200, quantity: 0.167, stock: 2, unit: 'kg', bulk: { form: 'amount', amountCents: 200, text: 'S/ 2.00 de Queso fresco = 167 g' } }] }));
+    expect(flat(wrap(createElement(CheckoutView, { cashier: 'Caja 1' })))).toContain('Entregar: S/ 2.00 de Queso fresco = 167 g');
+    if (cartPrev === null) storage.removeItem('pos-app/cart');
+    else storage.setItem('pos-app/cart', cartPrev);
+    // El formulario de Vitrina › Productos tiene las formas de venta a granel (solo con la unidad «A granel»).
+    const { BulkEditor } = await import('./components/admin/BulkEditor');
+    const { bulkDraftFrom } = await import('./domain/bulkDraft');
+    const bulkEditor = flat(wrap(createElement(BulkEditor, { draft: bulkDraftFrom(apioG), onChange: () => {} })));
+    for (const text of ['Formas de venta a granel', 'Por peso', 'Por monto', 'Porciones fijas (1/8)', 'Atado chico', 'Monto mínimo por venta', 'Control de stock del granel', 'Sin control']) expect(bulkEditor).toContain(text);
     // Bloque 121: fotos en la Caja. Un producto con foto se ve en miniatura en el carrito; sin foto, 📦.
     // La foto se lee de a una y queda en memoria (en el servidor no corren los efectos: la dejamos leída antes).
     const { productPhotos } = await import('./data');

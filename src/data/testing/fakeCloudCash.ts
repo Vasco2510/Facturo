@@ -5,6 +5,7 @@
  * reales de la base las prueban las pruebas SQL (`supabase/tests`). Aquí lo que importa es que `SupabaseRepository`
  * llame bien, lea bien lo que la base devuelve y se comporte igual que el backend local (pruebas de contrato).
  */
+import { sellFromRef } from '../../domain/bulk';
 import { cashMoveProblem } from '../../domain/cashMoves';
 import { countTotal } from '../../domain/cashCount';
 import { creditAccounts, creditBalance, creditPaymentProblem, creditSaleProblem, creditStatement, saleCreditCents, saleCreditRefundCents } from '../../domain/credit';
@@ -16,7 +17,7 @@ import { shiftCash } from '../../domain/shifts';
 import type { Customer, Sale } from '../../domain/types';
 import { cashMoveFromRow, creditPaymentFromRow, saleFromRows } from '../cloudCashRows';
 import type { CloudResult, CloudRow } from '../cloudDb';
-import { nameLookup } from '../cloudRows';
+import { bulkFromRow, nameLookup } from '../cloudRows';
 import type { FakeCloudDb } from './fakeCloudDb';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -143,22 +144,39 @@ export class FakeCash {
     if (!Array.isArray(lines) || !lines.length) reject('El carrito está vacío');
     if (!Array.isArray(payments) || !payments.length) reject('Falta el medio de pago');
     // Junta líneas repetidas.
-    const byProduct = new Map<string, { qty: number; n: number; discount: CloudRow | null }>();
+    const byProduct = new Map<string, { qty: number; n: number; discount: CloudRow | null; bulk: CloudRow | null }>();
     for (const l of lines) {
       const q = Number(l.quantity);
       if (!(q > 0)) reject('Cantidad inválida');
       const id = String(l.product_id);
       const d = l.discount && typeof l.discount === 'object' ? (l.discount as CloudRow) : null;
       const cur = byProduct.get(id);
+      const bulk = l.bulk && typeof l.bulk === 'object' ? (l.bulk as CloudRow) : null;
       if (cur && (d || cur.discount)) reject('Producto repetido con descuento: júntalo en una sola línea');
-      byProduct.set(id, { qty: round3((cur?.qty ?? 0) + q), n: (cur?.n ?? 0) + 1, discount: d ?? cur?.discount ?? null });
+      if (cur && (bulk || cur.bulk)) reject('Producto a granel repetido: júntalo en una sola línea');
+      byProduct.set(id, { qty: round3((cur?.qty ?? 0) + q), n: (cur?.n ?? 0) + 1, discount: d ?? cur?.discount ?? null, bulk });
     }
     const priced = [...byProduct.entries()].map(([id, l], ord) => {
       const p = this.t('products').find((x) => x.id === id && x.active);
       if (!p) return reject(`Producto no disponible: ${id}`);
       if (p!.unit === 'und' && l.qty !== Math.trunc(l.qty)) reject(`${p!.name} se vende por unidades enteras`);
       const unit = Number(p!.price_cents);
-      const gross = Math.round(unit * l.qty);
+      let qty = l.qty;
+      let gross = Math.round(unit * qty);
+      let fixed = false;
+      let noStock = false;
+      if (l.bulk) {
+        // pos_bulk_line de la 0030: cantidad y total salen del catálogo.
+        const b = sellFromRef(
+          { name: String(p!.name), priceCents: unit, unit: p!.unit as 'und' | 'kg', bulk: bulkFromRow(p!.bulk) },
+          { form: l.bulk.form as 'weight' | 'amount' | 'portion', quantity: qty, amountCents: Number(l.bulk.amount_cents), portionId: l.bulk.portion_id as string | undefined, count: l.bulk.count == null ? undefined : Number(l.bulk.count) },
+        );
+        if ('error' in b) return reject(b.error);
+        qty = b.quantity;
+        gross = b.totalCents;
+        fixed = b.form !== 'weight';
+        noStock = bulkFromRow(p!.bulk)?.stockControl === 'none';
+      }
       let disc = 0;
       let wholesale = false;
       let reason: string | null = null;
@@ -168,17 +186,17 @@ export class FakeCash {
         if (problem) reject(`${p!.name}: ${problem}`);
         disc = discountCents(d, gross);
         reason = d.reason.trim();
-      } else {
+      } else if (!fixed) {
         // Precio por mayor: el escalón más alto alcanzado.
-        const tier = this.t('wholesale_tiers').filter((t) => t.product_id === id && Number(t.min_qty) <= l.qty && Number(t.price_cents) < unit)
+        const tier = this.t('wholesale_tiers').filter((t) => t.product_id === id && Number(t.min_qty) <= qty && Number(t.price_cents) < unit)
           .sort((x, y) => Number(y.min_qty) - Number(x.min_qty))[0];
         if (tier) {
-          disc = Math.round((unit - Number(tier.price_cents)) * l.qty);
+          disc = Math.round((unit - Number(tier.price_cents)) * qty);
           wholesale = true;
           reason = `Por mayor: desde ${tier.min_qty} a ${tier.price_cents}`;
         }
       }
-      return { id, p: p!, ord: ord + 1, qty: l.qty, unit, gross, disc, wholesale, reason, manual: l.discount };
+      return { id, p: p!, ord: ord + 1, qty, noStock, unit, gross, disc, wholesale, reason, manual: l.discount };
     });
     const grossTotal = priced.reduce((x, l) => x + l.gross, 0);
     const lineDisc = priced.reduce((x, l) => x + l.disc, 0);
@@ -228,14 +246,14 @@ export class FakeCash {
     this.t('sales').push(sale);
     for (const l of priced) {
       const combo = this.t('combo_items').filter((x) => x.combo_id === l.id).sort((x, y) => String(x.part_id).localeCompare(String(y.part_id))).map((x) => ({ product_id: x.part_id, quantity: x.quantity }));
-      this.move(l.id, 'sale', -l.qty, String(sale.id), `Venta #${sale.number}`);
+      if (!l.noStock) this.move(l.id, 'sale', -l.qty, String(sale.id), `Venta #${sale.number}`);
       this.t('sale_items').push({
         id: this.db.nextId(), sale_id: sale.id, line_no: l.ord, product_id: l.id, barcode: l.p.barcode, name: l.p.name, unit: l.p.unit,
         unit_price_cents: l.unit, quantity: l.qty, line_total_cents: l.gross,
         discount_kind: l.disc > 0 ? (l.wholesale ? 'amount' : l.manual?.kind ?? 'amount') : null,
         discount_value: l.disc > 0 ? (l.wholesale ? l.disc : Number(l.manual?.value)) : null,
         discount_reason: l.reason, discount_cents: l.disc, promotion_id: null, wholesale: l.wholesale,
-        unit_cost_cents: l.p.cost_cents ?? null, combo: combo.length ? combo : null,
+        unit_cost_cents: l.p.cost_cents ?? null, combo: combo.length ? combo : null, no_stock: l.noStock,
       });
     }
     for (const p of payments) {
@@ -265,6 +283,7 @@ export class FakeCash {
     for (const [productId, left] of returnableQty(sale)) {
       if (left <= 0) continue;
       const item = this.t('sale_items').find((i) => i.sale_id === row.id && i.product_id === productId);
+      if (item?.no_stock === true) continue;
       this.move(productId, 'void', left, String(row.id), `Anulación venta #${row.number}: ${reason}`, item?.combo as { product_id: string; quantity: number }[] | null);
     }
     Object.assign(row, { status: 'voided', voided_at: this.db.nowIso(), voided_by: this.db.userId, void_reason: reason });
@@ -291,6 +310,7 @@ export class FakeCash {
     for (const l of plan.lines) {
       this.t('sale_return_items').push({ id: this.db.nextId(), return_id: ret.id, product_id: l.productId, name: l.name, quantity: l.quantity, amount_cents: l.amountCents });
       const item = this.t('sale_items').find((i) => i.sale_id === row.id && i.product_id === l.productId);
+      if (item?.no_stock === true) continue;
       this.move(l.productId, 'return', l.quantity, String(row.id), `Devolución venta #${row.number}: ${reason}`, item?.combo as { product_id: string; quantity: number }[] | null);
     }
     return clone(ret);

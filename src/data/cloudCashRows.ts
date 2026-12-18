@@ -65,6 +65,7 @@ export function saleFromRows(x: SaleRows, nameOf: NameOf): Sale {
       if (cost != null) line.unitCostCents = cost;
       const combo = arr(i.combo).map((c) => c as CloudRow).map((c) => ({ productId: String(c.product_id), quantity: num(c.quantity) }));
       if (combo.length) line.combo = combo;
+      if (i.no_stock === true) line.noStock = true;
       return line;
     });
   let customer: Sale['customer'] = null;
@@ -133,6 +134,8 @@ export function saleRpcArgs(input: NewSaleInput): Record<string, unknown> {
       product_id: l.productId,
       quantity: l.quantity,
       ...(l.discount && !isAutoDiscount(l.discount) ? { discount: disc(l.discount) } : {}),
+      // Granel (bloque 151): la base recalcula cantidad y total con el catálogo (forma, monto o porción).
+      ...(l.bulk ? { bulk: { form: l.bulk.form, ...(l.bulk.form === 'amount' ? { amount_cents: l.bulk.amountCents } : {}), ...(l.bulk.form === 'portion' ? { portion_id: l.bulk.portionId, count: l.bulk.count ?? 1 } : {}) } } : {}),
     })),
     p_payments: input.payments.map((p) => ({
       method: p.method,

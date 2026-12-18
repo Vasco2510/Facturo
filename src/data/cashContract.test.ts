@@ -64,6 +64,53 @@ describe.each(harnesses)('Contrato de la caja: $name', (h) => {
     // (Un producto por unidad con cantidad fraccionada: la base lo rechaza; el backend local no lo revisa.)
   });
 
+  // Granel (bloque 151): por monto y por porción el total es exacto y la cantidad sale del catálogo; sin control no mueve stock.
+  const cheese = (over: Partial<ProductInput> = {}): ProductInput => ({
+    barcode: 'C-QUESO', name: 'Queso fresco', priceCents: 1200, unit: 'kg', active: true, stock: 5, plu: '0202',
+    bulk: { byWeight: true, byAmount: true, stockControl: 'exact', portions: [{ id: 'p1', name: 'Lonja', priceCents: 150, grams: 100, pieces: 2 }] },
+    ...over,
+  });
+
+  it('granel: por monto cobra el monto exacto y por porción el precio de la porción; el stock baja lo estimado', async () => {
+    const repo = h.make();
+    const q = await repo.saveProduct(cheese(), USER);
+    const byAmount = await repo.registerSale(sale([{ productId: q.id, quantity: 99, bulk: { form: 'amount', amountCents: 200 } }], [cash(200)]));
+    // La cantidad la calcula el catálogo (200 / 12.00 por kg = 167 g), no la caja.
+    expect(byAmount.lines[0]).toMatchObject({ quantity: 0.167, lineTotalCents: 200, unitPriceCents: 1200 });
+    expect(byAmount.totalCents).toBe(200);
+    expect((await repo.findProductByBarcode('C-QUESO'))?.stock).toBe(4.833);
+    const byPortion = await repo.registerSale(sale([{ productId: q.id, quantity: 1, bulk: { form: 'portion', amountCents: 0, portionId: 'p1', count: 2 } }], [cash(300)]));
+    expect(byPortion.lines[0]).toMatchObject({ quantity: 0.2, lineTotalCents: 300 });
+    expect((await repo.findProductByBarcode('C-QUESO'))?.stock).toBe(4.633);
+    const byWeight = await repo.registerSale(sale([{ productId: q.id, quantity: 0.5, bulk: { form: 'weight', amountCents: 600 } }], [cash(600)]));
+    expect(byWeight.lines[0]).toMatchObject({ quantity: 0.5, lineTotalCents: 600 });
+    // Anular devuelve lo que se descontó.
+    await repo.voidSale(byAmount.id, 'Se equivocó', USER);
+    expect((await repo.findProductByBarcode('C-QUESO'))?.stock).toBe(4.3);
+  });
+
+  it('granel: rechaza formas que el producto no permite, el monto mínimo y porciones que no existen', async () => {
+    const repo = h.make();
+    const q = await repo.saveProduct(cheese({ bulk: { byWeight: true, byAmount: false, stockControl: 'exact', minAmountCents: 100, portions: [] } }), USER);
+    await rejects(repo.registerSale(sale([{ productId: q.id, quantity: 1, bulk: { form: 'amount', amountCents: 200 } }], [cash(200)])), /no se vende por monto/);
+    await rejects(repo.registerSale(sale([{ productId: q.id, quantity: 0.05, bulk: { form: 'weight', amountCents: 60 } }], [cash(60)])), /monto mínimo/);
+    await rejects(repo.registerSale(sale([{ productId: q.id, quantity: 1, bulk: { form: 'portion', amountCents: 0, portionId: 'zz', count: 1 } }], [cash(100)])), /no tiene esa porción/);
+    await rejects(repo.registerSale(sale([{ productId: q.id, quantity: 1, bulk: { form: 'weight', amountCents: 1200 } }, { productId: q.id, quantity: 1 }], [cash(2400)])), /granel repetido/);
+    expect((await repo.findProductByBarcode('C-QUESO'))?.stock).toBe(5);
+    expect(await repo.listSales()).toHaveLength(0);
+  });
+
+  it('granel sin control de stock: vender, anular y no tener stock no mueven el inventario', async () => {
+    const repo = h.make();
+    const q = await repo.saveProduct(cheese({ stock: 0, bulk: { byWeight: true, byAmount: true, stockControl: 'none', portions: [] } }), USER);
+    const s = await repo.registerSale(sale([{ productId: q.id, quantity: 1, bulk: { form: 'amount', amountCents: 500 } }], [cash(500)]));
+    expect(s.lines[0].noStock).toBe(true);
+    expect((await repo.findProductByBarcode('C-QUESO'))?.stock).toBe(0);
+    await repo.voidSale(s.id, 'Se equivocó', USER);
+    expect((await repo.findProductByBarcode('C-QUESO'))?.stock).toBe(0);
+    expect((await repo.listMovements(q.id)).filter((m) => m.type === 'sale' || m.type === 'void')).toEqual([]);
+  });
+
   it('rechaza carrito vacío, cantidad inválida, producto inexistente o desactivado y pagos que no cuadran', async () => {
     const repo = h.make();
     const p = await repo.saveProduct(product(), USER);

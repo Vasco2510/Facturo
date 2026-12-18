@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { buildBulk, bulkDraftFrom, type BulkDraft } from '../../domain/bulkDraft';
+import { BulkEditor } from './BulkEditor';
 import { countAdjustment } from '../../domain/inventory';
 import { isValidQty, parseQty } from '../../domain/scale';
 import { parsePEN } from '../../domain/money';
@@ -40,11 +42,12 @@ interface Form {
   plu: string;
   supplierId: string;
   wholesale: string;
+  bulk: BulkDraft; // formas de venta a granel (bloque 151)
   combo: string; // partes de un combo: "código x cantidad, …" (bloque 68)
   active: boolean;
 }
 
-const empty: Form = { id: '', barcode: '', altCodes: '', name: '', category: '', price: '', cost: '', stock: '', minStock: '', unit: 'und', plu: '', supplierId: '', wholesale: '', combo: '', active: true };
+const empty: Form = { id: '', barcode: '', altCodes: '', name: '', category: '', price: '', cost: '', stock: '', minStock: '', unit: 'und', plu: '', supplierId: '', wholesale: '', bulk: bulkDraftFrom(), combo: '', active: true };
 const toForm = (p: Product, products: Product[]): Form => ({
   id: p.id,
   barcode: p.barcode,
@@ -59,6 +62,7 @@ const toForm = (p: Product, products: Product[]): Form => ({
   plu: p.plu ?? '',
   supplierId: p.supplierId ?? '',
   wholesale: tiersText(p.wholesale),
+  bulk: bulkDraftFrom(p),
   combo: comboText(p.combo, products),
   active: p.active,
 });
@@ -111,6 +115,8 @@ export function ProductsView({ user }: { user: string }) {
     if ('error' in tiers) return setError(tiers.error);
     const combo = parseComboText(form.combo, products);
     if ('error' in combo) return setError(combo.error);
+    const bulk = form.unit === 'kg' ? buildBulk(form.bulk) : null;
+    if (bulk && 'error' in bulk) return setError(bulk.error);
     try {
       const saved = await repo.saveProduct(
         {
@@ -125,6 +131,7 @@ export function ProductsView({ user }: { user: string }) {
           ...(form.unit === 'kg' && form.plu.trim() ? { plu: form.plu.trim() } : {}),
           supplierId: form.supplierId,
           wholesale: tiers.tiers,
+          ...(bulk && 'bulk' in bulk ? { bulk: bulk.bulk } : {}),
           combo: combo.items,
           active: form.active,
           minStock,
@@ -258,6 +265,7 @@ export function ProductsView({ user }: { user: string }) {
         {form.unit === 'kg' && (
           <input inputMode="numeric" aria-label="Código de balanza (PLU)" placeholder="Código de balanza / PLU (opcional, 4 a 6 dígitos)" value={form.plu} onChange={(e) => setForm({ ...form, plu: e.target.value })} />
         )}
+        {form.unit === 'kg' && <BulkEditor draft={form.bulk} onChange={(bulk) => setForm({ ...form, bulk })} />}
         <div className="row">
           {!form.id && !form.combo.trim() && <input inputMode="decimal" aria-label="Stock inicial" placeholder={form.unit === 'kg' ? 'Stock inicial (kg)' : 'Stock inicial'} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />}
           <input inputMode="numeric" aria-label="Stock mínimo" placeholder="Stock mínimo (aviso de reposición)" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} />

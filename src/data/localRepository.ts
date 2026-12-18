@@ -1,4 +1,4 @@
-import { DEFAULT_BULK } from '../domain/bulk';
+import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
 import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
@@ -1183,8 +1183,13 @@ export class LocalRepository implements PosRepository {
     // Junta líneas repetidas y recalcula todo desde el catálogo.
     const qtyById = new Map<string, number>();
     const discById = new Map<string, DiscountInput>();
+    const bulkById = new Map<string, NewSaleInput['lines'][number]['bulk']>();
     for (const l of input.lines) {
       if (!(l.quantity > 0)) throw new PosError('Cantidad inválida');
+      if (l.bulk) {
+        if (input.lines.filter((x) => x.productId === l.productId).length > 1) throw new PosError('Producto a granel repetido: júntalo en una sola línea');
+        bulkById.set(l.productId, l.bulk);
+      }
       if (qtyById.has(l.productId) && (l.discount || discById.has(l.productId))) throw new PosError('Producto repetido con descuento: júntalo en una sola línea');
       qtyById.set(l.productId, roundQty((qtyById.get(l.productId) ?? 0) + l.quantity));
       // Un descuento que dice venir de una promoción no se acepta de la caja: se recalcula abajo.
@@ -1196,15 +1201,26 @@ export class LocalRepository implements PosRepository {
       if (!p || !p.active) throw new PosError('Producto no disponible');
       // Un combo (bloque 68) copia sus partes y su costo es el de ellas.
       const unitCost = p.combo?.length ? comboUnitCost(p.combo, s.products) : p.costCents;
+      // A granel (bloque 151): cantidad y total salen del catálogo, no de la caja; por monto o porción el total es exacto.
+      let lineQty = quantity;
+      let lineTotalCents = lineTotal({ unitPriceCents: p.priceCents, quantity });
+      const bulkRef = bulkById.get(productId);
+      if (bulkRef) {
+        const b = sellFromRef(p, { form: bulkRef.form, quantity, amountCents: bulkRef.amountCents, portionId: bulkRef.portionId, count: bulkRef.count });
+        if ('error' in b) throw new PosError(b.error);
+        lineQty = b.quantity;
+        lineTotalCents = b.totalCents;
+      }
       lines.push({
-        productId, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity, lineTotalCents: lineTotal({ unitPriceCents: p.priceCents, quantity }),
+        productId, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity: lineQty, lineTotalCents,
+        ...(bulkRef && isStockFree(p) ? { noStock: true as const } : {}),
         ...(unitCost != null ? { unitCostCents: unitCost } : {}),
         ...(p.combo?.length ? { combo: p.combo.map((it) => ({ ...it })) } : {}),
       });
     }
     if (!this.opts.allowNegativeStock) {
       // Lo que se necesita de cada producto, con los combos abiertos en sus partes.
-      for (const [productId, need] of expandQty(lines)) {
+      for (const [productId, need] of expandQty(lines.filter((l) => !l.noStock))) {
         const p = s.products.find((x) => x.id === productId);
         if (!p) throw new PosError('Una parte del combo ya no existe');
         if (p.stock < need) {
@@ -1217,7 +1233,14 @@ export class LocalRepository implements PosRepository {
     // Promociones vigentes donde no hay descuento manual (no se suman).
     const prodOf = (id: string) => s.products.find((x) => x.id === id)!;
     const priced = withPromotions(
-      lines.map((l) => ({ ...l, unit: prodOf(l.productId).unit, wholesale: prodOf(l.productId).wholesale, discount: discById.get(l.productId) })),
+      lines.map((l) => ({
+        ...l,
+        unit: prodOf(l.productId).unit,
+        // A granel por monto o porción el precio ya está dicho: sin precio por mayor (bloque 151).
+        wholesale: bulkById.get(l.productId) && bulkById.get(l.productId)!.form !== 'weight' ? undefined : prodOf(l.productId).wholesale,
+        bulk: bulkById.has(l.productId) ? { form: bulkById.get(l.productId)!.form, amountCents: l.lineTotalCents } : undefined,
+        discount: discById.get(l.productId),
+      })),
       s.promotions,
       localDayKey(this.opts.now().toISOString()),
     );
@@ -1293,7 +1316,7 @@ export class LocalRepository implements PosRepository {
     for (const [productId, back] of returnableQty(sale)) {
       if (back <= 0) continue;
       const line = sale.lines.find((l) => l.productId === productId);
-      for (const part of this.stockParts({ productId, quantity: back, combo: line?.combo })) {
+      for (const part of this.stockParts({ productId, quantity: back, combo: line?.combo, noStock: line?.noStock })) {
         const p = s.products.find((x) => x.id === part.productId);
         if (!p) continue; // producto borrado: la venta se anula igual, sin movimiento
         p.stock = roundQty(p.stock + part.quantity);
@@ -1324,7 +1347,7 @@ export class LocalRepository implements PosRepository {
     const ret: SaleReturn = { id: this.opts.newId(), at: this.opts.now().toISOString(), user: input.user, reason: why, lines: plan.lines, refundCents: plan.refundCents, refundMethod: input.refundMethod };
     for (const l of plan.lines) {
       const line = sale.lines.find((x) => x.productId === l.productId);
-      for (const part of this.stockParts({ productId: l.productId, quantity: l.quantity, combo: line?.combo })) {
+      for (const part of this.stockParts({ productId: l.productId, quantity: l.quantity, combo: line?.combo, noStock: line?.noStock })) {
         const p = s.products.find((x) => x.id === part.productId);
         if (!p) continue;
         p.stock = roundQty(p.stock + part.quantity);
@@ -1515,7 +1538,8 @@ export class LocalRepository implements PosRepository {
   }
 
   /** Qué stock mueve una línea: el producto, o las partes de un combo (bloque 68). */
-  private stockParts(l: { productId: string; quantity: number; combo?: { productId: string; quantity: number }[] }): { productId: string; quantity: number }[] {
+  private stockParts(l: { productId: string; quantity: number; combo?: { productId: string; quantity: number }[]; noStock?: boolean }): { productId: string; quantity: number }[] {
+    if (l.noStock) return []; // granel sin control de stock (bloque 151)
     if (!l.combo?.length) return [{ productId: l.productId, quantity: l.quantity }];
     return l.combo.map((it) => ({ productId: it.productId, quantity: roundQty(l.quantity * it.quantity) }));
   }

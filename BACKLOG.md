@@ -616,7 +616,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     producto: exacto, aproximado (descuenta lo estimado y el conteo corrige) o sin control (solo dinero). Migración de
     datos (lo actual en `kg` queda «por peso», como hoy). Terminado: pruebas del cálculo por monto y por porción, del
     redondeo y del descuento de stock aproximado.
-151. [todo] **Granel en la Caja.** Botón «Sin código» en la Caja: cuadrícula con foto de los productos sin código
+151. [hecho 2026-12-18] **Granel en la Caja.** Botón «Sin código» en la Caja: cuadrícula con foto de los productos sin código
     (verduras, queso, carnes, pan…), al elegir uno se escoge la forma (peso, monto o porción) con teclado numérico grande;
     las formas que permite el producto y la última usada aparecen primero. El vendedor ve qué entregar: «S/ 2.00 de queso =
     167 g» o «Porción chica ≈ 3 tallos». Funciona también en la caja táctil del celular. Terminado: prueba de humo y
@@ -653,9 +653,9 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     (cada código se asocia o crea), 3) importar la lista de precios del distribuidor (Excel/CSV, ya existe) o las facturas,
     4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
     cálculo de lo pendiente y prueba de humo.
-159. [todo] **SQL Etapas H e I.** Siguiente migración libre (la 0029 ya la tomó el bloque 150; usar la siguiente libre): formas de venta a granel y porciones,
-    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), `register_sale` con venta por monto y porción, margen por categoría.
-    Pruebas en el siguiente `tests/NN_*.sql` (previsto 20).
+159. [todo] **SQL Etapas H e I.** Siguiente migración libre (la 0029 la tomó el bloque 150 y la 0030 el 151; usar la siguiente libre): formas de venta a granel y porciones,
+    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** Queda de este bloque: campos nuevos del producto y del proveedor, margen por categoría y, del granel, solo lo que traiga el 153 (merma y margen).
+    Pruebas en el siguiente `tests/NN_*.sql` (el 29 es del bloque 151).
 
 ### Sprint 9 — Etapa J: Almacén
 160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con

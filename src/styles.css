@@ -746,3 +746,29 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .reg-actions button.primary { font-weight: 700; }
 .reg-mark { padding: 0.1rem 0.55rem; }
 .reg-saved, .reg-dupes { border-radius: var(--radius-lg); }
+
+/* Granel en la Caja (bloque 151): «Sin código». Pantalla completa, sin difuminado, botones grandes para el dedo. */
+.bulk-open { font-weight: 600; }
+.bulk-cash { gap: 0.8rem; }
+.bulk-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.bulk-head h2 { margin: 0; flex: 1; }
+.bulk-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; }
+.bulk-tile { width: 100%; min-height: 8rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.6rem; background: var(--surface-1); border: 2px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-align: center; }
+.bulk-tile:hover, .bulk-tile:focus-visible { border-color: var(--accent); }
+.bulk-tile .product-thumb { width: 4.5rem; height: 4.5rem; }
+.bulk-tile .product-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); }
+.bulk-tile-name { font-weight: 700; font-size: 1rem; line-height: 1.2; }
+.bulk-forms { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.bulk-form { flex: 1 1 9rem; min-height: 3.5rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; padding: 0.5rem 0.9rem; background: var(--surface-1); border: 2px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-align: left; }
+.bulk-form.selected { background: var(--accent); border-color: var(--accent); color: var(--on-accent, var(--text)); }
+.bulk-display { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; background: var(--surface-3); border-radius: var(--radius-lg); }
+.bulk-typed { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.bulk-give { font-size: 1.25rem; font-weight: 600; }
+.bulk-charge { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.bulk-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.bulk-quick button { flex: 1 1 4rem; min-height: 3rem; font-weight: 600; }
+.bulk-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.bulk-keypad button { min-height: 4rem; font-size: 1.6rem; font-weight: 700; border-radius: var(--radius-lg); }
+.bulk-keypad .bulk-clear { grid-column: 1 / -1; min-height: 3rem; font-size: 1rem; font-weight: 600; }
+.bulk-line-text { color: var(--ok); font-weight: 600; }
+.dialog-full.bulk-cash { overflow: auto; }
