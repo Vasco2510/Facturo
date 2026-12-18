@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 10:10 UTC — Bloque 181: Diseño de Vitrina, Cuentas y Equipo
+Solo CSS (bloque nuevo al final de `styles.css`, todo con variables del tema, sin colores fijos, sin difuminado ni sombras 2/3 en listas). Sin cambios de marcado ni de lógica: los estilos cuelgan de `.module-vitrina`, `.module-cuentas` y `.module-equipo` (clases que `ModuleView` ya ponía).
+- **Tablas:** cabecera marcada (surface-3, mayúsculas chicas), filas con aire y alternadas, cifras tabulares alineadas a la derecha (`td.num`), en celular la tabla se desplaza de lado dentro de su contenedor con la cabecera fija (`position: sticky`).
+- **Tarjetas de resumen (`.stats`):** etiqueta chica arriba, cifra grande tabular, franja de color a la izquierda.
+- **Formularios:** etiquetas arriba con el mismo espacio, campos de altura táctil, fieldsets y botones coherentes con el 180.
+- **Estados vacíos:** caja punteada centrada. **Cuentas:** comprobaciones y foto del comprobante con los colores del tema. **Equipo:** tarjetas con más aire.
+- **Registrar productos (celular):** pasos como tarjetas, campos y botones grandes, barra inferior plana.
+- No se añadió `.curve-divider` en el marcado (no aportaba sin revisar a ojo).
+- **Pruebas:** `cashDesign.test.ts` (+2): contraste del texto sobre surface-1/2/3 y del error sobre surface-2 con cada tema (claro y oscuro), y CSS del bloque sin colores fijos, difuminado ni sombras pesadas.
+- `npm test`: 132 archivos, 982 pruebas OK; `npm run build` OK. No se revisó a ojo en navegador (sin servidor).
+
 ## 2026-12-18 09:40 UTC — Bloque 180: Diseño de Login, cabecera y Caja
 Solo CSS (bloque nuevo al final de `styles.css`, todo con variables del tema, sin colores fijos) y tres clases de marcado: `app gate` en la puerta de la nube (`CloudGate`), `login-title` en `LoginView`, `empty-cart` en el carrito vacío. Sin cambios de lógica.
 - **Login/nube:** fondo con degradado radial y curva sutil (`clip-path`), panel centrado con sombra de nivel 2, usuarios como tarjetas grandes, campos y botones de 50 px.
