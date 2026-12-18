@@ -386,6 +386,26 @@ describe('pantallas (render en servidor)', () => {
   }, 20_000); // dibuja todas las pantallas: con todas las pruebas en paralelo en Windows pasa los 5 s por defecto
 });
 
+// Bloque 177: Respaldo › Subir mis datos a la nube, en cada estado.
+describe('subir los datos a la nube (render en servidor)', () => {
+  it('sin nube, sin ser el dueño y con todo listo para subir', async () => {
+    fakeBrowser();
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { CloudUploadView } = await import('./components/admin/CloudUploadView');
+    const { SEED_PRODUCTS } = await import('./data/seed');
+    const { migrateState } = await import('./data/localRepository');
+    const state = migrateState({ version: 1, products: SEED_PRODUCTS.map((p, i) => ({ ...p, id: `p${i}` })), customers: [], sales: [], movements: [], nextSaleNumber: 1 });
+    const port = { importRows: async () => ({ uploaded: 0, skipped: 0, mapped: {}, errors: [] }), saveSettings: async () => {}, setQuickKeys: async () => {}, productPhoto: async () => 'skipped' as const, purchasePhoto: async () => 'skipped' as const };
+    const view = (props: Record<string, unknown>) => renderToString(createElement(CloudUploadView, { port, isOwner: true, localSource: () => state, ...props } as never));
+    expect(view({ port: null })).toContain('no está conectada a la nube');
+    expect(view({ isOwner: false })).toContain('Solo el dueño puede subir');
+    const ready = view({});
+    for (const text of ['Subir mis datos a la nube', 'Subir a la nube', 'Elegir un respaldo .json', 'productos', 'configuración']) expect(ready).toContain(text);
+    expect(view({ localSource: () => ({ ...state, products: [], suppliers: [], customers: [] }) })).toContain('productos');
+  });
+});
+
 // Bloque 173: la puerta de la nube (VITE_BACKEND=supabase) se dibuja en cada estado, sin red y nunca en blanco.
 describe('puerta de la nube (render en servidor)', () => {
   it('cada estado de CloudGate y el formulario de correo y contraseña', async () => {

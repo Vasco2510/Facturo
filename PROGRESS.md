@@ -3,6 +3,51 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 06:15 UTC — Bloque 177: Subir mis datos a la nube
+- **Pantalla:** Equipo › Respaldo › «Subir mis datos a la nube» (`components/admin/CloudUploadView.tsx`, solo con `VITE_BACKEND=supabase` y solo el
+  dueño): toma los datos de este equipo o un respaldo `.json` (`readBackup`, con sus fotos), muestra cuántos hay de cada cosa, pide
+  confirmar, sube por partes con barra de avance y «Detener», y deja el resumen por tipo (subidos / ya estaban / con error, con la lista de
+  errores por fila). Opción «también la configuración, la apariencia y las teclas rápidas» (por defecto sí).
+- **Lógica pura y testeable** (`src/data/cloudUpload.ts`): `planUpload`, `runUpload(source, port, opts)` y las filas de cada tipo. Orden:
+  configuración → proveedores → clientes → productos → combos → historial de precios → promociones → teclas rápidas → turnos → efectivo →
+  ventas → comprobantes → kardex → pagos a proveedores → abonos → fotos. Cambio respecto del orden pedido: las **ventas y los
+  comprobantes van antes del kardex** porque los movimientos citan `sale_id` y `purchase_doc_id` (llave foránea). Idempotente por id
+  (`cloudUuid` pasa un id que no es uuid, como los `p1…p11` del seed, a un uuid fijo); lo que ya existe con otro id y la misma clave natural
+  (proveedor por nombre, producto por código) se salta y vuelve en `mapped`, y `IdMaps` reapunta las filas que dependen de él. Tandas de
+  40 ventas / 100 productos / 200 movimientos / 100 el resto. Nunca lanza: una fila mala queda en el resumen sin frenar las demás; si la nube
+  no responde 3 tandas seguidas se detiene con un aviso y se puede repetir sin duplicar. El puerto real es `data/cloudUploadPort.ts`
+  (`cloudUploader()` en `data/index.ts`); la configuración y las fotos usan `SupabaseRepository`.
+- **Migración nueva `0027_import_history.sql` (NO aplicada):** `register_sale`, `void_sale`, `return_items`… recalculan precios, descuentos y
+  stock con lo de hoy, así que no sirven para traer historia. `import_history(tipo, filas)` (solo OWNER activo) copia las filas tal como
+  fueron (ids, fechas, precios, costos, descuentos, pagos, devoluciones, número de ticket) sin mover stock: el producto sube con el stock que
+  tenía y el kardex llega como historia. Idempotente por id, reapunta por clave natural, cada fila en su subtransacción (un error no deja nada
+  a medias y vuelve en `errors`). Si el número de ticket ya existe, la venta recibe uno nuevo y guarda el original en `merged_from_number`;
+  al final el correlativo sigue después del más alto. Redefine `payments_credit_guard` y `sale_returns_credit_guard` con una salida cuando corre
+  la importación (los topes de fiado de entonces ya pasaron). Pruebas en `supabase/tests/26_import_history.sql` (en `run_local.sh`), fila en
+  `supabase/README.md` y entradas en `scripts/db-check.sql`.
+- **No sube:** usuarios del Equipo (las cuentas se invitan desde Equipo), bitácora, versiones de la apariencia, precios programados, ventas en
+  espera y PIN. Los clientes sí (por documento) y los abonos de fiado.
+- **Prueba contra el proyecto real (no corrida, necesita la cuenta del dueño):** 4.ª prueba de `scripts/supabase-smoke.ts`: sube un mini
+  negocio `zz-prueba-sub-…` (proveedor, producto con stock 7, historial de precio, una venta de entonces a 450 con el producto hoy a 500 y su
+  kardex), comprueba que el stock sigue en 7, el precio y la fecha de la venta, que repetir no duplica, y limpia con `purge_test_product` y
+  borra el proveedor. No sube clientes ni turnos (no se pueden borrar).
+- **Decisiones para el dueño:**
+  1. Aplicar la **0025, la 0026 y la 0027**: `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»); después
+     `npm run smoke:supabase` en PowerShell.
+  2. Descargar un respaldo `.json` antes de subir (la pantalla lo recuerda). Subir es seguro de repetir.
+  3. Si la nube ya tiene un producto con el mismo código, se queda el de la nube (precio y stock no se pisan) y las ventas e historia de ese
+     producto se enlazan a él. Su kardex de este equipo sube igual como historia (su `stock_after` es el de este equipo).
+  4. Las ventas conservan su número de ticket mientras esté libre en la nube; si no, reciben uno nuevo y guardan el original.
+  5. El cajero de cada venta se enlaza al perfil con el mismo nombre; si ya no existe, queda a nombre del dueño que sube (el nombre
+     original se conserva en `cashier_name`).
+- Pruebas: `cloudUpload.test.ts` (17: orden, historia fiel, idempotencia, tandas y avance, reapuntado, error por fila, conexión caída,
+  no dueño, «Detener», configuración y teclas, respaldo `.json`, plan, `cloudUuid`, `parseImportResult`, resumen) con la base falsa
+  `testing/fakeCloudImport.ts`; prueba de humo de `CloudUploadView`.
+- `npm test`: **961 en verde** (129 archivos). Nota: `cashContract.test.ts › fiado` falló 2 de 3 veces sueltas por empate de marcas de
+  tiempo en el mismo milisegundo en `LocalRepository` (el orden abono/devolución del estado de cuenta); no es de este bloque, pasa en la
+  corrida completa, queda para el 178. `tsc` sin errores. `npm run build` pasa (con `VITE_BACKEND=local` y `supabase`).
+  `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON (con la 26 y db-check estricto).
+
 ## 2026-12-18 05:30 UTC — Bloque 176: SupabaseRepository III: inventario, compras y equipo
 - **`PosRepository` completo en Supabase** (`src/data/supabaseRepository.ts`): ya no queda ningún «todavía no disponible»
   (se quitó `notInCloudYet`; una prueba lo vigila). Inventario: `addStockMovement`, `registerReceipt` (con vencimiento,

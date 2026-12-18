@@ -8,6 +8,7 @@
  */
 import type { CloudError } from '../cloudAuth';
 import { CASH_FUNCTIONS, FakeCash } from './fakeCloudCash';
+import { FakeImport, IMPORT_FUNCTIONS } from './fakeCloudImport';
 import { FakeStock, STOCK_FUNCTIONS } from './fakeCloudStock';
 import type { CloudDb, CloudResult, CloudRow, CloudSelect, CloudValue } from '../cloudDb';
 
@@ -47,6 +48,8 @@ export class FakeCloudDb implements CloudDb {
   cash = new FakeCash(this);
   /** Inventario, compras, equipo y bitácora de la base falsa (bloque 176). */
   stock = new FakeStock(this);
+  /** La carga de datos del equipo (bloque 177). */
+  imports = new FakeImport(this);
   private clock = Date.parse('2026-12-17T15:00:00Z');
 
   nextId(): string {
@@ -165,6 +168,7 @@ export class FakeCloudDb implements CloudDb {
     if (this.missing.has(fn)) return fail(`Could not find the function public.${fn} in the schema cache`, 'PGRST202');
     if (CASH_FUNCTIONS.includes(fn)) return this.cash.call(fn, args);
     if (STOCK_FUNCTIONS.includes(fn)) return this.stock.call(fn, args);
+    if (IMPORT_FUNCTIONS.includes(fn)) return this.imports.call(args);
     switch (fn) {
       case 'team_names':
         return ok(clone(this.team));

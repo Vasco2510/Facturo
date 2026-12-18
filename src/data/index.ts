@@ -6,6 +6,8 @@ import { STORAGE_LIMIT_CHARS, usedChars } from './storageUsage';
 import { resolveBackend, type BackendChoice } from './backend';
 import type { CloudClient } from './cloudAuth';
 import { SupabaseRepository } from './supabaseRepository';
+import { makeCloudUploadPort } from './cloudUploadPort';
+import type { UploadPort } from './cloudUpload';
 
 // Arranca sobre localStorage; `initData()` lo cambia a IndexedDB antes de mostrar la app (bloque 44).
 const switchable = new SwitchableStore(window.localStorage);
@@ -38,7 +40,7 @@ export const cloudRepo: SupabaseRepository | null =
 /**
  * Punto único para elegir el repositorio (bloque 176): la nube con VITE_BACKEND=supabase, el navegador sin ella. Con la
  * nube, el respaldo y la restauración de Vitrina › Respaldo siguen trabajando sobre los datos de este equipo
- * (`localRepo`) hasta que el bloque 177 los suba.
+ * (`localRepo`); desde el bloque 177 ahí mismo se suben a la nube (`cloudUploader`).
  */
 export const repo: PosRepository = cloudRepo ?? localRepo;
 
@@ -52,6 +54,16 @@ export async function cloudClient(): Promise<CloudClient | null> {
   if (backend.kind !== 'supabase') return null;
   const { getSupabase, asCloudClient } = await import('./supabaseClient');
   return asCloudClient(await getSupabase(backend.config));
+}
+
+/** La carga de datos del equipo a la nube (bloque 177): solo con backend supabase. */
+export function cloudUploader(): UploadPort | null {
+  if (backend.kind !== 'supabase' || !cloudRepo) return null;
+  const config = backend.config;
+  return makeCloudUploadPort(async () => {
+    const { getSupabase, asCloudDb } = await import('./supabaseClient');
+    return asCloudDb(await getSupabase(config));
+  }, cloudRepo);
 }
 
 /** Fotos de productos ya leídas (bloque 121): la Caja las pide de a una y quedan en memoria. */

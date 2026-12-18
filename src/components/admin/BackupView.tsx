@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { localDayKey } from '../../domain/closing';
-import { dataUsage, flushData, localRepo, storageInfo } from '../../data';
+import { backend, cloudUploader, dataUsage, flushData, localRepo, storageInfo } from '../../data';
+import { useSubject } from '../../session/SessionContext';
+import { CloudUploadView } from './CloudUploadView';
 import { MIGRATED_KEYS } from '../../data/idbStore';
 import type { State } from '../../data/localRepository';
 import { makeBackup, readBackup } from '../../data/backup';
@@ -11,6 +13,7 @@ import { downloadText } from '../../export/download';
 
 /** Admin › Respaldo: descargar todo a un archivo y restaurarlo en este u otro equipo. */
 export function BackupView() {
+  const subject = useSubject();
   const [message, setMessage] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
   const [canUndo, setCanUndo] = useState(() => localRepo.hasUndo());
   const [last, setLast] = useState(() => readLastBackup());
@@ -200,6 +203,13 @@ export function BackupView() {
         <p>
           <button type="button" onClick={undo}>Deshacer la última restauración</button>
         </p>
+      )}
+      {backend.kind === 'supabase' && (
+        <CloudUploadView
+          port={cloudUploader()}
+          isOwner={subject.role === 'owner'}
+          localSource={() => ({ ...localRepo.exportState(), photos: localRepo.exportPhotos(), purchasePhotos: localRepo.exportPurchasePhotos() })}
+        />
       )}
       {message && <p className={message.kind === 'error' ? 'error' : 'ok'}>{message.text}</p>}
     </section>

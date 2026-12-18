@@ -580,7 +580,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     devoluciones a proveedor, comprobantes de compra (fotos en el bucket `purchase-docs`), aplicar/anular, pagos a
     proveedores, usuarios, permisos y bitácora. Terminado: `PosRepository` completo en Supabase (ningún «todavía no
     disponible»), pruebas de contrato y la prueba contra el proyecto real.
-177. [todo] **Subir mis datos a la nube.** En Vitrina › Respaldo (solo OWNER, con backend Supabase): «Subir los datos de
+177. [hecho 2026-12-18] **Subir mis datos a la nube.** En Vitrina › Respaldo (solo OWNER, con backend Supabase): «Subir los datos de
     este equipo a la nube» toma el estado local (o un respaldo `.json`) y lo carga en Supabase por partes, con avance,
     sin duplicar si se repite (por id) y con resumen al final (productos, ventas, movimientos… subidos, saltados,
     con error). Terminado: pruebas de la lógica de carga con cliente falso y una carga real de prueba `zz-prueba-`
