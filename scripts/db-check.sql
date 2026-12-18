@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0028): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0029): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -192,6 +192,7 @@ select 'función', n from (values
   ('pos_theme_problem(jsonb,text)'),
   ('pos_typography_problem(jsonb)'),
   ('pos_unit_cost(uuid)'),
+  ('pos_valid_bulk(jsonb,text)'),
   ('pos_valid_ruc(text)'),
   ('pos_waste_label(text)'),
   ('pos_when_text(integer)'),
@@ -199,6 +200,7 @@ select 'función', n from (values
   ('product_codes_activity()'),
   ('product_codes_guard()'),
   ('products_activity()'),
+  ('products_bulk_guard()'),
   ('products_guard()'),
   ('products_permission_guard()'),
   ('products_photo_activity()'),
@@ -336,6 +338,7 @@ select 'trigger', t, g from (values
   ('public.product_codes', 'product_codes_activity'),
   ('public.product_codes', 'product_codes_guard'),
   ('public.products', 'products_activity'),
+  ('public.products', 'products_bulk_guard'),
   ('public.products', 'products_code_guard'),
   ('public.products', 'products_guard'),
   ('public.products', 'products_permission_guard'),

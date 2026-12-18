@@ -2,6 +2,7 @@ import type { SupplierReturnReason } from './supplierReturns';
 import type { ComboItem } from './combos';
 import type { WasteReason } from './waste';
 import type { WholesaleTier } from './wholesale';
+import type { BulkSelling } from './bulk';
 /** Montos siempre en céntimos (enteros) para evitar errores de redondeo. */
 export type Cents = number;
 
@@ -26,6 +27,8 @@ export interface Product {
   wholesale?: WholesaleTier[]; // precios por mayor (bloque 52), de menor a mayor cantidad
   /** Combo (bloque 68): al venderse descuenta estas partes. Su stock se lee como lo que alcanza con ellas. */
   combo?: ComboItem[];
+  /** Formas de vender a granel (bloque 150); solo en kg. Sin este campo se vende por peso con stock exacto. */
+  bulk?: BulkSelling;
 }
 
 /** Historial de precios: cada cambio de precio queda registrado (trazabilidad). */

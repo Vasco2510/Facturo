@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-18 (bloque 178: revisión de la Etapa S; migraciones 0001–0027 aplicadas al proyecto real, **0028 sin aplicar**; función `ai-proxy` sin desplegar; falta la cuenta del dueño para las pruebas reales).
+**Última actualización:** 2026-12-18 (bloque 178: revisión de la Etapa S; migraciones 0001–0027 aplicadas al proyecto real, **0028 y 0029 sin aplicar** (0029 = bloque 150, granel); función `ai-proxy` sin desplegar; falta la cuenta del dueño para las pruebas reales).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -19,7 +19,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
 - **Hecho:** bloques 0–129, 140–147, 172–178 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0028 (0028 = bloque 178: recepción, merma, conteo, devolución a proveedor y precios en lote piden su casilla de permiso en vez de «administrador», limpieza de pruebas solo del dueño, `ai_release_query` con permiso y anon sin EXECUTE en `public`; 0027 = bloque 177: `import_history`, la carga de la historia del equipo, solo el dueño; 0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0027 ya aplicadas al proyecto real**; la **0028** falta (la aplica la sesión principal): `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
+  PIN). SQL de Supabase hasta la migración 0028 (0028 = bloque 178: recepción, merma, conteo, devolución a proveedor y precios en lote piden su casilla de permiso en vez de «administrador», limpieza de pruebas solo del dueño, `ai_release_query` con permiso y anon sin EXECUTE en `public`; 0027 = bloque 177: `import_history`, la carga de la historia del equipo, solo el dueño; 0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0027 ya aplicadas al proyecto real**; las **0028 y 0029** faltan (las aplica la sesión principal): `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
   pruebas contra el proyecto real (producto y venta `zz-prueba-`): `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` (cuenta
   del dueño) en `.env.local` (ver `supabase/README.md`).
 - **Pruebas:** 964 en verde (130 archivos) con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (27 archivos, más db-check) con

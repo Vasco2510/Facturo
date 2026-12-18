@@ -118,6 +118,22 @@ describe.each(harnesses)('Contrato del catálogo: $name', (h) => {
     expect(none.wholesale).toBeUndefined();
   });
 
+  it('granel: las formas de venta se guardan, se leen y se limpian igual en los dos backends', async () => {
+    const { repo } = h.make();
+    const bulk = {
+      byWeight: true, byAmount: true, stockControl: 'approx' as const, minAmountCents: 50,
+      portions: [{ id: 'p1', name: ' Atado chico', priceCents: 50, grams: 100, pieces: 3 }],
+    };
+    const p = await repo.saveProduct(product({ barcode: 'K-APIO', name: 'Apio', unit: 'kg', priceCents: 600, bulk }), USER);
+    expect(p.bulk).toEqual({ ...bulk, portions: [{ id: 'p1', name: 'Atado chico', priceCents: 50, grams: 100, pieces: 3 }] });
+    expect((await repo.findProductByBarcode('K-APIO'))?.bulk).toEqual(p.bulk);
+    expect((await repo.listProducts()).find((x) => x.id === p.id)?.bulk).toEqual(p.bulk);
+    await rejects(repo.saveProduct(product({ barcode: 'K-X', unit: 'und', bulk }), USER), /Solo un producto en kg/);
+    await rejects(repo.saveProduct(product({ barcode: 'K-Y', unit: 'kg', bulk: { ...bulk, byWeight: false, byAmount: false, portions: [] } }), USER), /al menos una forma/);
+    const other = await repo.saveProduct({ ...p, bulk: { byWeight: false, byAmount: true, stockControl: 'none', portions: [] } }, USER);
+    expect(other.bulk).toEqual({ byWeight: false, byAmount: true, stockControl: 'none', portions: [] });
+  });
+
   it('combo: su stock es lo que alcanza con sus partes', async () => {
     const { repo } = h.make();
     const pan = await repo.saveProduct(product({ barcode: 'K-PAN', name: 'Pan K', priceCents: 50, stock: 10 }), USER);

@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 10:40 UTC — Bloque 150: Formas de vender a granel
+Modelo y datos; la Caja (151) y las guías (152) vienen después. **Migración nueva `0029_granel_formas_de_venta.sql` (NO aplicada: la aplica la sesión principal con `bash scripts/db-apply.sh` y luego `--revisar`).**
+- **Dominio `src/domain/bulk.ts`:** `Product.bulk` (`BulkSelling`: por peso, por monto, hasta 8 porciones con nombre/precio/gramos/unidades aproximadas, monto mínimo y control de stock `exact`/`approx`/`none`). `bulkOf` (un kg sin dato = por peso exacto), `cleanBulk`, `sellByWeight`, `sellByAmount` (gramos al gramo más cercano; se cobra el monto exacto, no el recalculado), `sellByPortion`, `stockToDeduct`, `stockIsEstimated`, textos para el vendedor («S/ 2.00 de Queso = 167 g»).
+- **Guardado:** `resolveProductSave` valida `bulk` (solo kg; pasar a unidad lo quita). `SCHEMA_VERSION` 17: los productos en kg guardados quedan «por peso» con stock exacto.
+- **Nube:** `bulkFromRow`/`bulkToRow` en `cloudRows.ts` (`productFromRow`, `productSaveRow`), `cloudUpload.productRows`, base falsa con `bulk`. SQL 0029: `products.bulk` jsonb, `pos_valid_bulk` + trigger `products_bulk_guard` (mismas reglas), `catalog_products` suma `bulk` al final, `save_products` lo guarda; `revoke execute … from public, anon`. `db-check.sql` (función, trigger), `tests/28_bulk_selling.sql` en `run_local.sh`, fila en `supabase/README.md`.
+- **Sin tocar aún:** `register_sale` con monto y porción y el margen del granel (bloque 159 lo anota para no duplicar `bulk`); el formulario del producto para editar las formas (151).
+- **Pruebas:** `bulk.test.ts` (9), `bulkMigration.test.ts` (3), contrato del catálogo (+1 por backend). `npm test`: 134 archivos, 996 OK; `npm run build` OK; `bash scripts/sql-test.sh` OK (28 archivos y db-check).
+
 ## 2026-12-18 10:10 UTC — Bloque 181: Diseño de Vitrina, Cuentas y Equipo
 Solo CSS (bloque nuevo al final de `styles.css`, todo con variables del tema, sin colores fijos, sin difuminado ni sombras 2/3 en listas). Sin cambios de marcado ni de lógica: los estilos cuelgan de `.module-vitrina`, `.module-cuentas` y `.module-equipo` (clases que `ModuleView` ya ponía).
 - **Tablas:** cabecera marcada (surface-3, mayúsculas chicas), filas con aire y alternadas, cifras tabulares alineadas a la derecha (`td.num`), en celular la tabla se desplaza de lado dentro de su contenedor con la cabecera fija (`position: sticky`).

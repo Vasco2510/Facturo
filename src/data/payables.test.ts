@@ -101,8 +101,8 @@ describe('repositorio local: pagos a proveedores', () => {
 
   it('migración: datos de la versión 15 quedan sin pagos; pagos raros se limpian', () => {
     const m = migrateState({ version: 15, products: [], customers: [], sales: [], movements: [], users: [], purchaseDocs: [] });
-    expect(SCHEMA_VERSION).toBe(16);
-    expect(m.version).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
+    expect(m.version).toBe(17);
     expect(m.supplierPayments).toEqual([]);
     const m2 = migrateState({ version: 16, products: [], customers: [], sales: [], movements: [], users: [], supplierPayments: [{ id: 'a', docId: 'd', at: '2026-12-17T00:00:00Z', amountCents: 100, method: 'yape', user: 'Ana' }, { id: 'b' }] });
     expect(m2.supplierPayments.map((p) => p.id)).toEqual(['a']);
@@ -118,7 +118,7 @@ describe('repositorio local: pagos a proveedores', () => {
     const r2 = new LocalRepository(store, { newId: () => 'n1', now: () => new Date('2026-12-17T15:00:00Z') });
     expect(await r2.listSupplierPayments()).toEqual([]);
     const saved = JSON.parse(store.getItem('pos-app/state/v1')!);
-    expect(saved.version).toBe(16);
+    expect(saved.version).toBe(SCHEMA_VERSION);
     expect(saved.supplierPayments).toEqual([]);
     // El comprobante a crédito ya aplicado queda con todo su total por pagar
     expect(payablesSummary(await r2.listPurchaseDocs(), [], '2026-12-17').balanceCents).toBe(11800);

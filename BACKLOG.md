@@ -609,7 +609,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
      margin.ts, scale.ts (granel en kg y códigos de balanza), promotions.ts, suppliers.ts (pedido por WhatsApp). -->
 
 ### Sprint 7 — Etapa H: Granel y productos sin código de barras
-150. [todo] **Formas de vender a granel (modelo).** Cada producto sin código puede venderse de una o varias formas:
+150. [hecho 2026-12-18] **Formas de vender a granel (modelo).** Cada producto sin código puede venderse de una o varias formas:
     **por peso** (kg o g, escrito o leído de la balanza), **por monto** («S/ 0.50 de apio»: la cantidad se calcula con el
     precio por kg y se guarda el monto exacto) y **por porciones** fijas con nombre, precio y cantidad aproximada
     (`atado chico S/ 0.50 ≈ 3 tallos`, `ramita S/ 0.20`), con un monto mínimo por venta. Control de stock elegible por
@@ -653,8 +653,8 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     (cada código se asocia o crea), 3) importar la lista de precios del distribuidor (Excel/CSV, ya existe) o las facturas,
     4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
     cálculo de lo pendiente y prueba de humo.
-159. [todo] **SQL Etapas H e I.** Siguiente migración libre (prevista `0022_*.sql`): formas de venta a granel y porciones,
-    campos nuevos del producto y del proveedor, `register_sale` con venta por monto y porción, margen por categoría.
+159. [todo] **SQL Etapas H e I.** Siguiente migración libre (la 0029 ya la tomó el bloque 150; usar la siguiente libre): formas de venta a granel y porciones,
+    campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), `register_sale` con venta por monto y porción, margen por categoría.
     Pruebas en el siguiente `tests/NN_*.sql` (previsto 20).
 
 ### Sprint 9 — Etapa J: Almacén

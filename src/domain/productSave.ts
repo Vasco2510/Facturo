@@ -8,6 +8,7 @@
  * precio por mayor, sin ser parte de otro combo y sin stock propio; proveedor existente. El stock nunca cambia al
  * editar; al crear, el stock inicial queda aparte (`initialStock`) para dejarlo como movimiento.
  */
+import { cleanBulk } from './bulk';
 import { cleanCombo } from './combos';
 import { cleanAltCodes, codeClash } from './productCodes';
 import type { Product } from './types';
@@ -62,6 +63,12 @@ export function resolveProductSave(ctx: ProductSaveContext, input: ProductSaveIn
     }
     if (combo.length && input.wholesale?.length) return fail('Un combo no lleva precio por mayor');
   }
+  let bulk: Product['bulk'];
+  if (input.bulk !== undefined) {
+    const b = cleanBulk(input.bulk, input.unit);
+    if ('error' in b) return fail(b.error);
+    bulk = b.bulk;
+  }
   const supplierId = input.supplierId?.trim() || undefined;
   if (supplierId && !ctx.suppliers.some((x) => x.id === supplierId)) return fail('Ese proveedor ya no existe');
   const category = input.category?.trim() || undefined;
@@ -82,6 +89,10 @@ export function resolveProductSave(ctx: ProductSaveContext, input: ProductSaveIn
     if (combo?.length) clean.combo = combo;
     else delete clean.combo;
   }
+  if (input.bulk !== undefined) {
+    if (bulk) clean.bulk = bulk;
+    else delete clean.bulk;
+  }
 
   if (input.id) {
     const prev = ctx.products.find((p) => p.id === input.id);
@@ -99,6 +110,9 @@ export function resolveProductSave(ctx: ProductSaveContext, input: ProductSaveIn
     if ('supplierId' in input && !('supplierId' in rest)) delete product.supplierId;
     if (input.wholesale !== undefined && !('wholesale' in rest)) delete product.wholesale;
     if (input.combo !== undefined && !('combo' in rest)) delete product.combo;
+    if (input.bulk !== undefined && !('bulk' in rest)) delete product.bulk;
+    // Si el producto deja de ser de kg, ya no hay formas de venta a granel.
+    if (product.unit !== 'kg') delete product.bulk;
     if (product.combo?.length && product.unit !== 'und') return fail('Un combo se vende por unidad');
     if (product.combo?.length && !prev.combo?.length && prev.stock !== 0) return fail(`"${prev.name}" tiene stock propio (${prev.stock}): déjalo en 0 con un ajuste antes de volverlo combo`);
     // Un cambio de precio que deja un precio por mayor igual o más caro se rechaza.

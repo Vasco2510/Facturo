@@ -211,6 +211,7 @@ export class FakeCloudDb implements CloudDb {
     const fields = {
       barcode: x.barcode, name: x.name, price_cents: x.price_cents, cost_cents: x.cost_cents ?? null, unit: x.unit,
       active: x.active, category: x.category ?? null, plu: x.plu ?? null, min_stock: x.min_stock ?? 0, supplier_id: x.supplier_id ?? null,
+      bulk: x.bulk ?? null,
     };
     let id = x.id as string | null;
     if (!id) {

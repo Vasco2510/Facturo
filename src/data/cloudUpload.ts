@@ -28,6 +28,7 @@ import type { CashShift } from '../domain/shifts';
 import type { Supplier } from '../domain/suppliers';
 import type { Customer, PriceChange, Product, Sale, StockMovement } from '../domain/types';
 import type { CloudRow } from './cloudDb';
+import { bulkToRow } from './cloudRows';
 
 // ───────────── Tipos ─────────────
 
@@ -231,6 +232,7 @@ export function productRows(src: UploadSource, maps: IdMaps): CloudRow[] {
     supplier_id: maps.supplier(p.supplierId),
     alt_barcodes: p.altBarcodes ?? [],
     wholesale: (p.wholesale ?? []).map((t) => ({ min_qty: t.minQty, price_cents: t.priceCents })),
+    bulk: p.bulk && p.unit === 'kg' ? bulkToRow(p.bulk) : null,
   }));
 }
 

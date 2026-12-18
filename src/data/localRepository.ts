@@ -1,3 +1,4 @@
+import { DEFAULT_BULK } from '../domain/bulk';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
 import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
@@ -55,7 +56,7 @@ import {
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export interface State {
   version: number;
@@ -152,6 +153,11 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     // Cuentas por pagar (bloque 127): empieza sin pagos a proveedores; los comprobantes a crédito ya aplicados
     // quedan con todo su total por pagar.
     v = 16;
+  }
+  if (v < 17) {
+    // Formas de vender a granel (bloque 150): lo que ya estaba en kg queda «por peso» con stock exacto, como hasta hoy.
+    s.products = ((s.products as Record<string, unknown>[] | undefined) ?? []).map((p) => (p.unit === 'kg' && !p.bulk ? { ...p, bulk: { ...DEFAULT_BULK, portions: [] } } : p));
+    v = 17;
   }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);

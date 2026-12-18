@@ -2,6 +2,7 @@
  * De las filas de la base (snake_case, como en supabase/migrations) a los tipos de la app y al revés (bloque 174).
  * Funciones puras: las prueba `cloudRows.test.ts` y las usa `SupabaseRepository`.
  */
+import { cleanBulk, type BulkSelling } from '../domain/bulk';
 import type { AppearanceData, AppearanceVersion, AppearanceVersionReason } from '../domain/appearanceVersions';
 import type { Promotion, PromotionInput } from '../domain/promotions';
 import { normalizeSettings, type Settings } from '../domain/settings';
@@ -32,6 +33,30 @@ export function nameLookup(rows: CloudRow[] | null | undefined): NameOf {
 
 // ───────────── Productos ─────────────
 
+/** `products.bulk` (jsonb de la 0029) a las formas de venta a granel; null si no hay o viene dañado. */
+export function bulkFromRow(v: unknown): BulkSelling | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const r = v as CloudRow;
+  const portions = arr(r.portions).map((x) => x as CloudRow).map((x) => ({
+    id: String(x.id ?? ''), name: String(x.name ?? ''), priceCents: num(x.price_cents), grams: num(x.grams),
+    ...(x.pieces != null ? { pieces: num(x.pieces) } : {}),
+  }));
+  const raw: BulkSelling = {
+    byWeight: r.by_weight === true, byAmount: r.by_amount === true, portions,
+    stockControl: r.stock_control === 'approx' || r.stock_control === 'none' ? r.stock_control : 'exact',
+    ...(r.min_amount_cents != null ? { minAmountCents: num(r.min_amount_cents) } : {}),
+  };
+  const c = cleanBulk(raw, 'kg');
+  return 'bulk' in c ? c.bulk : undefined;
+}
+
+export function bulkToRow(b: BulkSelling): CloudRow {
+  return {
+    by_weight: b.byWeight, by_amount: b.byAmount, stock_control: b.stockControl, min_amount_cents: b.minAmountCents ?? null,
+    portions: b.portions.map((p) => ({ id: p.id, name: p.name, price_cents: p.priceCents, grams: p.grams, pieces: p.pieces ?? null })),
+  };
+}
+
 /** Una fila de la vista `catalog_products` (migración 0023). */
 export function productFromRow(r: CloudRow): Product {
   const p: Product = {
@@ -58,6 +83,8 @@ export function productFromRow(r: CloudRow): Product {
   if (tiers.length) p.wholesale = tiers.sort((a, b) => a.minQty - b.minQty);
   const combo = arr(r.combo).map((c) => c as CloudRow).map((c) => ({ productId: String(c.product_id), quantity: num(c.quantity) }));
   if (combo.length) p.combo = combo;
+  const bulk = bulkFromRow(r.bulk);
+  if (bulk && p.unit === 'kg') p.bulk = bulk;
   return p;
 }
 
@@ -81,6 +108,7 @@ export function productSaveRow(p: Omit<Product, 'id' | 'stock'> & { id?: string 
     alt_barcodes: p.altBarcodes ?? [],
     wholesale: (p.wholesale ?? []).map((t) => ({ min_qty: t.minQty, price_cents: t.priceCents })),
     combo: (p.combo ?? []).map((c) => ({ product_id: c.productId, quantity: c.quantity })),
+    bulk: p.bulk ? bulkToRow(p.bulk) : null,
     ...(p.id ? {} : { stock: opts.initialStock ?? 0, stock_note: opts.stockNote ?? 'Stock inicial' }),
   };
 }
