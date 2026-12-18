@@ -598,7 +598,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     `prefers-reduced-motion`, contraste ≥ 4.5:1 (`readableOn`) y los temas claro/oscuro del dueño; nada de difuminado en
     listas largas ni en la Caja (celulares baratos). Terminado: prueba de que los nuevos tokens salen de `deriveTheme` /
     `styleToCssVars` para cada tema de `THEME_PRESETS` y la prueba de humo pasa.
-180. [todo] **Diseño de Login, cabecera y Caja.** Aplicar la base: pantalla de entrada cuidada, cabecera de módulos,
+180. [hecho 2026-12-18] **Diseño de Login, cabecera y Caja.** Aplicar la base: pantalla de entrada cuidada, cabecera de módulos,
     carrito y total legibles a distancia, botones de cobro claros. Terminado: prueba de humo y revisión de contraste.
 181. [todo] **Diseño de Vitrina, Cuentas y Equipo.** Tablas, tarjetas de resumen, formularios y estados vacíos con la
     misma base. Terminado: prueba de humo y revisión de contraste.

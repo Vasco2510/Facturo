@@ -135,7 +135,7 @@ export function CloudGate({
 /** Las pantallas de la puerta, con el mismo marco que la app. */
 function Screen({ children }: { children: ReactNode }) {
   return (
-    <div className="app">
+    <div className="app gate">
       <header>
         <div className="brand">
           <strong>Facturo</strong>

@@ -458,7 +458,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           }
         }}
       >
-        {lines.length === 0 && <li className="muted">{cashGreetingOf(settings.texts)}</li>}
+        {lines.length === 0 && <li className="muted empty-cart">{cashGreetingOf(settings.texts)}</li>}
         {shown.map((l, idx) => (
           <li key={l.productId} className={l.quantity > l.stock ? 'warn' : ''}>
             <div className="name">

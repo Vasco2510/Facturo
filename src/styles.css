@@ -510,3 +510,82 @@ button.selected { box-shadow: var(--shadow-1); }
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   button:not(:disabled):active { transform: none; }
 }
+
+/* ===== Diseño de Login, cabecera y Caja (bloque 180) =====
+   Solo variables del tema (nada de colores fijos). La Caja va plana: sin difuminado ni sombras pesadas. */
+
+/* Cabecera: marca clara y módulos como pestañas grandes, legibles a distancia. */
+.app > header { padding: 0.55rem 0.9rem; gap: 0.75rem 1rem; }
+.app > header .brand strong { font-size: 1.25rem; letter-spacing: 0.01em; }
+.tabs.modules { gap: 0.4rem; }
+.tabs.modules button { min-height: var(--tap); padding: 0.5rem 1rem; font-weight: 600; border-radius: var(--radius-btn); background: transparent; color: inherit; border-color: transparent; }
+.tabs.modules button:hover:not(.selected) { background: var(--surface-3); color: var(--text); }
+.tabs.modules button.selected { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
+.tabs.small { gap: 0.35rem; }
+.tabs.small button { min-height: var(--tap); }
+@media (max-width: 640px) {
+  .tabs.modules { width: 100%; }
+  .tabs.modules button { flex: 1 1 auto; padding: 0.5rem 0.6rem; }
+}
+
+/* Entrada (login y nube): fondo con degradado y curva sutil, panel centrado, usuarios como tarjetas grandes. */
+.app.gate { position: relative; min-height: 100vh; background: radial-gradient(120% 60% at 50% 0%, var(--surface-3), transparent 70%); }
+.app.gate::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--curve-height) * 4); background: var(--surface-3); opacity: 0.5; clip-path: ellipse(70% 100% at 50% 100%); pointer-events: none; z-index: -1; }
+.login, .narrow.login, .gate .narrow { margin-top: 2rem; padding: calc(var(--card-pad) * 1.6); gap: 1rem; border-radius: var(--radius-dialog); box-shadow: var(--shadow-2); background: var(--surface-1); }
+.login-title { font-size: 1.6rem; text-align: center; margin: 0 0 0.25rem; }
+.login-users { gap: 1rem; }
+.login-user { min-height: 5.5rem; padding: 1.1rem; border-radius: var(--radius-lg); background: var(--surface-2); color: var(--text); font-size: 1.2rem; }
+.login-user:hover { background: var(--surface-3); }
+.gate form.card, .narrow.card { gap: 0.9rem; }
+.gate label, .narrow label { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; }
+.gate input, .narrow input { min-height: calc(var(--tap) + 6px); font-size: 1.1rem; }
+.gate button.primary, .narrow button.primary { min-height: calc(var(--tap) + 6px); padding-inline: 1.4rem; font-size: 1.1rem; font-weight: 600; }
+
+/* Caja: buscar y escanear con campo grande. */
+.checkout { display: flex; flex-direction: column; gap: 0.75rem; }
+.scan-bar { gap: 0.6rem; align-items: stretch; }
+.scan-bar input { min-height: calc(var(--tap) + 8px); font-size: 1.15rem; border-radius: var(--radius-lg); border-width: 2px; }
+.scan-bar button { min-height: calc(var(--tap) + 8px); border-radius: var(--radius-lg); padding-inline: 1.1rem; font-weight: 600; }
+
+/* Carrito: filas planas y espaciosas, cantidades grandes, importe en negrita. */
+.cart { margin: 0; }
+.cart li { padding: 0.75rem 0.85rem; margin-bottom: 0.5rem; border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: none; }
+.cart li.warn { background: var(--warn); color: var(--text); }
+.cart .name { font-size: 1.05rem; font-weight: 600; }
+.line-total { font-size: 1.15rem; }
+.cart .qty { display: flex; align-items: center; gap: 0.35rem; }
+.cart .qty button { min-width: 44px; min-height: 44px; font-weight: 700; }
+.cart li.empty-cart { display: block; text-align: center; padding: 2.5rem 1rem; font-size: 1.15rem; background: var(--surface-2); border: 2px dashed var(--border); color: var(--text); }
+
+/* Total: lo más visible de la pantalla. */
+.totals { background: var(--surface-1); border: 1px solid var(--border-soft); border-radius: var(--radius-dialog); padding: 1rem 1.1rem; box-shadow: none; }
+.totals > div:not(.row):not(.card) { padding: 0.15rem 0; }
+.totals .grand { align-items: baseline; font-size: var(--total-size, 1.8rem); line-height: 1.15; margin: 0.6rem 0 0.75rem; padding-top: 0.6rem; border-top: 2px solid var(--border-soft); }
+.totals .grand > span:first-child { font-size: 1rem; font-weight: 600; }
+.totals .grand > span:last-child { font-size: 1.15em; letter-spacing: -0.01em; }
+.totals .row.end { gap: 0.6rem; flex-wrap: wrap; }
+.totals .row.end > button { min-height: calc(var(--tap) + 8px); border-radius: var(--radius-lg); }
+button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-btn-height)); font-size: 1.35rem; font-weight: 700; letter-spacing: 0.01em; border-radius: var(--radius-lg); padding-inline: 2rem; box-shadow: none; background-image: none; }
+.shortcuts { gap: 0.4rem 1rem; font-size: 0.8rem; }
+.shortcuts kbd { background: var(--surface-3); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 0 0.35rem; font: inherit; font-weight: 600; }
+
+/* Barra de cobro del celular: plana, borde en vez de sombra. */
+@media (max-width: 640px) {
+  .cash-bar { background: var(--surface-1); border-top: 1px solid var(--border); box-shadow: none; gap: 0.6rem; }
+  .cash-bar .cash-bar-pay { font-size: 1.3rem; }
+}
+
+/* Diálogo de cobro: métodos como botones grandes, el vuelto bien visible. */
+.dialog-full { padding: 1.25rem; gap: 0.9rem; box-shadow: none; background: var(--surface-1); }
+.dialog-full h2 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+.dialog-full .methods { gap: 0.6rem; }
+.dialog-full .methods button { min-height: max(56px, var(--cash-btn-height)); padding-inline: 1.25rem; font-size: 1.1rem; font-weight: 600; border-radius: var(--radius-lg); border-width: 2px; }
+.dialog-full .methods button.selected { box-shadow: none; }
+.dialog-full .quick { gap: 0.5rem; }
+.dialog-full .quick button { min-height: 48px; min-width: 64px; font-weight: 600; }
+.dialog-full .pay-row.inset { background: var(--surface-3); border-radius: var(--radius-lg); padding: 0.75rem; }
+.dialog-full .change { font-size: 1.6rem; padding: 0.5rem 0.75rem; background: var(--ok-bg); border-radius: var(--radius-lg); }
+.dialog-full .dialog-actions { gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-soft); }
+.dialog-full .dialog-actions button { min-height: max(56px, var(--cash-btn-height)); font-size: 1.15rem; font-weight: 700; padding-inline: 1.5rem; border-radius: var(--radius-lg); }
+@media (min-width: 700px) { .dialog-backdrop .dialog-full { max-width: 640px; border-radius: var(--radius-dialog); } }
+

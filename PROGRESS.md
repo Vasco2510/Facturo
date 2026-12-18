@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 09:40 UTC — Bloque 180: Diseño de Login, cabecera y Caja
+Solo CSS (bloque nuevo al final de `styles.css`, todo con variables del tema, sin colores fijos) y tres clases de marcado: `app gate` en la puerta de la nube (`CloudGate`), `login-title` en `LoginView`, `empty-cart` en el carrito vacío. Sin cambios de lógica.
+- **Login/nube:** fondo con degradado radial y curva sutil (`clip-path`), panel centrado con sombra de nivel 2, usuarios como tarjetas grandes, campos y botones de 50 px.
+- **Cabecera:** módulos como pestañas grandes (elegido con `--accent`), a ancho completo en celular.
+- **Caja:** buscar/escanear con campo grande, carrito con filas espaciosas y estado vacío con borde punteado, total grande (`--total-size`) separado por una línea, botón Cobrar de 60 px y letra 1.35 rem, barra de cobro del celular plana (borde, sin sombra), diálogo de cobro con métodos de 56 px, vuelto destacado. La Caja sigue sin difuminado ni sombras pesadas.
+- **Pruebas:** `src/domain/cashDesign.test.ts` (4): con cada tema de `THEME_PRESETS` (claro y oscuro) texto sobre surface-1/2/3 y fondo, botón y elegido, cabecera ≥ 4.5:1; y el CSS del bloque no tiene colores fijos, `backdrop-filter` ni sombras 2/3 en la Caja.
+- `npm test` y `npm run build` OK. No se revisó a ojo en navegador (sin servidor).
+
 ## 2026-12-18 09:10 UTC — Bloque 179: Base visual
 Solo CSS y funciones puras; sin paquetes ni fuentes externas. Módulo nuevo `src/domain/surface.ts` (+ `surface.test.ts`, 12 pruebas).
 - **Tokens nuevos** (`themeSurfaceVars`): `--surface-1/2/3`, `--shadow-1/2/3` (2–3 capas, más densas en oscuro), `--glass-header`, `--on-glass`, `--glass-card`, `--glass-border`, `--glass-scrim`, `--glass-blur`, `--grad-btn`, `--grad-header`, `--grad-page`, `--focus`, `--focus-ring`, `--dur-fast/--dur/--dur-slow`, `--ease`. De `styleSurfaceVars`: `--radius-lg`, `--radius-dialog`, `--radius-sheet`, `--curve-height` (0 con esquinas rectas). `applyTheme`/`applyStyle` los aplican.

@@ -22,7 +22,7 @@ export function LoginView({ users, onLogin }: { users: User[]; onLogin: (user: U
 
   return (
     <section className="card login">
-      <h2>¿Quién entra?</h2>
+      <h2 className="login-title">¿Quién entra?</h2>
       {choices.length === 0 && <p className="error">No hay usuarios activos.</p>}
       <div className="login-users">
         {choices.map((u) => (
