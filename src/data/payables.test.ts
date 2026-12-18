@@ -101,8 +101,8 @@ describe('repositorio local: pagos a proveedores', () => {
 
   it('migración: datos de la versión 15 quedan sin pagos; pagos raros se limpian', () => {
     const m = migrateState({ version: 15, products: [], customers: [], sales: [], movements: [], users: [], purchaseDocs: [] });
-    expect(SCHEMA_VERSION).toBe(18);
-    expect(m.version).toBe(18);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(18);
+    expect(m.version).toBe(SCHEMA_VERSION);
     expect(m.supplierPayments).toEqual([]);
     const m2 = migrateState({ version: 16, products: [], customers: [], sales: [], movements: [], users: [], supplierPayments: [{ id: 'a', docId: 'd', at: '2026-12-17T00:00:00Z', amountCents: 100, method: 'yape', user: 'Ana' }, { id: 'b' }] });
     expect(m2.supplierPayments.map((p) => p.id)).toEqual(['a']);

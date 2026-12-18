@@ -6,8 +6,8 @@ describe('migración a la versión 18 (ficha de producto más completa)', () => 
   it('los productos de antes quedan igual: sin marca, IGV gravado, no perecible', () => {
     const old = { id: 'a', barcode: '1', name: 'Galleta', priceCents: 100, stock: 5, unit: 'und', active: true, minStock: 0 };
     const m = migrateState({ version: 17, customers: [], sales: [], movements: [], users: [], purchaseDocs: [], products: [old], suppliers: [{ id: 's', name: 'Mayorista' }] });
-    expect(SCHEMA_VERSION).toBe(18);
-    expect(m.version).toBe(18);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(18);
+    expect(m.version).toBe(SCHEMA_VERSION);
     expect(m.products[0]).toEqual(old);
     expect(m.suppliers[0]).toEqual({ id: 's', name: 'Mayorista' });
   });

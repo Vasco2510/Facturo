@@ -8,6 +8,7 @@ import type { PriceChange, Product } from '../../domain/types';
 import { applyQuickEdit, filterShowcase, planQuickEdit, SHOWCASE_STATUS_LABEL, type QuickEditDraft, type ShowcaseStatus } from '../../domain/showcase';
 import { productPhotos, repo } from '../../data';
 import { BulkPrices } from './BulkPrices';
+import { SuggestedPrices } from './SuggestedPrices';
 import { ScheduledPrices } from './ScheduledPrices';
 import { PriceChangesReport } from './PriceChangesReport';
 import { parseAltCodes } from '../../domain/productCodes';
@@ -218,6 +219,7 @@ export function ProductsView({ user }: { user: string }) {
   return (
     <section>
       {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
+      {access.prices && <SuggestedPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       <PriceChangesReport products={products} />
       <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />

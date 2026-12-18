@@ -30,6 +30,7 @@ import { comboUnitCost, expandQty, withComboStock } from '../domain/combos';
 import { supplierReturnNote, supplierReturnProblem, type SupplierReturnInput, type SupplierReturnReason } from '../domain/supplierReturns';
 import { cashMoveProblem, type CashMove } from '../domain/cashMoves';
 import { duePrices, scheduledPriceProblem, scheduledPriceText, wholesaleConflict, type ScheduledPrice } from '../domain/scheduledPrices';
+import { suggestedPlan, suggestedPriceText, suggestedProblem, type SuggestedPlan, type SuggestedPriceInput } from '../domain/suggestedPrice';
 import { bulkPricePlan, bulkPriceProblem, bulkPriceText, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { wasteNote, wasteProblem, type WasteReason } from '../domain/waste';
 import { categoryCountNote, categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
@@ -57,7 +58,7 @@ import {
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export interface State {
   version: number;
@@ -173,6 +174,10 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
       return Number.isInteger(leadDays) && leadDays! >= 0 && leadDays! <= 365 ? x : rest;
     });
     v = 18;
+  }
+  if (v < 19) {
+    // Bloque 156: márgenes por categoría y terminaciones en la configuración (normalizeSettings completa los de antes).
+    v = 19;
   }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
@@ -793,6 +798,26 @@ export class LocalRepository implements PosRepository {
       : input.scope.kind === 'category' ? `categoría ${input.scope.category.trim()}`
       : `proveedor ${s.suppliers.find((x) => x.id === (input.scope as { supplierId: string }).supplierId)?.name ?? 'borrado'}`;
     this.note(s, 'producto', user, bulkPriceText(input, plan.apply.length, scopeName));
+    this.save(s);
+    return plan;
+  }
+
+  /** Precio sugerido desde el costo (bloque 156): se recalcula con los productos de ahora y se aplica todo junto. */
+  async applySuggestedPrices(input: SuggestedPriceInput, user: string): Promise<SuggestedPlan> {
+    const problem = suggestedProblem(input);
+    if (problem) throw new PosError(problem);
+    const s = this.load();
+    const plan = suggestedPlan(s.products, input);
+    if (!plan.apply.length) throw new PosError(plan.blocked.length ? 'Ningún producto se puede cambiar: revisa los avisos' : 'Ningún producto necesita precio sugerido');
+    const at = this.opts.now().toISOString();
+    for (const r of plan.apply) {
+      const p = s.products.find((x) => x.id === r.productId)!;
+      s.priceChanges.push({ id: this.opts.newId(), productId: p.id, oldPriceCents: p.priceCents, newPriceCents: r.newCents, user, createdAt: at });
+      p.priceCents = r.newCents;
+    }
+    const sc = input.scope;
+    const scopeName = sc.kind === 'all' ? 'todos los productos' : sc.kind === 'category' ? `categoría ${sc.category.trim()}` : `proveedor ${s.suppliers.find((x) => x.id === sc.supplierId)?.name ?? 'borrado'}`;
+    this.note(s, 'producto', user, suggestedPriceText(input, plan.apply.length, scopeName));
     this.save(s);
     return plan;
   }

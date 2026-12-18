@@ -253,6 +253,7 @@ export function settingsFromRow(r: CloudRow | null | undefined, quickKeys: Cloud
     typography: s.typography,
     style: s.style,
     texts: s.texts,
+    pricing: s.pricing,
     logo,
     dailyGoalCents: s.daily_goal_cents ?? null,
     minMarginPct: s.min_margin_pct == null ? null : num(s.min_margin_pct),
@@ -276,6 +277,7 @@ export function settingsSaveArgs(s: Settings, logoPath: string | null | undefine
       scale: s.scale,
       daily_goal_cents: s.dailyGoalCents,
       min_margin_pct: s.minMarginPct,
+      pricing: s.pricing,
     },
     appearance: {
       ...(logoPath !== undefined ? { logoPath } : {}),

@@ -13,6 +13,7 @@ import type { Supplier, SupplierInput } from '../domain/suppliers';
 import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
 import type { WasteReason } from '../domain/waste';
 import type { BulkPriceInput, BulkPricePlan } from '../domain/bulkPrice';
+import type { SuggestedPlan, SuggestedPriceInput } from '../domain/suggestedPrice';
 import type { ScheduledPrice } from '../domain/scheduledPrices';
 import type { CategoryCountEntry, CategoryCountPlan } from '../domain/categoryCount';
 import type { CashMove } from '../domain/cashMoves';
@@ -104,6 +105,8 @@ export interface PosRepository {
   listCashMoves(): Promise<CashMove[]>;
   /** Cambio de precios en lote (bloque 63). */
   applyBulkPrices(input: BulkPriceInput, user: string): Promise<BulkPricePlan>;
+  /** Precio sugerido desde el costo (bloque 156): también a los inactivos (los de la plantilla); no activa ninguno. */
+  applySuggestedPrices(input: SuggestedPriceInput, user: string): Promise<SuggestedPlan>;
   schedulePrice(input: { productId: string; priceCents: number; startsOn: string; user: string }): Promise<ScheduledPrice>;
   cancelScheduledPrice(id: string, user: string): Promise<ScheduledPrice>;
   listScheduledPrices(): Promise<ScheduledPrice[]>;

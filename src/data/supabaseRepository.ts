@@ -21,6 +21,7 @@ import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDo
 import { must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
 import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
 import type { ActivityEntry } from '../domain/activity';
+import { suggestedPlan, suggestedPriceText, suggestedProblem, type SuggestedPlan, type SuggestedPriceInput } from '../domain/suggestedPrice';
 import { bulkPricePlan, bulkPriceProblem, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
 import type { ImportRow } from '../domain/csvImport';
@@ -638,6 +639,21 @@ export class SupabaseRepository implements PosRepository {
       p_category: input.scope.kind === 'category' ? input.scope.category.trim() : null,
       p_supplier: input.scope.kind === 'supplier' ? input.scope.supplierId : null,
       p_apply: true,
+    });
+    return plan;
+  }
+
+  /** Precio sugerido desde el costo: la vista previa es la de la app; la base revisa y aplica todo junto (`apply_suggested_prices`, 0033). */
+  async applySuggestedPrices(input: SuggestedPriceInput, _user: string): Promise<SuggestedPlan> {
+    const problem = suggestedProblem(input);
+    if (problem) throw new PosError(problem);
+    const plan = suggestedPlan(await this.rawProducts(), input);
+    if (!plan.apply.length) throw new PosError(plan.blocked.length ? 'Ningún producto se puede cambiar: revisa los avisos' : 'Ningún producto necesita precio sugerido');
+    const sc = input.scope;
+    const scopeName = sc.kind === 'all' ? 'todos los productos' : sc.kind === 'category' ? `categoría ${sc.category.trim()}` : `proveedor ${(await this.listSuppliers()).find((x) => x.id === sc.supplierId)?.name ?? 'borrado'}`;
+    await this.rpc('apply_suggested_prices', {
+      p_changes: plan.apply.map((r) => ({ product_id: r.productId, price_cents: r.newCents })),
+      p_note: suggestedPriceText(input, plan.apply.length, scopeName),
     });
     return plan;
   }

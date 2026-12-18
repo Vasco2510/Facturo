@@ -39,7 +39,7 @@ function reject(m: string): never {
 }
 
 export const STOCK_FUNCTIONS = [
-  'add_stock_movement', 'register_receipt', 'register_waste', 'return_to_supplier', 'apply_category_count', 'bulk_change_prices',
+  'add_stock_movement', 'register_receipt', 'register_waste', 'return_to_supplier', 'apply_category_count', 'bulk_change_prices', 'apply_suggested_prices',
   'apply_import', 'save_purchase_draft', 'delete_purchase_draft', 'set_purchase_doc_photo', 'apply_purchase_doc', 'void_purchase_doc',
   'register_supplier_payment', 'team_members', 'save_team_member', 'deactivate_team_member', 'set_user_pin', 'check_my_pin',
   'authorize_action', 'save_team_invite', 'cancel_team_invite', 'claim_business_owner', 'quick_register_product',
@@ -130,6 +130,7 @@ export class FakeStock {
       case 'return_to_supplier': return this.supplierReturn(a);
       case 'apply_category_count': return this.categoryCount(a);
       case 'bulk_change_prices': return this.bulk(a);
+      case 'apply_suggested_prices': return this.suggested(a);
       case 'apply_import': return this.applyImport(a);
       case 'save_purchase_draft': return this.saveDraft(a);
       case 'delete_purchase_draft': return this.deleteDraft(a);
@@ -239,6 +240,24 @@ export class FakeStock {
       this.log('producto', `Cambio de precios en lote: ${plan.apply.length} productos`);
     }
     return plan.rows.map((r) => ({ product_id: r.productId, name: r.name, old_price_cents: r.oldCents, new_price_cents: r.newCents, problem: r.problem ?? null }));
+  }
+
+  /** apply_suggested_prices (0033): pone precio a productos activos o no, con su cambio de precio y una línea en la bitácora. */
+  private suggested(a: Record<string, unknown>): number {
+    const changes = (a.p_changes as CloudRow[]) ?? [];
+    if (!changes.length) reject('No hay precios para cambiar');
+    for (const c of changes) {
+      const cents = Number(c.price_cents);
+      if (!Number.isInteger(cents) || cents < 10) reject('El precio quedaría en cero o negativo');
+      this.product(c.product_id);
+    }
+    for (const c of changes) {
+      const p = this.product(c.product_id);
+      this.t('price_changes').push({ id: this.db.nextId(), product_id: p.id, old_price_cents: p.price_cents, new_price_cents: Number(c.price_cents), user_id: this.db.userId, created_at: this.db.nowIso() });
+      p.price_cents = Number(c.price_cents);
+    }
+    this.log('producto', String(a.p_note ?? '').trim() || `Precio sugerido desde el costo: ${changes.length} productos`);
+    return changes.length;
   }
 
   private applyImport(a: Record<string, unknown>): string[] {

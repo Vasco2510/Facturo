@@ -1,5 +1,6 @@
 import { minMarginProblem, normalizeMinMargin } from './margin';
 import { normalizeQuickKeys, quickKeysProblem, type QuickKey } from './quickKeys';
+import { DEFAULT_PRICING, normalizePricing, pricingProblem, type PricingConfig } from './suggestedPrice';
 import { goalProblem, normalizeGoal } from './dailyGoal';
 import { isValidRUC } from './customer';
 import { normalizeLogo } from './logo';
@@ -39,6 +40,8 @@ export interface Settings {
   minMarginPct: number | null;
   /** Textos editables: cabecera, saludo de la Caja, ticket y nombres de módulos (bloque 144). */
   texts: Texts;
+  /** Margen objetivo por categoría y terminaciones de los precios sugeridos (bloque 156). */
+  pricing: PricingConfig;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -59,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quickKeys: [],
   minMarginPct: null,
   texts: DEFAULT_TEXTS,
+  pricing: DEFAULT_PRICING,
 };
 
 /** Completa con valores por defecto lo que falte (datos viejos o parciales) y descarta campos desconocidos. */
@@ -83,6 +87,7 @@ export function normalizeSettings(raw: unknown): Settings {
     quickKeys: normalizeQuickKeys(r.quickKeys),
     minMarginPct: normalizeMinMargin(r.minMarginPct),
     texts: normalizeTexts(r.texts),
+    pricing: normalizePricing(r.pricing),
   };
 }
 
@@ -105,5 +110,7 @@ export function settingsProblem(s: Settings): string | null {
   if (keys) return keys;
   const margin = minMarginProblem(t.minMarginPct);
   if (margin) return margin;
+  const pricing = pricingProblem(t.pricing);
+  if (pricing) return pricing;
   return null;
 }

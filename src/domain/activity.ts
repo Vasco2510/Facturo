@@ -175,6 +175,7 @@ const SETTINGS_PARTS: [keyof Settings, string][] = [
   ['dailyGoalCents', 'meta del día'],
   ['quickKeys', 'teclas rápidas'],
   ['minMarginPct', 'margen mínimo'],
+  ['pricing', 'márgenes y terminaciones de precios'],
 ];
 
 /** "Cambió: colores, logo" o null si no cambió nada. */

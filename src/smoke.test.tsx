@@ -409,6 +409,9 @@ describe('pantallas (render en servidor)', () => {
     expect(products).not.toContain('Cambiar precios en lote');
     const full = wrap(createElement(ProductsView, { user: 'Dueño' }));
     expect(full).toContain('Cambiar precios en lote');
+    expect(full).toContain('Precio sugerido desde el costo');
+    expect(full).toContain('Margen por categoría');
+    expect(products).not.toContain('Precio sugerido desde el costo');
     // Foto del producto (bloque 112): subir o tomar con la cámara.
     expect(full).toContain('Subir foto');
     expect(full).toContain('Tomar foto');

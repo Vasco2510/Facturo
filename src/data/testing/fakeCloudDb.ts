@@ -31,7 +31,7 @@ export class FakeCloudDb implements CloudDb {
     settings: [{
       id: true, business_name: 'Mi Tienda', ruc: '', address: '', phone: '', ticket_footer: '¡Gracias por su compra!',
       currency: 'PEN', theme: {}, theme_dark: {}, color_mode: 'claro', typography: {}, style: {}, texts: {}, scale: {},
-      logo_url: null, daily_goal_cents: null, min_margin_pct: null,
+      logo_url: null, daily_goal_cents: null, min_margin_pct: null, pricing: {},
     }],
   };
   /** bucket/ruta → data URL */
