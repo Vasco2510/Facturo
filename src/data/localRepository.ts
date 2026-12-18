@@ -1,5 +1,5 @@
 import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
-import { cleanProfile, profileOf, withProfile } from '../domain/productProfile';
+import { cleanProfile, productLabel, profileOf, withProfile } from '../domain/productProfile';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
 import { cleanCount, countTotal, type CashCount } from '../domain/cashCount';
@@ -1227,7 +1227,7 @@ export class LocalRepository implements PosRepository {
         lineTotalCents = b.totalCents;
       }
       lines.push({
-        productId, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity: lineQty, lineTotalCents,
+        productId, barcode: p.barcode, name: productLabel(p), unitPriceCents: p.priceCents, quantity: lineQty, lineTotalCents,
         ...(bulkRef && isStockFree(p) ? { noStock: true as const } : {}),
         ...(unitCost != null ? { unitCostCents: unitCost } : {}),
         ...(p.combo?.length ? { combo: p.combo.map((it) => ({ ...it })) } : {}),

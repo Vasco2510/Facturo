@@ -2,6 +2,7 @@
  * Consultar precio (bloque 118): la ficha que ve el vendedor al escanear en modo «Consultar».
  * Solo lee: no toca el carrito ni el stock. La caja la dibuja tal cual y un toque agrega el producto.
  */
+import { productLabel } from './productProfile';
 import { comboSummary } from './combos';
 import { formatPEN } from './money';
 import { isPromotionOn, promotionCents, promotionLabel, type Promotion } from './promotions';
@@ -77,7 +78,7 @@ export function priceCard(
         }));
   return {
     productId: product.id,
-    name: product.name,
+    name: productLabel(product),
     barcode: product.barcode,
     ...(product.category ? { category: product.category } : {}),
     photo: opts.photo ?? null,

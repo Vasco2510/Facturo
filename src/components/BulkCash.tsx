@@ -1,3 +1,4 @@
+import { productLabel } from '../domain/productProfile';
 import { useEffect, useMemo, useState } from 'react';
 import { repo } from '../data';
 import { bulkOf, type BulkSale } from '../domain/bulk';
@@ -71,9 +72,9 @@ export function BulkGrid({ products, recentIds, onPick, onClose, initialFilter =
         <ul className="bulk-grid">
           {shown.map((p) => (
             <li key={p.id}>
-              <button type="button" className="bulk-tile" onClick={() => onPick(p)} aria-label={`${p.name}, ${formatPEN(p.priceCents)} el kg`}>
-                <ProductThumb productId={p.id} name={p.name} />
-                <span className="bulk-tile-name">{p.name}</span>
+              <button type="button" className="bulk-tile" onClick={() => onPick(p)} aria-label={`${productLabel(p)}, ${formatPEN(p.priceCents)} el kg`}>
+                <ProductThumb productId={p.id} name={productLabel(p)} />
+                <span className="bulk-tile-name">{productLabel(p)}</span>
                 <small>{formatPEN(p.priceCents)} / kg</small>
               </button>
             </li>
@@ -109,7 +110,7 @@ export function BulkEntry({ product, lastKey, onBack, onAdd, initial }: {
     <>
       <div className="bulk-head">
         <button type="button" onClick={onBack}>← Volver</button>
-        <h2>{product.name}</h2>
+        <h2>{productLabel(product)}</h2>
         <span className="muted">{formatPEN(product.priceCents)} / kg</span>
       </div>
       {options.length === 0 && <p className="error">Este producto no tiene formas de venta. Actívalas en Vitrina › Productos.</p>}

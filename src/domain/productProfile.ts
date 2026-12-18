@@ -326,3 +326,6 @@ export function profileChangeParts(prev: Product, next: Product): string[] {
   }
   return parts;
 }
+
+/** Nombre completo de un producto que puede no existir (borrado): su `productLabel` o, si falta, `fallback`. */
+export const labelOrId = (p: Pick<Product, 'name' | 'brand' | 'content'> | undefined, fallback: string): string => (p ? productLabel(p) : fallback);

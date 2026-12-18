@@ -1,3 +1,4 @@
+import { productLabel, labelOrId } from '../domain/productProfile';
 import { useCallback, useEffect, useState } from 'react';
 import { formatPEN } from '../domain/money';
 import { PAYMENT_METHODS, paymentLabel } from '../domain/payment';
@@ -54,7 +55,7 @@ export function HistoryView() {
   const todaySales = sales.filter((s) => s.status === 'completed' && new Date(s.createdAt).toDateString() === today);
   const todayTotal = todaySales.reduce((a, s) => a + s.totalCents, 0);
   const shown = searching ? (all ? searchSales(all, query) : []) : sales;
-  const name = (id: string) => products.find((p) => p.id === id)?.name ?? id;
+  const name = (id: string) => labelOrId(products.find((p) => p.id === id), id);
 
   return (
     <section>
@@ -160,7 +161,7 @@ export function HistoryView() {
           <select value={productId} onChange={(e) => setProductId(e.target.value)}>
             <option value="">Todos los productos</option>
             {products.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>{productLabel(p)}</option>
             ))}
           </select>
           <table>

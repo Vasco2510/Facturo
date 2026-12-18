@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { BOM, csvRow } from './csv';
 import { receiptInfo } from './purchases';
 import { restockList } from './restock';
@@ -106,7 +107,7 @@ export function suggestedOrders(products: Product[], suppliers: Supplier[], move
   for (const { product: p, suggested } of restockList(products)) {
     const sid = of.get(p.id) ?? '';
     const g = groups.get(sid) ?? { supplier: byId.get(sid) ?? null, lines: [] };
-    g.lines.push({ productId: p.id, barcode: p.barcode, name: p.name, unit: p.unit, stock: p.stock, minStock: p.minStock, quantity: suggested });
+    g.lines.push({ productId: p.id, barcode: p.barcode, name: productLabel(p), unit: p.unit, stock: p.stock, minStock: p.minStock, quantity: suggested });
     groups.set(sid, g);
   }
   return [...groups.values()].sort((a, b) => {

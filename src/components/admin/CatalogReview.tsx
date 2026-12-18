@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { CATALOG_ISSUE_LABEL, catalogReview, type CatalogIssue } from '../../domain/catalogReview';
 import type { Product } from '../../domain/types';
 
@@ -18,7 +19,7 @@ export function CatalogReview({ products, onPick }: { products: Product[]; onPic
               <li key={r.product.id}>
                 <button type="button" className="row-button" onClick={() => onPick(r.product)}>
                   <span>
-                    <strong>{r.product.name}</strong> <small className="muted">{r.product.barcode}</small>
+                    <strong>{productLabel(r.product)}</strong> <small className="muted">{r.product.barcode}</small>
                   </span>
                   <span>
                     {r.issues.map((i) => (

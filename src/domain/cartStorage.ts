@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { sellFromRef } from './bulk';
 import type { CartLine, Product } from './types';
 
@@ -79,7 +80,7 @@ export function refreshCart(lines: CartLine[], products: Product[]): { lines: Ca
       notes.push(`${l.name} se quitó (ya no está a la venta)`);
       continue;
     }
-    if (p.priceCents !== l.unitPriceCents) notes.push(`${p.name} cambió de precio`);
+    if (p.priceCents !== l.unitPriceCents) notes.push(`${productLabel(p)} cambió de precio`);
     const { wholesale: _old, ...rest } = l;
     if (l.bulk) {
       // A granel (bloque 151): se vuelve a calcular con el producto de hoy; si ya no se puede vender así, se quita.
@@ -88,10 +89,10 @@ export function refreshCart(lines: CartLine[], products: Product[]): { lines: Ca
         notes.push(`${l.name} se quitó: ${again.error}`);
         continue;
       }
-      out.push({ ...rest, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, stock: p.stock, quantity: again.quantity, bulk: { ...l.bulk, amountCents: again.totalCents, text: again.text } });
+      out.push({ ...rest, barcode: p.barcode, name: productLabel(p), unitPriceCents: p.priceCents, stock: p.stock, quantity: again.quantity, bulk: { ...l.bulk, amountCents: again.totalCents, text: again.text } });
       continue;
     }
-    out.push({ ...rest, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, stock: p.stock, ...(p.wholesale?.length ? { wholesale: p.wholesale } : {}) });
+    out.push({ ...rest, barcode: p.barcode, name: productLabel(p), unitPriceCents: p.priceCents, stock: p.stock, ...(p.wholesale?.length ? { wholesale: p.wholesale } : {}) });
   }
   return { lines: out, notes };
 }

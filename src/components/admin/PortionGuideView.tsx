@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useMemo, useState } from 'react';
 import { repo } from '../../data';
 import { buildGuides, GUIDE_AMOUNTS, guideProducts, parseGuideAmounts } from '../../domain/portionGuide';
@@ -65,7 +66,7 @@ export function PortionGuideView() {
             <ul className="scroll pick-list">
               {available.map((p) => (
                 <li key={p.id}>
-                  <label><input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} /> {p.name} <small className="muted">{formatPEN(p.priceCents)} el kg</small></label>
+                  <label><input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} /> {productLabel(p)} <small className="muted">{formatPEN(p.priceCents)} el kg</small></label>
                 </li>
               ))}
             </ul>

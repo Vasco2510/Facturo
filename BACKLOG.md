@@ -634,6 +634,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     —p. ej. verduras y frutas frescas— o inafecto), perecible y vida útil típica en días, ubicación (pasillo/estante),
     stock máximo, alias de búsqueda y unidad SUNAT (NIU, KGM). En el proveedor: días que tarda en entregar. Migración,
     importación/exportación CSV-Excel con las columnas nuevas. Terminado: pruebas de la migración y del import.
+154b. [hecho 2026-12-18] **Nombre completo en todas partes.** Desde el 154 la marca y el contenido van en su campo, así que un producto dictado se llama «Gaseosa». Usar `productLabel` (nombre + marca + contenido) en la Caja (carrito, búsqueda, teclas rápidas, granel), el ticket, las etiquetas, la lista de precios, los reportes, el kardex, los comprobantes y los CSV de ventas, sin cambiar los datos guardados. Las ventas guardan el nombre que se vio al vender (snapshot): revisar que use `productLabel` en los dos backends (y en `register_sale` si el nombre lo arma la base: siguiente migración libre, con prueba). Terminado: prueba de que cada pantalla y reporte usa `productLabel` (prueba de humo con un producto con marca y contenido) y prueba de contrato de la venta.
 155. [todo] **Plantilla de bodega peruana.** Un catálogo inicial incluido en la app (~300 productos comunes) por
     categoría: gaseosas, aguas, fideos, insumos de cocina (arroz, azúcar, aceite, sal, conservas), embutidos, lácteos,
     limpieza, golosinas y galletas, y verduras a granel. Cada uno con nombre, marca, contenido, categoría, afectación del

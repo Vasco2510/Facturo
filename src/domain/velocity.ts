@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { localDayKey } from './closing';
 import { supplierOfProducts, type OrderLine, type SuggestedOrder, type Supplier } from './suppliers';
 import type { Product, Sale, StockMovement } from './types';
@@ -83,7 +84,7 @@ export function velocityOrders(
     if (quantity <= 0) continue;
     const sid = of.get(p.id) ?? '';
     const g = groups.get(sid) ?? { supplier: byId.get(sid) ?? null, lines: [] };
-    g.lines.push({ productId: p.id, barcode: p.barcode, name: p.name, unit: p.unit, stock: p.stock, minStock: p.minStock, quantity, dailyAvg, sold: qty });
+    g.lines.push({ productId: p.id, barcode: p.barcode, name: productLabel(p), unit: p.unit, stock: p.stock, minStock: p.minStock, quantity, dailyAvg, sold: qty });
     groups.set(sid, g);
   }
   for (const g of groups.values()) g.lines.sort((a, b) => b.dailyAvg - a.dailyAvg || a.name.localeCompare(b.name, 'es'));

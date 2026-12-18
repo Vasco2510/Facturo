@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { formatPEN } from './money';
 import type { Cents, Product } from './types';
 
@@ -61,7 +62,7 @@ export function bulkPricePlan(products: Product[], input: BulkPriceInput): BulkP
       unchanged++;
       continue;
     }
-    const row: BulkPriceRow = { productId: p.id, name: p.name, oldCents: p.priceCents, newCents };
+    const row: BulkPriceRow = { productId: p.id, name: productLabel(p), oldCents: p.priceCents, newCents };
     if (newCents < 10) row.problem = 'El precio quedaría en cero o negativo';
     else {
       const tier = p.wholesale?.find((t) => t.priceCents >= newCents);

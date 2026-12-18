@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useState } from 'react';
 import { comboSummary } from '../../domain/combos';
 import type { ProductsAccess } from '../../domain/access';
@@ -56,7 +57,7 @@ export function ProductCard(props: {
   return (
     <article className={['product-card', p.active ? '' : 'inactive', alerts.some((a) => a.kind === 'negativo') ? 'warn' : ''].join(' ')}>
       <div className="product-card-photo">
-        {props.photo ? <img src={props.photo} alt={`Foto de ${p.name}`} loading="lazy" /> : <span aria-hidden="true">📦</span>}
+        {props.photo ? <img src={props.photo} alt={`Foto de ${productLabel(p)}`} loading="lazy" /> : <span aria-hidden="true">📦</span>}
       </div>
       {draft ? (
         <form className="quick-edit" onSubmit={save}>
@@ -96,7 +97,7 @@ export function ProductCard(props: {
         </form>
       ) : (
         <div className="product-card-body">
-          <strong className="product-card-name">{p.name}</strong>
+          <strong className="product-card-name">{productLabel(p)}</strong>
           <small className="muted">
             {p.barcode}
             {p.altBarcodes?.length ? ` (+ ${p.altBarcodes.join(', ')})` : ''}

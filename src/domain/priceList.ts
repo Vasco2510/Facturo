@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { NO_CATEGORY } from './reports';
 import { formatPEN } from './money';
 import type { Product } from './types';
@@ -30,7 +31,7 @@ const categoryOf = (p: Product) => p.category?.trim() || NO_CATEGORY;
 export function priceListItem(p: Product): PriceListItem {
   return {
     productId: p.id,
-    name: p.name,
+    name: productLabel(p),
     code: p.barcode,
     price: formatPEN(p.priceCents),
     unit: p.unit === 'kg' ? 'el kg' : 'c/u',

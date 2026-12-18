@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { countAdjustment, receiptProblem, receiptReducer, receiptUnits } from '../../domain/inventory';
 import { restockList } from '../../domain/restock';
@@ -67,7 +68,7 @@ function useScanner(onProduct: (p: Product, qty: number) => void) {
         return;
       }
       scanFeedback(true);
-      setMessage({ text: `${qty > 1 ? qty + ' × ' : ''}${p.name}`, kind: 'ok' });
+      setMessage({ text: `${qty > 1 ? qty + ' × ' : ''}${productLabel(p)}`, kind: 'ok' });
       onProduct(p, qty);
     },
     [onProduct],
@@ -215,7 +216,7 @@ function Count({ user }: { user: string }) {
       {message && <p className={message.kind === 'error' ? 'error' : 'ok'}>{message.text}</p>}
       {product && (
         <form onSubmit={save} className="card inset">
-          <strong>{product.name}</strong>
+          <strong>{productLabel(product)}</strong>
           <span className="muted">Stock en sistema: {product.stock}</span>
           <input autoFocus inputMode="numeric" placeholder="Unidades contadas" aria-label="Unidades contadas" value={counted} onChange={(e) => setCounted(e.target.value)} />
           <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Motivo">
@@ -259,7 +260,7 @@ function Waste({ user }: { user: string }) {
     if (problem) return setMessage({ text: problem, kind: 'error' });
     try {
       const m = await repo.registerWaste({ productId: product.id, quantity, reason: reason as WasteReason, note, user });
-      setMessage({ text: `Merma guardada: ${product.name} −${quantity} (${wasteLabel(reason as WasteReason).toLowerCase()}), queda ${m.stockAfter}.`, kind: 'ok' });
+      setMessage({ text: `Merma guardada: ${productLabel(product)} −${quantity} (${wasteLabel(reason as WasteReason).toLowerCase()}), queda ${m.stockAfter}.`, kind: 'ok' });
       setProduct(null);
       setQty('');
       setNote('');
@@ -278,7 +279,7 @@ function Waste({ user }: { user: string }) {
         {message && <p className={message.kind === 'error' ? 'error' : 'ok'}>{message.text}</p>}
         {product && (
           <form onSubmit={save} className="card inset">
-            <strong>{product.name}</strong>
+            <strong>{productLabel(product)}</strong>
             <span className="muted">Stock en sistema: {product.stock}</span>
             <input autoFocus inputMode="decimal" placeholder={product.unit === 'kg' ? 'Kilos que salen' : 'Unidades que salen'} aria-label="Cantidad de merma" value={qty} onChange={(e) => setQty(e.target.value)} />
             <select value={reason} onChange={(e) => setReason(e.target.value as WasteReason | '')} aria-label="Motivo de la merma">
@@ -350,17 +351,17 @@ function SupplierReturn({ user }: { user: string }) {
           <tbody>
             {lines.map((l, i) => (
               <tr key={l.product.id} className={l.quantity > l.product.stock ? 'warn' : undefined}>
-                <td>{l.product.name}</td>
+                <td>{productLabel(l.product)}</td>
                 <td>
                   <input
                     inputMode="decimal"
-                    aria-label={`Cantidad de ${l.product.name}`}
+                    aria-label={`Cantidad de ${productLabel(l.product)}`}
                     value={String(l.quantity)}
                     onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: parseQty(e.target.value) } : x)))}
                   />
                 </td>
                 <td>{l.product.stock}</td>
-                <td><button type="button" aria-label={`Quitar ${l.product.name}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button></td>
+                <td><button type="button" aria-label={`Quitar ${productLabel(l.product)}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button></td>
               </tr>
             ))}
           </tbody>
@@ -476,7 +477,7 @@ function Restock() {
           <tbody>
             {list.map(({ product, suggested }) => (
               <tr key={product.id} className={product.stock <= 0 ? 'warn' : ''}>
-                <td>{product.name}<br /><small className="muted">{product.barcode}</small></td>
+                <td>{productLabel(product)}<br /><small className="muted">{product.barcode}</small></td>
                 <td>{product.stock}</td>
                 <td>{product.minStock}</td>
                 <td><strong>{suggested}</strong></td>

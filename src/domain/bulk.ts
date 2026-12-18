@@ -3,6 +3,7 @@
  * y/o por porciones fijas («atado chico S/ 0.50 ≈ 3 tallos»), con un monto mínimo por venta y un control de stock
  * elegible. Funciones puras: la Caja (bloque 151) y las guías (152) las usan sin tocar el almacenamiento.
  */
+import { productLabel } from './productProfile';
 import { formatPEN } from './money';
 import { roundQty } from './scale';
 import type { Cents, Product } from './types';
@@ -116,7 +117,7 @@ export function sellByWeight(p: Priced, kg: number): BulkSale | { error: string 
   const grams = Math.round(quantity * 1000);
   const min = minAmountProblem(b, totalCents);
   if (min) return { error: min };
-  return { form: 'weight', quantity, totalCents, grams, text: weightText(p.name, quantity, totalCents) };
+  return { form: 'weight', quantity, totalCents, grams, text: weightText(productLabel(p), quantity, totalCents) };
 }
 
 /**
@@ -132,7 +133,7 @@ export function sellByAmount(p: Priced, amountCents: Cents): BulkSale | { error:
   if (min) return { error: min };
   const grams = gramsForAmount(amountCents, p.priceCents);
   if (grams < 1) return { error: `${formatPEN(amountCents)} no alcanza ni para un gramo de "${p.name}"` };
-  return { form: 'amount', quantity: roundQty(grams / 1000), totalCents: amountCents, grams, text: `${formatPEN(amountCents)} de ${p.name} = ${gramsText(grams)}` };
+  return { form: 'amount', quantity: roundQty(grams / 1000), totalCents: amountCents, grams, text: `${formatPEN(amountCents)} de ${productLabel(p)} = ${gramsText(grams)}` };
 }
 
 /** Venta de una o varias porciones: precio por porción y peso aproximado (el que se descuenta del stock). */
@@ -149,7 +150,7 @@ export function sellByPortion(p: Priced, portionId: string, count = 1): BulkSale
   const approx = pieces ? ` ≈ ${pieces} ${pieces === 1 ? 'unidad' : 'unidades'}` : '';
   return {
     form: 'portion', quantity: roundQty(grams / 1000), totalCents, grams, portionId, count,
-    text: `${count > 1 ? `${count} × ` : ''}${portion.name}${approx} de ${p.name} = ${formatPEN(totalCents)}`,
+    text: `${count > 1 ? `${count} × ` : ''}${portion.name}${approx} de ${productLabel(p)} = ${formatPEN(totalCents)}`,
   };
 }
 

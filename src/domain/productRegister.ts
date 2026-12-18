@@ -10,6 +10,7 @@
  * en lo que la pantalla manda al repositorio: un alta (con `productFromDraft`, la misma validación que el alta normal)
  * o una edición del producto existente (con `resolveProductSave`).
  */
+import { productLabel } from './productProfile';
 import { internalEAN13, isValidGS1 } from './barcode';
 import { isValidDay } from './expiry';
 import { parsePEN } from './money';
@@ -246,7 +247,7 @@ export function duplicateHints(state: Pick<RegisterState, 'barcode' | 'editingId
       .slice(0, 3 - hints.length);
     for (const { p, score } of similar) {
       const what = score === 2 ? 'Ya existe' : 'Se parece a';
-      hints.push({ product: p, reason: 'nombre', text: `${what} «${p.name}» (${p.barcode}${p.active ? '' : ', desactivado'})` });
+      hints.push({ product: p, reason: 'nombre', text: `${what} «${productLabel(p)}» (${p.barcode}${p.active ? '' : ', desactivado'})` });
     }
   }
   return hints;

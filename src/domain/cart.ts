@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { splitIGV } from './money';
 import { roundQty } from './scale';
 import type { DiscountInput } from './discount';
@@ -33,7 +34,7 @@ export function cartReducer(lines: CartLine[], action: CartAction): CartLine[] {
       }
       const p = action.product;
       return [
-        { productId: p.id, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity: qty, stock: p.stock, ...(p.unit === 'kg' ? { unit: 'kg' as const } : {}), ...(p.wholesale?.length ? { wholesale: p.wholesale } : {}) },
+        { productId: p.id, barcode: p.barcode, name: productLabel(p), unitPriceCents: p.priceCents, quantity: qty, stock: p.stock, ...(p.unit === 'kg' ? { unit: 'kg' as const } : {}), ...(p.wholesale?.length ? { wholesale: p.wholesale } : {}) },
         ...lines,
       ];
     }
@@ -53,7 +54,7 @@ export function cartReducer(lines: CartLine[], action: CartAction): CartLine[] {
       }
       const p = action.product;
       const bulk: BulkLine = { form: sale.form, amountCents: sale.totalCents, text: sale.text, ...(sale.portionId ? { portionId: sale.portionId, count: sale.count } : {}) };
-      const line: CartLine = { productId: p.id, barcode: p.barcode, name: p.name, unitPriceCents: p.priceCents, quantity: sale.quantity, stock: p.stock, unit: 'kg', ...(prev?.discount ? { discount: prev.discount } : {}), bulk };
+      const line: CartLine = { productId: p.id, barcode: p.barcode, name: productLabel(p), unitPriceCents: p.priceCents, quantity: sale.quantity, stock: p.stock, unit: 'kg', ...(prev?.discount ? { discount: prev.discount } : {}), bulk };
       return [line, ...(i >= 0 ? [...lines.slice(0, i), ...lines.slice(i + 1)] : lines)];
     }
     case 'setQty':

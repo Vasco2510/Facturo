@@ -28,7 +28,7 @@ import { useSubject } from '../../session/SessionContext';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ProductCard } from './ProductCard';
 import { ProfileFields } from './ProfileFields';
-import { EMPTY_PROFILE_TEXT, parseProfileText, profileToText, type ProfileText } from '../../domain/productProfile';
+import { EMPTY_PROFILE_TEXT, parseProfileText, productLabel, profileToText, type ProfileText } from '../../domain/productProfile';
 
 interface Form {
   id: string;
@@ -157,7 +157,7 @@ export function ProductsView({ user }: { user: string }) {
         productPhotos.forget(saved.id); // la Caja vuelve a leerla (bloque 121)
         loadPhoto(saved.id);
       }
-      setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${saved.name}${photoError}`);
+      setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${productLabel(saved)}${photoError}`);
       setForm(empty);
       setPhoto({ value: null, changed: false });
       if (history?.productId === saved.id) showHistory(saved.id);
@@ -168,7 +168,7 @@ export function ProductsView({ user }: { user: string }) {
   }
 
   async function toggleActive(p: Product) {
-    if (p.active && !confirm(`¿Desactivar "${p.name}"? Ya no se podrá vender, pero su historial se conserva.`)) return;
+    if (p.active && !confirm(`¿Desactivar "${productLabel(p)}"? Ya no se podrá vender, pero su historial se conserva.`)) return;
     await repo.saveProduct({ ...p, active: !p.active }, user);
     reload();
   }
@@ -194,7 +194,7 @@ export function ProductsView({ user }: { user: string }) {
   }
 
   async function receive(p: Product) {
-    const raw = prompt(`Ingreso de mercadería: ¿cuánto${p.unit === 'kg' ? 's kg' : 'as unidades'} de "${p.name}" llegaron?`);
+    const raw = prompt(`Ingreso de mercadería: ¿cuánto${p.unit === 'kg' ? 's kg' : 'as unidades'} de "${productLabel(p)}" llegaron?`);
     if (!raw) return;
     const q = parseQty(raw);
     if (!isValidQty(q, p.unit)) return alert('Cantidad inválida');
@@ -203,7 +203,7 @@ export function ProductsView({ user }: { user: string }) {
   }
 
   async function adjust(p: Product) {
-    const raw = prompt(`Conteo físico de "${p.name}" (stock actual en sistema: ${p.stock}):`);
+    const raw = prompt(`Conteo físico de "${productLabel(p)}" (stock actual en sistema: ${p.stock}):`);
     if (raw == null || raw === '') return;
     const reason = prompt('Motivo del ajuste (conteo, merma, vencido…):') ?? '';
     const r = countAdjustment(p.stock, parseQty(raw), reason, p.unit);

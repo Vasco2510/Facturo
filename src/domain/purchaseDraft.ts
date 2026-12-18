@@ -6,6 +6,7 @@
  * puede ir a medias: un campo vacío queda vacío o en cero. Lo que está mal escrito (un monto con letras, una
  * cantidad en cero) sí se avisa, con el número de línea, para no guardar un dato equivocado sin darse cuenta.
  */
+import { productLabel } from './productProfile';
 import { IGV_RATE, parsePEN } from './money';
 import { defaultLinesIncludeIgv, type PurchaseCondition, type PurchaseDoc, type PurchaseDocInput, type PurchaseDocLine, type PurchaseDocType } from './purchaseDocs';
 import { roundQty } from './scale';
@@ -99,7 +100,7 @@ export function formFromDoc(doc: PurchaseDoc, products: Product[]): PurchaseForm
       const p = byId.get(l.productId);
       return {
         productId: l.productId,
-        name: p?.name ?? '(producto que ya no existe)',
+        name: p ? productLabel(p) : '(producto que ya no existe)',
         unit: p?.unit ?? 'und',
         quantity: String(l.quantity),
         unitCost: centsText(l.unitCostCents, true),
@@ -131,7 +132,7 @@ export function addProductLine(form: PurchaseForm, p: Product, qty = 1): Purchas
     lines[i] = { ...lines[i], quantity: String(roundQty(prev + qty)) };
     return { ...form, lines };
   }
-  const line: PurchaseFormLine = { productId: p.id, name: p.name, unit: p.unit, quantity: String(qty), unitCost: suggestedUnitCost(p, form.linesIncludeIgv), amount: '' };
+  const line: PurchaseFormLine = { productId: p.id, name: productLabel(p), unit: p.unit, quantity: String(qty), unitCost: suggestedUnitCost(p, form.linesIncludeIgv), amount: '' };
   return { ...form, lines: [...form.lines, line] };
 }
 

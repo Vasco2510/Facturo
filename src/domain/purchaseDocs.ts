@@ -13,6 +13,7 @@
  * Dinero en céntimos. En una factura los importes de las líneas suelen ir sin IGV (valor de venta): por eso cada
  * comprobante dice si sus líneas incluyen IGV (`linesIncludeIgv`) y la suma se compara con la base o con el total.
  */
+import { productLabel } from './productProfile';
 import { isValidRUC } from './customer';
 import { isValidDay } from './expiry';
 import { IGV_RATE, formatPEN } from './money';
@@ -351,7 +352,7 @@ export function costUpdateOffers(doc: Pick<PurchaseDoc, 'type' | 'lines' | 'line
     const p = byId.get(productId)!;
     const newCents = Math.round(a.cents / a.qty);
     const currentCents = p.costCents ?? null;
-    return { productId, name: p.name, currentCents, newCents, changed: currentCents !== newCents };
+    return { productId, name: productLabel(p), currentCents, newCents, changed: currentCents !== newCents };
   });
 }
 

@@ -1,3 +1,4 @@
+import { productLabel } from '../domain/productProfile';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { bulkConflict, cartReducer, lineTotal, linesOverStock } from '../domain/cart';
 import type { BulkSale } from '../domain/bulk';
@@ -215,7 +216,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         }
       }
     } else if (product.unit === 'kg' && qtyIn == null) {
-      const answer = window.prompt(`Peso de ${product.name} en kg (ej. 0,750)`);
+      const answer = window.prompt(`Peso de ${productLabel(product)} en kg (ej. 0,750)`);
       if (answer == null) return null;
       qty = parseQty(answer);
       if (!isValidQty(qty, 'kg')) {
@@ -235,11 +236,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     scanFeedback(true);
     dispatch({ type: 'scan', product, quantity: qty });
     setMessage({
-      text: product.unit === 'kg' ? `${qty} kg de ${product.name} — ${formatPEN(lineTotal({ unitPriceCents: product.priceCents, quantity: qty }))}` : `${qty > 1 ? qty + ' × ' : ''}${product.name} — ${formatPEN(product.priceCents)}`,
+      text: product.unit === 'kg' ? `${qty} kg de ${productLabel(product)} — ${formatPEN(lineTotal({ unitPriceCents: product.priceCents, quantity: qty }))}` : `${qty > 1 ? qty + ' × ' : ''}${productLabel(product)} — ${formatPEN(product.priceCents)}`,
       kind: 'ok',
     });
     inputRef.current?.focus();
-    return { productId: product.id, name: product.name, quantity: qty };
+    return { productId: product.id, name: productLabel(product), quantity: qty };
   }, [scaleCfg, showCard]);
 
   /** Lectura de la cámara apilada: suma y guarda la lectura para poder deshacerla. */
@@ -285,14 +286,14 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   function addFromCard(product: Product) {
     let qty = 1;
     if (product.unit === 'kg') {
-      const answer = window.prompt(`Peso de ${product.name} en kg (ej. 0,750)`);
+      const answer = window.prompt(`Peso de ${productLabel(product)} en kg (ej. 0,750)`);
       if (answer == null) return;
       qty = parseQty(answer);
       if (!isValidQty(qty, 'kg')) return setMessage({ text: 'Peso inválido', kind: 'error' });
     }
     dispatch({ type: 'scan', product, quantity: qty });
     setCard(null);
-    setMessage({ text: `${product.unit === 'kg' ? `${qty} kg de ` : ''}${product.name} agregado al carrito.`, kind: 'ok' });
+    setMessage({ text: `${product.unit === 'kg' ? `${qty} kg de ` : ''}${productLabel(product)} agregado al carrito.`, kind: 'ok' });
     inputRef.current?.focus();
   }
 
@@ -380,7 +381,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             setLastSale(null);
             if (consultingRef.current) return void showCard(product);
             dispatch({ type: 'scan', product });
-            setMessage({ text: `${product.name} — ${formatPEN(product.priceCents)}`, kind: 'ok' });
+            setMessage({ text: `${productLabel(product)} — ${formatPEN(product.priceCents)}`, kind: 'ok' });
           }}
           onClose={() => {
             setSearching(false);
@@ -426,7 +427,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           barcode={unknown}
           onSaved={(product) => {
             dispatch({ type: 'scan', product });
-            setMessage({ text: `${product.name} registrado y agregado — ${formatPEN(product.priceCents)}`, kind: 'ok' });
+            setMessage({ text: `${productLabel(product)} registrado y agregado — ${formatPEN(product.priceCents)}`, kind: 'ok' });
             setUnknown(null);
             setRegistering(false);
             inputRef.current?.focus();

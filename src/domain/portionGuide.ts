@@ -3,6 +3,7 @@
  * («S/ 0.50 → 83 g ≈ 2 tallos», «S/ 1 → 167 g»…) más sus porciones fijas. Funciones puras: la pantalla de Vitrina y la hoja
  * imprimible las usan; los gramos salen de `gramsForAmount`, la misma cuenta que hace la Caja al vender por monto.
  */
+import { productLabel } from './productProfile';
 import { bulkOf, gramsForAmount, type BulkPortion } from './bulk';
 import { formatPEN } from './money';
 import type { Cents, Product } from './types';
@@ -71,7 +72,7 @@ export function productGuide(p: Product, amounts: Cents[] = GUIDE_AMOUNTS): Prod
   }
   return {
     productId: p.id,
-    name: p.name,
+    name: productLabel(p),
     pricePerKgCents: p.priceCents,
     pricePerKg: `${formatPEN(p.priceCents)} el kg`,
     rows,

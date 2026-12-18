@@ -1,3 +1,4 @@
+import { productLabel, labelOrId } from '../domain/productProfile';
 import { useEffect, useRef, useState } from 'react';
 import { repo } from '../data';
 import { localDayKey } from '../domain/closing';
@@ -320,7 +321,7 @@ function PurchaseDocReview({ user, doc, docs, products, onEdit, onClose }: { use
               <tbody>
                 {doc.lines.map((l, i) => (
                   <tr key={i}>
-                    <td>{byId.get(l.productId)?.name ?? '(producto que ya no existe)'}</td>
+                    <td>{labelOrId(byId.get(l.productId), '(producto que ya no existe)')}</td>
                     <td className="num">{l.quantity}</td>
                     {hasAmounts(doc.type) && <td className="num">{formatPEN(lineAmount(l))}</td>}
                   </tr>
@@ -483,7 +484,7 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
       return;
     }
     scanFeedback(true);
-    setScanMsg({ text: `${qty > 1 ? `${qty} × ` : ''}${p.name}`, ok: true });
+    setScanMsg({ text: `${qty > 1 ? `${qty} × ` : ''}${productLabel(p)}`, ok: true });
     addProduct(p, qty);
   }
 

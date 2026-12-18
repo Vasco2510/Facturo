@@ -16,7 +16,7 @@ import type { CashShift } from './shifts';
 import { cashMoveText, type CashMove } from './cashMoves';
 import type { Settings } from './settings';
 import type { PriceChange, Product, Sale, StockMovement } from './types';
-import { profileChangeParts } from './productProfile';
+import { productLabel, profileChangeParts } from './productProfile';
 
 export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
 
@@ -73,7 +73,7 @@ const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString('
 
 /** Junta todo en una lista, lo más reciente primero. */
 export function buildActivity(src: ActivitySources): ActivityEntry[] {
-  const name = new Map(src.products.map((p) => [p.id, p.name]));
+  const name = new Map(src.products.map((p) => [p.id, productLabel(p)]));
   const pname = (id: string) => name.get(id) ?? 'producto borrado';
   const out: ActivityEntry[] = [];
 

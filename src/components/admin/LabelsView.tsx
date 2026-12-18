@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useMemo, useState } from 'react';
 import { localDayKey } from '../../domain/closing';
 import { changedSince, LABELS_PER_PAGE, shelfLabel } from '../../domain/labels';
@@ -41,7 +42,7 @@ export function LabelsView() {
   const labels = chosen.flatMap((p) => Array.from({ length: copies }, () => shelfLabel(p)));
   const noBars = chosen.filter((p) => !shelfLabel(p).ean13).length;
   const q = filter.trim().toLowerCase();
-  const visible = q ? products.filter((p) => p.name.toLowerCase().includes(q) || p.barcode.includes(q)) : products;
+  const visible = q ? products.filter((p) => productLabel(p).toLowerCase().includes(q) || p.barcode.includes(q)) : products;
 
   const toggle = (id: string) =>
     setPicked((prev) => {
@@ -69,7 +70,7 @@ export function LabelsView() {
           <ul className="scroll pick-list">
             {visible.map((p) => (
               <li key={p.id}>
-                <label><input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} /> {p.name} <small className="muted">{p.barcode}</small></label>
+                <label><input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} /> {productLabel(p)} <small className="muted">{p.barcode}</small></label>
               </li>
             ))}
           </ul>

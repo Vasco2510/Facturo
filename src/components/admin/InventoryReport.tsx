@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useState } from 'react';
 import { localDayKey } from '../../domain/closing';
 import { daysWithoutSale, idleToCsv, inventoryToCsv, inventoryValuation, type InventoryValuation, type StockRow } from '../../domain/inventoryValue';
@@ -31,7 +32,7 @@ export function InventoryReport() {
   const list = (rows: StockRow[], extra: (r: StockRow) => string) => (
     <ul className="plain">
       {rows.slice(0, 50).map((r) => (
-        <li key={r.product.id}>{r.product.name} <small className="muted">· {extra(r)}</small></li>
+        <li key={r.product.id}>{productLabel(r.product)} <small className="muted">· {extra(r)}</small></li>
       ))}
       {rows.length > 50 && <li className="muted">y {rows.length - 50} más (están en el CSV)</li>}
     </ul>

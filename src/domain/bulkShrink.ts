@@ -8,6 +8,7 @@
  * - Avisos: `no-alcanza` (lo cobrado no cubre el costo de lo que salió: las porciones dan de más), `porcion-bajo-costo`
  *   (una porción sale por menos que su peso al costo) y `merma-alta`.
  */
+import { productLabel } from './productProfile';
 import { bulkOf } from './bulk';
 import { marginPct } from './margin';
 import { roundQty } from './scale';
@@ -135,7 +136,7 @@ export function bulkShrinkReport(
     if (shrinkPct >= HIGH_SHRINK_PCT) alerts.push('merma-alta');
     rows.push({
       productId: p.id,
-      name: p.name,
+      name: productLabel(p),
       boughtKg: roundQty(x.bought),
       soldKg,
       revenueCents: x.revenue,

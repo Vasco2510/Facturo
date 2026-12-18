@@ -1,3 +1,4 @@
+import { productLabel } from '../domain/productProfile';
 import { useEffect, useRef, useState } from 'react';
 import { formatPEN } from '../domain/money';
 import { searchProducts } from '../domain/search';
@@ -50,8 +51,8 @@ export function ProductSearch({ onPick, onClose }: { onPick: (p: Product) => voi
                   inputRef.current?.focus();
                 }}
               >
-                <ProductThumb productId={p.id} name={p.name} size="sm" />
-                <span className="result-name">{p.name}{p.category ? <small className="muted"> · {p.category}</small> : null}</span>
+                <ProductThumb productId={p.id} name={productLabel(p)} size="sm" />
+                <span className="result-name">{productLabel(p)}{p.category ? <small className="muted"> · {p.category}</small> : null}</span>
                 <strong>{formatPEN(p.priceCents)}</strong>
               </button>
             </li>
