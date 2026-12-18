@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0027): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0028): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -99,6 +99,7 @@ select 'función', n from (values
   ('pos_import_one(text,jsonb)'),
   ('pos_import_user(text)'),
   ('pos_import_ts(text)'),
+  ('pos_is_owner()'),
   ('ai_consume_query(integer)'),
   ('ai_release_query()'),
   ('admin_secrets_activity()'),
@@ -400,6 +401,12 @@ select 'privilegio por defecto para ' || a.grantee::regrole::text,
   from pg_default_acl d, aclexplode(d.defaclacl) a
  where d.defaclnamespace = 'public'::regnamespace and d.defaclrole = current_user::regrole
    and a.grantee in ('anon'::regrole, 'authenticated'::regrole);
+-- anon no ejecuta ninguna función de public (Postgres da EXECUTE a PUBLIC por defecto: cada migración debe quitarlo; 0028 cerró las de antes).
+insert into chk_problema
+select 'anon ejecuta', 'función', p.oid::regprocedure::text
+  from pg_proc p
+ where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('anon', p.oid, 'execute')
+   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
 \if :estricto
 insert into chk_problema
 select 'no está en db-check.sql', r.tipo, coalesce(r.extra || ' · ', '') || r.nombre from chk_real r

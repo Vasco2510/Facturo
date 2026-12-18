@@ -94,6 +94,15 @@ bash scripts/sql-test.sh     # pruebas de la base de datos (Postgres temporal, n
 ```
 Si `npm test` falla en Git Bash con «reading 'config'», córrelo en PowerShell.
 
+### Usar la nube (Supabase): cambiar de backend, cuenta del dueño, invitar, subir datos
+Todo esto lo haces tú, V45C0; el código nunca guarda claves (el repo es público).
+1. **Cambiar de backend.** En `.env.local` (copia de `.env.example`, ignorado por git): `VITE_BACKEND=local` (por defecto: los datos viven en el navegador) o `VITE_BACKEND=supabase` (nube), más `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (la clave **publishable**, nunca una `sb_secret_…`). Reinicia `npm run dev` (o vuelve a hacer `npm run build`) después de cambiarlo. Con la nube la app pide correo y contraseña antes del PIN. Volver a `local` no borra nada de la nube.
+2. **Antes de entrar por primera vez:** que las migraciones estén aplicadas (`bash scripts/db-apply.sh --estado`; `bash scripts/db-apply.sh` y luego `--revisar` debe decir «SIN FALTANTES»; hoy hasta la 0028).
+3. **Crear la cuenta del dueño.** Abre la app con `VITE_BACKEND=supabase`, elige «Crear mi cuenta» y usa tu correo y una contraseña larga. **Tú debes ser la primera cuenta**: el primer usuario de un negocio vacío queda como dueño con todos los permisos; quien se registre después queda como vendedor desactivado hasta que lo actives. Si en Supabase › Authentication tienes activada la confirmación por correo, confirma el correo primero. Crea tu PIN (4 a 6 dígitos) al entrar. No compartas el enlace de la app antes de esto.
+4. **Invitar al equipo.** Equipo › Usuarios › «+ Invitar usuario»: correo, nombre, rol (administrador o vendedor) y casillas de permiso. La persona abre la app y toca «Crear mi cuenta» con **ese mismo correo**; al entrar toma los datos de la invitación pero queda **desactivada**: tú la activas en Equipo (Ver / reactivar) y ella crea su PIN. En el equipo de la nube solo entra con PIN la persona de la cuenta; para otra persona, «Salir de la nube» y entrar con su correo.
+5. **Subir los datos de este equipo.** Equipo › Respaldo › «Subir mis datos a la nube» (solo el dueño): descarga antes un respaldo `.json`, elige subir lo de este equipo o un `.json`, mira el conteo, confirma y espera el resumen; si algo queda con error, repítelo sin miedo (no duplica). Los usuarios no suben (se invitan).
+6. **Permisos en la nube.** Lo que puede cada persona lo deciden sus casillas, igual que en la app: «Registrar compras» (recepción y devolución a proveedor, comprobantes), «Ajustar stock» (merma, conteo), «Cambiar precios» (lote y precios programados), «Ver y editar productos» (productos y combos). Las pruebas con productos `zz-prueba-` solo las borra el dueño.
+
 ## 4. Seguir trabajando con Claude por tu cuenta
 Abre Claude Code en la carpeta `z:\27-0\Facturo\code` (en la terminal: `claude`, o el panel de Claude en VS Code).
 **Desde otra cuenta de Claude o con Codex:** sigue [RETOMAR.md](RETOMAR.md) (qué leer, dónde vamos y qué escribir).

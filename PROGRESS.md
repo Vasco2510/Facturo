@@ -3,6 +3,64 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-18 08:50 UTC — Bloque 178: Revisión de la Etapa S
+Sin cuenta del dueño no hay sesión real, así que la revisión se hizo con la base falsa (TypeScript) y con Postgres local (SQL). Nada se tocó en
+el proyecto real. **Migración nueva `0028_permisos_por_casilla_y_seguridad.sql` (NO aplicada: la aplica la sesión principal con
+`bash scripts/db-apply.sh` y luego `--revisar`).**
+- **Recorrido completo (login → producto → ingreso → venta → cierre → comprobante → pago):** `src/data/stageSJourney.test.ts` corre el mismo
+  guion contra `LocalRepository` y `SupabaseRepository` (base falsa): mismo stock, mismos montos y mismo saldo por pagar. Del lado SQL,
+  `supabase/tests/27_stage_s_review.sql` lo hace en Postgres con la dueña y tres personas simuladas (entrar con `claim_business_owner` y
+  `check_my_pin`, `save_products`, `register_receipt`, `open_shift`/`register_sale`/`close_shift`, `save_purchase_draft`/`apply_purchase_doc`,
+  `register_supplier_payment`). No falló nada del recorrido.
+- **RLS y permisos por rol (misma prueba 27):** Vanesa (vendedora) vende y abre turno, ve solo su perfil, no lee `price_changes`, `ai_usage`,
+  `user_pins`, `action_grants` ni `team_invites`, y no escribe directo en productos, ventas, perfiles, movimientos ni turnos; tampoco puede
+  recibir, mermar, contar, devolver, cambiar precios en lote, armar combos, guardar la configuración, importar, gestionar el equipo, aplicar
+  comprobantes ni pagar. Ana (admin sin «Ajustar stock» ni «Cambiar precios») recibe mercadería pero no merma ni cambia precios. Carlos (vendedor
+  con casillas) sí hace lo que sus casillas dicen y nada más.
+- **Pendientes arreglados:** (a) `register_receipt`, `return_to_supplier` (`registrar_compras`), `register_waste`, `apply_category_count`
+  (`ajustar_stock`), `bulk_change_prices`, `schedule_price`, `cancel_scheduled_price` (`cambiar_precios`) y `set_combo` (`productos`) ya no piden
+  `is_admin()` sino su casilla, como `domain/access.ts` (se reescribe la definición vigente cambiando solo esa línea; si no la encuentra, la
+  migración falla). Las pruebas 03, 07, 08 y 09 cambiaron el texto esperado. (b) `cashContract.test.ts › fiado` era inestable porque
+  `creditStatement` ordenaba solo por marca de tiempo y, con venta/abono/devolución en el mismo milisegundo, el orden dependía de cómo se
+  recorrían las listas: ahora desempata por tipo (venta, abono, devolución). Prueba nueva en `credit.test.ts`.
+- **Revisión de seguridad de 0022–0027 y `ai-proxy` (hallazgos):**
+  1. **Alto (corregido en 0028):** `delete_test_product`, `purge_test_product` y `purge_test_purchase_doc` las podía llamar quien tuviera «Ver y
+     editar productos» o «Registrar compras». Bastaba crear un producto propio llamado `zz-prueba-…`, venderlo y llamar a la limpieza para
+     BORRAR ventas, pagos y movimientos reales de esa venta (y las salidas de caja de un comprobante de prueba). Ahora solo el dueño activo
+     (`pos_is_owner()`); la prueba 27 reproduce la trampa con Carlos y falla como debe.
+  2. **Medio (corregido):** `ai_release_query()` la podía llamar cualquier persona activa, aunque no pudiera usar la IA, y bajaba el contador del
+     mes (saltarse el tope). Ahora pide la misma casilla que `ai_consume_query`.
+  3. **Bajo (corregido):** unas 20 funciones de `public` (ayudas puras y triggers, p. ej. `find_product_by_code`, `log_activity`, `pos_pen`) seguían
+     con EXECUTE para PUBLIC y por eso para anon (Postgres lo da por defecto; las migraciones solo lo quitaron a lo que listaron). Ninguna hacía daño
+     sin sesión. 0028 las cierra (authenticated conserva lo que tenía; lo cerrado a propósito sigue cerrado) y `db-check.sql` marca cualquier función
+     de `public` que anon pueda ejecutar: **cada migración nueva debe hacer `revoke execute … from public, anon`**.
+  4. **Revisado sin cambio:** todas las funciones SECURITY DEFINER de 0022–0027 tienen `search_path` fijo (`public, pg_temp`; `extensions` donde usan
+     pgcrypto) y revocan a public/anon; `claim_business_owner` toma un lock de tabla, solo asciende al ÚNICO perfil de un negocio sin dueño y una
+     invitación deja el perfil desactivado; `import_history` exige rol owner activo, valida el tipo y el tamaño (500 filas) y el bypass del tope de
+     fiado (`pos.importing`) es local a la transacción y solo lo enciende esa función; `authorize_action` limita los intentos (5 → 1 minuto), nunca
+     devuelve el PIN y deja un permiso de un solo uso para 10 minutos; `team_members` no devuelve hashes ni correos ajenos a quien no gestiona el
+     equipo; `ai-proxy` exige `Authorization: Bearer`, la base valida la sesión (con la clave anon como token falla), cuenta y limita la consulta,
+     restringe el modelo, limita el tamaño del pedido, no devuelve el cuerpo de Anthropic y la clave solo sale de `ANTHROPIC_API_KEY` (CORS `*` es
+     aceptable: no usa cookies, solo el token).
+  5. **Riesgo que no se arregla con SQL (checklist):** si alguien se registra en la app ANTES que el dueño, `handle_new_user` lo deja como vendedor
+     activo (aún no hay dueño) y entonces el dueño ya no puede reclamar el negocio (`claim_business_owner` exige ser el único perfil). Por eso la
+     cuenta del dueño debe ser la primera y el enlace no se comparte antes. Si pasara, se resuelve a mano desde el panel de Supabase.
+- **Documentación:** CLAUDE.md, docs/RETOMAR.md y docs/GUIA.md (cómo cambiar de backend, crear la cuenta del dueño, invitar usuarios y subir datos),
+  fila de 0028 en `supabase/README.md`, entradas nuevas en `scripts/db-check.sql` (`pos_is_owner()` y el chequeo de anon).
+- **Checklist para hacer con el dueño (solo se puede con su cuenta; bloque `178c` en «Necesitan a V45C0»):**
+  - [ ] Aplicar la 0028: `bash scripts/db-apply.sh` y `bash scripts/db-apply.sh --revisar` → «SIN FALTANTES» (hasta entonces el chequeo de anon puede avisar).
+  - [ ] Crear la cuenta del dueño (la PRIMERA) con `VITE_BACKEND=supabase`: «Crear mi cuenta», confirmar el correo si Supabase lo pide, crear el PIN.
+  - [ ] Login real: cerrar sesión, entrar de nuevo con correo/contraseña y PIN; probar el bloqueo (5 PIN errados → 1 minuto).
+  - [ ] Poner `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` en `.env.local` y correr `npm run smoke:supabase` (las 4 pruebas `zz-prueba-`, incluida «subir mis datos»).
+  - [ ] Recorrido a mano en la nube: producto, ingreso, venta, cierre, comprobante, pago a proveedor.
+  - [ ] Invitar a un vendedor de prueba (Equipo › + Invitar usuario), que cree su cuenta con ese correo, activarlo, y comprobar con él: vende, NO puede
+        recibir, mermar, cambiar precios, importar ni ver Equipo; darle una casilla («Registrar compras») y comprobar que entonces sí recibe. Luego borrar su cuenta.
+  - [ ] «Subir mis datos a la nube» con un respaldo real (descargar el `.json` antes) y revisar el resumen.
+  - [ ] Decidir si se desactiva en Supabase el registro público (Authentication › Sign In / Providers) una vez creado el equipo, o si se deja para las invitaciones.
+  - [ ] (Etapa R) Desplegar `ai-proxy` y probar un dictado real: bloque 185.
+- Pruebas: `npm test` **964 en verde** (130 archivos); `tsc` sin errores; `npm run build` pasa con `VITE_BACKEND=local` y `supabase`;
+  `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON (con la 27 y db-check estricto).
+
 ## 2026-12-18 06:15 UTC — Bloque 177: Subir mis datos a la nube
 - **Pantalla:** Equipo › Respaldo › «Subir mis datos a la nube» (`components/admin/CloudUploadView.tsx`, solo con `VITE_BACKEND=supabase` y solo el
   dueño): toma los datos de este equipo o un respaldo `.json` (`readBackup`, con sus fotos), muestra cuántos hay de cada cosa, pide

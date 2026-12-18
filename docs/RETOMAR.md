@@ -3,7 +3,7 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-18 (bloque 177: subir los datos del equipo a la nube; migraciones 0025, 0026 y 0027 sin aplicar; función `ai-proxy` sin desplegar).
+**Última actualización:** 2026-12-18 (bloque 178: revisión de la Etapa S; migraciones 0001–0027 aplicadas al proyecto real, **0028 sin aplicar**; función `ai-proxy` sin desplegar; falta la cuenta del dueño para las pruebas reales).
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -17,12 +17,12 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129, 140–147, 172–177 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
+- **Hecho:** bloques 0–129, 140–147, 172–178 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
   de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0027 (0027 = bloque 177: `import_history`, la carga de la historia del equipo, solo el dueño; 0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0024 ya aplicadas al proyecto real**; la **0025, la 0026 y la 0027** faltan: `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
+  PIN). SQL de Supabase hasta la migración 0028 (0028 = bloque 178: recepción, merma, conteo, devolución a proveedor y precios en lote piden su casilla de permiso en vez de «administrador», limpieza de pruebas solo del dueño, `ai_release_query` con permiso y anon sin EXECUTE en `public`; 0027 = bloque 177: `import_history`, la carga de la historia del equipo, solo el dueño; 0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0027 ya aplicadas al proyecto real**; la **0028** falta (la aplica la sesión principal): `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
   pruebas contra el proyecto real (producto y venta `zz-prueba-`): `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` (cuenta
   del dueño) en `.env.local` (ver `supabase/README.md`).
-- **Pruebas:** 961 en verde (129 archivos) con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (26 archivos, más db-check) con
+- **Pruebas:** 964 en verde (130 archivos) con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (27 archivos, más db-check) con
   `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Backend:** por defecto (sin variables) los datos viven en el navegador (IndexedDB). Con `VITE_BACKEND=supabase` en
@@ -33,8 +33,8 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
   SUNAT esperan al dueño.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
-0. **Etapa S** 172–178 (base de datos real en Supabase; reglas extra en el comentario de BACKLOG): 172–177 hechos;
-   sigue 178 (revisión con RLS por rol; 177, subir los datos a la nube, hecho); la Etapa R 182–184 hecha y
+0. **Etapa S** 172–178 hechos (base de datos real en Supabase; reglas extra en el comentario de BACKLOG). Falta con el dueño el checklist de PROGRESS.md (bloque 178): cuenta del dueño, smoke real, login real, invitación real;
+   la Etapa R 182–184 hecha y
    185 (encender la IA) espera al dueño.
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
@@ -113,4 +113,4 @@ anular un comprobante puede dejar stock negativo · el costo del producto no tie
 vendedor ve Historial y Cierre dentro de Cuentas · (176) en la nube solo entra con PIN la persona de la cuenta de Supabase ·
 un usuario nuevo de la nube es una invitación por correo que queda desactivada hasta que el equipo la active · autorizar
 con el PIN de otro deja un permiso de un solo uso de 10 minutos · recepción, merma, conteo, devolución a proveedor y
-precios en lote siguen pidiendo dueño o administrador en la nube (0008–0011).
+precios en lote piden ahora su casilla de permiso en la nube (0028, bloque 178; antes dueño o administrador) · las pruebas `zz-prueba-` solo las borra el dueño · hay que ser la PRIMERA cuenta de la nube (quien se registra antes que el dueño bloquea que el dueño reclame el negocio).

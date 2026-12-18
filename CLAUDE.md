@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Product name: **Facturo** — the all-in-one system for a small business. Goals, modules (Caja, Vitrina, Cuentas,
 Finanzas, Equipo), roles (OWNER/ADMIN/VENDEDOR with per-user permission checkboxes) and stages: `docs/ROADMAP.md`.
 
-"Caja POS": an offline-first PWA point of sale for a Peruvian store (React 19 + Vite + TypeScript, no backend yet).
+"Caja POS": an offline-first PWA point of sale for a Peruvian store (React 19 + Vite + TypeScript, local data by default; Supabase backend optional with `VITE_BACKEND=supabase`).
 All UI text, code comments, docs, commit-style notes and the planning files are in **Spanish** — keep writing in Spanish.
 The owner is referred to as **V45C0**. Spec and decisions: `docs/SPEC.md`.
 **Resuming without the previous conversation (another account, Codex…): read `docs/RETOMAR.md` first** — current
@@ -67,6 +67,15 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   both backends — extend them when adding cloud methods. `src/data/index.ts` (block 176): `repo` = `cloudRepo` with
   `VITE_BACKEND=supabase`, else `localRepo` (backup/restore screens keep using `localRepo`). Components always go
   through `repo`, never storage directly.
+- **Block 178 (review of Stage S)** — migration `0028`: cloud inventory functions now follow the permission checkboxes like
+  `domain/access.ts` (`register_receipt`/`return_to_supplier` = `registrar_compras`; `register_waste`/`apply_category_count` =
+  `ajustar_stock`; `bulk_change_prices`/`schedule_price`/`cancel_scheduled_price` = `cambiar_precios`; `set_combo` = `productos`)
+  instead of `is_admin()`. Security: test-cleanup functions (`delete_test_product`, `purge_test_product`,
+  `purge_test_purchase_doc`) are OWNER only (`pos_is_owner()`), `ai_release_query` needs the same permission as
+  `ai_consume_query`, and EXECUTE is revoked from PUBLIC/anon on every `public` function (`db-check.sql` flags any function
+  anon can run: **every new migration must `revoke execute … from public, anon`** on what it creates). Full walk-through
+  tests: `src/data/stageSJourney.test.ts` (both backends) and `supabase/tests/27_stage_s_review.sql` (owner + vendedor/admin
+  roles, RLS). `creditStatement` breaks timestamp ties by kind (venta, abono, devolucion) so it is deterministic.
 - **Block 176 (team, PIN and authorization in the cloud)** — the contract gained `checkPin(userId, pin)` (login PIN,
   5 wrong → 1 min lock) and `authorizeStep({ currentId, authorizerId, permission, pin })` (used by `useAuthorizer`);
   `setUserPin` now takes the plain PIN (local stores its SHA-256 hash; the cloud sends it to `set_user_pin`, bcrypt in

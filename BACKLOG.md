@@ -585,7 +585,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     sin duplicar si se repite (por id) y con resumen al final (productos, ventas, movimientos… subidos, saltados,
     con error). Terminado: pruebas de la lógica de carga con cliente falso y una carga real de prueba `zz-prueba-`
     que luego se borra.
-178. [todo] **Revisión de la Etapa S.** Recorrer con el backend Supabase el flujo completo (login → producto → ingreso →
+178. [hecho 2026-12-18] **Revisión de la Etapa S.** Recorrer con el backend Supabase el flujo completo (login → producto → ingreso →
     venta → cierre → comprobante de compra → pago), anotar y corregir lo que falle; RLS: un VENDEDOR no puede leer ni
     escribir lo que su rol no permite (probado contra el proyecto real con un usuario de prueba que luego se borra).
     Actualizar CLAUDE.md, docs/RETOMAR.md y docs/GUIA.md (cómo cambiar de backend). Terminado: la lista del recorrido en
@@ -740,6 +740,12 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
 
 26. [necesita a V45C0: probar en su celular y PC] **Prueba real.** Probar la cámara en su celular
     (`npm run dev:phone`) y un lector USB en la PC; anotar en PROGRESS lo que falle.
+
+178c. [necesita a V45C0: crear su cuenta en la app y estar presente] **Cierre real de la revisión de la Etapa S.** Con la 0028 aplicada
+    (`bash scripts/db-apply.sh` y `--revisar`), hacer con el dueño el checklist del bloque 178 en PROGRESS.md: crear la cuenta
+    del dueño (primera cuenta de la nube), `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL/PASSWORD`, login real con PIN,
+    invitación y activación real de un vendedor, y la prueba de RLS real con ese vendedor (que luego se borra). Terminado: el
+    checklist marcado en PROGRESS.md.
 
 27. [reemplazado por los bloques 172–178, Etapa S] **SupabaseRepository.** Instalar
     `@supabase/supabase-js`, implementar `PosRepository` con Supabase (ventas vía `rpc('register_sale')`),
