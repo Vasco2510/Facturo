@@ -600,7 +600,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     `styleToCssVars` para cada tema de `THEME_PRESETS` y la prueba de humo pasa.
 180. [hecho 2026-12-18] **Diseño de Login, cabecera y Caja.** Aplicar la base: pantalla de entrada cuidada, cabecera de módulos,
     carrito y total legibles a distancia, botones de cobro claros. Terminado: prueba de humo y revisión de contraste.
-181. [todo] **Diseño de Vitrina, Cuentas y Equipo.** Tablas, tarjetas de resumen, formularios y estados vacíos con la
+181. [hecho 2026-12-18] **Diseño de Vitrina, Cuentas y Equipo.** Tablas, tarjetas de resumen, formularios y estados vacíos con la
     misma base. Terminado: prueba de humo y revisión de contraste.
 
 <!-- MVP de la tienda (agregado el 2026-12-17; ver docs/ROADMAP.md, etapas H a K). Va antes de Finanzas a pedido del
