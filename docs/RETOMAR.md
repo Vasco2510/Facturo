@@ -3,7 +3,10 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-18 (bloque 156: precio sugerido desde el costo, migración **0033 sin aplicar** —además de las 0030–0032 pendientes—; antes, 155: plantilla de bodega; 154b: nombre completo; bloque 154: ficha de producto más completa, migración **0031 sin aplicar**; antes, 153: merma y margen del granel; antes, 152: guía de porciones; 151: granel en la Caja; migraciones 0001–0029 aplicadas al proyecto real, **0030 sin aplicar** (la aplica la sesión principal); función `ai-proxy` sin desplegar; falta la cuenta del dueño para las pruebas reales).
+**Última actualización:** 2026-12-19 01:30 UTC. Estado verificado: migraciones **0001–0033 aplicadas** al proyecto real
+(`db-apply.sh --estado` → 0 pendientes; `--revisar` → «SIN FALTANTES»); la nube está **vacía** (0 cuentas, 0 productos);
+la PC del dueño ya usa `VITE_BACKEND=supabase`; bloque **157 a medias y SIN subir** (ver §2.1); app sin publicar;
+función `ai-proxy` sin desplegar.
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -17,20 +20,56 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129, 140–147, 150–156, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia), Cuentas (movimiento del día y comprobantes
-  de compra con foto, lectura del texto, revisión, aplicar y anular; cuentas por pagar y lista de comprobantes con CSV), Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla,
-  PIN). SQL de Supabase hasta la migración 0031 (0031 = bloque 154: ficha de producto — marca, contenido, nota, unidades por caja, IGV, perecible, ubicación, stock máximo, alias, unidad SUNAT y `suppliers.lead_days`, con `save_products`, `catalog_products` y la bitácora actualizados; 0030 = bloque 151: `register_sale` acepta `bulk` por línea (monto, porción, peso) y la base recalcula; 0029 = bloque 150: `products.bulk`; 0028 = bloque 178: recepción, merma, conteo, devolución a proveedor y precios en lote piden su casilla de permiso en vez de «administrador», limpieza de pruebas solo del dueño, `ai_release_query` con permiso y anon sin EXECUTE en `public`; 0027 = bloque 177: `import_history`, la carga de la historia del equipo, solo el dueño; 0026 = bloque 176: importar en la nube, invitaciones del equipo, PIN revisado en la base y autorización con el PIN de otro como permiso de un solo uso; 0025 = limpieza de la prueba de caja; 0024 = tope mensual de la IA, la función `supabase/functions/ai-proxy/` espera el bloque 185). **0001–0029 ya aplicadas al proyecto real** (0029 = bloque 150, formas de venta a granel); las **0030** (bloque 151: `register_sale` con granel por monto y porción, `sale_items.no_stock`) y **0031** faltan (las aplica la sesión principal): `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»). Después, las
-  pruebas contra el proyecto real (producto y venta `zz-prueba-`): `npm run smoke:supabase` con `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` (cuenta
-  del dueño) en `.env.local` (ver `supabase/README.md`).
-- **Pruebas:** 1060 en verde (139 archivos) con `npm test`; `npm run build` pasa (con los dos backends); pruebas SQL (30 archivos, más db-check) con
-  `bash scripts/sql-test.sh`.
-- **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
+- **Hecho:** bloques 0–129, 140–147, 150–156, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia, Registrar,
+  Plantilla, Porciones, precio sugerido), Cuentas (movimiento del día, comprobantes de compra con foto, cuentas por pagar),
+  Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla, PIN, invitaciones, respaldo y subida a la nube).
+- **Base de datos real (Supabase):** migraciones **0001–0033 aplicadas** (última: 0033 = bloque 156, precio sugerido).
+  Qué hace cada una: tabla de `supabase/README.md`. Una migración nueva se aplica con `bash scripts/db-apply.sh` y se
+  comprueba con `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»). El 2026-12-19 la nube no tenía ninguna cuenta:
+  **la primera que se registre queda como dueño del negocio** (tiene que ser V45C0). Pendiente con el dueño: crear esa
+  cuenta, poner `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` en `.env.local` y correr `npm run smoke:supabase` (deja
+  un producto y una venta `zz-prueba-`; ver `supabase/README.md`).
+- **Pruebas (último commit, bloque 156):** 1090 en verde con `npm test`; `npm run build` pasa (con los dos backends);
+  pruebas SQL (32 archivos, más db-check) con `bash scripts/sql-test.sh`.
+- **Git:** rama de trabajo `desarrollo` (subido hasta el bloque 156; el 157 está solo en la PC del dueño, ver §2.1). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Backend:** por defecto (sin variables) los datos viven en el navegador (IndexedDB). Con `VITE_BACKEND=supabase` en
   `.env.local` la app pide correo y contraseña de Supabase Auth antes del PIN (el primero de un negocio vacío queda como
   dueño) y, desde el bloque 176, **todos los datos van a la nube** (`repo` = `SupabaseRepository`); en ese equipo solo
   entra con PIN la persona de la cuenta. Los demás del equipo se **invitan** desde Equipo (correo) y crean su cuenta con
   «Crear mi cuenta»; el dueño los activa. Lo que ya estaba en el navegador (o un respaldo `.json`) se sube desde Equipo › Respaldo › «Subir mis datos a la nube» (bloque 177: `data/cloudUpload.ts`, solo el dueño, idempotente por id, por partes con resumen; necesita la 0027). La publicación y
   SUNAT esperan al dueño.
+
+### 2.1 Bloque 157 a medias (solo en la PC del dueño)
+BACKLOG lo marca `[en curso desde 2026-12-18 10:06 UTC]`, pero **no hay commit**: el trabajo está sin confirmar en la
+carpeta del dueño (`src/domain/productLookup.ts`, `registerProposal.ts`, `src/lookup/`, `components/ScanProposal.tsx`,
+cambios en `QuickRegister`, `RegisterProductsView`, `SettingsView`, `settings.ts`, `productRegister.ts`…). El 2026-12-19
+pasaba `tsc` y fallaba 1 prueba de 1118: `registerProposal.test.ts` › «de punta a punta con LocalRepository: queda activo,
+con el código real y el escaneo ya lo encuentra».
+- **Si trabajas en esa PC:** termina el 157 desde ese estado (arregla la prueba, revisa si la opción nueva de
+  Configuración necesita SQL —la 0033 no la tiene—, PROGRESS, commit `Bloque 157: …`, push).
+- **Si clonaste en otra PC o cuenta:** ese código no te llega. Rehaz el 157 desde cero según su texto en BACKLOG; avisa
+  al dueño para que descarte su copia local (`git stash`) antes de hacer `git pull`, o habrá conflictos.
+
+### 2.2 Configurar `.env.local` (no va en git: el repo es público)
+Plantilla: `.env.example`. Para otra PC hay que pasarlo por un canal privado (nunca por el repo, un issue o un chat
+público). Claves:
+
+| Variable | Para qué | De dónde sale |
+|---|---|---|
+| `VITE_BACKEND` | `supabase` = datos en la nube (lo que usa el dueño); `local` o ausente = solo en el navegador | — |
+| `VITE_SUPABASE_URL` | URL del proyecto (pública, va dentro de la app) | Supabase › Project Settings › API |
+| `VITE_SUPABASE_ANON_KEY` | clave **publishable**/anon (pública). Una `sb_secret_…` la rechaza la app | mismo lugar |
+| `SUPABASE_DB_URL` | solo scripts de la PC (`db-apply.sh`); **nunca** con prefijo `VITE_` | Supabase › Connect › Session pooler |
+| `FACTURO_SMOKE_EMAIL` / `_PASSWORD` | solo `npm run smoke:supabase` (cuenta del dueño) | la cuenta del dueño |
+
+`PROYECT_URL` (si aparece) no la usa nada. Vite lee `.env.local` al arrancar: tras cambiarlo, reiniciar `npm run dev`.
+
+### 2.3 Publicar (decisión: Cloudflare Pages, plan gratis; lo hace el dueño)
+Archivos estáticos: comando `npm run build`, carpeta `dist`, variable `NODE_VERSION=22`, y en Settings › Environment
+variables las tres `VITE_*` (`VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`). Después, en
+Supabase › Authentication › URL Configuration: **Site URL** = la dirección publicada (el enlace de confirmación del
+correo lleva ahí; la app no manda `emailRedirectTo`) y agregarla en Redirect URLs. La app no usa rutas por URL, así que
+no hace falta `_redirects`. El service worker solo se registra en producción.
 
 ## 3. Hacia dónde vamos (orden de los próximos bloques)
 0. **Etapa S** 172–178 hechos (base de datos real en Supabase; reglas extra en el comentario de BACKLOG). Falta con el dueño el checklist de PROGRESS.md (bloque 178): cuenta del dueño, smoke real, login real, invitación real;
@@ -39,7 +78,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153 (150–153 hechos): vender sin código por peso, monto o porción.
-   - I Catálogo base 154–159 (154 hecho): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
+   - I Catálogo base 154–159 (154–156 hechos, 157 a medias: §2.1): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
      apagado por defecto), asistente «Cargar mi tienda».
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.
