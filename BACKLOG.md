@@ -671,12 +671,12 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     pisa), `hidden`. Lectura para usuarios activos, sin escritura directa; `import_catalog_base(jsonb)` (solo el rol de
     la base, para el script) hace upsert por fuente + id respetando `edited`; `save_catalog_base_item`/`hide…` para el
     dueño. Dominio `domain/catalogBase.ts` (tipo, limpieza y validación). Terminado: pruebas del dominio y `tests/35_*.sql`.
-187. [todo] **Importador desde las descargas públicas.** `scripts/off-extract.mjs` (Node, sin paquetes): baja en streaming
+187. [hecho 2026-12-20] **Importador desde las descargas públicas.** `scripts/off-extract.mjs` (Node, sin paquetes): baja en streaming
     la descarga CSV oficial y guarda solo lo de Perú (código 775… o «vendido en Perú») en `.cache/off/`. Limpieza pura en
     `domain/offImport.ts`: nombre/marca/contenido con las reglas del 157, **categorías inglés → las nuestras** (tabla),
     descarta lo incompleto, junta duplicados y suma los ítems de la plantilla; se corre con `npm run catalog:build` (genera
-    el SQL por partes en `.cache/off/`) y se carga con `bash scripts/catalog-load.sh` (como `db-apply.sh`, sin imprimir la
-    conexión). Repetible: correrlo de nuevo actualiza sin duplicar ni pisar lo corregido. Terminado: pruebas con filas de
+    el SQL por partes en `.cache/off/`) y se carga con `bash scripts/db-apply.sh --catalogo` (misma conexión segura, sin
+    imprimirla). Repetible: correrlo de nuevo actualiza sin duplicar ni pisar lo corregido. Terminado: pruebas con filas de
     ejemplo y el resumen de la carga real anotado en PROGRESS.
 188. [todo] **Escanear contra el catálogo base.** Orden al escanear un código desconocido: tus productos → catálogo base
     (copia en el celular, sin internet; se actualiza por cambios desde la última vez) → plantilla → Open Food Facts en

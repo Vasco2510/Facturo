@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke:supabase": "vitest run --config scripts/vitest.smoke.config.ts",
+    "catalog:build": "vitest run --config scripts/vitest.catalog.config.ts",
     "typecheck": "tsc"
   },
   "license": "UNLICENSED",

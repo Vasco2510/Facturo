@@ -6,6 +6,8 @@
 #   bash scripts/db-apply.sh             aplica las pendientes
 #   bash scripts/db-apply.sh --estado    lista aplicadas y pendientes (no cambia nada)
 #   bash scripts/db-apply.sh --revisar   corre scripts/db-check.sql (qué falta en la base; no cambia nada)
+#   bash scripts/db-apply.sh --catalogo  carga el catálogo base (bloque 187): corre .cache/off/catalog-base-*.sql, que
+#                                        arma `npm run catalog:build`; cada parte es import_catalog_base (repetible)
 #
 # La conexión sale de SUPABASE_DB_URL en .env.local (ignorado por git): la cadena del «Session pooler» del panel de
 # Supabase (Connect › Session pooler), con la clave de la base. Si el usuario quedó como «postgres.xxxx», se completa
@@ -22,7 +24,7 @@ done
 command -v psql >/dev/null || { echo "No encuentro psql (PostgreSQL 16)." >&2; exit 1; }
 
 MODE="${1:-aplicar}"
-case "$MODE" in aplicar|--estado|--revisar) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar]" >&2; exit 2;; esac
+case "$MODE" in aplicar|--estado|--revisar|--catalogo) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo]" >&2; exit 2;; esac
 
 env_value() { # valor de una clave de .env.local, sin comillas ni \r
   [ -f "$ROOT/.env.local" ] || return 0
@@ -73,6 +75,19 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
 if [ "$MODE" = "--revisar" ]; then
   exec "${PSQL[@]}" -f "$ROOT/scripts/db-check.sql"
+fi
+
+if [ "$MODE" = "--catalogo" ]; then
+  shopt -s nullglob
+  parts=("$ROOT"/.cache/off/catalog-base-[0-9]*.sql)
+  [ ${#parts[@]} -gt 0 ] || { echo "No hay .cache/off/catalog-base-*.sql: corre antes npm run catalog:build" >&2; exit 1; }
+  echo "Cargando el catálogo base: ${#parts[@]} parte(s)…"
+  for f in "${parts[@]}"; do
+    printf '  %s: ' "$(basename "$f")"
+    "${PSQL[@]}" -At -1 -f "$f" || { echo "Falló $(basename "$f") (esa parte se revirtió; las anteriores quedan)." >&2; exit 1; }
+  done
+  "${PSQL[@]}" -At -c "select 'En catalog_base: ' || sum(n) || ' (' || string_agg(source || ' ' || n, ', ' order by source) || ')' from (select source, count(*) n from public.catalog_base group by source) s" || true
+  exit 0
 fi
 
 echo "Conectando a $PGHOST:$PGPORT…"
