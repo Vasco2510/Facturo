@@ -61,7 +61,9 @@ npm run dev                  # abre http://localhost:5173
   **Código que no tienes:** con la nube encendida, la app busca primero en el **catálogo base** (unos 6 000 productos de
   Perú tomados de Open Food Facts y la plantilla, guardados en el celular: funciona sin internet) y propone su ficha; si
   es de tu plantilla te ofrece asociarlo; y solo si encendiste «Base pública de productos» en Configuración consulta
-  Open Food Facts en vivo. Siempre revisas la ficha antes de guardar.
+  Open Food Facts en vivo. Siempre revisas la ficha antes de guardar. En **Vitrina › Catálogo base** el dueño busca una
+  ficha y la corrige (queda «corregido»: una carga nueva no la pisa), la oculta para que no se proponga, agrega una a
+  mano o une duplicados («Quedarme con esta»); el resto del personal solo mira.
 - **Foto del producto:** en Vitrina › Productos, al crear o editar, «Subir foto» o «📷 Tomar foto» con el celular; luego «Guardar». «Quitar foto» la borra. El respaldo lleva las fotos.
 - **Cambiar la cara del sistema:** en Vitrina › Apariencia elige una sección (Marca, Colores, Letras, Estilo, Textos,
   Ícono) y mira a la derecha cómo quedan la Caja, el ticket y una tarjeta de producto. Toca «Guardar» para aplicarlo a

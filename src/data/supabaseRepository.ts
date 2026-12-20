@@ -21,7 +21,7 @@ import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDo
 import { must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
 import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
 import type { ActivityEntry } from '../domain/activity';
-import { catalogItemFromRow, type CatalogBaseItem } from '../domain/catalogBase';
+import { catalogItemFromRow, catalogItemToRow, cleanCatalogItem, type CatalogBaseItem, type CatalogItemInput } from '../domain/catalogBase';
 import { barcodeVariants, isCatalogCode } from '../domain/catalogLookup';
 import { suggestedPlan, suggestedPriceText, suggestedProblem, type SuggestedPlan, type SuggestedPriceInput } from '../domain/suggestedPrice';
 import { bulkPricePlan, bulkPriceProblem, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
@@ -658,6 +658,13 @@ export class SupabaseRepository implements PosRepository {
     if (!isCatalogCode(code)) return null;
     const rows = await this.select('catalog_base', { in: { barcode: barcodeVariants(code) }, eq: { hidden: false }, limit: 1 });
     return rows[0] ? catalogItemFromRow(rows[0]) : null;
+  }
+
+  /** `save_catalog_base_item` (0035): la base revisa que sea el dueño, las reglas y que el código no esté en otro ítem. */
+  async saveCatalogBaseItem(input: CatalogItemInput, _user: string): Promise<string> {
+    const clean = cleanCatalogItem(input);
+    if ('error' in clean) throw new PosError(clean.error);
+    return String(await this.rpc('save_catalog_base_item', { p_item: catalogItemToRow(clean.item) }));
   }
 
   /** Precio sugerido desde el costo: la vista previa es la de la app; la base revisa y aplica todo junto (`apply_suggested_prices`, 0033). */

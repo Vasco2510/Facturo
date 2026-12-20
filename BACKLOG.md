@@ -682,7 +682,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     (copia en el celular, sin internet; se actualiza por cambios desde la última vez) → plantilla → Open Food Facts en
     vivo (si está encendido) → a mano. Repositorio `listCatalogBase(since)`/`findCatalogBase(code)` en los dos backends
     (local: vacío, sin error). Registrar, la Caja y «Cargar mi tienda» lo usan. Terminado: pruebas del orden y del caché.
-189. [todo] **Corregir el catálogo base.** Pantalla para el dueño (Vitrina › Catálogo base): buscar, corregir nombre,
+189. [hecho 2026-12-20] **Corregir el catálogo base.** Pantalla para el dueño (Vitrina › Catálogo base): buscar, corregir nombre,
     marca, contenido, categoría, IGV y perecible (queda `edited`), ocultar y unir duplicados; cita de la fuente visible.
     Terminado: pruebas del dominio, de los permisos (la vendedora no edita) y prueba de humo.
 

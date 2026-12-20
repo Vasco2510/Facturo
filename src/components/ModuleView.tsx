@@ -24,6 +24,7 @@ import { PromotionsView } from './admin/PromotionsView';
 import { RegisterProductsView } from './admin/RegisterProductsView';
 import { PantryTemplateView } from './admin/PantryTemplateView';
 import { StoreSetupView } from './admin/StoreSetupView';
+import { CatalogBaseView } from './admin/CatalogBaseView';
 import { PortionGuideView } from './admin/PortionGuideView';
 import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
@@ -101,6 +102,7 @@ export function ModuleView({
           allowed={visibleModules(user).flatMap((m) => m.sections.map((s) => s.id))}
         />
       )}
+      {section === 'catalogo' && <CatalogBaseView user={name} />}
       {section === 'apariencia' && <AppearanceView />}
       {section === 'movimiento' && <DayMovementView />}
       {section === 'historial' && <HistoryView />}

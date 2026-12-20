@@ -1,5 +1,5 @@
 import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
-import type { CatalogBaseItem } from '../domain/catalogBase';
+import type { CatalogBaseItem, CatalogItemInput } from '../domain/catalogBase';
 import { cleanProfile, productLabel, profileOf, withProfile } from '../domain/productProfile';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
@@ -814,6 +814,10 @@ export class LocalRepository implements PosRepository {
 
   async findCatalogBase(_code: string): Promise<CatalogBaseItem | null> {
     return null;
+  }
+
+  async saveCatalogBaseItem(_input: CatalogItemInput, _user: string): Promise<string> {
+    throw new PosError('El catálogo base vive en la nube: se corrige con la nube encendida');
   }
 
   /** Precio sugerido desde el costo (bloque 156): se recalcula con los productos de ahora y se aplica todo junto. */

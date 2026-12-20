@@ -30,6 +30,7 @@ export type ModuleSection =
   | 'importar'
   | 'plantilla'
   | 'cargar'
+  | 'catalogo'
   | 'apariencia'
   | 'movimiento'
   | 'historial'
@@ -85,6 +86,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'plantilla', label: 'Plantilla', anyOf: ['productos'] },
       // Asistente «Cargar mi tienda» (bloque 158): avance del catálogo y activar los listos. Activa productos: «productos».
       { id: 'cargar', label: 'Cargar mi tienda', anyOf: ['productos'] },
+      // Catálogo base (bloque 189): lo ve quien maneja productos; corregirlo es solo del dueño (catalogEdit.canEditCatalog).
+      { id: 'catalogo', label: 'Catálogo base', anyOf: ['productos'] },
       // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
       { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },
     ],

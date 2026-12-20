@@ -14,7 +14,7 @@ import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/cre
 import type { WasteReason } from '../domain/waste';
 import type { BulkPriceInput, BulkPricePlan } from '../domain/bulkPrice';
 import type { SuggestedPlan, SuggestedPriceInput } from '../domain/suggestedPrice';
-import type { CatalogBaseItem } from '../domain/catalogBase';
+import type { CatalogBaseItem, CatalogItemInput } from '../domain/catalogBase';
 import type { ScheduledPrice } from '../domain/scheduledPrices';
 import type { CategoryCountEntry, CategoryCountPlan } from '../domain/categoryCount';
 import type { CashMove } from '../domain/cashMoves';
@@ -115,6 +115,8 @@ export interface PosRepository {
   listCatalogBase(since?: string): Promise<CatalogBaseItem[]>;
   /** Un ítem visible del catálogo base por código (con sus variantes UPC/EAN), o null. Local: null. */
   findCatalogBase(code: string): Promise<CatalogBaseItem | null>;
+  /** Corrige (con `id`), oculta o agrega a mano un ítem del catálogo base (bloque 189). Solo el dueño; local: no hay. Devuelve el id. */
+  saveCatalogBaseItem(input: CatalogItemInput, user: string): Promise<string>;
   schedulePrice(input: { productId: string; priceCents: number; startsOn: string; user: string }): Promise<ScheduledPrice>;
   cancelScheduledPrice(id: string, user: string): Promise<ScheduledPrice>;
   listScheduledPrices(): Promise<ScheduledPrice[]>;

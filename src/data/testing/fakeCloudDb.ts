@@ -196,6 +196,8 @@ export class FakeCloudDb implements CloudDb {
       case 'save_settings':
         this.saveSettings(args.p_settings as CloudRow, String(args.p_reason ?? 'guardado'), (args.p_from as string | null) ?? null);
         return ok(null);
+      case 'save_catalog_base_item':
+        return this.saveCatalogItem(args.p_item as CloudRow);
       case 'delete_test_product': {
         const id = args.p_id;
         for (const t of ['products', 'product_codes', 'wholesale_tiers', 'price_changes', 'promotions', 'scheduled_prices']) {
@@ -206,6 +208,30 @@ export class FakeCloudDb implements CloudDb {
       default:
         return fail(`Could not find the function public.${fn} in the schema cache`, 'PGRST202');
     }
+  }
+
+  /** save_catalog_base_item de la 0035: solo el dueño; el código no puede estar en otro ítem; queda `edited`. */
+  private saveCatalogItem(x: CloudRow): Promise<CloudResult<unknown>> {
+    const me = this.stock.members.get(this.userId);
+    if (!me || !me.active || me.role !== 'owner') return fail('Solo el dueño corrige el catálogo base');
+    const rows = (this.tables.catalog_base ??= []);
+    const id = x.id ? String(x.id) : null;
+    const code = x.barcode ? String(x.barcode) : null;
+    if (code && rows.some((r) => r.barcode === code && r.id !== id)) return fail(`El código ${code} ya está en otro producto del catálogo base`);
+    const fields: CloudRow = {
+      barcode: code, name: x.name, brand: x.brand ?? null, content: x.content ?? null, category: x.category ?? null,
+      unit: x.unit ?? 'und', igv_kind: x.igv_kind ?? 'gravado', perishable: x.perishable ?? false, shelf_life_days: x.shelf_life_days ?? null,
+      edited: true, updated_at: this.nowIso(),
+    };
+    if (!id) {
+      const r: CloudRow = { id: this.id(), source: 'manual', source_id: this.id(), hidden: x.hidden ?? false, ...fields };
+      rows.push(r);
+      return ok(r.id);
+    }
+    const r = rows.find((y) => y.id === id);
+    if (!r) return fail('Producto del catálogo base no encontrado');
+    Object.assign(r, fields, x.hidden != null ? { hidden: x.hidden } : {});
+    return ok(id);
   }
 
   /** save_products con un producto ya validado: guarda la fila y sus partes, historial de precio y stock inicial. */

@@ -248,6 +248,9 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 158: asistente «Cargar mi tienda».
     const { StoreSetupView } = await import('./components/admin/StoreSetupView');
     expect(wrap(createElement(StoreSetupView, { user: 'Dueño', allowed: ['plantilla'] }))).toContain('Cargar mi tienda');
+    // Bloque 189: catálogo base (con el backend local avisa que vive en la nube).
+    const { CatalogBaseView } = await import('./components/admin/CatalogBaseView');
+    expect(wrap(createElement(CatalogBaseView, { user: 'Dueño' }))).toContain('vive en la nube');
     // Bloque 152: guía de porciones (sin productos a granel aún, avisa cómo crearlos).
     const { PortionGuideView } = await import('./components/admin/PortionGuideView');
     expect(wrap(createElement(PortionGuideView))).toContain('Guía de porciones');
@@ -392,7 +395,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

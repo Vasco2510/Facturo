@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-20 21:10 UTC — Bloque 189: Corregir el catálogo base
+**Sin migración nueva:** usa `save_catalog_base_item` de la 0035 (solo el dueño, ya probada en `tests/35_catalogo_base.sql`). Con esto queda cerrada la **Etapa I2 (186–189)**.
+- **Dominio `domain/catalogEdit.ts`:** `canEditCatalog` (solo el dueño activo, igual que la base), `searchCatalog` (palabras sin tildes en nombre, marca, contenido, categoría y código; ocultos solo si se piden; filtros por fuente y «solo corregidos»; tope con el total), `catalogDuplicates` (mismo nombre completo entre visibles), formulario ↔ ficha (`formFromItem`, `inputFromForm` con las reglas de `cleanCatalogItem`), `inputFromItem` (ocultar/mostrar sin tocar lo demás) y **`mergeCatalogItems`**: se queda una, se completa con lo que le falte de la otra (código, marca, contenido, categoría, vida útil, perecible) y la otra se oculta soltando su código; con códigos distintos no se unen (son productos distintos).
+- **Repositorio:** `saveCatalogBaseItem(input, user)` (nube: `save_catalog_base_item`; local: avisa que vive en la nube). La base falsa la implementa con la regla de solo el dueño y el código único.
+- **Pantalla Vitrina › Catálogo base** (`admin/CatalogBaseView.tsx`, sección `catalogo`, permiso `productos`; corregir solo el dueño): buscar y corregir, ver ocultos, «Agregar uno a mano», pestaña Duplicados con «Quedarme con esta», cita de la fuente en cada ficha. Tras guardar trae solo lo cambiado y pone al día la copia del celular. Con backend local avisa que vive en la nube. Cuatro reglas de CSS con los tokens del diseño.
+- **Pruebas:** `catalogEdit.test.ts` (11: permisos, búsqueda, formulario, ocultar, duplicados, unir, repositorio local y nube —el dueño corrige, une y agrega; la vendedora lee pero no corrige—), `access.test.ts` y `smoke.test.tsx` (pantalla nueva). `npm test` 1172 pruebas pasan (150 archivos), `tsc` y `npm run build` bien.
+
 ## 2026-12-20 20:40 UTC — Bloque 188: Escanear contra el catálogo base
 **Sin migración nueva ni datos persistidos del negocio nuevos** (la copia del catálogo es del dispositivo).
 - **Orden al escanear un código desconocido** (`domain/catalogLookup.ts`, `createScanLookup`): tus productos (la pantalla) → **catálogo base**: la copia del celular, y si todavía no se bajó, la consulta a la base → plantilla de bodega (`templateMatches` con lo que se supo) → Open Food Facts en vivo **solo si está encendido** → a mano. Códigos internos 20… y QR no se buscan.
