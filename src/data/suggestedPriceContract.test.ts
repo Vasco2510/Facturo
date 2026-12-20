@@ -42,8 +42,8 @@ describe.each(harnesses)('Precio sugerido: $name', (h) => {
 describe('migración a la versión 19', () => {
   it('los datos de antes reciben los márgenes por defecto', () => {
     const m = migrateState({ version: 18, products: [], customers: [], sales: [], movements: [], users: [], purchaseDocs: [], settings: { businessName: 'Tienda' } });
-    expect(SCHEMA_VERSION).toBe(19);
-    expect(m.version).toBe(19);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(19);
+    expect(m.version).toBe(SCHEMA_VERSION);
     expect(m.settings.pricing).toEqual(DEFAULT_PRICING);
   });
   it('conserva lo guardado y descarta lo inválido', () => {

@@ -30,6 +30,12 @@ import { ScanInput } from '../../scanner/ScanInput';
 import { useCan } from '../../session/SessionContext';
 import { speechSupported, startDictation } from '../../speech/recognition';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
+import { ScanProposal, TemplateMatchList } from '../ScanProposal';
+import { useSettings } from '../../settings/SettingsContext';
+import { downloadLookupPhoto, productLookup } from '../../lookup';
+import { applyLookupInfo, associateProduct, fromTemplateItem, MODE_TEXT, queryFromForm, templateMatches } from '../../domain/registerProposal';
+import type { LookupInfo } from '../../domain/productLookup';
+import type { PantryItem } from '../../domain/pantryTemplate';
 
 const MARK_LABEL: Record<FieldMark, string> = { alta: 'seguro', media: 'revisa', baja: 'dudoso', editado: 'corregido' };
 
@@ -56,6 +62,7 @@ export function RegisterProductsView({
   inCloud?: boolean;
 }) {
   const can = useCan();
+  const { settings } = useSettings();
   const canChangePrice = can('cambiar_precios');
   const [state, setState] = useState<RegisterState>(() => initial ?? initialRegisterState());
   const [products, setProducts] = useState<Product[]>([]);
@@ -112,6 +119,11 @@ export function RegisterProductsView({
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'es')), [products]);
   const hints = useMemo(() => (state.step === 'revisar' ? duplicateHints(state, products) : []), [state, products]);
+  // Bloque 157: ¿es de la plantilla? Por lo escrito en la ficha (lo de afuera se busca en el paso de dictar).
+  const templateHints = useMemo(
+    () => (state.step === 'revisar' && !state.editingId && state.codeSource === 'escaneo' && state.form.name.trim() ? templateMatches(queryFromForm(state.form), products) : []),
+    [state.step, state.editingId, state.codeSource, state.form, products],
+  );
   const editing = state.editingId ? products.find((p) => p.id === state.editingId) : undefined;
 
   function stopListening() {
@@ -126,6 +138,25 @@ export function RegisterProductsView({
     setLastSaved(null);
     setAiNotice(null);
     setState((s) => scanCode(s, code, products, suppliers));
+  }
+
+  function onAssociate(p: Product, mode: 'replace' | 'extra') {
+    setState((s) => associateProduct(s, p, mode, suppliers));
+  }
+
+  function onTemplateItem(item: PantryItem) {
+    setState((s) => fromTemplateItem(s, item));
+  }
+
+  async function onUseInfo(info: LookupInfo, withPhoto: boolean) {
+    setState((s) => applyLookupInfo(s, info, withPhoto && !!info.imageUrl));
+    if (!withPhoto || !info.imageUrl) return;
+    try {
+      const value = await downloadLookupPhoto(info.imageUrl);
+      setPhoto({ value, changed: true });
+    } catch (e) {
+      setLastSaved({ text: 'La ficha se llenó, pero la foto no se pudo traer', notices: [(e as Error).message] });
+    }
   }
 
   function listen() {
@@ -269,6 +300,17 @@ export function RegisterProductsView({
           </p>
           {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
           <p className="muted">Por ejemplo: «gaseosa inca kola de 500 ml, me cuesta 2.80 y la vendo a 3.50, tengo 24, proveedor Lindley».</p>
+          {state.codeSource === 'escaneo' && !state.editingId && (
+            <ScanProposal
+              code={state.barcode}
+              products={products}
+              settings={settings.lookup}
+              lookup={productLookup}
+              onProduct={onAssociate}
+              onItem={onTemplateItem}
+              onUseInfo={(info, withPhoto) => void onUseInfo(info, withPhoto)}
+            />
+          )}
           <small className="muted">Asistente: {assistant.label} (se cambia en Equipo › Configuración › Asistente)</small>
           {!hasSpeech && (
             <p className="warn-text">Este navegador no reconoce voz. Toca el cuadro y usa el micrófono del teclado (🎤) para dictar, o escribe.</p>
@@ -314,6 +356,13 @@ export function RegisterProductsView({
             <small className="reg-mark mark-alta">seguro</small> <small className="reg-mark mark-media">revisa</small>{' '}
             <small className="reg-mark mark-baja">dudoso</small> <small className="reg-mark mark-editado">corregido</small>
           </p>
+          {state.codeChange && editing && (
+            <p className="reg-dupes warn-text" role="status">
+              El código <strong>{state.barcode}</strong> se asociará a «{productLabel(editing)}»: {MODE_TEXT[state.codeChange.mode].title.toLowerCase()}. Se aplica al guardar.
+            </p>
+          )}
+          {state.fromLookup && <p className="muted">Ficha propuesta por Open Food Facts (licencia ODbL): revísala y corrígela antes de guardar.</p>}
+          <TemplateMatchList matches={templateHints} onProduct={onAssociate} onItem={onTemplateItem} />
           {hints.length > 0 && (
             <div className="warn-text reg-dupes">
               <strong>¿Ya lo tienes? Posible duplicado:</strong>

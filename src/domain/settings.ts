@@ -1,6 +1,7 @@
 import { minMarginProblem, normalizeMinMargin } from './margin';
 import { normalizeQuickKeys, quickKeysProblem, type QuickKey } from './quickKeys';
 import { DEFAULT_PRICING, normalizePricing, pricingProblem, type PricingConfig } from './suggestedPrice';
+import { DEFAULT_LOOKUP, lookupProblem, normalizeLookup, type LookupSettings } from './productLookup';
 import { goalProblem, normalizeGoal } from './dailyGoal';
 import { isValidRUC } from './customer';
 import { normalizeLogo } from './logo';
@@ -42,6 +43,8 @@ export interface Settings {
   texts: Texts;
   /** Margen objetivo por categoría y terminaciones de los precios sugeridos (bloque 156). */
   pricing: PricingConfig;
+  /** Base pública de productos para el alta por escaneo, apagada por defecto (bloque 157). */
+  lookup: LookupSettings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -63,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minMarginPct: null,
   texts: DEFAULT_TEXTS,
   pricing: DEFAULT_PRICING,
+  lookup: DEFAULT_LOOKUP,
 };
 
 /** Completa con valores por defecto lo que falte (datos viejos o parciales) y descarta campos desconocidos. */
@@ -88,6 +92,7 @@ export function normalizeSettings(raw: unknown): Settings {
     minMarginPct: normalizeMinMargin(r.minMarginPct),
     texts: normalizeTexts(r.texts),
     pricing: normalizePricing(r.pricing),
+    lookup: normalizeLookup(r.lookup),
   };
 }
 
@@ -112,5 +117,7 @@ export function settingsProblem(s: Settings): string | null {
   if (margin) return margin;
   const pricing = pricingProblem(t.pricing);
   if (pricing) return pricing;
+  const lookup = lookupProblem(t.lookup);
+  if (lookup) return lookup;
   return null;
 }

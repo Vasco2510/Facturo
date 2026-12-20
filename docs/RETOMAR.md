@@ -3,10 +3,10 @@
 Este archivo es la puerta de entrada para quien llega sin la conversación anterior. Todo lo necesario está en el repo:
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
-**Última actualización:** 2026-12-19 01:30 UTC. Estado verificado: migraciones **0001–0033 aplicadas** al proyecto real
-(`db-apply.sh --estado` → 0 pendientes; `--revisar` → «SIN FALTANTES»); la nube está **vacía** (0 cuentas, 0 productos);
-la PC del dueño ya usa `VITE_BACKEND=supabase`; bloque **157 a medias y SIN subir** (ver §2.1); app sin publicar;
-función `ai-proxy` sin desplegar.
+**Última actualización:** 2026-12-20 17:30 UTC. Estado: migraciones **0001–0033 aplicadas** al proyecto real y la
+**0034 pendiente** (`db-apply.sh --estado`); bloque **157 terminado y subido**; la PC del dueño usa
+`VITE_BACKEND=supabase` (las pruebas ya no leen eso: usan siempre el backend local); app sin publicar; función
+`ai-proxy` sin desplegar.
 
 ## 1. Qué leer, en este orden
 1. [`CLAUDE.md`](../CLAUDE.md): comandos, arquitectura, convenciones y reglas de trabajo (vale también para Codex: ver
@@ -20,35 +20,24 @@ función `ai-proxy` sin desplegar.
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129, 140–147, 150–156, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia, Registrar,
+- **Hecho:** bloques 0–129, 140–147, 150–157, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia, Registrar,
   Plantilla, Porciones, precio sugerido), Cuentas (movimiento del día, comprobantes de compra con foto, cuentas por pagar),
   Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla, PIN, invitaciones, respaldo y subida a la nube).
-- **Base de datos real (Supabase):** migraciones **0001–0033 aplicadas** (última: 0033 = bloque 156, precio sugerido).
+- **Base de datos real (Supabase):** migraciones **0001–0033 aplicadas** y **0034 pendiente** (bloque 157, interruptor de Open Food Facts).
   Qué hace cada una: tabla de `supabase/README.md`. Una migración nueva se aplica con `bash scripts/db-apply.sh` y se
   comprueba con `bash scripts/db-apply.sh --revisar` («SIN FALTANTES»). El 2026-12-19 la nube no tenía ninguna cuenta:
   **la primera que se registre queda como dueño del negocio** (tiene que ser V45C0). Pendiente con el dueño: crear esa
   cuenta, poner `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` en `.env.local` y correr `npm run smoke:supabase` (deja
   un producto y una venta `zz-prueba-`; ver `supabase/README.md`).
-- **Pruebas (último commit, bloque 156):** 1090 en verde con `npm test`; `npm run build` pasa (con los dos backends);
-  pruebas SQL (32 archivos, más db-check) con `bash scripts/sql-test.sh`.
-- **Git:** rama de trabajo `desarrollo` (subido hasta el bloque 156; el 157 está solo en la PC del dueño, ver §2.1). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
+- **Pruebas (último commit, bloque 157):** 1118 en verde con `npm test`; `npm run build` pasa (con los dos backends);
+  pruebas SQL (33 archivos, más db-check) con `bash scripts/sql-test.sh`.
+- **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Backend:** por defecto (sin variables) los datos viven en el navegador (IndexedDB). Con `VITE_BACKEND=supabase` en
   `.env.local` la app pide correo y contraseña de Supabase Auth antes del PIN (el primero de un negocio vacío queda como
   dueño) y, desde el bloque 176, **todos los datos van a la nube** (`repo` = `SupabaseRepository`); en ese equipo solo
   entra con PIN la persona de la cuenta. Los demás del equipo se **invitan** desde Equipo (correo) y crean su cuenta con
   «Crear mi cuenta»; el dueño los activa. Lo que ya estaba en el navegador (o un respaldo `.json`) se sube desde Equipo › Respaldo › «Subir mis datos a la nube» (bloque 177: `data/cloudUpload.ts`, solo el dueño, idempotente por id, por partes con resumen; necesita la 0027). La publicación y
   SUNAT esperan al dueño.
-
-### 2.1 Bloque 157 a medias (solo en la PC del dueño)
-BACKLOG lo marca `[en curso desde 2026-12-18 10:06 UTC]`, pero **no hay commit**: el trabajo está sin confirmar en la
-carpeta del dueño (`src/domain/productLookup.ts`, `registerProposal.ts`, `src/lookup/`, `components/ScanProposal.tsx`,
-cambios en `QuickRegister`, `RegisterProductsView`, `SettingsView`, `settings.ts`, `productRegister.ts`…). El 2026-12-19
-pasaba `tsc` y fallaba 1 prueba de 1118: `registerProposal.test.ts` › «de punta a punta con LocalRepository: queda activo,
-con el código real y el escaneo ya lo encuentra».
-- **Si trabajas en esa PC:** termina el 157 desde ese estado (arregla la prueba, revisa si la opción nueva de
-  Configuración necesita SQL —la 0033 no la tiene—, PROGRESS, commit `Bloque 157: …`, push).
-- **Si clonaste en otra PC o cuenta:** ese código no te llega. Rehaz el 157 desde cero según su texto en BACKLOG; avisa
-  al dueño para que descarte su copia local (`git stash`) antes de hacer `git pull`, o habrá conflictos.
 
 ### 2.2 Configurar `.env.local` (no va en git: el repo es público)
 Plantilla: `.env.example`. Para otra PC hay que pasarlo por un canal privado (nunca por el repo, un issue o un chat
@@ -78,7 +67,7 @@ no hace falta `_redirects`. El service worker solo se registra en producción.
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153 (150–153 hechos): vender sin código por peso, monto o porción.
-   - I Catálogo base 154–159 (154–156 hechos, 157 a medias: §2.1): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
+   - I Catálogo base 154–159 (154–157 hechos): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
      apagado por defecto), asistente «Cargar mi tienda».
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.

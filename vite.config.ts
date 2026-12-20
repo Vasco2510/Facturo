@@ -23,5 +23,7 @@ function offlineServiceWorker(): Plugin {
 // `npm run dev:phone` sirve por HTTPS en la red local: la cámara del celular solo funciona con HTTPS.
 export default defineConfig(({ mode }) => ({
   plugins: [react(), offlineServiceWorker(), ...(mode === 'phone' ? [basicSsl()] : [])],
-  test: { environment: 'node' },
+  // Las pruebas nunca hablan con la nube real aunque `.env.local` diga VITE_BACKEND=supabase: usan siempre el backend
+  // local (los de la nube se prueban con bases falsas; el proyecto real solo con `npm run smoke:supabase`).
+  test: { environment: 'node', env: { VITE_BACKEND: 'local' } },
 }));

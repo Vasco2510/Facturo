@@ -58,7 +58,7 @@ import {
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export interface State {
   version: number;
@@ -178,6 +178,10 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
   if (v < 19) {
     // Bloque 156: márgenes por categoría y terminaciones en la configuración (normalizeSettings completa los de antes).
     v = 19;
+  }
+  if (v < 20) {
+    // Bloque 157: interruptor de la base pública de productos (apagado); normalizeSettings lo completa en los datos de antes.
+    v = 20;
   }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);

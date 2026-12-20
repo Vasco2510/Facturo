@@ -29,6 +29,12 @@ import { resolveProductSave, type ProductSaveInput } from './productSave';
 import { foldText } from './search';
 import type { Product, Unit } from './types';
 
+/** Las notas que dejó la plantilla de bodega (bloque 155) empiezan así. */
+export const TEMPLATE_NOTE_PREFIX = 'De la plantilla';
+
+/** ¿Es un código interno (EAN-13 200…, el de «Sin código» y el de la plantilla)? */
+export const isInternalCode = (code: string): boolean => /^200\d{10}$/.test(code) && isValidGS1(code);
+
 export type RegisterStep = 'escanear' | 'dictar' | 'revisar';
 
 export type RegisterField = 'name' | 'brand' | 'content' | 'note' | 'price' | 'cost' | 'category' | 'supplier' | 'stock' | 'minStock' | 'unit' | 'expiry';
@@ -69,6 +75,13 @@ export interface RegisterState {
   scanWarning?: string;
   /** Producto existente abierto para completarlo (mismo código). */
   editingId?: string;
+  /**
+   * Bloque 157: el código escaneado se asocia al producto abierto (uno de la plantilla). `replace` cambia su código
+   * interno 200… por el real; `extra` lo agrega como código adicional y deja el principal como estaba. Se aplica al guardar.
+   */
+  codeChange?: { mode: 'replace' | 'extra'; from: string };
+  /** Bloque 157: la ficha salió de la base pública (para citar la fuente en la nota). */
+  fromLookup?: boolean;
   /** Lo dictado o escrito (siempre editable). */
   transcript: string;
   form: RegisterForm;
@@ -346,6 +359,32 @@ export function draftFromForm(form: RegisterForm, suppliers: readonly { id: stri
   };
 }
 
+/**
+ * Asocia un código real a un producto ya existente (bloque 157), sobre el `input` de su edición: `replace` cambia su
+ * código interno 200… por el real (solo si el principal es interno; si no, queda como adicional) y `extra` lo agrega
+ * como código adicional. Si era de la plantilla, inactivo y ya tiene precio, queda activo. Devuelve los avisos.
+ */
+export function applyCodeChange(prev: Product, input: ProductSaveInput, code: string, mode: 'replace' | 'extra'): string[] {
+  const notices: string[] = [];
+  const others = (prev.altBarcodes ?? []).filter((c) => c !== code);
+  if (mode === 'replace' && isInternalCode(prev.barcode)) {
+    input.barcode = code;
+    input.altBarcodes = others;
+    notices.push(`El código interno ${prev.barcode} se cambió por ${code}`);
+  } else {
+    input.barcode = prev.barcode;
+    input.altBarcodes = [...others, code];
+    notices.push(`El código ${code} quedó como código adicional de «${productLabel(prev)}»`);
+  }
+  if (!prev.active && input.priceCents > 0 && prev.note?.startsWith(TEMPLATE_NOTE_PREFIX)) {
+    input.active = true;
+    // La nota «De la plantilla: falta …» ya no es cierta: se quita (una nota escrita por la persona se conserva).
+    if (input.note?.startsWith(TEMPLATE_NOTE_PREFIX)) input.note = undefined;
+    notices.push('Ya tiene código y precio: quedó activo para vender');
+  }
+  return notices;
+}
+
 /** Lo que hay que guardar con la plantilla actual: un alta, la edición del producto abierto o el error a mostrar. */
 export function planSave(state: RegisterState, ctx: SaveContext): SavePlan {
   if (!state.barcode) return { error: 'Primero escanea el código o toca «Sin código»' };
@@ -379,6 +418,7 @@ export function planSave(state: RegisterState, ctx: SaveContext): SavePlan {
       ...(draft.category ? { category: draft.category.value.name } : {}),
       ...(supplierId ? { supplierId } : {}),
     };
+    if (state.codeChange) notices.push(...applyCodeChange(prev, input, state.barcode, state.codeChange.mode));
     const r = resolveProductSave({ products: ctx.products, suppliers: ctx.suppliers }, input);
     if ('error' in r) return r;
     return { kind: 'update', input, ...(newSupplier ? { newSupplier } : {}), notices };

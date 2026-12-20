@@ -6,6 +6,7 @@ import { useSettings } from '../../settings/SettingsContext';
 import { useSession } from '../../session/SessionContext';
 import { ScaleEditor } from './ScaleEditor';
 import { AssistantSettings } from './AssistantSettings';
+import { LOOKUP_NOTICE } from '../../domain/productLookup';
 
 /** Equipo › Configuración: datos del negocio que salen en la cabecera y en el ticket. */
 export function SettingsView() {
@@ -77,6 +78,16 @@ export function SettingsView() {
 
       <h2>Balanza</h2>
       <ScaleEditor value={form.scale} onChange={(scale) => setForm({ ...form, scale })} />
+      <h2>Base pública de productos</h2>
+      <label className="row">
+        <input type="checkbox" checked={form.lookup.enabled} onChange={(e) => setForm({ ...form, lookup: { ...form.lookup, enabled: e.target.checked } })} />
+        <span>Buscar en Open Food Facts los códigos que no tengo (apagado por defecto)</span>
+      </label>
+      <small className="muted">{LOOKUP_NOTICE}</small>
+      <label className="row">
+        <input type="checkbox" checked={form.lookup.usePhoto} disabled={!form.lookup.enabled} onChange={(e) => setForm({ ...form, lookup: { ...form.lookup, usePhoto: e.target.checked } })} />
+        <span>Ofrecer también su foto (solo se descarga si la confirmas al registrar; licencia CC BY-SA)</span>
+      </label>
       {error && <p className="error">{error}</p>}
       {notice && !error && <p className="ok">{notice}</p>}
       <div className="row end">

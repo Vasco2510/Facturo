@@ -176,6 +176,7 @@ const SETTINGS_PARTS: [keyof Settings, string][] = [
   ['quickKeys', 'teclas rápidas'],
   ['minMarginPct', 'margen mínimo'],
   ['pricing', 'márgenes y terminaciones de precios'],
+  ['lookup', 'base pública de productos'],
 ];
 
 /** "Cambió: colores, logo" o null si no cambió nada. */
