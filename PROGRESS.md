@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-20 17:55 UTC — Bloque 158: Asistente «Cargar mi tienda»
+**Sin migración nueva ni datos persistidos nuevos:** todo se calcula con los productos y se activa con `repo.saveProduct` (los dos backends).
+- **Dominio `domain/storeSetup.ts`:** `storeSetup(products)` da el avance (listos para vender de N, en %; 100 % solo si está todo), lo que falta en tres listas — **sin código** (solo productos de la plantilla que se venden por unidad y siguen con el código interno 200…, sin uno real ni como adicional; lo que va por kg y lo propio con código interno a propósito no cuentan), **sin precio** y **sin costo** (aviso, no frena; los combos no cuentan) — y los **listos para activar**: solo los que la plantilla dejó inactivos y ya tienen precio y código; un producto que alguien desactivó a propósito nunca se activa aquí. Los cuatro pasos (plantilla, escanear, precios y costos, revisar y activar) con su texto y si están hechos. `activatedInput` lo deja activo y quita la nota «De la plantilla: …».
+- **Pantalla Vitrina › Cargar mi tienda** (`components/admin/StoreSetupView.tsx`, permiso `productos`): barra de avance, cada paso con botones a Plantilla, Registrar, Importar, Comprobantes y Productos (precio sugerido) —solo los que el usuario puede abrir—, «Activar N listos» y las listas de lo que falta (30 visibles por lista). Agregada a `APP_MODULES` (`cargar`) y `ModuleView`; cuatro reglas de CSS con los tokens del diseño.
+- **Pruebas:** `storeSetup.test.ts` (10: pendientes por producto, kg sin código, propio con código interno, combos, avance y porcentaje, solo activa los de la plantilla, de punta a punta con `LocalRepository`), `access.test.ts` y `smoke.test.tsx` (pantalla nueva). `npm test` 1128 pruebas pasan (146 archivos), `npm run build` bien. No se tocó `supabase/`.
+
 ## 2026-12-20 17:20 UTC — Bloque 157: Alta por escaneo con base pública de productos
 **Migración nueva `0034_base_publica.sql` (NO aplicada todavía al proyecto real: `bash scripts/db-apply.sh` y luego `--revisar` («SIN FALTANTES»); las 0001–0033 ya están).** `SCHEMA_VERSION` 20.
 - El trabajo venía a medias desde el 2026-12-18 sin commit en la PC del dueño; se terminó desde ese estado.

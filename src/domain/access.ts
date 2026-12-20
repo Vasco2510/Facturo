@@ -29,6 +29,7 @@ export type ModuleSection =
   | 'porciones'
   | 'importar'
   | 'plantilla'
+  | 'cargar'
   | 'apariencia'
   | 'movimiento'
   | 'historial'
@@ -82,6 +83,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'importar', label: 'Importar', anyOf: ['importar_lote'] },
       // Catálogo inicial de bodega peruana, sin códigos ni precios (bloque 155): crea productos, como el alta.
       { id: 'plantilla', label: 'Plantilla', anyOf: ['productos'] },
+      // Asistente «Cargar mi tienda» (bloque 158): avance del catálogo y activar los listos. Activa productos: «productos».
+      { id: 'cargar', label: 'Cargar mi tienda', anyOf: ['productos'] },
       // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
       { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },
     ],

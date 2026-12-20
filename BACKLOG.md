@@ -650,7 +650,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     desconocido: buscar primero en la plantilla y luego afuera, mostrar la ficha propuesta para confirmar o corregir, y
     asociar el código a un producto de la plantilla. Sin conexión no se rompe. Pruebas con un lookup falso (sin red).
     Terminado: pruebas del armado de la ficha y del cruce con la plantilla.
-158. [todo] **Asistente «Cargar mi tienda».** Paso a paso: 1) elegir de la plantilla, 2) recorrer el estante escaneando
+158. [hecho 2026-12-20] **Asistente «Cargar mi tienda».** Paso a paso: 1) elegir de la plantilla, 2) recorrer el estante escaneando
     (cada código se asocia o crea), 3) importar la lista de precios del distribuidor (Excel/CSV, ya existe) o las facturas,
     4) revisar lo que falta (sin precio, sin costo, sin código) y activar. Muestra el avance. Terminado: pruebas del
     cálculo de lo pendiente y prueba de humo.

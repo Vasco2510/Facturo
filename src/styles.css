@@ -789,3 +789,9 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .bulk-keypad .bulk-clear { grid-column: 1 / -1; min-height: 3rem; font-size: 1rem; font-weight: 600; }
 .bulk-line-text { color: var(--ok); font-weight: 600; }
 .dialog-full.bulk-cash { overflow: auto; }
+
+/* Vitrina › Cargar mi tienda (bloque 158) */
+.store-setup meter { width: min(320px, 60%); vertical-align: middle; }
+.setup-steps { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.setup-step.done strong { color: var(--ok); }
+.store-setup details { margin: 0.5rem 0; }

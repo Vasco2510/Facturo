@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { dataUsage, localRepo } from '../data';
 import { backupReminder, readLastBackup, reminderText } from '../data/backupReminder';
 import { storageUsage, usageText } from '../data/storageUsage';
-import { moduleOf, type AppModule, type ModuleSection, type VisibleModule } from '../domain/access';
+import { moduleOf, visibleModules, type AppModule, type ModuleSection, type VisibleModule } from '../domain/access';
 import { can } from '../domain/permissions';
 import type { User } from '../domain/users';
 import { CheckoutView } from './CheckoutView';
@@ -23,6 +23,7 @@ import { ProductsView } from './admin/ProductsView';
 import { PromotionsView } from './admin/PromotionsView';
 import { RegisterProductsView } from './admin/RegisterProductsView';
 import { PantryTemplateView } from './admin/PantryTemplateView';
+import { StoreSetupView } from './admin/StoreSetupView';
 import { PortionGuideView } from './admin/PortionGuideView';
 import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
@@ -93,6 +94,13 @@ export function ModuleView({
       {section === 'porciones' && <PortionGuideView />}
       {section === 'importar' && <ImportView user={name} />}
       {section === 'plantilla' && <PantryTemplateView user={name} />}
+      {section === 'cargar' && (
+        <StoreSetupView
+          user={name}
+          onGo={(s) => onGo(moduleOf(s), s)}
+          allowed={visibleModules(user).flatMap((m) => m.sections.map((s) => s.id))}
+        />
+      )}
       {section === 'apariencia' && <AppearanceView />}
       {section === 'movimiento' && <DayMovementView />}
       {section === 'historial' && <HistoryView />}
