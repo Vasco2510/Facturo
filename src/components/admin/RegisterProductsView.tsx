@@ -32,7 +32,7 @@ import { speechSupported, startDictation } from '../../speech/recognition';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ScanProposal, TemplateMatchList } from '../ScanProposal';
 import { useSettings } from '../../settings/SettingsContext';
-import { downloadLookupPhoto, productLookup } from '../../lookup';
+import { downloadLookupPhoto, scanLookup, syncCatalogBase } from '../../lookup';
 import { applyLookupInfo, associateProduct, fromTemplateItem, MODE_TEXT, queryFromForm, templateMatches } from '../../domain/registerProposal';
 import type { LookupInfo } from '../../domain/productLookup';
 import type { PantryItem } from '../../domain/pantryTemplate';
@@ -101,6 +101,11 @@ export function RegisterProductsView({
     load();
     return () => dictation.current?.stop();
   }, [target]);
+
+  // El catálogo base queda en el celular para escanear sin internet (bloque 188): se pone al día al abrir.
+  useEffect(() => {
+    void syncCatalogBase();
+  }, []);
 
   // Al abrir un producto existente se trae su foto.
   useEffect(() => {
@@ -305,7 +310,7 @@ export function RegisterProductsView({
               code={state.barcode}
               products={products}
               settings={settings.lookup}
-              lookup={productLookup}
+              lookup={scanLookup}
               onProduct={onAssociate}
               onItem={onTemplateItem}
               onUseInfo={(info, withPhoto) => void onUseInfo(info, withPhoto)}

@@ -105,6 +105,14 @@ export function idbStore(): IdbStore | undefined {
   return opened.idb;
 }
 
+/**
+ * Dónde guardar copias del dispositivo que no son datos del negocio (bloque 188: el catálogo base, ~2 MB). Solo con
+ * IndexedDB: en localStorage no hay espacio de sobra y la copia queda en memoria.
+ */
+export function deviceCacheStore(): Pick<IdbStore, 'getItem' | 'setItem'> | null {
+  return opened.kind === 'indexeddb' ? switchable : null;
+}
+
 /** Uso del espacio donde viven los datos: caracteres usados, del estado y de la copia para deshacer, y el tope. */
 export function dataUsage(): { total: number; stateChars: number; undoChars: number; limit: number } {
   const u = opened.idb ? opened.idb.usedChars() : usedChars(window.localStorage);

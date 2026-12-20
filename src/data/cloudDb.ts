@@ -17,6 +17,8 @@ export interface CloudFilter {
   in?: Record<string, (string | number)[]>;
   /** la columna (arreglo) contiene todos estos valores. */
   contains?: Record<string, (string | number)[]>;
+  /** columna > valor (fechas ISO o números; bloque 188: cambios desde la última vez). */
+  gt?: Record<string, string | number>;
 }
 
 export interface CloudSelect extends CloudFilter {

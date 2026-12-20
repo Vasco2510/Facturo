@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { repo } from '../../data';
+import { backend, repo } from '../../data';
+import { catalogBaseCount, syncCatalogBase } from '../../lookup';
 import type { ModuleSection } from '../../domain/access';
 import { productLabel } from '../../domain/productProfile';
 import { activatedInput, ISSUE_TEXT, storeSetup, type SetupIssue, type SetupStepId } from '../../domain/storeSetup';
@@ -40,9 +41,13 @@ export function StoreSetupView({
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<SetupIssue | null>(null);
 
+  const [catalogCount, setCatalogCount] = useState(() => catalogBaseCount());
+
   const reload = () => repo.listProducts().then(setProducts, (e: Error) => setError(e.message));
   useEffect(() => {
     void reload();
+    // El catálogo base (bloque 188) queda en el celular para que el paso «escanear» proponga la ficha sin internet.
+    void syncCatalogBase().then(setCatalogCount);
   }, []);
 
   const setup = useMemo(() => (products ? storeSetup(products) : null), [products]);
@@ -73,6 +78,13 @@ export function StoreSetupView({
     <section className="store-setup">
       <h2>Cargar mi tienda</h2>
       <p className="muted">Cuatro pasos para tener tu catálogo listo sin teclear producto por producto.</p>
+      {backend.kind === 'supabase' && (
+        <p className="muted">
+          {catalogCount > 0
+            ? `Catálogo base en este celular: ${catalogCount} productos de referencia. Al escanear un código que no tienes, se propone su ficha (también sin internet).`
+            : 'El catálogo base todavía no está en este celular: se baja solo con internet.'}
+        </p>
+      )}
       <p>
         <meter min={0} max={100} low={50} high={90} optimum={100} value={setup.pct} aria-label="Avance del catálogo" />{' '}
         <strong>{setup.pct} %</strong> · {setup.ready} de {setup.total} productos listos para vender

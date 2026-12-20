@@ -55,7 +55,7 @@ const asError = (e: unknown): CloudError =>
 export function asCloudDb(sb: SupabaseClient): CloudDb {
   // El constructor de consultas de supabase-js cambia de tipo con cada filtro: aquí se lo trata como uno solo.
   type Query = {
-    eq(c: string, v: unknown): Query; is(c: string, v: null): Query; in(c: string, v: unknown[]): Query; contains(c: string, v: unknown[]): Query;
+    eq(c: string, v: unknown): Query; gt(c: string, v: unknown): Query; is(c: string, v: null): Query; in(c: string, v: unknown[]): Query; contains(c: string, v: unknown[]): Query;
     order(c: string, o: { ascending: boolean }): Query; range(a: number, b: number): Query; limit(n: number): Query; match(m: Record<string, unknown>): Query;
     select(cols?: string): Query; single(): Query;
     then: PromiseLike<{ data: unknown; error: CloudError | null }>['then'];
@@ -64,6 +64,7 @@ export function asCloudDb(sb: SupabaseClient): CloudDb {
     for (const [k, v] of Object.entries(f?.eq ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v);
     for (const [k, v] of Object.entries(f?.in ?? {})) q = q.in(k, v);
     for (const [k, v] of Object.entries(f?.contains ?? {})) q = q.contains(k, v);
+    for (const [k, v] of Object.entries(f?.gt ?? {})) q = q.gt(k, v);
     for (const o of f?.order ?? []) q = q.order(o.column, { ascending: o.ascending !== false });
     return q;
   };

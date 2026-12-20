@@ -21,6 +21,8 @@ import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDo
 import { must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
 import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
 import type { ActivityEntry } from '../domain/activity';
+import { catalogItemFromRow, type CatalogBaseItem } from '../domain/catalogBase';
+import { barcodeVariants, isCatalogCode } from '../domain/catalogLookup';
 import { suggestedPlan, suggestedPriceText, suggestedProblem, type SuggestedPlan, type SuggestedPriceInput } from '../domain/suggestedPrice';
 import { bulkPricePlan, bulkPriceProblem, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
@@ -641,6 +643,21 @@ export class SupabaseRepository implements PosRepository {
       p_apply: true,
     });
     return plan;
+  }
+
+  /** Cambios del catálogo base (tabla `catalog_base`, 0035; la lee el personal activo). */
+  async listCatalogBase(since?: string): Promise<CatalogBaseItem[]> {
+    const rows = await this.select('catalog_base', {
+      ...(since ? { gt: { updated_at: since } } : {}),
+      order: [{ column: 'updated_at' }, { column: 'id' }],
+    });
+    return rows.map(catalogItemFromRow);
+  }
+
+  async findCatalogBase(code: string): Promise<CatalogBaseItem | null> {
+    if (!isCatalogCode(code)) return null;
+    const rows = await this.select('catalog_base', { in: { barcode: barcodeVariants(code) }, eq: { hidden: false }, limit: 1 });
+    return rows[0] ? catalogItemFromRow(rows[0]) : null;
   }
 
   /** Precio sugerido desde el costo: la vista previa es la de la app; la base revisa y aplica todo junto (`apply_suggested_prices`, 0033). */

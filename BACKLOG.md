@@ -678,7 +678,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     el SQL por partes en `.cache/off/`) y se carga con `bash scripts/db-apply.sh --catalogo` (misma conexión segura, sin
     imprimirla). Repetible: correrlo de nuevo actualiza sin duplicar ni pisar lo corregido. Terminado: pruebas con filas de
     ejemplo y el resumen de la carga real anotado en PROGRESS.
-188. [todo] **Escanear contra el catálogo base.** Orden al escanear un código desconocido: tus productos → catálogo base
+188. [hecho 2026-12-20] **Escanear contra el catálogo base.** Orden al escanear un código desconocido: tus productos → catálogo base
     (copia en el celular, sin internet; se actualiza por cambios desde la última vez) → plantilla → Open Food Facts en
     vivo (si está encendido) → a mano. Repositorio `listCatalogBase(since)`/`findCatalogBase(code)` en los dos backends
     (local: vacío, sin error). Registrar, la Caja y «Cargar mi tienda» lo usan. Terminado: pruebas del orden y del caché.

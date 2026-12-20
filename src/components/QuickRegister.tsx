@@ -6,7 +6,7 @@ import type { Product } from '../domain/types';
 import { repo } from '../data';
 import { ScanProposal } from './ScanProposal';
 import { useSettings } from '../settings/SettingsContext';
-import { productLookup } from '../lookup';
+import { scanLookup } from '../lookup';
 import { applyCodeChange } from '../domain/productRegister';
 import { MODE_TEXT, type AssociateMode } from '../domain/registerProposal';
 import { noteWithSource, type LookupInfo } from '../domain/productLookup';
@@ -83,7 +83,7 @@ export function QuickRegister({ barcode, onSaved, onCancel }: { barcode: string;
     setAssoc(null);
     setName(info.name);
     if (info.category) setCategory(info.category);
-    setExtra({ ...(info.brand ? { brand: info.brand } : {}), ...(info.content ? { content: info.content } : {}), note: noteWithSource('', false) });
+    setExtra({ ...(info.brand ? { brand: info.brand } : {}), ...(info.content ? { content: info.content } : {}), ...(noteWithSource('', false, info) ? { note: noteWithSource('', false, info) } : {}) });
   }
 
   return (
@@ -97,7 +97,7 @@ export function QuickRegister({ barcode, onSaved, onCancel }: { barcode: string;
           code={barcode}
           products={products}
           settings={settings.lookup}
-          lookup={productLookup}
+          lookup={scanLookup}
           typed={name.trim().length >= 3 ? { name } : undefined}
           onProduct={pickProduct}
           onItem={pickItem}

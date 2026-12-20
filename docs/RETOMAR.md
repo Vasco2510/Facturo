@@ -69,10 +69,10 @@ no hace falta `_redirects`. El service worker solo se registra en producción.
    - H Granel 150–153 (150–153 hechos): vender sin código por peso, monto o porción.
    - I Catálogo base 154–159 (154–159 hechos): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
      apagado por defecto), asistente «Cargar mi tienda».
-   - I2 Catálogo base propio 186–189 (186–187 hechos): tabla `catalog_base` (0035) cargada el 2026-12-20 con 6230
+   - I2 Catálogo base propio 186–189 (186–188 hechos): tabla `catalog_base` (0035) cargada el 2026-12-20 con 6230
      productos de Perú (Open Food Facts y hermanas + plantilla). Para recargar: `node scripts/off-extract.mjs todas` →
      `npm run catalog:build` → `bash scripts/db-apply.sh --catalogo` (repetible, no pisa lo corregido a mano).
-     Faltan 188 (escanear contra el catálogo base) y 189 (pantalla para corregirlo).
+     Al escanear, la app ya lo usa (188, copia en el celular). Falta 189 (pantalla para corregirlo).
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.
    - K Asistente IA 168–170: IA intercambiable («Sin IA» por defecto), recomendación de la semana, ordenar catálogo.

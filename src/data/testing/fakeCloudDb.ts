@@ -92,6 +92,7 @@ export class FakeCloudDb implements CloudDb {
       const have = Array.isArray(r[k]) ? (r[k] as unknown[]) : [];
       if (!list.every((x) => have.includes(x))) return false;
     }
+    for (const [k, v] of Object.entries(q?.gt ?? {})) if (!((r[k] as string | number) > v)) return false;
     return true;
   }
 

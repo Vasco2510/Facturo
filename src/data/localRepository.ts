@@ -1,4 +1,5 @@
 import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
+import type { CatalogBaseItem } from '../domain/catalogBase';
 import { cleanProfile, productLabel, profileOf, withProfile } from '../domain/productProfile';
 import { lineTotal } from '../domain/cart';
 import { checkoutTotals, discountProblem, isAutoDiscount, type AppliedDiscount, type DiscountInput } from '../domain/discount';
@@ -804,6 +805,15 @@ export class LocalRepository implements PosRepository {
     this.note(s, 'producto', user, bulkPriceText(input, plan.apply.length, scopeName));
     this.save(s);
     return plan;
+  }
+
+  /** El catálogo base vive solo en la nube (bloque 188): aquí no hay, sin error. */
+  async listCatalogBase(_since?: string): Promise<CatalogBaseItem[]> {
+    return [];
+  }
+
+  async findCatalogBase(_code: string): Promise<CatalogBaseItem | null> {
+    return null;
   }
 
   /** Precio sugerido desde el costo (bloque 156): se recalcula con los productos de ahora y se aplica todo junto. */

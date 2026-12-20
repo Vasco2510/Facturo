@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-20 20:40 UTC — Bloque 188: Escanear contra el catálogo base
+**Sin migración nueva ni datos persistidos del negocio nuevos** (la copia del catálogo es del dispositivo).
+- **Orden al escanear un código desconocido** (`domain/catalogLookup.ts`, `createScanLookup`): tus productos (la pantalla) → **catálogo base**: la copia del celular, y si todavía no se bajó, la consulta a la base → plantilla de bodega (`templateMatches` con lo que se supo) → Open Food Facts en vivo **solo si está encendido** → a mano. Códigos internos 20… y QR no se buscan.
+- **Copia en el celular:** `CatalogCache` (`mergeCatalogDelta` reemplaza por id, saca los ocultos y avanza `since`; `catalogNeedsSync` cada 6 h; `readCatalogCache` desconfía de lo guardado); búsqueda con variantes UPC-A/EAN-13 (`barcodeVariants`). Se guarda en IndexedDB (`pos-app/catalog-base/v1`, `deviceCacheStore()` en `data/index.ts`); con localStorage queda en memoria para no gastar el espacio de los datos. Se pone al día al abrir Registrar y «Cargar mi tienda», y al escanear (`syncCatalogBase` en `src/lookup/index.ts`).
+- **Repositorio:** `listCatalogBase(since?)` (cambios con `updated_at` posterior, incluidos los ocultos) y `findCatalogBase(code)` en los dos backends (local: vacío/null, sin error). `CloudSelect` ganó el filtro `gt` (adaptador real y base falsa).
+- **Citas:** `LookupInfo` lleva `credit`/`photoCredit`: una ficha de Open Beauty/Products Facts cita su base; la plantilla y lo corregido a mano no citan base pública (`noteWithSource(…, info)`, `lookupCredit`).
+- **Pantallas:** `ScanProposal` (Registrar y el alta rápida de la Caja) siempre consulta el catálogo propio y muestra la fuente de la ficha; «Cargar mi tienda» dice cuántos productos del catálogo hay en el celular. GUIA actualizada.
+- **Pruebas:** `catalogLookup.test.ts` (14: copia y cambios, lectura defensiva, variantes, citas, orden de búsqueda, sin conexión, repositorio local y nube con la base falsa). `npm test` 1161 pruebas pasan (149 archivos), `tsc` y `npm run build` bien.
+
 ## 2026-12-20 19:55 UTC — Bloque 187: Importador desde las descargas públicas
 **Sin migración nueva. Catálogo base cargado en el proyecto real: 6230 ítems** (Open Food Facts 5601, Open Beauty Facts 90, Open Products Facts 42, plantilla de bodega 497), 0 inválidos, 0 códigos repetidos. Una segunda carga dio 6230 «iguales» y 0 nuevos (repetible).
 - **Extracción** (`scripts/off-extract.mjs`, Node sin paquetes): descargas CSV oficiales en streaming; queda solo lo de Perú (código 775… o «vendido en Perú»): OFF 6284 filas, OPF 70, OBF 161 en `.cache/off/*-peru.jsonl` (ignorado por git; licencia ODbL, nunca en el repo).

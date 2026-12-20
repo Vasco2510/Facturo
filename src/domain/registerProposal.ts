@@ -1,9 +1,9 @@
 /**
  * Alta por escaneo (bloque 157): qué proponer cuando se escanea un código que la tienda no tiene.
  *
- * Orden: 1) la **plantilla de bodega** (bloque 155): los productos que ya se crearon desde ella (inactivos, con código
- * interno 200…) y los ítems que todavía no se crearon, buscados por nombre, marca y contenido; 2) la base pública
- * (`productLookup.ts`), solo si está encendida. La persona siempre confirma o corrige la ficha antes de guardar.
+ * Orden (bloque 188, `catalogLookup.ts`): el catálogo base propio, luego la **plantilla de bodega** (bloque 155): los
+ * productos que ya se crearon desde ella (inactivos, con código interno 200…) y los ítems que todavía no se crearon,
+ * buscados por nombre, marca y contenido; y la base pública en vivo (`productLookup.ts`), solo si está encendida. La persona siempre confirma o corrige la ficha antes de guardar.
  *
  * Asociar el código real a un producto de la plantilla puede hacerse de dos maneras:
  * - `replace` (lo normal): el producto cambia su código interno 200… por el real. El interno era solo un marcador
@@ -183,7 +183,7 @@ export function applyLookupInfo(state: RegisterState, info: LookupInfo, withPhot
   put('brand', info.brand);
   put('content', info.content);
   put('category', info.category);
-  form.note = noteWithSource(form.note, withPhoto);
+  form.note = noteWithSource(form.note, withPhoto, info);
   return { ...state, step: 'revisar', form, marks, fromLookup: true, error: undefined };
 }
 

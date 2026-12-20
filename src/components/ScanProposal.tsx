@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { lookupCredit, type LookupInfo, type LookupOutcome, type LookupSettings, type ProductLookup } from '../domain/productLookup';
+import { lookupCredit, type LookupInfo, type LookupOutcome, type LookupSettings } from '../domain/productLookup';
+import type { ScanLookup } from '../domain/catalogLookup';
 import type { PantryItem } from '../domain/pantryTemplate';
 import { MODE_TEXT, matchText, queryFromInfo, templateMatches, type AssociateMode, type TemplateMatch, type TemplateQuery } from '../domain/registerProposal';
 import type { Product } from '../domain/types';
 
 /**
- * Qué proponer al escanear un código que la tienda no tiene (bloque 157): primero la plantilla de bodega (por lo que se
- * sepa del producto) y, si la base pública está encendida en Configuración, su ficha propuesta. Nada se guarda aquí:
+ * Qué proponer al escanear un código que la tienda no tiene (bloques 157 y 188): la ficha del catálogo base propio
+ * (siempre; sin internet usa la copia del celular), la plantilla de bodega (por lo que se sepa del producto) y, si la
+ * base pública está encendida en Configuración y el catálogo no lo conoce, la ficha de Open Food Facts. Nada se guarda aquí:
  * cada botón le pasa la elección a la pantalla, que muestra la ficha para confirmar o corregir.
  */
 
@@ -66,7 +68,8 @@ export interface ScanProposalProps {
   products: readonly Product[];
   /** Configuración de la base pública (apagada por defecto). */
   settings: LookupSettings;
-  lookup: ProductLookup;
+  /** Catálogo base y, si está encendida, la base pública (`scanLookup` de src/lookup). */
+  lookup: ScanLookup;
   /** Lo que ya se sabe del producto escrito a mano (para buscar en la plantilla cuando no hay consulta afuera). */
   typed?: TemplateQuery;
   onProduct: (p: Product, mode: AssociateMode) => void;
@@ -76,15 +79,15 @@ export interface ScanProposalProps {
 }
 
 export function ScanProposal({ code, products, settings, lookup, typed, onProduct, onItem, onUseInfo }: ScanProposalProps) {
-  const [outcome, setOutcome] = useState<LookupOutcome | 'buscando' | null>(settings.enabled ? 'buscando' : null);
+  const [outcome, setOutcome] = useState<LookupOutcome | 'buscando'>('buscando');
   const [withPhoto, setWithPhoto] = useState(false);
+  const label = lookup.label(settings.enabled);
 
   useEffect(() => {
-    if (!settings.enabled) return setOutcome(null);
     let alive = true;
     setOutcome('buscando');
     setWithPhoto(false);
-    lookup.lookup(code).then(
+    lookup.lookup(code, { online: settings.enabled }).then(
       (o) => alive && setOutcome(o),
       () => alive && setOutcome({ status: 'unavailable', reason: 'No se pudo consultar la base: completa la ficha a mano' }),
     );
@@ -93,7 +96,7 @@ export function ScanProposal({ code, products, settings, lookup, typed, onProduc
     };
   }, [code, settings.enabled, lookup]);
 
-  const info = outcome && outcome !== 'buscando' && outcome.status === 'found' ? outcome.info : null;
+  const info = outcome !== 'buscando' && outcome.status === 'found' ? outcome.info : null;
   const matches = useMemo(() => {
     const q = info ? queryFromInfo(info) : typed ?? null;
     return q ? templateMatches(q, products) : [];
@@ -102,17 +105,17 @@ export function ScanProposal({ code, products, settings, lookup, typed, onProduc
   return (
     <div className="scan-proposal">
       <TemplateMatchList matches={matches} onProduct={onProduct} onItem={onItem} />
-      {outcome === 'buscando' && <p className="muted" role="status">Buscando el código en {lookup.label}…</p>}
+      {outcome === 'buscando' && <p className="muted" role="status">Buscando el código en {label}…</p>}
       {info && (
         <div className="card inset scan-online">
-          <strong>{lookup.label} propone:</strong>
+          <strong>{info.source} propone:</strong>
           <p>
             {[info.name, info.brand, info.content].filter(Boolean).join(' · ')}
             {info.category ? <small className="muted"> · categoría: {info.category}</small> : null}
           </p>
           <small className="muted">
             {lookupCredit(info)}.{' '}
-            <a href={info.sourceUrl} target="_blank" rel="noreferrer noopener">Ver en la fuente</a>
+            {info.sourceUrl && <a href={info.sourceUrl} target="_blank" rel="noreferrer noopener">Ver en la fuente</a>}
           </small>
           {info.imageUrl && settings.usePhoto && (
             <label className="row">
@@ -125,8 +128,8 @@ export function ScanProposal({ code, products, settings, lookup, typed, onProduc
           </div>
         </div>
       )}
-      {outcome && outcome !== 'buscando' && outcome.status === 'not_found' && <p className="muted">{lookup.label} no conoce este código: completa la ficha a mano.</p>}
-      {outcome && outcome !== 'buscando' && (outcome.status === 'unavailable' || outcome.status === 'skipped') && <p className="muted">{outcome.reason}</p>}
+      {outcome !== 'buscando' && outcome.status === 'not_found' && <p className="muted">Este código no está en el catálogo base{settings.enabled ? ' ni en la base pública' : ''}: completa la ficha a mano.</p>}
+      {outcome !== 'buscando' && (outcome.status === 'unavailable' || outcome.status === 'skipped') && <p className="muted">{outcome.reason}</p>}
     </div>
   );
 }

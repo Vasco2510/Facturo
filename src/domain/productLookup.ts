@@ -60,7 +60,12 @@ export interface LookupInfo {
   /** Foto de la base (solo se ofrece; no se baja sola). */
   imageUrl?: string;
   source: string;
+  /** Enlace a la ficha en la fuente; vacío si no hay (plantilla, lo agregado a mano). */
   sourceUrl: string;
+  /** Cita para la nota del producto; sin el campo = la de Open Food Facts; vacía = no se cita (bloque 188). */
+  credit?: string;
+  /** Cita de la foto; sin el campo = la de Open Food Facts. */
+  photoCredit?: string;
 }
 
 export type LookupOutcome =
@@ -202,13 +207,18 @@ export function createOffLookup(opts: OffOptions = {}): ProductLookup {
 }
 
 /** Texto para mostrar de dónde viene la ficha propuesta. */
-export function lookupCredit(info: Pick<LookupInfo, 'source'>): string {
-  return `Fuente: ${info.source} (licencia ODbL)`;
+export function lookupCredit(info: Pick<LookupInfo, 'source' | 'credit'>): string {
+  return info.credit === '' ? `Fuente: ${info.source}` : `Fuente: ${info.source} (licencia ODbL)`;
 }
 
-/** Nota del producto con la cita de la fuente, sin pisar una nota que ya tenga. */
-export function noteWithSource(current: string, photo: boolean): string {
-  const parts = [OFF_SOURCE_NOTE, ...(photo ? [OFF_PHOTO_NOTE] : [])];
+/**
+ * Nota del producto con la cita de la fuente, sin pisar una nota que ya tenga. Sin `info`, la de Open Food Facts; con
+ * una ficha del catálogo base, la de su fuente (o ninguna si no hace falta citarla).
+ */
+export function noteWithSource(current: string, photo: boolean, info?: Pick<LookupInfo, 'credit' | 'photoCredit'>): string {
+  const credit = info?.credit ?? OFF_SOURCE_NOTE;
+  const photoCredit = info?.photoCredit ?? OFF_PHOTO_NOTE;
+  const parts = [credit, ...(photo ? [photoCredit] : [])].filter(Boolean);
   const base = current.trim();
   const missing = parts.filter((p) => !foldText(base).includes(foldText(p)));
   const out = [base, ...missing].filter(Boolean).join(' · ');
