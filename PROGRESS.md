@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-20 18:50 UTC — Bloque 186: Catálogo base (modelo y migración)
+**Migración nueva `0035_catalogo_base.sql`, aplicada al proyecto real en esta sesión (también la 0034).** Etapa I2 aprobada por V45C0: tener en nuestra base una copia limpia y corregible de los productos de referencia en vez de consultar Open Food Facts en cada escaneo.
+- **Tabla común `catalog_base`:** fuente (`off`, `opf`, `obf`, `plantilla`, `manual`) + id en la fuente (únicos), código de barras único, nombre, marca, contenido, categoría, unidad, IGV, perecible y vida útil, enlace de foto (solo de las bases Open Facts), `edited` (corregido a mano: una importación nueva no lo pisa) y `hidden`. RLS: lee el personal activo; nadie escribe directo.
+- **Funciones:** `import_catalog_base(p_rows)` (solo el rol de la base, para el script de carga del 187: upsert repetible, salta lo inválido y los códigos que ya tiene otro ítem, devuelve el conteo), `save_catalog_base_item(p_item)` (el dueño corrige, oculta o agrega uno «manual»; bitácora) y `pos_catalog_item_problem` (reglas compartidas). `revoke … from public, anon` y la importación también fuera de `authenticated`.
+- **Dominio `domain/catalogBase.ts`:** `CatalogBaseItem`, `cleanCatalogItem` (mismas reglas que la base), filas ↔ ítems desconfiando de lo que llega, `catalogCredit` (cita ODbL).
+- **Pruebas:** `catalogBase.test.ts` (7) y `supabase/tests/35_catalogo_base.sql` (permisos, reglas, primera carga con inválidos y repetidos, recarga sin duplicar, la vendedora lee pero no corrige, el dueño corrige y agrega, la importación respeta lo corregido). `bash scripts/sql-test.sh` → TODAS LAS PRUEBAS SQL PASARON; `tsc` bien.
+- **Extracción de datos (parte del 187, ya corrida):** `scripts/off-extract.mjs` bajó en streaming las descargas oficiales: Open Products Facts 52 155 filas → 70 de Perú; Open Beauty Facts 83 894 → 161 de Perú; la de Open Food Facts (1.5 GB) en curso.
+
 ## 2026-12-20 18:10 UTC — Bloque 159: SQL Etapas H e I
 **Sin migración nueva (nada que aplicar): lo que pedía el bloque ya lo hicieron 0029 (granel), 0030 (granel en la caja), 0031 (ficha), 0032 (nombre completo), 0033 (precio sugerido) y 0034 (base pública, bloque 157); el 158 no guarda datos nuevos.**
 - `supabase/tests/34_etapas_h_i.sql` (en `run_local.sh`): recorrido completo de «Cargar mi tienda» en la base — productos de la plantilla inactivos con código interno y precio 0 que no se pueden vender; asociar el código real con el interno como adicional, precio, costo y activo, sin la nota de la plantilla (visto en `catalog_products`); venta por código con el nombre completo y del perejil por porción sin control de stock; la vendedora no puede activar ni cambiar productos. Permite vender sin stock solo en ese paso y lo restaura. Fila en `supabase/README.md`.

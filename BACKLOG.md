@@ -665,7 +665,7 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
      lectura para ellas). Licencias: datos ODbL (citar la fuente; si se publica la base derivada, va con ODbL), fotos
      CC BY-SA (se guarda el enlace; se copia solo al usarla en un producto). Los datos descargados y generados viven en
      `.cache/off/` (no van al repo). La consulta en vivo (bloque 157) queda como respaldo opcional. -->
-186. [todo] **Catálogo base (modelo y migración).** Tabla común `catalog_base`: código (único si hay), nombre, marca,
+186. [hecho 2026-12-20] **Catálogo base (modelo y migración).** Tabla común `catalog_base`: código (único si hay), nombre, marca,
     contenido, categoría (la nuestra, en español), unidad, IGV, perecible y vida útil, enlace de foto, fuente
     (`off`, `opf`, `obf`, `plantilla`, `manual`) e id de origen, `edited` (corregido a mano: una importación nueva no lo
     pisa), `hidden`. Lectura para usuarios activos, sin escritura directa; `import_catalog_base(jsonb)` (solo el rol de

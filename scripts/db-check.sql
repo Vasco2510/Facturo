@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0034): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0035): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -24,6 +24,7 @@ select 'tabla', n from (values
   ('appearance_versions'),
   ('cash_moves'),
   ('cash_shifts'),
+  ('catalog_base'),
   ('combo_items'),
   ('credit_payments'),
   ('customers'),
@@ -193,6 +194,9 @@ select 'función', n from (values
   ('pos_theme_problem(jsonb,text)'),
   ('pos_typography_problem(jsonb)'),
   ('pos_unit_cost(uuid)'),
+  ('pos_catalog_item_problem(jsonb)'),
+  ('import_catalog_base(jsonb)'),
+  ('save_catalog_base_item(jsonb)'),
   ('pos_lookup_problem(jsonb)'),
   ('pos_pricing_problem(jsonb)'),
   ('pos_profile_problem(text,text,text,integer,text,boolean,integer,text,numeric,numeric,text[],text,text)'),
@@ -282,6 +286,7 @@ select 'política', s || '.' || t, p from (values
   ('public', 'appearance_versions', 'configuración ve versiones de la apariencia'),
   ('public', 'cash_moves', 'personal lee entradas y salidas'),
   ('public', 'cash_shifts', 'personal lee turnos'),
+  ('public', 'catalog_base', 'personal lee el catálogo base'),
   ('public', 'combo_items', 'personal lee combos'),
   ('public', 'credit_payments', 'personal lee abonos'),
   ('public', 'customers', 'corrige clientes'),
