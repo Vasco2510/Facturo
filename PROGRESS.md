@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-20 18:10 UTC — Bloque 159: SQL Etapas H e I
+**Sin migración nueva (nada que aplicar): lo que pedía el bloque ya lo hicieron 0029 (granel), 0030 (granel en la caja), 0031 (ficha), 0032 (nombre completo), 0033 (precio sugerido) y 0034 (base pública, bloque 157); el 158 no guarda datos nuevos.**
+- `supabase/tests/34_etapas_h_i.sql` (en `run_local.sh`): recorrido completo de «Cargar mi tienda» en la base — productos de la plantilla inactivos con código interno y precio 0 que no se pueden vender; asociar el código real con el interno como adicional, precio, costo y activo, sin la nota de la plantilla (visto en `catalog_products`); venta por código con el nombre completo y del perejil por porción sin control de stock; la vendedora no puede activar ni cambiar productos. Permite vender sin stock solo en ese paso y lo restaura. Fila en `supabase/README.md`.
+- Con esto quedan cerradas las Etapas H (150–153) e I (154–159). Sigue la Etapa J (Almacén, 160–167).
+- Estado: `bash scripts/sql-test.sh` → TODAS LAS PRUEBAS SQL PASARON; `npm test` 1128 y `npm run build` sin cambios (no se tocó la app).
+
 ## 2026-12-20 17:55 UTC — Bloque 158: Asistente «Cargar mi tienda»
 **Sin migración nueva ni datos persistidos nuevos:** todo se calcula con los productos y se activa con `repo.saveProduct` (los dos backends).
 - **Dominio `domain/storeSetup.ts`:** `storeSetup(products)` da el avance (listos para vender de N, en %; 100 % solo si está todo), lo que falta en tres listas — **sin código** (solo productos de la plantilla que se venden por unidad y siguen con el código interno 200…, sin uno real ni como adicional; lo que va por kg y lo propio con código interno a propósito no cuentan), **sin precio** y **sin costo** (aviso, no frena; los combos no cuentan) — y los **listos para activar**: solo los que la plantilla dejó inactivos y ya tienen precio y código; un producto que alguien desactivó a propósito nunca se activa aquí. Los cuatro pasos (plantilla, escanear, precios y costos, revisar y activar) con su texto y si están hechos. `activatedInput` lo deja activo y quita la nota «De la plantilla: …».

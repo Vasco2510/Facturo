@@ -4,7 +4,7 @@ Este archivo es la puerta de entrada para quien llega sin la conversación anter
 no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en cada bloque: para eso está PROGRESS.md).
 
 **Última actualización:** 2026-12-20 17:30 UTC. Estado: migraciones **0001–0033 aplicadas** al proyecto real y la
-**0034 pendiente** (`db-apply.sh --estado`); bloque **157 terminado y subido**; la PC del dueño usa
+**0034 pendiente** (`db-apply.sh --estado`); bloques **157–159 terminados y subidos** (Etapas H e I cerradas); la PC del dueño usa
 `VITE_BACKEND=supabase` (las pruebas ya no leen eso: usan siempre el backend local); app sin publicar; función
 `ai-proxy` sin desplegar.
 
@@ -20,7 +20,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 ## 2. Dónde estamos
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
-- **Hecho:** bloques 0–129, 140–147, 150–157, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia, Registrar,
+- **Hecho:** bloques 0–129, 140–147, 150–159, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia, Registrar,
   Plantilla, Porciones, precio sugerido), Cuentas (movimiento del día, comprobantes de compra con foto, cuentas por pagar),
   Equipo (usuarios, roles OWNER/ADMIN/VENDEDOR, permisos por casilla, PIN, invitaciones, respaldo y subida a la nube).
 - **Base de datos real (Supabase):** migraciones **0001–0033 aplicadas** y **0034 pendiente** (bloque 157, interruptor de Open Food Facts).
@@ -29,8 +29,8 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
   **la primera que se registre queda como dueño del negocio** (tiene que ser V45C0). Pendiente con el dueño: crear esa
   cuenta, poner `FACTURO_SMOKE_EMAIL`/`FACTURO_SMOKE_PASSWORD` en `.env.local` y correr `npm run smoke:supabase` (deja
   un producto y una venta `zz-prueba-`; ver `supabase/README.md`).
-- **Pruebas (último commit, bloque 157):** 1118 en verde con `npm test`; `npm run build` pasa (con los dos backends);
-  pruebas SQL (33 archivos, más db-check) con `bash scripts/sql-test.sh`.
+- **Pruebas (bloque 158):** 1128 en verde con `npm test`; `npm run build` pasa (con los dos backends);
+  pruebas SQL (34 archivos, más db-check) con `bash scripts/sql-test.sh`.
 - **Git:** rama de trabajo `desarrollo` (todo subido). PR #1 `desarrollo → main` abierto: **lo une solo el dueño**.
 - **Backend:** por defecto (sin variables) los datos viven en el navegador (IndexedDB). Con `VITE_BACKEND=supabase` en
   `.env.local` la app pide correo y contraseña de Supabase Auth antes del PIN (el primero de un negocio vacío queda como
@@ -67,7 +67,7 @@ no hace falta `_redirects`. El service worker solo se registra en producción.
    Después, **Etapa T** 179+ (diseño, solo CSS).
 1. **MVP de la tienda** (pedido del dueño el 2026-12-17):
    - H Granel 150–153 (150–153 hechos): vender sin código por peso, monto o porción.
-   - I Catálogo base 154–159 (154–157 hechos): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
+   - I Catálogo base 154–159 (154–159 hechos): ficha completa, plantilla de bodega, precio sugerido, alta por escaneo (Open Food Facts,
      apagado por defecto), asistente «Cargar mi tienda».
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.
