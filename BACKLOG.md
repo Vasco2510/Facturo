@@ -658,6 +658,34 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     campos nuevos del producto y del proveedor (el bloque 150 ya hizo `products.bulk` en la 0029: no repetirlo), margen por categoría. **Ya hecho en el bloque 151 (migración 0030, `tests/29_granel_en_la_caja.sql`): `register_sale` con venta por monto y porción (clave `bulk` por línea, recalculada con el catálogo por `pos_bulk_line`), `sale_items.no_stock` y el stock «sin control» en `pos_move_stock`: no repetirlo.** **Ya hecho en el bloque 154 (migración 0031, `tests/30_ficha_de_producto.sql`): `products` con marca, contenido, nota, unidades por caja, `igv_kind`, perecible y vida útil, ubicación, stock máximo, alias y unidad SUNAT; `suppliers.lead_days`; `pos_profile_problem` + `products_profile_guard`, `catalog_products`, `save_products` y `products_activity` actualizados: no repetirlo.** **Ya hecho en el bloque 156 (migración 0033, `tests/32_precio_sugerido.sql`): `settings.pricing` (margen general, margen por categoría y terminaciones) con `pos_pricing_problem`, `save_settings` y `settings_activity` actualizados, y `apply_suggested_prices` (precio sugerido en lote, también a inactivos): no repetirlo.** **Ya hecho en el bloque 157 (migración 0034, `tests/33_base_publica.sql`): `settings.lookup` con `pos_lookup_problem`, `save_settings` y `settings_activity`; asociar el código real a un producto de la plantilla es un `save_products` normal: no repetirlo.** Queda de este bloque: nada de margen por categoría; solo lo que traiga el bloque 158. **Del granel el 153 no necesitó SQL** (el reporte `domain/bulkShrink.ts` se calcula en la app con ventas, movimientos y productos de los dos backends); una vista en la base del margen del granel queda opcional, solo si hace falta para reportes pesados.
     Pruebas en el siguiente `tests/NN_*.sql` (el 29 es del bloque 151, el 30 del 154, el 31 del 154b, el 32 del 156 y el 33 del 157).
 
+### Etapa I2 — Catálogo base propio (agregada el 2026-12-20, aprobada por V45C0; va antes del Almacén)
+<!-- Decisión: en vez de consultar Open Food Facts en vivo en cada escaneo, tener en NUESTRA base una copia limpia de los
+     productos de Perú (descargas públicas oficiales de Open Food Facts, Open Products Facts y Open Beauty Facts; sin cuenta,
+     sin usar su API para extraer en masa) más la plantilla de bodega, corregible y común a todas las tiendas (de solo
+     lectura para ellas). Licencias: datos ODbL (citar la fuente; si se publica la base derivada, va con ODbL), fotos
+     CC BY-SA (se guarda el enlace; se copia solo al usarla en un producto). Los datos descargados y generados viven en
+     `.cache/off/` (no van al repo). La consulta en vivo (bloque 157) queda como respaldo opcional. -->
+186. [todo] **Catálogo base (modelo y migración).** Tabla común `catalog_base`: código (único si hay), nombre, marca,
+    contenido, categoría (la nuestra, en español), unidad, IGV, perecible y vida útil, enlace de foto, fuente
+    (`off`, `opf`, `obf`, `plantilla`, `manual`) e id de origen, `edited` (corregido a mano: una importación nueva no lo
+    pisa), `hidden`. Lectura para usuarios activos, sin escritura directa; `import_catalog_base(jsonb)` (solo el rol de
+    la base, para el script) hace upsert por fuente + id respetando `edited`; `save_catalog_base_item`/`hide…` para el
+    dueño. Dominio `domain/catalogBase.ts` (tipo, limpieza y validación). Terminado: pruebas del dominio y `tests/35_*.sql`.
+187. [todo] **Importador desde las descargas públicas.** `scripts/off-extract.mjs` (Node, sin paquetes): baja en streaming
+    la descarga CSV oficial y guarda solo lo de Perú (código 775… o «vendido en Perú») en `.cache/off/`. Limpieza pura en
+    `domain/offImport.ts`: nombre/marca/contenido con las reglas del 157, **categorías inglés → las nuestras** (tabla),
+    descarta lo incompleto, junta duplicados y suma los ítems de la plantilla; se corre con `npm run catalog:build` (genera
+    el SQL por partes en `.cache/off/`) y se carga con `bash scripts/catalog-load.sh` (como `db-apply.sh`, sin imprimir la
+    conexión). Repetible: correrlo de nuevo actualiza sin duplicar ni pisar lo corregido. Terminado: pruebas con filas de
+    ejemplo y el resumen de la carga real anotado en PROGRESS.
+188. [todo] **Escanear contra el catálogo base.** Orden al escanear un código desconocido: tus productos → catálogo base
+    (copia en el celular, sin internet; se actualiza por cambios desde la última vez) → plantilla → Open Food Facts en
+    vivo (si está encendido) → a mano. Repositorio `listCatalogBase(since)`/`findCatalogBase(code)` en los dos backends
+    (local: vacío, sin error). Registrar, la Caja y «Cargar mi tienda» lo usan. Terminado: pruebas del orden y del caché.
+189. [todo] **Corregir el catálogo base.** Pantalla para el dueño (Vitrina › Catálogo base): buscar, corregir nombre,
+    marca, contenido, categoría, IGV y perecible (queda `edited`), ocultar y unir duplicados; cita de la fuente visible.
+    Terminado: pruebas del dominio, de los permisos (la vendedora no edita) y prueba de humo.
+
 ### Sprint 9 — Etapa J: Almacén
 160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con
     sus pantallas: Resumen, Stock, Vencimientos, Estadísticas, Ofertas y Pedido de la semana. Inventario (recepción,
