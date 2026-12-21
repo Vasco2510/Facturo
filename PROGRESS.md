@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-21 20:03 UTC — Preparar la publicación en Cloudflare Workers
+**Sin bloque ni migración** (pedido del dueño). Decisión: Workers en vez de Pages.
+- `wrangler.jsonc`: solo archivos estáticos desde `./dist`, nombre `facturo`, sin claves ni paquetes nuevos (Cloudflare usa `npx wrangler deploy`). Pasos y variables en `docs/RETOMAR.md` §2.3; ROADMAP al día.
+- `npm test` 1172 pruebas pasan (150 archivos), `tsc` y `npm run build` bien. **Sin probar:** la publicación real, que la hace el dueño en su cuenta.
+
 ## 2026-12-20 21:10 UTC — Bloque 189: Corregir el catálogo base
 **Sin migración nueva:** usa `save_catalog_base_item` de la 0035 (solo el dueño, ya probada en `tests/35_catalogo_base.sql`). Con esto queda cerrada la **Etapa I2 (186–189)**.
 - **Dominio `domain/catalogEdit.ts`:** `canEditCatalog` (solo el dueño activo, igual que la base), `searchCatalog` (palabras sin tildes en nombre, marca, contenido, categoría y código; ocultos solo si se piden; filtros por fuente y «solo corregidos»; tope con el total), `catalogDuplicates` (mismo nombre completo entre visibles), formulario ↔ ficha (`formFromItem`, `inputFromForm` con las reglas de `cleanCatalogItem`), `inputFromItem` (ocultar/mostrar sin tocar lo demás) y **`mergeCatalogItems`**: se queda una, se completa con lo que le falte de la otra (código, marca, contenido, categoría, vida útil, perecible) y la otra se oculta soltando su código; con códigos distintos no se unen (son productos distintos).

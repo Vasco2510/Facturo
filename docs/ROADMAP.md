@@ -101,7 +101,7 @@ todas administradas por terceros (sin servidores propios que cuidar):
 
 | Pieza | Opción | Costo aproximado al mes |
 |---|---|---|
-| Publicar la app (archivos estáticos) | Cloudflare Pages o Netlify, plan gratis (permiten uso comercial; el plan gratis de Vercel no) | US$ 0 |
+| Publicar la app (archivos estáticos) | Cloudflare Workers, plan gratis (permite uso comercial; el plan gratis de Vercel no) | US$ 0 |
 | Base de datos, login, fotos | Supabase Free para el piloto → **Supabase Pro** para operar (respaldos diarios, no se pausa) | US$ 0 → US$ 25 |
 | Asistente IA | Claude Haiku 5.5 (US$ 0.10 por millón de tokens de entrada, 0.50 de salida): la recomendación semanal cuesta menos de un centavo; leer ~20 boletas al día con foto, del orden de US$ 1 al mes | US$ 0 – 2 |
 | Dominio propio (opcional) | .com ≈ US$ 12 al año; .pe más caro | US$ 1 – 4 |
@@ -117,7 +117,7 @@ todas administradas por terceros (sin servidores propios que cuidar):
 - **Proveedor de IA** para el asistente (sugerido Claude Haiku 5.5 por costo; se puede cambiar desde Configuración) y
   su clave, guardada en el servidor, nunca en la app. Hasta decidir, el Almacén funciona con reglas «sin IA».
 - **Activar Open Food Facts** para completar fichas al escanear (solo se envía el código de barras).
-- **Plan de Supabase** (Free para el piloto, Pro para operar) y **dónde publicar** (Cloudflare Pages o Netlify).
+- **Plan de Supabase** (Free para el piloto, Pro para operar). Dónde publicar ya está decidido: Cloudflare Workers.
 - **Leer la foto de la boleta automáticamente:** OCR en el celular (Tesseract.js, gratis, menos preciso) o IA con
   visión (Claude u otro, más preciso, con costo por foto y una clave). Hasta decidir, la foto se guarda y los campos se
   llenan a mano o pegando el texto; el resto del flujo (plantilla, revisión, aplicar) queda listo.

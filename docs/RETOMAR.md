@@ -53,9 +53,13 @@ público). Claves:
 
 `PROYECT_URL` (si aparece) no la usa nada. Vite lee `.env.local` al arrancar: tras cambiarlo, reiniciar `npm run dev`.
 
-### 2.3 Publicar (decisión: Cloudflare Pages, plan gratis; lo hace el dueño)
-Archivos estáticos: comando `npm run build`, carpeta `dist`, variable `NODE_VERSION=22`, y en Settings › Environment
-variables las tres `VITE_*` (`VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`). Después, en
+### 2.3 Publicar (decisión del dueño 2026-12-21: Cloudflare **Workers**, plan gratis; lo hace el dueño)
+Archivos estáticos, sin código de servidor: `wrangler.jsonc` publica `./dist` con el nombre `facturo` (debe ser igual
+al nombre del proyecto en Cloudflare). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
+compilación `npm run build`, publicación `npx wrangler deploy`, rama `desarrollo` hasta que se fusione el PR. Las
+variables van como **variables de compilación** (Build variables), no las del Worker en ejecución, porque Vite las
+incrusta al compilar: `NODE_VERSION=22`, `VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`.
+Después, en
 Supabase › Authentication › URL Configuration: **Site URL** = la dirección publicada (el enlace de confirmación del
 correo lleva ahí; la app no manda `emailRedirectTo`) y agregarla en Redirect URLs. La app no usa rutas por URL, así que
 no hace falta `_redirects`. El service worker solo se registra en producción.

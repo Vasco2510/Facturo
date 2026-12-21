@@ -1,0 +1,11 @@
+{
+  // Publicación en Cloudflare Workers: solo archivos estáticos (la carpeta que deja `npm run build`), sin código de
+  // servidor. Los datos viven en Supabase. Pasos y variables: docs/RETOMAR.md §2.3.
+  // `name` debe ser igual al nombre del proyecto en Cloudflare. Aquí no va ninguna clave: el repo es público.
+  "name": "facturo",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // Sin «not_found_handling»: la app no usa rutas, y un archivo que ya no existe debe dar 404, no el index.html.
+    "directory": "./dist"
+  }
+}
