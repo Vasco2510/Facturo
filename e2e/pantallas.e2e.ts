@@ -1,9 +1,10 @@
 // Recorre cada módulo y cada pantalla que ve el dueño y guarda una captura (bloque 197).
 // Las pantallas salen de la propia navegación, así una pantalla nueva entra sola en el recorrido.
 import { expect, test } from '@playwright/test';
+import { axeScreen, newFindings, readAxeBase, writeAxeBase, type AxeFindings } from './axe';
 import { collectPageErrors, enterAsOwner, followBrowserColorMode, slug } from './helpers';
 
-test('todas las pantallas cargan sin errores y quedan capturadas', async ({ page }, info) => {
+test('todas las pantallas cargan sin errores, sin problemas de accesibilidad nuevos y quedan capturadas', async ({ page }, info) => {
   const errors = collectPageErrors(page);
   await enterAsOwner(page);
   await followBrowserColorMode(page, info);
@@ -14,6 +15,7 @@ test('todas las pantallas cargan sin errores y quedan capturadas', async ({ page
   expect(moduleLabels.length).toBeGreaterThanOrEqual(4);
 
   let shots = 0;
+  const axe: AxeFindings = {};
   for (const [m, moduleLabel] of moduleLabels.entries()) {
     await modulesNav.getByRole('button', { name: moduleLabel, exact: true }).click();
     const tabs = page.getByRole('navigation', { name: `Pantallas de ${moduleLabel}` });
@@ -25,9 +27,16 @@ test('todas las pantallas cargan sin errores y quedan capturadas', async ({ page
       const name = `${m + 1}${String.fromCharCode(97 + s)}-${slug(moduleLabel)}-${slug(section)}`;
       await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true, animations: 'disabled' });
       shots++;
+      await axeScreen(page, `${moduleLabel} › ${section}`, axe);
       expect(errors, `Error de JavaScript en ${moduleLabel} › ${section}`).toEqual([]);
     }
   }
   info.annotations.push({ type: 'capturas', description: `${shots} en ${dir}` });
   expect(shots).toBeGreaterThanOrEqual(20);
+
+  const project = info.project.name;
+  if (process.env.AXE_ACTUALIZAR) writeAxeBase(project, axe);
+  const added = newFindings(readAxeBase(project), axe);
+  info.annotations.push({ type: 'accesibilidad', description: `${Object.keys(axe).length} hallazgos (pantalla › regla)` });
+  expect(added, `Problemas de accesibilidad nuevos en ${project}:\n${added.join('\n')}`).toEqual([]);
 });

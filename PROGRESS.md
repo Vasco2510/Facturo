@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 04:34 UTC — Bloque 198: Accesibilidad automática
+- Paquete nuevo (dev): `@axe-core/playwright` 4.14 (MPL-2.0, aceptada con condición: se usa sin modificar).
+- `e2e/axe.ts`: axe-core con WCAG 2.0/2.1/2.2 A y AA en cada pantalla del recorrido; hallazgo = «pantalla › regla».
+  Línea base por proyecto en `e2e/axe-base/<proyecto>.json`; la prueba falla con cualquier hallazgo nuevo.
+  `AXE_ACTUALIZAR=1 npm run e2e` reescribe la base (solo para achicarla al arreglar algo).
+- Base de hoy: pc-claro 19, celular-claro 18, pc-oscuro 10, celular-oscuro 10. En pc-claro: contraste de color en 17
+  pantallas (131 elementos, sobre todo texto atenuado en tema claro), controles interactivos anidados en 1 pantalla
+  (17 elementos) y 1 objetivo táctil menor de 24 px. Entran a la auditoría (bloque 204) y al rediseño (Etapa W).
+- `npm run e2e`: 6 pasan, 2 omitidas, ~1 min con 4 workers. Pruebas: 1220 en verde. tsc y build pasan.
+
 ## 2026-12-22 04:30 UTC — Bloque 197: Navegador real con Playwright
 - Paquete nuevo (dev): `@playwright/test` 1.66 (Apache-2.0), solo Chromium; los navegadores quedan en la carpeta del
   usuario, fuera del repo. Motivo: hasta hoy ninguna pantalla se había visto en un navegador real (solo SSR).
