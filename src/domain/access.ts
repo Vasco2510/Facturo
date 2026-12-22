@@ -31,6 +31,7 @@ export type ModuleSection =
   | 'plantilla'
   | 'cargar'
   | 'catalogo'
+  | 'registros'
   | 'apariencia'
   | 'movimiento'
   | 'historial'
@@ -88,6 +89,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'cargar', label: 'Cargar mi tienda', anyOf: ['productos'] },
       // Catálogo base (bloque 189): lo ve quien maneja productos; corregirlo es solo del dueño (catalogEdit.canEditCatalog).
       { id: 'catalogo', label: 'Catálogo base', anyOf: ['productos'] },
+      // Quién registró cada producto y cuándo (bloque 193): trazabilidad para quien ve los reportes (admin y dueño).
+      { id: 'registros', label: 'Registros', anyOf: ['ver_reportes'] },
       // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
       { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },
     ],

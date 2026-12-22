@@ -121,6 +121,9 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Qué decir', 'Marca', ': Inca Kola', ': 500 ml', 'Cuántos tienes', '«tengo 24»', 'Ya está lo necesario']) expect(plainVoice, text).toContain(text);
     // …y 🎤 Dictar en el formulario de Productos, con su panel.
     expect(productsScreen).toContain('🎤 Dictar');
+    // Bloque 193: Vitrina › Registros (quién registró cada producto y cuándo).
+    const registry = screen(byId('vitrina'), 'registros');
+    expect(registry).toMatch(/Cargando|Registros de productos/);
     const { DictationPanel } = await import('./components/admin/DictationPanel');
     const panel = wrap(createElement(DictationPanel, { categories: [], suppliers: [], speech: true, onFill: () => {}, onClose: () => {} })).replace(/<!-- -->/g, '');
     for (const text of ['Qué decir', 'Falta decir: qué es y precio de venta', '🎤 Hablar', 'Llenar el formulario', 'Asistente: Sin IA']) expect(panel, text).toContain(text);
@@ -409,7 +412,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;
@@ -445,7 +448,7 @@ describe('pantallas (render en servidor)', () => {
     const ownerCard = card({ edit: true, prices: true, stock: true, importBatch: true, receive: true }, 'data:image/jpeg;base64,AAAA');
     for (const text of ['Leche', 'S/', 'Agotado', 'Edición rápida', 'Ficha', 'Ajuste', 'alt="Foto de Leche"']) expect(ownerCard).toContain(text);
     const viewOnly = card({ edit: false, prices: false, stock: false, importBatch: false, receive: false }, null);
-    expect(viewOnly).toContain('Precios');
+    expect(viewOnly).toContain('Historial');
     for (const text of ['Edición rápida', 'Ficha', 'Ajuste']) expect(viewOnly).not.toContain(text);
     // Importar ya no está en Productos: es Vitrina › Importar.
     expect(full).not.toContain('Importar productos desde Excel');

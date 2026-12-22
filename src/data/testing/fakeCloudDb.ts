@@ -75,8 +75,11 @@ export class FakeCloudDb implements CloudDb {
 
   /** La vista catalog_products de la 0023. */
   catalogRows(): CloudRow[] {
+    const nameOf = (id: unknown) => (id ? this.team.find((t) => t.id === id)?.display_name ?? null : null);
     return this.tables.products.map((p) => ({
       ...p,
+      created_by_name: nameOf(p.created_by),
+      edited_by_name: nameOf(p.edited_by),
       alt_barcodes: this.tables.product_codes.filter((c) => c.product_id === p.id).map((c) => c.code),
       wholesale: this.tables.wholesale_tiers.filter((t) => t.product_id === p.id)
         .sort((a, b) => Number(a.min_qty) - Number(b.min_qty)).map((t) => ({ min_qty: t.min_qty, price_cents: t.price_cents })),
@@ -246,7 +249,8 @@ export class FakeCloudDb implements CloudDb {
     if (!id) {
       id = this.id();
       const stock = Number(x.stock ?? 0);
-      this.tables.products.push({ id, ...fields, stock, photo_path: null, created_at: this.nowIso() });
+      // Como el trigger de la 0036: quién lo crea sale de la sesión; la vía, de la fila (formulario si no viene).
+      this.tables.products.push({ id, ...fields, stock, photo_path: null, created_at: this.nowIso(), created_by: this.userId, created_via: x.created_via ?? 'formulario', edited_at: null, edited_by: null });
       if (stock > 0) {
         this.tables.stock_movements.push({ id: this.id(), product_id: id, type: 'purchase', quantity: stock, stock_after: stock, note: x.stock_note, user_id: this.userId, created_at: this.nowIso() });
       }
@@ -255,7 +259,9 @@ export class FakeCloudDb implements CloudDb {
       if (p.price_cents !== fields.price_cents) {
         this.tables.price_changes.push({ id: this.id(), product_id: id, old_price_cents: p.price_cents, new_price_cents: fields.price_cents, user_id: this.userId, created_at: this.nowIso() });
       }
+      const changed = Object.entries(fields).some(([k, v]) => JSON.stringify(p[k] ?? null) !== JSON.stringify(v ?? null));
       Object.assign(p, fields);
+      if (changed) Object.assign(p, { edited_at: this.nowIso(), edited_by: this.userId });
     }
     const pid = id;
     this.tables.product_codes = this.tables.product_codes.filter((c) => c.product_id !== pid);

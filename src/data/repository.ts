@@ -1,4 +1,5 @@
 import type { ActivityEntry } from '../domain/activity';
+import type { ProductVia } from '../domain/productAudit';
 import type { User, UserInput } from '../domain/users';
 import type { LoginResult } from '../domain/login';
 import type { PermissionId } from '../domain/permissions';
@@ -38,7 +39,7 @@ export interface PosRepository {
    */
   saveProduct(product: ProductInput, user: string, opts?: SaveProductOptions): Promise<Product>;
   /** Alta masiva de productos nuevos (importación CSV): todo o nada. */
-  importProducts(products: ProductInput[], user: string): Promise<Product[]>;
+  importProducts(products: ProductInput[], user: string, opts?: { via?: ProductVia }): Promise<Product[]>;
   /**
    * Importar que crea y actualiza (bloque 114): vuelve a calcular `planImport` con los productos de ahora y, si
    * ninguna fila tiene error, crea los nuevos, cambia los campos (precio con historial) y deja el stock como
@@ -195,6 +196,8 @@ export interface SaveProductOptions {
    * `quick_register_product`, que acepta el permiso de un solo uso; en local no cambia nada.
    */
   authorized?: boolean;
+  /** Por dónde se registró (bloque 193): solo cuenta al crear. Sin esto: «caja» si `authorized`, si no «formulario». */
+  via?: ProductVia;
 }
 
 export type AuthorizeStepResult = { ok: true; user: User; by: string } | { ok: false; error: string };

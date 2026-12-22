@@ -330,3 +330,29 @@ describe('SupabaseRepository: lo que falta y las fallas de la nube', () => {
     expect(db.calls.filter((c) => c.startsWith('upload:')).length).toBe(uploads);
   });
 });
+
+// Bloque 193: quién registró cada producto, cuándo y por dónde, igual en los dos backends.
+describe.each(harnesses)('Trazabilidad de productos: $name', (h) => {
+  it('el alta anota quién, cuándo y la vía; un cambio anota el último cambio; lo que mande la pantalla no cuenta', async () => {
+    const { repo } = h.make();
+    const forged = { createdBy: 'Otra persona', createdAt: '2020-01-01T00:00:00.000Z', createdVia: 'plantilla' as const };
+    const p = await repo.saveProduct({ ...product({ barcode: 'K-T1', name: 'Trazado' }), audit: forged }, USER, { via: 'voz' });
+    expect(p.audit).toMatchObject({ createdBy: USER, createdVia: 'voz' });
+    expect(p.audit?.createdAt).not.toBe(forged.createdAt);
+    expect(p.audit?.updatedAt).toBeUndefined();
+    const q = await repo.saveProduct({ ...p, priceCents: 180 }, USER);
+    expect(q.audit).toMatchObject({ createdBy: USER, createdVia: 'voz', createdAt: p.audit?.createdAt, updatedBy: USER });
+    expect(q.audit?.updatedAt).toBeTruthy();
+  });
+
+  it('sin vía: formulario; importación y plantilla quedan con la suya', async () => {
+    const { repo } = h.make();
+    expect((await repo.saveProduct(product({ barcode: 'K-T2', name: 'Formulario' }), USER)).audit?.createdVia).toBe('formulario');
+    const [a] = await repo.importProducts([product({ barcode: 'K-T3', name: 'Importado' })], USER);
+    expect(a.audit).toMatchObject({ createdBy: USER, createdVia: 'importacion' });
+    const [b] = await repo.importProducts([product({ barcode: 'K-T4', name: 'De plantilla' })], USER, { via: 'plantilla' });
+    expect(b.audit?.createdVia).toBe('plantilla');
+    const listed = (await repo.listProducts()).find((x) => x.barcode === 'K-T4');
+    expect(listed?.audit).toMatchObject({ createdBy: USER, createdVia: 'plantilla' });
+  });
+});

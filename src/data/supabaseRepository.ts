@@ -15,6 +15,7 @@
  * `promotionProblem`, `settingsProblem`…) y la base vuelve a revisar con sus triggers y RLS (migraciones 0001–0023).
  * El parámetro `user` de cada método no viaja: la base sabe quién es por la sesión (auth.uid()) y lo anota ella.
  */
+import type { ProductVia } from '../domain/productAudit';
 import { cashMoveFromRow, creditAccountFromRow, creditPaymentFromRow, saleFromRows, saleRpcArgs, shiftFromRow, statementEntryFromRow } from './cloudCashRows';
 import { appearanceVersionFromRow, customerFromRow, logoFileName, nameLookup, priceChangeFromRow, productFromRow, productPhotoPath, productSaveRow, promotionFromRow, promotionRow, scheduledPriceFromRow, settingsFromRow, settingsSaveArgs, supplierFromRow, supplierRow } from './cloudRows';
 import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDocFromRows, purchaseDraftArg, supplierPaymentFromRow, userFromTeamRow } from './cloudStockRows';
@@ -167,12 +168,12 @@ export class SupabaseRepository implements PosRepository {
       })) as string;
       return this.productById(id);
     }
-    const row = r.kind === 'update' ? productSaveRow(r.product) : productSaveRow(r.product, { initialStock: r.initialStock });
+    const row = r.kind === 'update' ? productSaveRow(r.product) : productSaveRow(r.product, { initialStock: r.initialStock, via: opts?.via ?? 'formulario' });
     const [id] = (await this.rpc('save_products', { p_products: [row] })) as string[];
     return this.productById(id);
   }
 
-  async importProducts(inputs: ProductInput[], _user: string): Promise<Product[]> {
+  async importProducts(inputs: ProductInput[], _user: string, opts: { via?: ProductVia } = {}): Promise<Product[]> {
     if (!inputs.length) return [];
     const products = await this.rawProducts();
     const ctx = { products, suppliers: await this.listSuppliers() };
@@ -185,7 +186,7 @@ export class SupabaseRepository implements PosRepository {
       if (r.kind !== 'create') throw fail('La importación solo crea productos nuevos');
       // Los que vienen después se revisan contra los anteriores de la misma lista (códigos y PLU repetidos).
       products.push({ ...r.product, id: `nuevo-${i}` });
-      rows.push(productSaveRow(r.product, { initialStock: r.initialStock, stockNote: 'Stock inicial (importación)' }));
+      rows.push(productSaveRow(r.product, { initialStock: r.initialStock, stockNote: 'Stock inicial (importación)', via: opts.via ?? 'importacion' }));
     });
     const ids = (await this.rpc('save_products', { p_products: rows })) as string[];
     const saved = new Map((await this.rawProducts({ in: { id: ids } })).map((p) => [p.id, p]));

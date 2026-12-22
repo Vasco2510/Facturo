@@ -821,3 +821,11 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .catalog-list li { padding: 0.5rem 0; border-bottom: 1px solid var(--border-soft); }
 .catalog-list li .row { margin-top: 0.25rem; gap: 0.5rem; }
 .catalog-edit { display: grid; gap: 0.5rem; margin: 0.75rem 0; }
+
+/* Vitrina › Registros (bloque 193) */
+.registry-summary, .registry-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-bottom: 0.75rem; }
+.registry-table { width: 100%; border-collapse: collapse; }
+.registry-table th, .registry-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+.registry-table button.link { padding: 0; text-align: left; color: var(--primary); text-decoration: underline; cursor: pointer; }
+.registry-history td { background: var(--surface-2); }
+.product-audit { margin: 0 0 0.35rem; }

@@ -232,7 +232,8 @@ export function RegisterProductsView({
         plan = planSave(state, { ...ctx, suppliers: sups });
         if ('error' in plan) throw new Error(plan.error);
       }
-      const saved = await target.saveProduct(plan.input, user);
+      // Bloque 193: si se dictó, el alta queda «por voz»; si se escribió a mano, «formulario».
+      const saved = await target.saveProduct(plan.input, user, { via: state.transcript.trim() ? 'voz' : 'formulario' });
       if (plan.kind === 'create' && plan.receipt) {
         await target.registerReceipt({
           lines: [{ productId: saved.id, quantity: plan.receipt.quantity, expiresOn: plan.receipt.expiresOn }],

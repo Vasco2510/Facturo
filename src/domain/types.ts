@@ -4,6 +4,7 @@ import type { WasteReason } from './waste';
 import type { WholesaleTier } from './wholesale';
 import type { BulkSelling } from './bulk';
 import type { ProductProfile } from './productProfile';
+import type { ProductAudit } from './productAudit';
 /** Montos siempre en céntimos (enteros) para evitar errores de redondeo. */
 export type Cents = number;
 
@@ -31,6 +32,8 @@ export interface Product extends ProductProfile {
   combo?: ComboItem[];
   /** Formas de vender a granel (bloque 150); solo en kg. Sin este campo se vende por peso con stock exacto. */
   bulk?: BulkSelling;
+  /** Quién lo registró y cuándo, y su último cambio (bloque 193). Lo pone el repositorio, nunca la pantalla. */
+  audit?: ProductAudit;
 }
 
 /** Historial de precios: cada cambio de precio queda registrado (trazabilidad). */

@@ -44,7 +44,7 @@ export function PantryTemplateView({ user }: { user: string }) {
     setError(null);
     try {
       const plan = pantryProductInputs(chosen, products);
-      if (plan.inputs.length) await repo.importProducts(plan.inputs, user);
+      if (plan.inputs.length) await repo.importProducts(plan.inputs, user, { via: 'plantilla' });
       const n = plan.inputs.length;
       setNotice(
         `${n} producto${n === 1 ? '' : 's'} creado${n === 1 ? '' : 's'} inactivo${n === 1 ? '' : 's'}` +

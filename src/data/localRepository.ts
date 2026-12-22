@@ -17,7 +17,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, settingsProblem, trimSettings, typ
 import type { Customer, DocType, NewSaleInput, PaymentMethod, PriceChange, Product, Sale, SaleLine, SaleReturn, StockMovement } from '../domain/types';
 import type { ImportRow } from '../domain/csvImport';
 import { importMovementNote, importPlanProblem, importSummaryText, planImport, type ImportAccess, type ImportPlan, type ImportStockMode } from '../domain/importPlan';
-import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput } from './repository';
+import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
 import { SEED_PRODUCTS } from './seed';
 import { isQuotaError } from './storageUsage';
 import { normalizePhoto, photoKey } from '../domain/productPhoto';
@@ -57,9 +57,10 @@ import {
   type PurchaseDocInput,
 } from '../domain/purchaseDocs';
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
+import { auditOnCreate, auditOnUpdate, backfillAudit, cleanAudit, type ProductVia } from '../domain/productAudit';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
 
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export interface State {
   version: number;
@@ -184,6 +185,11 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     // Bloque 157: interruptor de la base pública de productos (apagado); normalizeSettings lo completa en los datos de antes.
     v = 20;
   }
+  if (v < 21) {
+    // Bloque 193: quién registró cada producto y cuándo. Se recupera de la nota «Creó …» si existe; si no, sin dato.
+    s.products = backfillAudit((s.products as Product[] | undefined) ?? [], (s.activity as ActivityRecord[] | undefined) ?? []);
+    v = 21;
+  }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
   s.appearanceVersions = normalizeAppearanceVersions(s.appearanceVersions);
@@ -196,6 +202,12 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
   if (!Array.isArray(s.activity)) s.activity = [];
   if (!Array.isArray(s.shifts)) s.shifts = [];
   if (!Array.isArray(s.promotions)) s.promotions = [];
+  // Siempre: la trazabilidad de cada producto se lee sin confiar (respaldos importados, datos tocados a mano).
+  s.products = ((s.products as Product[] | undefined) ?? []).map((p) => {
+    const { audit, ...rest } = p;
+    const a = cleanAudit(audit);
+    return a ? { ...rest, audit: a } : rest;
+  });
   // Siempre: completar la configuración con los valores por defecto que falten.
   s.settings = normalizeSettings(s.settings);
   s.version = v;
@@ -756,9 +768,9 @@ export class LocalRepository implements PosRepository {
     return withComboStock(this.load().products).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
 
-  async saveProduct(input: ProductInput, user: string) {
+  async saveProduct(input: ProductInput, user: string, opts: SaveProductOptions = {}) {
     const s = this.load();
-    const product = this.applyProduct(s, input, user);
+    const product = this.applyProduct(s, input, user, 'Stock inicial', opts.via ?? (opts.authorized ? 'caja' : 'formulario'));
     if (!input.id) this.note(s, 'producto', user, `Creó ${product.name} (código ${product.barcode}, ${formatPEN(product.priceCents)})`);
     this.save(s);
     return product;
@@ -798,6 +810,7 @@ export class LocalRepository implements PosRepository {
       const p = s.products.find((x) => x.id === r.productId)!;
       s.priceChanges.push({ id: this.opts.newId(), productId: p.id, oldPriceCents: p.priceCents, newPriceCents: r.newCents, user, createdAt: at });
       p.priceCents = r.newCents;
+      p.audit = auditOnUpdate(p.audit, user, at);
     }
     const scopeName = input.scope.kind === 'all' ? 'todos los productos'
       : input.scope.kind === 'category' ? `categoría ${input.scope.category.trim()}`
@@ -832,6 +845,7 @@ export class LocalRepository implements PosRepository {
       const p = s.products.find((x) => x.id === r.productId)!;
       s.priceChanges.push({ id: this.opts.newId(), productId: p.id, oldPriceCents: p.priceCents, newPriceCents: r.newCents, user, createdAt: at });
       p.priceCents = r.newCents;
+      p.audit = auditOnUpdate(p.audit, user, at);
     }
     const sc = input.scope;
     const scopeName = sc.kind === 'all' ? 'todos los productos' : sc.kind === 'category' ? `categoría ${sc.category.trim()}` : `proveedor ${s.suppliers.find((x) => x.id === sc.supplierId)?.name ?? 'borrado'}`;
@@ -841,13 +855,13 @@ export class LocalRepository implements PosRepository {
   }
 
   /** Alta masiva: todo o nada, una sola escritura. */
-  async importProducts(inputs: ProductInput[], user: string) {
+  async importProducts(inputs: ProductInput[], user: string, opts: { via?: ProductVia } = {}) {
     const s = this.load();
     const out: Product[] = [];
     inputs.forEach((input, i) => {
       if (input.id) throw new PosError('La importación solo crea productos nuevos');
       try {
-        out.push(this.applyProduct(s, input, user, 'Stock inicial (importación)'));
+        out.push(this.applyProduct(s, input, user, 'Stock inicial (importación)', opts.via ?? 'importacion'));
       } catch (e) {
         throw new PosError(`Producto ${i + 1} (${input.barcode}): ${(e as Error).message}`);
       }
@@ -867,7 +881,7 @@ export class LocalRepository implements PosRepository {
     for (const l of plan.lines) {
       try {
         if (l.create) {
-          this.applyProduct(s, { ...l.create, unit: 'und', active: true }, input.user, 'Stock inicial (importación)');
+          this.applyProduct(s, { ...l.create, unit: 'und', active: true }, input.user, 'Stock inicial (importación)', 'importacion');
         } else if (l.update) {
           const { productId, movement, ...fields } = l.update;
           const prev = s.products.find((x) => x.id === productId)!;
@@ -889,13 +903,16 @@ export class LocalRepository implements PosRepository {
   }
 
   /** Valida (`resolveProductSave`, igual que en la nube) y aplica un alta o edición sobre el estado en memoria (no guarda). */
-  private applyProduct(s: State, input: ProductInput, user: string, initialNote = 'Stock inicial'): Product {
-    const r = resolveProductSave(s, input);
+  private applyProduct(s: State, input: ProductInput, user: string, initialNote = 'Stock inicial', via: ProductVia = 'formulario'): Product {
+    // La trazabilidad la pone el repositorio: lo que mande la pantalla en `audit` no cuenta (bloque 193).
+    const { audit: _ignored, ...clean } = input;
+    const r = resolveProductSave(s, clean);
     if ('error' in r) throw new PosError(r.error);
+    const at = this.opts.now().toISOString();
     let product: Product;
     if (r.kind === 'update') {
       const { prev } = r;
-      product = r.product;
+      product = { ...r.product, audit: auditOnUpdate(prev.audit, user, at) };
       const i = s.products.findIndex((p) => p.id === prev.id);
       if (prev.priceCents !== product.priceCents) {
         s.priceChanges.push({ id: this.opts.newId(), productId: prev.id, oldPriceCents: prev.priceCents, newPriceCents: product.priceCents, user, createdAt: this.opts.now().toISOString() });
@@ -904,7 +921,7 @@ export class LocalRepository implements PosRepository {
       const changed = productChangeText(prev, product, (id) => s.suppliers.find((x) => x.id === id)?.name ?? 'otro');
       if (changed) this.note(s, 'producto', user, changed);
     } else {
-      product = { ...r.product, id: this.opts.newId() };
+      product = { ...r.product, id: this.opts.newId(), audit: auditOnCreate(user, at, via) };
       s.products.push(product);
       if (r.initialStock !== 0) s.movements.push(this.movement(product.id, 'purchase', r.initialStock, r.initialStock, user, undefined, initialNote));
     }
@@ -949,6 +966,7 @@ export class LocalRepository implements PosRepository {
       Object.assign(sp, { status: 'aplicado', doneAt: now, previousPriceCents: old });
       if (old === sp.priceCents) continue;
       p.priceCents = sp.priceCents;
+      p.audit = auditOnUpdate(p.audit, `${sp.user} (programado)`, now);
       s.priceChanges.push({ id: this.opts.newId(), productId: p.id, oldPriceCents: old, newPriceCents: sp.priceCents, user: `${sp.user} (programado)`, createdAt: now });
       this.note(s, 'producto', sp.user, `Precio programado aplicado: ${scheduledPriceText(p.name, old, sp.priceCents, sp.startsOn)}`);
     }

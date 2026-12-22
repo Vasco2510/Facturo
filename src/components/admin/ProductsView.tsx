@@ -93,6 +93,8 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
   const [notice, setNotice] = useState<string | null>(null);
   const [dictating, setDictating] = useState(false);
   const [dictNotes, setDictNotes] = useState<string[]>([]);
+  /** El formulario se llenó dictando: el alta queda anotada «por voz» (bloque 193). */
+  const [usedVoice, setUsedVoice] = useState(false);
   const [codeHint, setCodeHint] = useState<{ text: string; owner?: Product } | null>(null);
   // Resultado de la última edición rápida, junto a las tarjetas.
   const [cardNotice, setCardNotice] = useState<string | null>(null);
@@ -153,7 +155,9 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
           minStock,
         },
         user,
+        { via: usedVoice ? 'voz' : 'formulario' },
       );
+      setUsedVoice(false);
       let photoError = '';
       if (photo.changed) {
         try {
@@ -221,6 +225,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     }));
     setDictNotes(notes);
     setDictating(false);
+    setUsedVoice(true);
     document.getElementById('product-form-name')?.focus();
   }
 
@@ -230,6 +235,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     repo.getProductPhoto(p.id).then((value) => setPhoto((d) => (d.forId === p.id && !d.changed ? { ...d, value } : d)));
     setNotice(null);
     setCodeHint(null);
+    setUsedVoice(false);
     document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 

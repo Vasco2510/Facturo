@@ -706,7 +706,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     ejemplo. Botón 🎤 «Dictar» en el formulario Nuevo producto que llena sus campos con «Sin IA» o la IA configurada
     (la misma `AiAssistant`; con IA, Claude Haiku vía `ai-proxy`, bloque 185). Terminado: pruebas de la guía (qué datos
     faltan/están) y del llenado del formulario.
-193. [todo] **Quién registró cada producto y cuándo.** `Product.audit` {createdAt, createdBy, createdVia (formulario, voz,
+193. [hecho 2026-12-22] **Quién registró cada producto y cuándo.** `Product.audit` {createdAt, createdBy, createdVia (formulario, voz,
     plantilla, importación, comprobante, caja, nube), updatedAt, updatedBy}; los datos viejos lo reciben vacío (migración
     con prueba, SCHEMA_VERSION 21). Lo llenan los dos repositorios (en la nube, la base con el usuario de la sesión).
     Ficha del producto: «Registrado por X el …, por voz · Último cambio por Y el …» y su historial (cambios de precio y

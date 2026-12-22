@@ -11,6 +11,7 @@ import type { ScheduledPrice, ScheduledPriceStatus } from '../domain/scheduledPr
 import type { Supplier } from '../domain/suppliers';
 import type { Customer, DocType, PriceChange, Product } from '../domain/types';
 import type { CloudRow } from './cloudDb';
+import { cleanAudit, type ProductVia } from '../domain/productAudit';
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v));
@@ -113,6 +114,15 @@ export function productFromRow(r: CloudRow): Product {
   if (combo.length) p.combo = combo;
   const bulk = bulkFromRow(r.bulk);
   if (bulk && p.unit === 'kg') p.bulk = bulk;
+  // Bloque 193 / migración 0036: quién lo registró (la base pone el usuario de la sesión) y el último cambio de la ficha.
+  const audit = cleanAudit({
+    createdAt: r.created_at != null ? isoOf(r.created_at) : undefined,
+    createdBy: r.created_by_name,
+    createdVia: r.created_via,
+    updatedAt: r.edited_at != null ? isoOf(r.edited_at) : undefined,
+    updatedBy: r.edited_by_name,
+  });
+  if (audit) p.audit = audit;
   return { ...p, ...profileFromRow(r, p.unit) };
 }
 
@@ -120,7 +130,7 @@ export function productFromRow(r: CloudRow): Product {
  * Un producto ya validado (`resolveProductSave`) como lo recibe `save_products`: siempre con todas sus partes (códigos
  * extra, precios por mayor y combo), así la base deja exactamente eso. `stock` solo al crear (stock inicial).
  */
-export function productSaveRow(p: Omit<Product, 'id' | 'stock'> & { id?: string }, opts: { initialStock?: number; stockNote?: string } = {}): CloudRow {
+export function productSaveRow(p: Omit<Product, 'id' | 'stock'> & { id?: string }, opts: { initialStock?: number; stockNote?: string; via?: ProductVia } = {}): CloudRow {
   return {
     id: p.id ?? null,
     barcode: p.barcode,
@@ -138,7 +148,8 @@ export function productSaveRow(p: Omit<Product, 'id' | 'stock'> & { id?: string 
     combo: (p.combo ?? []).map((c) => ({ product_id: c.productId, quantity: c.quantity })),
     bulk: p.bulk ? bulkToRow(p.bulk) : null,
     ...profileToRow(p),
-    ...(p.id ? {} : { stock: opts.initialStock ?? 0, stock_note: opts.stockNote ?? 'Stock inicial' }),
+    // Por dónde se registró (solo al crear). Quién y cuándo los pone la base, no la app.
+    ...(p.id ? {} : { stock: opts.initialStock ?? 0, stock_note: opts.stockNote ?? 'Stock inicial', created_via: opts.via ?? 'formulario' }),
   };
 }
 

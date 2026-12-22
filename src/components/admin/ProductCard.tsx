@@ -7,6 +7,7 @@ import { formatPEN } from '../../domain/money';
 import { cardAlerts, planQuickEdit, quickEditDraft, quickEditFields, canQuickEdit, type QuickEditDraft, type QuickEditPlan } from '../../domain/showcase';
 import type { PriceChange, Product } from '../../domain/types';
 import { tiersSummary } from '../../domain/wholesale';
+import { auditLines } from '../../domain/productAudit';
 
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -134,7 +135,7 @@ export function ProductCard(props: {
             </button>
           )}
           {access.edit && <button type="button" onClick={props.onEdit}>Ficha</button>}
-          <button type="button" onClick={props.onHistory}>Precios</button>
+          <button type="button" onClick={props.onHistory} aria-label="Historial: quién lo registró y cambios de precio">Historial</button>
           {access.receive && p.active && !isCombo && <button type="button" onClick={props.onReceive}>+ Ingreso</button>}
           {access.stock && p.active && !isCombo && <button type="button" onClick={props.onAdjust}>Ajuste</button>}
           {access.edit && <button type="button" onClick={props.onToggle}>{p.active ? 'Desactivar' : 'Activar'}</button>}
@@ -142,6 +143,10 @@ export function ProductCard(props: {
       )}
       {history && (
         <div className="product-card-history">
+          {/* Bloque 193: quién lo registró, cuándo y por dónde, y el último cambio de la ficha. */}
+          <ul className="plain product-audit">
+            {auditLines(p.audit).map((l) => <li key={l}><small>{l}</small></li>)}
+          </ul>
           {history.length === 0 ? (
             <small className="muted">Sin cambios de precio registrados.</small>
           ) : (

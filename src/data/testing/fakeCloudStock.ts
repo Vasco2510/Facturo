@@ -552,6 +552,6 @@ export class FakeStock {
     const x = a.p_product as CloudRow;
     if (!(Number(x.price_cents) > 0)) reject('Precio inválido');
     if (!can(me, 'productos') && !this.useGrant('productos')) reject('Registrar un producto pide la autorización de alguien con «Ver y editar productos»');
-    return this.db.saveProduct({ barcode: x.barcode, name: x.name, price_cents: x.price_cents, unit: 'und', active: true, category: x.category ?? null, stock: x.stock ?? 0, stock_note: 'Stock inicial' });
+    return this.db.saveProduct({ barcode: x.barcode, name: x.name, price_cents: x.price_cents, unit: 'und', active: true, category: x.category ?? null, stock: x.stock ?? 0, stock_note: 'Stock inicial', created_via: 'caja' });
   }
 }

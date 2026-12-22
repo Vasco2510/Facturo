@@ -144,5 +144,6 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
 - Voided sales (`status: 'voided'`) and returns are excluded/subtracted in reports; combos move stock of their parts.
 - Tests run in the `node` environment (no DOM). UI is covered only by `src/smoke.test.tsx` (server-side render of every
   screen); when adding a screen, add it there.
+- **Product traceability (block 193)** — `Product.audit` (`domain/productAudit.ts`, SCHEMA_VERSION 21) is set by the repositories, never by screens: pass `{ via }` to `saveProduct`/`importProducts`. Vitrina › Registros (`ver_reportes`) lists who registered what and when.
 - **UI changes follow `docs/UX.md`** (Norman, Nielsen, Shneiderman → concrete Facturo rules + a per-screen checklist).
 - TS is strict with `noUnusedLocals`/`noUnusedParameters`; there is no `@types/node` (see how `seedSql.test.ts` loads `fs`).
