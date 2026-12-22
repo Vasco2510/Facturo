@@ -731,7 +731,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     reglas actualizadas en CLAUDE.md, AGENTS.md, docs/RETOMAR.md y este archivo. `src/tooling/depsPolicy.ts`: lee
     `package-lock.json` y clasifica cada licencia (permitida, con condición, prohibida, sin licencia; expresiones
     `OR`/`AND`). Terminado: `depsPolicy.test.ts` revisa el lockfile real y `npm run deps:check` lo corre solo.
-197. [todo] **Navegador real con Playwright.** `@playwright/test` (solo Chromium, navegadores fuera del repo). `e2e/`: la app
+197. [hecho 2026-12-22] **Navegador real con Playwright.** `@playwright/test` (solo Chromium, navegadores fuera del repo). `e2e/`: la app
     con backend local y datos de ejemplo, entrar con PIN y recorrer cada pantalla de `APP_MODULES`; capturas en celular
     (390×844) y PC (1280×800), claro y oscuro, en `.cache/capturas/`. Una prueba de punta a punta: escanear → cobrar →
     venta en el historial. `npm run e2e`. Terminado: `npm run e2e` pasa y deja las capturas.

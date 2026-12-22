@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 04:30 UTC — Bloque 197: Navegador real con Playwright
+- Paquete nuevo (dev): `@playwright/test` 1.66 (Apache-2.0), solo Chromium; los navegadores quedan en la carpeta del
+  usuario, fuera del repo. Motivo: hasta hoy ninguna pantalla se había visto en un navegador real (solo SSR).
+- `playwright.config.ts`: 4 proyectos (pc 1280×800 y celular 390×844, claro y oscuro), servidor Vite propio en el puerto
+  5180 con `VITE_BACKEND=local` (nunca toca la nube del dueño), informe y trazas en `.cache/playwright/`.
+- `e2e/pantallas.e2e.ts`: entra como Dueño (crea su PIN), en los oscuros pone Apariencia en «Automático», y recorre los
+  módulos y pantallas que salen de la propia navegación (una pantalla nueva entra sola); falla si hay un error de
+  JavaScript. 27 capturas por proyecto en `.cache/capturas/<proyecto>/`.
+- `e2e/venta.e2e.ts`: escanear 2 × arroz + agua → Cobrar S/ 11.10 → Confirmar → «Venta #1 registrada» → Historial.
+- **Error real encontrado y corregido:** el cobro empezaba con «DNI» y, sin número, mostraba «El DNI debe tener 8
+  dígitos» y no dejaba confirmar ninguna venta hasta elegir «Sin documento». Ahora `customerFromForm` (domain/customer.ts):
+  sin número no hay cliente; sobre S/ 700 se sigue pidiendo documento y nombre (SUNAT). Pruebas en `customer.test.ts`.
+- `npm run e2e`: 6 pasan, 2 omitidas a propósito (la venta no se repite en oscuro), ~20 s por par de proyectos.
+- Pruebas: 1220 en verde (157 archivos). tsc y `npm run build` pasan.
+
 ## 2026-12-22 04:22 UTC — Bloque 196: Regla nueva de paquetes
 - V45C0 autorizó el 2026-12-21 instalar paquetes que ayuden a mejorar la app y el proceso. Plan de Etapas U a Y
   (bloques 196–219) en `docs/PLAN-REDISENO.md` y BACKLOG, antes del Almacén.

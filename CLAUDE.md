@@ -21,6 +21,8 @@ npm test                    # vitest run (all tests, node environment)
 npx vitest run src/domain/csv.test.ts      # one file
 npx vitest run -t "texto del it"           # by test name
 npm run typecheck           # tsc
+npm run e2e                 # Playwright (block 197): real Chromium, local backend; walks every screen (pc/celular × claro/oscuro), screenshots → .cache/capturas/
+npm run deps:check          # license policy over package-lock (docs/PAQUETES.md) + npm audit
 npm run build               # tsc + vite build (also emits dist/sw.js)
 WRITE_SEED=1 npm test       # regenerate supabase/seed.sql from src/data/seed.ts
 npm run smoke:supabase      # real-project test (block 174): needs 0023 applied + FACTURO_SMOKE_EMAIL/PASSWORD in .env.local; not part of npm test

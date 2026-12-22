@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keyContext, shortcutFor } from '../domain/shortcuts';
-import { idRequired, validateCustomer } from '../domain/customer';
+import { customerFromForm, idRequired, validateCustomer } from '../domain/customer';
 import { formatPEN, parsePEN } from '../domain/money';
 import { PAYMENT_METHODS, buildPayments, quickCashOptions, type PaymentDraft } from '../domain/payment';
 import type { Cents, Customer, DocType, Payment, PaymentMethod } from '../domain/types';
@@ -64,10 +64,7 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
   const restCents = totalCents - fixedSum;
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const usedCash = rows.some((r) => r.method === 'efectivo');
-  const customer: Customer | null = useMemo(
-    () => (docType === 'NONE' ? null : { docType, docNumber: docNumber.trim(), ...(name.trim() ? { name: name.trim() } : {}) }),
-    [docType, docNumber, name],
-  );
+  const customer: Customer | null = useMemo(() => customerFromForm(docType, docNumber, name), [docType, docNumber, name]);
 
   async function confirm() {
     setError(null);
