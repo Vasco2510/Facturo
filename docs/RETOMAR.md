@@ -77,6 +77,9 @@ no hace falta `_redirects`. El service worker solo se registra en producción.
      productos de Perú (Open Food Facts y hermanas + plantilla). Para recargar: `node scripts/off-extract.mjs todas` →
      `npm run catalog:build` → `bash scripts/db-apply.sh --catalogo` (repetible, no pisa lo corregido a mano).
      Al escanear, la app lo usa (188, copia en el celular); el dueño lo corrige en Vitrina › Catálogo base (189).
+   - I3 Registro claro, por voz y con trazabilidad 190–195 (hechos 2026-12-22): `docs/UX.md` (Norman, Nielsen,
+     Shneiderman), pitido de caja, guía «Qué decir» y 🎤 en el formulario, `Product.audit` + Vitrina › Registros,
+     avisos de datos incompletos por peso, migración 0036 (aplicada).
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.
    - K Asistente IA 168–170: IA intercambiable («Sin IA» por defecto), recomendación de la semana, ordenar catálogo.
