@@ -694,7 +694,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     lista de revisión por pantalla. Aplicarla a Vitrina › Productos: tarjeta «Cómo registrar productos» que explica las
     vías (escanear y dictar, formulario, plantilla, importar CSV, comprobante) y cuándo conviene cada una.
     Terminado: `docs/UX.md`, la tarjeta en Productos y la prueba de humo.
-191. [todo] **Pitido de caja al leer un código, en todas partes.** Sonido corto tipo supermercado (onda cuadrada ~2.7 kHz con
+191. [hecho 2026-12-22] **Pitido de caja al leer un código, en todas partes.** Sonido corto tipo supermercado (onda cuadrada ~2.7 kHz con
     entrada y salida suaves, sin chasquido) y vibración en cada lectura correcta, por cámara o lector USB, en todas las
     pantallas que escanean (Caja, Registrar, alta rápida, Productos, Inventario, Comprobantes, Etiquetas…); un tono
     grave distinto si el código no es válido. Parámetros puros en `scanner/beep.ts` (probados); se puede apagar en

@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 01:20 UTC — Bloque 191: Pitido de caja al leer un código, en todas partes
+- **Sonido de caja** (`scanner/beep.ts`, puro): un tono cuadrado de 2.73 kHz y 110 ms, con subida y bajada de 4 ms para que no chasquee, al leer bien un código; dos tonos graves si el código no sirve. `scanner/feedback.ts` lo toca con Web Audio y vibra. Se puede apagar por equipo (`pos-app/scan-sound`) en Equipo › Configuración › «Sonido al escanear», con botones para probarlo.
+- **Ahora pita en Registrar** (cámara y lector) y en el **formulario de Productos**. Ahí el Enter del lector USB ya no envía el formulario a medio llenar: revisa el código (`barcodeFieldEnter`: dígito de control y si ya es de otro producto, con «Editar ese producto»), pita y pasa al nombre. La Caja, el Inventario y los Comprobantes ya pitaban.
+- **Pruebas:** `scanner/beep.test.ts` (tonos, preferencia y una revisión de que todo componente con cámara o lector llame a `scanFeedback`), `barcodeFieldEnter` en `productCodes.test.ts` y la prueba de humo de Configuración. `npm test` 1185 pruebas pasan (153 archivos), `npm run build` bien.
+
 ## 2026-12-22 01:17 UTC — Bloque 190: Norma de experiencia de uso
 - **`docs/UX.md`**: norma de experiencia de uso para personas y agentes, con Don Norman (*The Design of Everyday Things*), las 10 heurísticas de Nielsen y las 8 reglas de oro de Shneiderman llevadas a reglas concretas de Facturo (etiquetas, un botón principal, estados de cada control, mensajes, vacíos, lo destructivo, voz, trazabilidad) y una lista de revisión por pantalla. CLAUDE.md la exige para todo cambio de interfaz.
 - **Vitrina › Productos:** tarjeta «¿Cómo registrar productos?» (`domain/registerWays.ts` + `admin/RegisterWays.tsx`): seis vías (escanear y dictar, formulario, plantilla, importar, factura del proveedor, en la caja), cuándo conviene cada una y un botón a su pantalla, solo las permitidas. Abierta con menos de 10 productos, plegada después. Las herramientas de precios y la revisión del catálogo quedan agrupadas en la tarjeta «Precios y revisión»; en la captura del dueño aparecían sueltas.

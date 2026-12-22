@@ -130,6 +130,8 @@ describe('pantallas (render en servidor)', () => {
     expect(withVoice.replace(/<!-- -->/g, '')).toContain('Asistente: Sin IA');
     const settingsScreen = screen(byId('equipo'), 'configuracion');
     for (const text of ['Asistente', 'Sin IA (reglas del dictado)', 'Anthropic (Claude Haiku 4.5)', 'nunca clientes ni ventas', 'necesita la nube']) expect(settingsScreen, text).toContain(text);
+    // Bloque 191: el pitido de caja se apaga o prueba en este equipo.
+    for (const text of ['Sonido al escanear', 'Pitar al leer un código', 'Probar: código leído']) expect(settingsScreen, text).toContain(text);
     expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
     // Bloque 122: el inicio de Cuentas es el Movimiento del día.
     expect(byId('cuentas').sections[0].id).toBe('movimiento');

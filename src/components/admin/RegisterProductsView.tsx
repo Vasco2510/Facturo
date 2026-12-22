@@ -27,6 +27,7 @@ import type { Supplier } from '../../domain/suppliers';
 import type { Product, Unit } from '../../domain/types';
 import { CameraScanner } from '../../scanner/CameraScanner';
 import { ScanInput } from '../../scanner/ScanInput';
+import { scanFeedback } from '../../scanner/feedback';
 import { useCan } from '../../session/SessionContext';
 import { speechSupported, startDictation } from '../../speech/recognition';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
@@ -142,7 +143,9 @@ export function RegisterProductsView({
     stopListening();
     setLastSaved(null);
     setAiNotice(null);
-    setState((s) => scanCode(s, code, products, suppliers));
+    const next = scanCode(state, code, products, suppliers);
+    scanFeedback(!next.error);
+    setState(next);
   }
 
   function onAssociate(p: Product, mode: 'replace' | 'extra') {

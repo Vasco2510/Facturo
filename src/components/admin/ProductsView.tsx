@@ -11,7 +11,8 @@ import { BulkPrices } from './BulkPrices';
 import { SuggestedPrices } from './SuggestedPrices';
 import { ScheduledPrices } from './ScheduledPrices';
 import { PriceChangesReport } from './PriceChangesReport';
-import { parseAltCodes } from '../../domain/productCodes';
+import { barcodeFieldEnter, parseAltCodes } from '../../domain/productCodes';
+import { scanFeedback } from '../../scanner/feedback';
 import type { Supplier } from '../../domain/suppliers';
 import { parseTiers, tiersText } from '../../domain/wholesale';
 import { comboText, parseComboText } from '../../domain/combos';
@@ -88,6 +89,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
   const [history, setHistory] = useState<{ productId: string; changes: PriceChange[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [codeHint, setCodeHint] = useState<{ text: string; owner?: Product } | null>(null);
   // Resultado de la última edición rápida, junto a las tarjetas.
   const [cardNotice, setCardNotice] = useState<string | null>(null);
   // Qué partes puede usar (bloque 109): editar, precios, stock, importar e ingresos.
@@ -205,6 +207,26 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     reload();
   }
 
+  function startEdit(p: Product) {
+    setForm(toForm(p, products));
+    setPhoto({ value: null, changed: false, forId: p.id });
+    repo.getProductPhoto(p.id).then((value) => setPhoto((d) => (d.forId === p.id && !d.changed ? { ...d, value } : d)));
+    setNotice(null);
+    setCodeHint(null);
+    document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** El lector USB termina con Enter: revisar el código, pitar y pasar al nombre en vez de guardar a medias (bloque 191). */
+  function onBarcodeEnter(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const r = barcodeFieldEnter(form.barcode, products, form.id);
+    scanFeedback(r.ok);
+    if (r.code !== form.barcode) setForm({ ...form, barcode: r.code });
+    setCodeHint(r.message ? { text: r.message, owner: r.owner } : null);
+    if (r.ok) document.getElementById('product-form-name')?.focus();
+  }
+
   async function adjust(p: Product) {
     const raw = prompt(`Conteo físico de "${productLabel(p)}" (stock actual en sistema: ${p.stock}):`);
     if (raw == null || raw === '') return;
@@ -238,14 +260,28 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
       </div>
       {access.edit && <form id="product-form" className="product-form" onSubmit={save}>
         <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
-        <input aria-label="Código de barras (escanéalo aquí)" placeholder="Código de barras (escanéalo aquí)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
+        <input
+          aria-label="Código de barras (escanéalo aquí)"
+          placeholder="Código de barras (escanéalo aquí)"
+          inputMode="numeric"
+          autoComplete="off"
+          value={form.barcode}
+          onChange={(e) => { setForm({ ...form, barcode: e.target.value }); setCodeHint(null); }}
+          onKeyDown={onBarcodeEnter}
+        />
+        {codeHint && (
+          <p className="warn-text" role="status" aria-live="polite">
+            {codeHint.text}{' '}
+            {codeHint.owner && <button type="button" onClick={() => startEdit(codeHint.owner!)}>Editar ese producto</button>}
+          </p>
+        )}
         <input
           aria-label="Otros códigos del mismo producto (opcional, separados por comas)"
           placeholder="Otros códigos del mismo producto (opcional, separados por comas)"
           value={form.altCodes}
           onChange={(e) => setForm({ ...form, altCodes: e.target.value })}
         />
-        <input aria-label="Nombre" placeholder="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input id="product-form-name" aria-label="Nombre" placeholder="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <ProductPhotoField draft={photo} onChange={setPhoto} />
         <ProfileFields value={form.profile} unit={form.unit} onChange={(profile) => setForm({ ...form, profile })} />
         <input list="categories" aria-label="Categoría (opcional)" placeholder="Categoría (opcional)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
@@ -368,13 +404,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
             minMarginPct={settings.minMarginPct}
             history={history?.productId === p.id ? history.changes : null}
             onQuickSave={quickSave}
-            onEdit={() => {
-              setForm(toForm(p, products));
-              setPhoto({ value: null, changed: false, forId: p.id });
-              repo.getProductPhoto(p.id).then((value) => setPhoto((d) => (d.forId === p.id && !d.changed ? { ...d, value } : d)));
-              setNotice(null);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onEdit={() => startEdit(p)}
             onHistory={() => (history?.productId === p.id ? setHistory(null) : showHistory(p.id))}
             onToggle={() => toggleActive(p)}
             onReceive={() => receive(p)}
