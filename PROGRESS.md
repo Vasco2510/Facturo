@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 01:17 UTC — Bloque 190: Norma de experiencia de uso
+- **`docs/UX.md`**: norma de experiencia de uso para personas y agentes, con Don Norman (*The Design of Everyday Things*), las 10 heurísticas de Nielsen y las 8 reglas de oro de Shneiderman llevadas a reglas concretas de Facturo (etiquetas, un botón principal, estados de cada control, mensajes, vacíos, lo destructivo, voz, trazabilidad) y una lista de revisión por pantalla. CLAUDE.md la exige para todo cambio de interfaz.
+- **Vitrina › Productos:** tarjeta «¿Cómo registrar productos?» (`domain/registerWays.ts` + `admin/RegisterWays.tsx`): seis vías (escanear y dictar, formulario, plantilla, importar, factura del proveedor, en la caja), cuándo conviene cada una y un botón a su pantalla, solo las permitidas. Abierta con menos de 10 productos, plegada después. Las herramientas de precios y la revisión del catálogo quedan agrupadas en la tarjeta «Precios y revisión»; en la captura del dueño aparecían sueltas.
+- **Pruebas:** `registerWays.test.ts` (2) y la prueba de humo de Productos. `npm test` 1178 pruebas pasan (152 archivos), `npm run build` bien.
+
 ## 2026-12-22 01:14 UTC — Proteger los datos del dueño en la nube
 **Sin bloque ni migración** (pedido del dueño: que lo registrado no se pierda con los cambios futuros).
 - **Respaldo** `scripts/db-backup.sh [etiqueta]`: foto consistente (una transacción de solo lectura) de todas las tablas de `public` en CSV UTF-8 → `.cache/respaldos/` (ignorado por git; tiene datos reales y reservados). `psql \copy` porque el proyecto real es Postgres 17 y el pg_dump 16 no lo acepta. Primer respaldo real: 33 tablas, 6267 filas (0 productos del dueño aún).

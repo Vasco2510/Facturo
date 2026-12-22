@@ -29,6 +29,8 @@ import { useSubject } from '../../session/SessionContext';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ProductCard } from './ProductCard';
 import { ProfileFields } from './ProfileFields';
+import { RegisterWays } from './RegisterWays';
+import type { ModuleSection } from '../../domain/access';
 import { EMPTY_PROFILE_TEXT, parseProfileText, productLabel, profileToText, type ProfileText } from '../../domain/productProfile';
 
 interface Form {
@@ -72,7 +74,7 @@ const toForm = (p: Product, products: Product[]): Form => ({
   active: p.active,
 });
 
-export function ProductsView({ user }: { user: string }) {
+export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?: (section: ModuleSection) => void; allowed?: readonly ModuleSection[] }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [form, setForm] = useState<Form>(empty);
@@ -218,12 +220,23 @@ export function ProductsView({ user }: { user: string }) {
 
   return (
     <section>
+      {access.edit && (
+        <RegisterWays
+          allowed={allowed}
+          productCount={products.length}
+          onGo={onGo}
+          onForm={() => document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
+      )}
+      <div className="card tools-card">
+        <h3>Precios y revisión</h3>
       {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <SuggestedPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       <PriceChangesReport products={products} />
       <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
-      {access.edit && <form className="product-form" onSubmit={save}>
+      </div>
+      {access.edit && <form id="product-form" className="product-form" onSubmit={save}>
         <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
         <input aria-label="Código de barras (escanéalo aquí)" placeholder="Código de barras (escanéalo aquí)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
         <input

@@ -88,7 +88,13 @@ export function ModuleView({
         </div>
       )}
       {section === 'vender' && <CheckoutView cashier={name} />}
-      {section === 'productos' && <ProductsView user={name} />}
+      {section === 'productos' && (
+        <ProductsView
+          user={name}
+          onGo={(s) => onGo(moduleOf(s), s)}
+          allowed={visibleModules(user).flatMap((m) => m.sections.map((s) => s.id))}
+        />
+      )}
       {section === 'registrar' && <RegisterProductsView user={name} />}
       {section === 'promociones' && <PromotionsView user={name} />}
       {section === 'etiquetas' && <LabelsView />}

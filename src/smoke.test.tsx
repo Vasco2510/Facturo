@@ -102,7 +102,10 @@ describe('pantallas (render en servidor)', () => {
     const byId = (id: string) => modules.find((m) => m.id === id)!;
     expect(screen(byId('caja'), 'vender')).toContain('Cobrar');
     expect(screen(byId('caja'), 'vender')).not.toContain('Pantallas de');
-    expect(screen(byId('vitrina'), 'productos')).toContain('Nuevo producto');
+    const productsScreen = screen(byId('vitrina'), 'productos');
+    expect(productsScreen).toContain('Nuevo producto');
+    // Bloque 190: cómo registrar productos (abierta con pocos productos) y las herramientas de precios agrupadas.
+    for (const text of ['¿Cómo registrar productos?', 'Escanear y dictar', 'Ir a Registrar', 'Precios y revisión', 'id="product-form"']) expect(productsScreen).toContain(text);
     expect(screen(byId('vitrina'), 'importar')).toContain('Cargando');
     // Bloque 183: Vitrina › Registrar, el paso a paso con y sin reconocimiento de voz.
     const reg = screen(byId('vitrina'), 'registrar');

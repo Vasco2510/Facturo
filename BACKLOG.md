@@ -686,6 +686,42 @@ Admin › Configuración › Apariencia. Estos bloques lo vuelven un panel compl
     marca, contenido, categoría, IGV y perecible (queda `edited`), ocultar y unir duplicados; cita de la fuente visible.
     Terminado: pruebas del dominio, de los permisos (la vendedora no edita) y prueba de humo.
 
+### Etapa I3 — Registro de productos claro, por voz y con trazabilidad (pedido de V45C0 el 2026-12-21; va antes del Almacén)
+Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Cada pantalla tocada se revisa con su lista.
+190. [hecho 2026-12-22] **Norma de experiencia de uso.** `docs/UX.md`: principios de Don Norman (affordances, significantes, mapeo,
+    retroalimentación, restricciones, modelo conceptual, errores), las 10 heurísticas de Nielsen y las 8 reglas de oro
+    de Shneiderman, traducidas a reglas concretas de Facturo (textos, botones, estados, errores, accesibilidad) y una
+    lista de revisión por pantalla. Aplicarla a Vitrina › Productos: tarjeta «Cómo registrar productos» que explica las
+    vías (escanear y dictar, formulario, plantilla, importar CSV, comprobante) y cuándo conviene cada una.
+    Terminado: `docs/UX.md`, la tarjeta en Productos y la prueba de humo.
+191. [todo] **Pitido de caja al leer un código, en todas partes.** Sonido corto tipo supermercado (onda cuadrada ~2.7 kHz con
+    entrada y salida suaves, sin chasquido) y vibración en cada lectura correcta, por cámara o lector USB, en todas las
+    pantallas que escanean (Caja, Registrar, alta rápida, Productos, Inventario, Comprobantes, Etiquetas…); un tono
+    grave distinto si el código no es válido. Parámetros puros en `scanner/beep.ts` (probados); se puede apagar en
+    Equipo › Configuración (por dispositivo). Terminado: pruebas de los parámetros y de que toda pantalla con escáner
+    llama a la señal.
+192. [todo] **Guía para dictar y dictado en el formulario.** Al dictar (Registrar y Productos › Nuevo producto) se ve una
+    plantilla con lo que conviene decir —nombre, marca, contenido, precio de venta, costo, stock, categoría, proveedor,
+    vencimiento— y cada dato se marca ✓ en vivo cuando se entendió (`parseProductDictation` sobre lo dictado), con un
+    ejemplo. Botón 🎤 «Dictar» en el formulario Nuevo producto que llena sus campos con «Sin IA» o la IA configurada
+    (la misma `AiAssistant`; con IA, Claude Haiku vía `ai-proxy`, bloque 185). Terminado: pruebas de la guía (qué datos
+    faltan/están) y del llenado del formulario.
+193. [todo] **Quién registró cada producto y cuándo.** `Product.audit` {createdAt, createdBy, createdVia (formulario, voz,
+    plantilla, importación, comprobante, caja, nube), updatedAt, updatedBy}; los datos viejos lo reciben vacío (migración
+    con prueba, SCHEMA_VERSION 21). Lo llenan los dos repositorios (en la nube, la base con el usuario de la sesión).
+    Ficha del producto: «Registrado por X el …, por voz · Último cambio por Y el …» y su historial (cambios de precio y
+    notas de actividad). Reporte Vitrina › «Registros de productos» (admin): filtros por persona, fechas y vía, CSV.
+    Terminado: pruebas del dominio, contrato en los dos backends y prueba de humo.
+194. [todo] **Avisos de datos incompletos para el admin.** Ampliar `catalogReview`: sin precio, sin costo, sin categoría,
+    sin proveedor, sin marca o contenido (envasados), código interno pendiente, perecible sin vida útil, sin stock
+    mínimo, código con dígito mal, nombre repetido; cada aviso con su peso (impide vender / daña reportes /
+    recomendado) y quién registró el producto (193). Aviso al entrar para quien tiene «productos» («12 productos con
+    datos por completar» → lista agrupada por aviso con «Completar»), y resumen por persona. Terminado: pruebas.
+195. [todo] **Bloque SQL de la etapa.** Migración `0036`: `products.created_by`, `created_via`, `updated_by` (la base pone
+    el usuario de la sesión, no lo que mande la app), `catalog_products` y `save_products`/`quick_register_product` los
+    llenan; revoke a anon; `db-check.sql`; `tests/36_*.sql` en `run_local.sh`; fila en `supabase/README.md`. Solo
+    agrega columnas (la guardia de migraciones lo exige). Terminado: `bash scripts/sql-test.sh`.
+
 ### Sprint 9 — Etapa J: Almacén
 160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con
     sus pantallas: Resumen, Stock, Vencimientos, Estadísticas, Ofertas y Pedido de la semana. Inventario (recepción,
