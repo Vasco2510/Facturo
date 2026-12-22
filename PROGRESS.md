@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 01:39 UTC — Bloque 195: Bloque SQL de la etapa
+**Migración `0036_trazabilidad_productos.sql`** (solo agrega; la guardia de migraciones la aprueba sin excepciones).
+- `products.created_by`, `created_via`, `edited_at`, `edited_by`. Trigger `products_zz_audit`: al crear, quién sale de la sesión (`auth.uid()`; lo que mande la fila no cuenta) y la vía de la transacción; al cambiar la ficha, el último cambio. Mover stock o la foto no cuenta, y nadie puede reescribir el alta. Lleva «zz» porque los triggers corren en orden alfabético: así la guarda de permisos de la 0018, que compara la fila entera, solo ve lo que pidió la persona. Se descubrió porque la prueba 16 falló con el nombre anterior.
+- `save_products_via(p_products, p_via)` y `quick_register_product_via(p_product)` dejan la vía en la transacción y llaman a las funciones de siempre, sin copiarlas. La app las usa y, si la base aún no tiene la 0036, guarda igual con las de antes, sin vía.
+- `catalog_products` suma `created_via`, `created_by_name`, `edited_at`, `edited_by_name` y `created_by`. Los nombres salen de `pos_display_name`, solo para el personal, porque `profiles` tiene RLS.
+- Permisos (`revoke … from public, anon`), `db-check.sql`, `tests/36_trazabilidad_productos.sql` en `run_local.sh` y fila en `supabase/README.md`. La base falsa imita la 0036 (incluido que `save_products_via` depende de `save_products`).
+- `bash scripts/sql-test.sh` «TODAS LAS PRUEBAS SQL PASARON» (y respaldo/restauración idénticos). `npm test` 1211 pruebas pasan (155 archivos), `npm run build` bien.
+
 ## 2026-12-22 01:33 UTC — Bloque 194: Avisos de datos incompletos para el admin
 **Sin datos persistidos nuevos ni SQL.**
 - **`domain/catalogReview.ts` ampliado:** diez avisos en tres pesos. **Impide vender:** sin precio; de la plantilla y todavía con su código interno. **Daña reportes:** sin costo, sin categoría, código con dígito mal, nombre repetido. **Recomendado:** sin proveedor, sin marca o contenido (envasados), perecible sin vida útil, sin stock mínimo; los combos quedan fuera de estos. Cada aviso trae una línea de qué hacer (`ISSUE_HELP`). `levelCounts`, `reviewAlert` (solo lo importante, para no cansar) e `issuesByPerson` (quién registró los incompletos, con el `audit` del 193).

@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0035): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0036): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -91,6 +91,7 @@ select 'función', n from (values
   ('pos_grant_minutes()'),
   ('pos_use_grant(text,text)'),
   ('quick_register_product(jsonb)'),
+  ('quick_register_product_via(jsonb)'),
   ('check_my_pin(text)'),
   ('team_members()'),
   ('save_team_invite(uuid,text,text,text,jsonb)'),
@@ -146,6 +147,7 @@ select 'función', n from (values
   ('pos_credit_balance(uuid)'),
   ('pos_day_label(date)'),
   ('pos_default_permissions(text)'),
+  ('pos_display_name(uuid)'),
   ('pos_discount_cents(jsonb,integer)'),
   ('pos_gs1_valid(text)'),
   ('pos_has_owner()'),
@@ -168,6 +170,7 @@ select 'función', n from (values
   ('pos_pay_method_label(text)'),
   ('pos_pen(integer)'),
   ('pos_permission_ids()'),
+  ('pos_product_audit()'),
   ('pos_product_photo_name_ok(text)'),
   ('pos_product_supplier(uuid)'),
   ('pos_promo_label(promotions)'),
@@ -255,6 +258,7 @@ select 'función', n from (values
   ('sale_returns_credit_guard()'),
   ('save_appearance(jsonb,text,timestamp with time zone)'),
   ('save_products(jsonb)'),
+  ('save_products_via(jsonb,text)'),
   ('save_purchase_draft(jsonb)'),
   ('save_settings(jsonb,text,timestamp with time zone)'),
   ('save_team_member(uuid,text,user_role,jsonb,boolean)'),
@@ -357,6 +361,7 @@ select 'trigger', t, g from (values
   ('public.products', 'products_permission_guard'),
   ('public.products', 'products_photo_activity'),
   ('public.products', 'products_wholesale_guard'),
+  ('public.products', 'products_zz_audit'),
   ('public.profiles', 'profiles_defaults'),
   ('public.profiles', 'profiles_guard'),
   ('public.promotions', 'promotions_activity'),

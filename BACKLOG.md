@@ -717,7 +717,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     mínimo, código con dígito mal, nombre repetido; cada aviso con su peso (impide vender / daña reportes /
     recomendado) y quién registró el producto (193). Aviso al entrar para quien tiene «productos» («12 productos con
     datos por completar» → lista agrupada por aviso con «Completar»), y resumen por persona. Terminado: pruebas.
-195. [todo] **Bloque SQL de la etapa.** Migración `0036`: `products.created_by`, `created_via`, `updated_by` (la base pone
+195. [hecho 2026-12-22] **Bloque SQL de la etapa.** Migración `0036`: `products.created_by`, `created_via`, `updated_by` (la base pone
     el usuario de la sesión, no lo que mande la app), `catalog_products` y `save_products`/`quick_register_product` los
     llenan; revoke a anon; `db-check.sql`; `tests/36_*.sql` en `run_local.sh`; fila en `supabase/README.md`. Solo
     agrega columnas (la guardia de migraciones lo exige). Terminado: `bash scripts/sql-test.sh`.

@@ -356,3 +356,29 @@ describe.each(harnesses)('Trazabilidad de productos: $name', (h) => {
     expect(listed?.audit).toMatchObject({ createdBy: USER, createdVia: 'plantilla' });
   });
 });
+
+describe('Trazabilidad en la nube (0036)', () => {
+  it('la vía viaja con save_products_via; sin la 0036 se guarda igual, sin vía', async () => {
+    const db = new FakeCloudDb();
+    const repo = new SupabaseRepository(db);
+    const a = await repo.saveProduct(product({ barcode: 'K-V1', name: 'Con vía' }), USER, { via: 'voz' });
+    expect(db.calls).toContain('rpc:save_products_via');
+    expect(a.audit).toMatchObject({ createdBy: USER, createdVia: 'voz' });
+    db.missing.add('save_products_via');
+    const b = await repo.saveProduct(product({ barcode: 'K-V2', name: 'Sin la 0036' }), USER, { via: 'voz' });
+    expect(b.audit?.createdBy).toBe(USER);
+    expect(b.audit?.createdVia).toBeUndefined();
+  });
+
+  it('una persona distinta deja su nombre en el último cambio, no en el alta', async () => {
+    const db = new FakeCloudDb();
+    db.team.push({ id: 'u-luis', display_name: 'Luis' });
+    const repo = new SupabaseRepository(db);
+    const p = await repo.saveProduct(product({ barcode: 'K-V3', name: 'Cambiado' }), USER);
+    db.userId = 'u-luis';
+    const q = await repo.saveProduct({ ...p, priceCents: 900 }, 'Luis');
+    expect(q.audit).toMatchObject({ createdBy: USER, updatedBy: 'Luis' });
+    const same = await repo.saveProduct({ ...q }, 'Luis');
+    expect(same.audit?.updatedAt).toBe(q.audit?.updatedAt); // sin cambios en la ficha, no se anota cambio
+  });
+});

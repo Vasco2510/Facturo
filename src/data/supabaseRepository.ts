@@ -19,7 +19,7 @@ import type { ProductVia } from '../domain/productAudit';
 import { cashMoveFromRow, creditAccountFromRow, creditPaymentFromRow, saleFromRows, saleRpcArgs, shiftFromRow, statementEntryFromRow } from './cloudCashRows';
 import { appearanceVersionFromRow, customerFromRow, logoFileName, nameLookup, priceChangeFromRow, productFromRow, productPhotoPath, productSaveRow, promotionFromRow, promotionRow, scheduledPriceFromRow, settingsFromRow, settingsSaveArgs, supplierFromRow, supplierRow } from './cloudRows';
 import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDocFromRows, purchaseDraftArg, supplierPaymentFromRow, userFromTeamRow } from './cloudStockRows';
-import { must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
+import { MISSING_MIGRATION_TEXT, must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
 import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
 import type { ActivityEntry } from '../domain/activity';
 import { catalogItemFromRow, catalogItemToRow, cleanCatalogItem, type CatalogBaseItem, type CatalogItemInput } from '../domain/catalogBase';
@@ -89,6 +89,21 @@ export class SupabaseRepository implements PosRepository {
 
   private async rpc(fn: string, args?: Record<string, unknown>): Promise<unknown> {
     return must(await (await this.getDb()).rpc(fn, args));
+  }
+
+  /**
+   * Altas con su vía (bloque 193/195): `save_products_via` (0036) la deja en la transacción para el trigger. Si la base
+   * todavía no tiene la 0036, se guarda igual con `save_products` (sin vía) en vez de fallar.
+   */
+  private async saveRows(rows: CloudRow[], via?: ProductVia): Promise<string[]> {
+    if (via) {
+      try {
+        return (await this.rpc('save_products_via', { p_products: rows, p_via: via })) as string[];
+      } catch (e) {
+        if (!(e instanceof PosError) || e.message !== MISSING_MIGRATION_TEXT) throw e;
+      }
+    }
+    return (await this.rpc('save_products', { p_products: rows })) as string[];
   }
 
   private async names() {
@@ -163,13 +178,19 @@ export class SupabaseRepository implements PosRepository {
     if ('error' in r) throw new PosError(r.error);
     if (opts?.authorized && r.kind === 'create') {
       // Registrar desde la caja: con «Ver y editar productos» o con el permiso de un solo uso que dejó authorizeStep.
-      const id = (await this.rpc('quick_register_product', {
-        p_product: { barcode: r.product.barcode, name: r.product.name, price_cents: r.product.priceCents, stock: r.initialStock, category: r.product.category ?? null },
-      })) as string;
+      const p_product = { barcode: r.product.barcode, name: r.product.name, price_cents: r.product.priceCents, stock: r.initialStock, category: r.product.category ?? null };
+      let id: string;
+      try {
+        id = (await this.rpc('quick_register_product_via', { p_product })) as string;
+      } catch (e) {
+        if (!(e instanceof PosError) || e.message !== MISSING_MIGRATION_TEXT) throw e;
+        id = (await this.rpc('quick_register_product', { p_product })) as string;
+      }
       return this.productById(id);
     }
-    const row = r.kind === 'update' ? productSaveRow(r.product) : productSaveRow(r.product, { initialStock: r.initialStock, via: opts?.via ?? 'formulario' });
-    const [id] = (await this.rpc('save_products', { p_products: [row] })) as string[];
+    const [id] = r.kind === 'update'
+      ? await this.saveRows([productSaveRow(r.product)])
+      : await this.saveRows([productSaveRow(r.product, { initialStock: r.initialStock })], opts?.via ?? 'formulario');
     return this.productById(id);
   }
 
@@ -186,9 +207,9 @@ export class SupabaseRepository implements PosRepository {
       if (r.kind !== 'create') throw fail('La importación solo crea productos nuevos');
       // Los que vienen después se revisan contra los anteriores de la misma lista (códigos y PLU repetidos).
       products.push({ ...r.product, id: `nuevo-${i}` });
-      rows.push(productSaveRow(r.product, { initialStock: r.initialStock, stockNote: 'Stock inicial (importación)', via: opts.via ?? 'importacion' }));
+      rows.push(productSaveRow(r.product, { initialStock: r.initialStock, stockNote: 'Stock inicial (importación)' }));
     });
-    const ids = (await this.rpc('save_products', { p_products: rows })) as string[];
+    const ids = await this.saveRows(rows, opts.via ?? 'importacion');
     const saved = new Map((await this.rawProducts({ in: { id: ids } })).map((p) => [p.id, p]));
     return ids.map((id) => saved.get(id)).filter((p): p is Product => !!p);
   }

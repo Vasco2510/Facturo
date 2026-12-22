@@ -181,6 +181,11 @@ export class FakeCloudDb implements CloudDb {
         return ok(0);
       case 'save_products':
         return ok((args.p_products as CloudRow[]).map((x) => this.saveProduct(x)));
+      case 'save_products_via': // 0036: la vía queda en la transacción para el trigger
+        // Como en la base, llama a save_products: si esa no existe, tampoco funciona esta.
+        if (this.missing.has('save_products')) return fail('Could not find the function public.save_products in the schema cache', 'PGRST202');
+        if (!['formulario', 'voz', 'plantilla', 'importacion', 'caja'].includes(String(args.p_via))) return fail('Vía de registro inválida');
+        return ok((args.p_products as CloudRow[]).map((x) => this.saveProduct(x, String(args.p_via))));
       case 'schedule_price': {
         const r: CloudRow = {
           id: this.id(), product_id: args.p_product_id, price_cents: args.p_price_cents, starts_on: args.p_starts_on,
@@ -238,7 +243,7 @@ export class FakeCloudDb implements CloudDb {
   }
 
   /** save_products con un producto ya validado: guarda la fila y sus partes, historial de precio y stock inicial. */
-  saveProduct(x: CloudRow): string {
+  saveProduct(x: CloudRow, via: string | null = null): string {
     const fields = {
       barcode: x.barcode, name: x.name, price_cents: x.price_cents, cost_cents: x.cost_cents ?? null, unit: x.unit,
       active: x.active, category: x.category ?? null, plu: x.plu ?? null, min_stock: x.min_stock ?? 0, supplier_id: x.supplier_id ?? null,
@@ -249,8 +254,8 @@ export class FakeCloudDb implements CloudDb {
     if (!id) {
       id = this.id();
       const stock = Number(x.stock ?? 0);
-      // Como el trigger de la 0036: quién lo crea sale de la sesión; la vía, de la fila (formulario si no viene).
-      this.tables.products.push({ id, ...fields, stock, photo_path: null, created_at: this.nowIso(), created_by: this.userId, created_via: x.created_via ?? 'formulario', edited_at: null, edited_by: null });
+      // Como el trigger de la 0036: quién lo crea sale de la sesión; la vía, de save_products_via (sin ella, sin dato).
+      this.tables.products.push({ id, ...fields, stock, photo_path: null, created_at: this.nowIso(), created_by: this.userId, created_via: via, edited_at: null, edited_by: null });
       if (stock > 0) {
         this.tables.stock_movements.push({ id: this.id(), product_id: id, type: 'purchase', quantity: stock, stock_after: stock, note: x.stock_note, user_id: this.userId, created_at: this.nowIso() });
       }

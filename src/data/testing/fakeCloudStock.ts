@@ -42,7 +42,7 @@ export const STOCK_FUNCTIONS = [
   'add_stock_movement', 'register_receipt', 'register_waste', 'return_to_supplier', 'apply_category_count', 'bulk_change_prices', 'apply_suggested_prices',
   'apply_import', 'save_purchase_draft', 'delete_purchase_draft', 'set_purchase_doc_photo', 'apply_purchase_doc', 'void_purchase_doc',
   'register_supplier_payment', 'team_members', 'save_team_member', 'deactivate_team_member', 'set_user_pin', 'check_my_pin',
-  'authorize_action', 'save_team_invite', 'cancel_team_invite', 'claim_business_owner', 'quick_register_product',
+  'authorize_action', 'save_team_invite', 'cancel_team_invite', 'claim_business_owner', 'quick_register_product', 'quick_register_product_via',
 ];
 
 /** Un perfil de la base falsa (profiles + user_pins + el correo de auth.users). */
@@ -148,6 +148,7 @@ export class FakeStock {
       case 'cancel_team_invite': return this.cancelInvite(a);
       case 'claim_business_owner': return this.claim();
       case 'quick_register_product': return this.quickRegister(a);
+      case 'quick_register_product_via': return this.quickRegister(a, 'caja');
       default: return reject(`función desconocida ${fn}`);
     }
   }
@@ -547,11 +548,11 @@ export class FakeStock {
     return { id: this.db.userId, display_name: this.who(), role: m!.role, active: m!.active, became_owner: false, invited: false };
   }
 
-  private quickRegister(a: Record<string, unknown>): string {
+  private quickRegister(a: Record<string, unknown>, via: string | null = null): string {
     const me = this.me();
     const x = a.p_product as CloudRow;
     if (!(Number(x.price_cents) > 0)) reject('Precio inválido');
     if (!can(me, 'productos') && !this.useGrant('productos')) reject('Registrar un producto pide la autorización de alguien con «Ver y editar productos»');
-    return this.db.saveProduct({ barcode: x.barcode, name: x.name, price_cents: x.price_cents, unit: 'und', active: true, category: x.category ?? null, stock: x.stock ?? 0, stock_note: 'Stock inicial', created_via: 'caja' });
+    return this.db.saveProduct({ barcode: x.barcode, name: x.name, price_cents: x.price_cents, unit: 'und', active: true, category: x.category ?? null, stock: x.stock ?? 0, stock_note: 'Stock inicial' }, via);
   }
 }
