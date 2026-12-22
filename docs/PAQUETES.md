@@ -1,0 +1,24 @@
+# Paquetes npm: cuándo y cómo se instalan
+
+Desde el 2026-12-21 (autorizado por V45C0) un bloque **puede instalar paquetes** si ayudan a mejorar la app o el proceso
+(herramientas de pruebas, diseño, lint, automatización). Antes estaba prohibido; ahora se permite con estas condiciones.
+
+## Antes de instalar
+1. **Para qué.** Una línea en PROGRESS: qué problema resuelve y por qué no basta lo que ya hay.
+2. **Licencia permitida.** La prueba `src/tooling/depsPolicy.test.ts` revisa **todo** `package-lock.json`:
+   - Permitidas: MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, Apache-2.0, Unlicense, CC0-1.0, BlueOak-1.0.0, Python-2.0.
+   - Con condición: MPL-2.0 (se usa sin modificar sus archivos), CC-BY-4.0 / CC-BY-3.0 (datos, por ejemplo caniuse-lite).
+   - Prohibidas: GPL, AGPL, LGPL, SSPL, BUSL, licencias comerciales y paquetes **sin licencia**.
+   Una excepción se agrega a `LICENSE_EXCEPTIONS` en `src/tooling/depsPolicy.ts` con el motivo.
+3. **Mantenido y conocido.** Última versión de menos de un año, autor u organización reconocible, sin avisos de
+   seguridad altos (`npm audit --omit=dev` sin «high» ni «critical»).
+4. **Desarrollo antes que app.** Si solo se usa para probar, compilar o revisar va en `devDependencies`. Lo que llega al
+   celular del vendedor se anota con su costo en KB (gzip) en PROGRESS, porque la Caja corre en equipos baratos.
+
+## Al instalar
+- `npm install <paquete>` (o `-D`), y se commitean `package.json` **y** `package-lock.json` en el mismo bloque.
+- Nada de `--force` ni `--legacy-peer-deps` sin anotar el motivo.
+- Herramientas que descargan binarios (por ejemplo los navegadores de Playwright) guardan todo fuera del repo.
+
+## Sigue prohibido sin V45C0
+Crear cuentas, poner claves en el repo (es público), pagar servicios, publicar la app y aprobar migraciones que borren datos.

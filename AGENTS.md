@@ -13,7 +13,8 @@ Lo esencial, por si solo lees esto:
 - `npm test` y `npm run build` deben pasar antes de dar algo por hecho; `bash scripts/sql-test.sh` si tocas `supabase/`.
 - Git: rama `desarrollo`, un commit `Bloque N: título` por bloque, `git push origin desarrollo`. Nunca a `main`, nunca
   `--force`, nunca merge del PR.
-- No instalar paquetes npm, no crear cuentas, no poner claves en el repo (es público), no publicar: marca el bloque
+- Paquetes npm: se pueden instalar si cumplen `docs/PAQUETES.md` (licencia permitida, motivo, lockfile en el commit).
+  No crear cuentas, no poner claves en el repo (es público), no pagar servicios, no publicar: marca el bloque
   `[necesita a V45C0: motivo]` y sigue con el siguiente.
 - Dinero en céntimos enteros con IGV incluido; días de Lima con `localDayKey`; datos persistidos nuevos con migración y
   prueba.

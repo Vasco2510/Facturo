@@ -16,8 +16,9 @@ primero disponible.
 7. **Git:** trabaja en la rama `desarrollo`. Al terminar, un commit `Bloque N: título` con todo el bloque
    (incluidos BACKLOG y PROGRESS) y `git push origin desarrollo`. Nunca a `main`, nunca `--force`, nunca merge:
    el dueño revisa y une el PR `desarrollo → main`.
-8. Si un bloque necesita instalar un paquete nuevo, una cuenta, una clave o una decisión del dueño:
-   no lo hagas; márcalo `[necesita a V45C0: motivo]`, anótalo en `PROGRESS.md`, haz commit y pasa al siguiente.
+8. **Paquetes npm:** se pueden instalar si cumplen `docs/PAQUETES.md` (licencia permitida, motivo en PROGRESS, lockfile
+   en el commit). Si un bloque necesita una cuenta, una clave, un pago o una decisión del dueño: no lo hagas; márcalo
+   `[necesita a V45C0: motivo]`, anótalo en `PROGRESS.md`, haz commit y pasa al siguiente.
 9. No crear cuentas ni publicar la app. Un bloque por agente: al terminarlo, detente (el scheduler lanza el siguiente).
 
 Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho AAAA-MM-DD]` · `[necesita a V45C0: …]`
@@ -721,6 +722,83 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     el usuario de la sesión, no lo que mande la app), `catalog_products` y `save_products`/`quick_register_product` los
     llenan; revoke a anon; `db-check.sql`; `tests/36_*.sql` en `run_local.sh`; fila en `supabase/README.md`. Solo
     agrega columnas (la guardia de migraciones lo exige). Terminado: `bash scripts/sql-test.sh`.
+
+### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
+<!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
+
+#### Etapa U — Herramientas (fundaciones)
+196. [todo] **Regla nueva de paquetes.** `docs/PAQUETES.md` (licencias, mantenimiento, dev antes que app, lockfile) y las
+    reglas actualizadas en CLAUDE.md, AGENTS.md, docs/RETOMAR.md y este archivo. `src/tooling/depsPolicy.ts`: lee
+    `package-lock.json` y clasifica cada licencia (permitida, con condición, prohibida, sin licencia; expresiones
+    `OR`/`AND`). Terminado: `depsPolicy.test.ts` revisa el lockfile real y `npm run deps:check` lo corre solo.
+197. [todo] **Navegador real con Playwright.** `@playwright/test` (solo Chromium, navegadores fuera del repo). `e2e/`: la app
+    con backend local y datos de ejemplo, entrar con PIN y recorrer cada pantalla de `APP_MODULES`; capturas en celular
+    (390×844) y PC (1280×800), claro y oscuro, en `.cache/capturas/`. Una prueba de punta a punta: escanear → cobrar →
+    venta en el historial. `npm run e2e`. Terminado: `npm run e2e` pasa y deja las capturas.
+198. [todo] **Accesibilidad automática.** `@axe-core/playwright` en cada pantalla recorrida; los errores de hoy quedan en una
+    línea base (`e2e/axe-base.json`) y la prueba falla con cualquier error **nuevo**. Terminado: e2e en verde y la base anotada en PROGRESS.
+199. [todo] **Lint.** ESLint (configuración plana) con typescript-eslint, react-hooks y jsx-a11y; si typescript-eslint no
+    soporta TypeScript 7, usar el analizador sin tipos y anotarlo. Lo que falla hoy queda como advertencia con número;
+    lo nuevo es error. `npm run lint`. Terminado: `npm run lint` sin errores.
+200. [todo] **Tailwind v4 conectado al tema.** `tailwindcss` + `@tailwindcss/vite` **sin preflight** (los estilos actuales no
+    cambian), alias `@/` → `src/`, `cn()` con clsx + tailwind-merge. Puente de tokens: las variables de shadcn
+    (`--background`, `--primary`, `--ring`, `--radius`…) salen de las que ya pone `applyTheme`/`applyStyle`, así el tema del
+    dueño sigue mandando. Terminado: prueba del puente para cada tema de `THEME_PRESETS` (claro y oscuro, contraste ≥ 4.5:1),
+    capturas sin cambios visibles.
+201. [todo] **Primitivas shadcn/ui.** `components.json` y, con la CLI de shadcn, en `src/components/ui/`: Button, Input, Label,
+    Textarea, Select, Checkbox, Switch, Card, Badge, Dialog, Sheet, Tabs, Tooltip, Table, Skeleton, Sonner (avisos) e íconos
+    lucide. Textos en español y respetando `prefers-reduced-motion`. Terminado: prueba de humo SSR de cada primitiva y axe sin errores.
+202. [todo] **Componentes de Facturo y su catálogo.** Sobre las primitivas: PageHeader, Section, Field (etiqueta + ayuda + error),
+    MoneyInput (céntimos con `parsePEN`), EmptyState, StatCard, ConfirmDialog, DataTable sencilla, StatusBadge. Catálogo
+    visual (Storybook si es compatible con Vite 8; si no, una pantalla `/diseno` solo en desarrollo) con cada estado.
+    Terminado: pruebas de la lógica (MoneyInput, Field) y capturas del catálogo.
+
+#### Etapa V — Sistema de diseño (los 7 criterios)
+203. [todo] **Referencias y libros.** Investigar en línea: Mobbin (de pago: necesita cuenta de V45C0) y alternativas libres,
+    patrones de POS y back office (Square, Shopify POS, Toast, Loyverse), shadcn blocks. `docs/REFERENCIAS.md` con enlaces
+    y qué se toma de cada uno. `docs/LIBROS.md`: libros de editoriales reconocidas (Refactoring UI, Don't Make Me Think, The
+    Design of Everyday Things, Laws of UX — O'Reilly, Designing Interfaces — O'Reilly, Inclusive Components, Atomic Design,
+    Form Design Patterns — Smashing, y de ingeniería: The Pragmatic Programmer, Accelerate) → regla concreta → dónde se
+    aplica en Facturo. Terminado: los dos documentos, enlazados desde `docs/UX.md`.
+204. [todo] **Auditoría de la interfaz.** Con las capturas del 197, calificar cada pantalla del 1 al 5 en los 7 criterios y
+    anotar hallazgos con prioridad. `docs/AUDITORIA-UI.md`. Terminado: el documento y el orden de la Etapa W ajustado si hace falta.
+205. [todo] **Tokens del sistema de diseño.** Escala tipográfica (con la fuente del dueño), espacios en múltiplos de 4,
+    radios, elevación y tokens de estado (hover, activo, foco, deshabilitado, cargando, error, éxito, vacío), en
+    `domain/designTokens.ts` y en Tailwind. `docs/DISENO.md` con ejemplos. Terminado: pruebas de los tokens (contraste de
+    cada estado ≥ 3:1 en bordes y ≥ 4.5:1 en texto, para cada tema).
+206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
+    internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
+    la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
+
+#### Etapa W — Rediseño pantalla por pantalla (cada bloque: docs/UX.md + auditoría, captura antes/después, axe sin errores)
+207. [todo] **Vitrina › Productos y Nuevo producto.** Terminado: prueba de humo, e2e de crear y editar un producto, capturas.
+208. [todo] **Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros.** Terminado: igual que el 207.
+209. [todo] **Caja.** Celular primero; medir que escanear → agregar al carrito no se vuelva más lento (anotar ms antes/después).
+    Terminado: e2e de cobro y la medición en PROGRESS.
+210. [todo] **Login, cabecera y navegación de módulos.** Terminado: e2e de entrada y cambio de módulo, capturas.
+211. [todo] **Cuentas: Comprobantes, Por pagar, fiado y movimiento del día.** Terminado: prueba de humo y capturas.
+212. [todo] **Inventario, reportes y Finanzas.** Terminado: prueba de humo y capturas.
+213. [todo] **Equipo, Configuración y Apariencia.** Terminado: prueba de humo y capturas con 3 temas distintos.
+214. [todo] **Limpieza y presupuesto.** Quitar el CSS que ya no usa nadie; presupuesto de tamaño del bundle inicial
+    (prueba que falla si crece más de lo acordado). Terminado: la prueba del presupuesto y capturas sin cambios.
+
+#### Etapa X — Automatización
+215. [todo] **Integración continua.** `.github/workflows/ci.yml` en cada push y PR: `npm ci`, lint, pruebas, compilación,
+    pruebas SQL (Postgres de servicio), Playwright + axe; capturas como artefacto. Sin secretos. Terminado: el workflow
+    pasa en GitHub (anotar el enlace de la ejecución).
+216. [todo] **Dependencias y calidad continua.** `.github/dependabot.yml` (npm y Actions, semanal, agrupado), `npm audit` en
+    CI y Lighthouse CI con presupuestos (rendimiento, accesibilidad, buenas prácticas, PWA). Terminado: los presupuestos
+    pasan en CI.
+
+#### Etapa Y — Proceso replicable y portafolio
+217. [todo] **Playbook.** `docs/playbook/`: cómo se construye una plataforma así (etapas, plantillas de CLAUDE.md, BACKLOG y
+    PROGRESS, scheduler, reglas de datos y migraciones, checklist de diseño) y la lista para poner Facturo en un negocio
+    nuevo (datos, marca, equipo, catálogo, capacitación). Terminado: el playbook, enlazado desde README.
+218. [todo] **Portafolio.** Caso de estudio (problema, decisiones, arquitectura, antes/después con capturas automáticas) y
+    modo demo con datos de ejemplo. Publicarlo necesita a V45C0. Terminado: `docs/portafolio/` y la demo local.
+219. [todo] **Investigación: turno de noche.** Cómo avanzar bloques de noche sin quedarse sin tokens: tamaño de bloque,
+    modelos por tipo de tarea, contexto mínimo por agente, tareas programadas en la nube, presupuesto y corte seguro.
+    Solo documento (`docs/TURNO-NOCHE.md`), sin implementar. Terminado: el documento con una propuesta y su costo estimado.
 
 ### Sprint 9 — Etapa J: Almacén
 160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con

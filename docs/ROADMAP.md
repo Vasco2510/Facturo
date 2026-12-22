@@ -55,6 +55,7 @@ Cada etapa deja la app funcionando y termina con su bloque SQL para Supabase.
 | **D. Cuentas** | Movimiento del día, comprobantes de compra con foto, revisión, aplicar a stock y costos, lectura del texto de la boleta, cuentas por pagar | 122–129 |
 | **H. Granel** | Vender sin código: por peso, por monto («S/ 0.50 de apio») o por porciones con nombre; guía de cuánto entregar; merma y margen del granel | 150–153 |
 | **I. Catálogo base** | Ficha más completa (marca, contenido, caja x N, IGV exonerado, perecible…), plantilla de ~300 productos de bodega, precio sugerido desde el costo, alta por escaneo con base pública, asistente «Cargar mi tienda» | 154–159 |
+| **U–Y. Rediseño y proceso** | Herramientas (Playwright, axe, ESLint, Tailwind + shadcn/ui conectados al tema del dueño), sistema de diseño con los 7 criterios, rediseño pantalla por pantalla, CI, playbook replicable y portafolio. Detalle: [PLAN-REDISENO.md](PLAN-REDISENO.md) | 196–219 |
 | **J. Almacén** | Módulo nuevo: lotes con vencimiento, estadísticas, proyecciones, pedido de la semana, evaluador de promociones y sobrestock, resumen | 160–167 |
 | **K. Asistente IA** | IA intercambiable (sin IA / Claude Haiku / otra compatible), recomendación de la semana, ordenar el catálogo | 168–171 |
 | **E. Finanzas** | Registros de ingresos y egresos, flujo de caja mensual, pagos recurrentes y calendario, IGV del mes, renta estimada, resumen del dueño | 130–137 |

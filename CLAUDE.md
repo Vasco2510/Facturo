@@ -49,8 +49,13 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
   (`Bloque N: título`), then `git push origin desarrollo`. Never commit to `main`, never force-push, never merge — the owner
   merges the PR `desarrollo → main`.
 - Blocks are run by a scheduler (one background agent per block, checked every 10 min): do exactly one block, then stop.
-- Never install new npm packages, create accounts, add keys, publish or push. Blocks needing that are marked
-  `[necesita a V45C0: motivo]` and skipped.
+- npm packages MAY be installed (approved by V45C0 on 2026-12-21) when they follow `docs/PAQUETES.md`: allowed license
+  (checked over the whole `package-lock.json` by `src/tooling/depsPolicy.test.ts`), reason in PROGRESS, dev tools as
+  devDependencies, lockfile in the same commit. Still never: create accounts, add keys, pay for services or publish the
+  app. Blocks needing that are marked `[necesita a V45C0: motivo]` and skipped. Pushing to `desarrollo` is part of every block.
+- Current plan (Stages U–Y, blocks 196–219, before the Almacén): `docs/PLAN-REDISENO.md` — tools (Playwright, axe,
+  ESLint, Tailwind v4 + shadcn/ui wired to the owner's theme vars), design system, screen-by-screen redesign, CI,
+  playbook and portfolio.
 - Each "tanda" (batch) of features ends with an **SQL block**: a new `supabase/migrations/NNNN_*.sql` that mirrors the
   new app logic in Postgres, a `supabase/tests/NN_*.sql` test file added to `run_local.sh` (and its final count
   message), and a row in the table of `supabase/README.md`.

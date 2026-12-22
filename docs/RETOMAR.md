@@ -18,6 +18,8 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 5. [`docs/GUIA.md`](GUIA.md) si necesitas saber cómo se usa la app hoy, pantalla por pantalla.
 
 ## 2. Dónde estamos
+- **Plan vigente (2026-12-21):** Etapas U a Y, bloques 196–219 (herramientas, sistema de diseño, rediseño pantalla por
+  pantalla, CI, playbook y portafolio), antes del Almacén. El porqué y el orden: [`docs/PLAN-REDISENO.md`](PLAN-REDISENO.md).
 - **Producto:** Facturo, «el sistema todo en uno para tu negocio». Primer cliente: una tienda/bodega en Perú.
   Dueño del proyecto: **V45C0**. Todo (textos, código, docs) se escribe en **español**.
 - **Hecho:** bloques 0–129, 140–147, 150–159, 172–181 y 182–184. Módulos Caja, Vitrina (con Apariencia, Registrar,
@@ -93,8 +95,9 @@ Siempre manda el BACKLOG: se toma el **primer** bloque `[todo]` en el orden del 
   si tocaste `supabase/`).
 - Al terminar: marcar `[hecho AAAA-MM-DD]` en BACKLOG, entrada nueva arriba en PROGRESS, un commit
   `Bloque N: título` en `desarrollo` y `git push origin desarrollo`.
-- **Nunca:** commit a `main`, `--force`, merge del PR, instalar paquetes npm nuevos, crear cuentas, poner claves en el
-  repo (es **público**), publicar la app. Lo que necesite eso se marca `[necesita a V45C0: motivo]` y se salta.
+- **Paquetes npm:** permitidos desde el 2026-12-21 si cumplen [`docs/PAQUETES.md`](PAQUETES.md).
+- **Nunca:** commit a `main`, `--force`, merge del PR, crear cuentas, poner claves en el
+  repo (es **público**), pagar servicios, publicar la app. Lo que necesite eso se marca `[necesita a V45C0: motivo]` y se salta.
 - Cada dato persistido nuevo necesita migración de los datos guardados (con prueba). Dinero en céntimos enteros, precios
   con IGV, días de Lima (`localDayKey`).
 - **Los datos del dueño no se pierden:** las migraciones solo agregan (lo vigila `migrationSafety.test.ts`) y
