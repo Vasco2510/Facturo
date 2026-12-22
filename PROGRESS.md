@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 01:23 UTC — Bloque 192: Guía para dictar y dictado en el formulario
+- **Guía «Qué decir»** (`domain/dictationGuide.ts` + `admin/DictationGuide.tsx`): nombre, marca, contenido, precio de venta, costo, stock, categoría, proveedor y vencimiento, cada uno con su ejemplo y lo obligatorio marcado. Mientras se habla, cada dato entendido se marca ✓ con lo oído («Marca: Inca Kola»), o «?» si es dudoso; abajo, «Falta decir: precio de venta» o «Ya está lo necesario». Sale del mismo lector del dictado, así que nunca adivina por su cuenta. En Vitrina › Registrar reemplaza la línea de ejemplo.
+- **🎤 Dictar en Productos › Nuevo producto** (`admin/DictationPanel.tsx`): hablar o escribir, ver la guía y tocar «Llenar el formulario» (o «✨ Llenar con IA» si el equipo eligió la IA; la misma `createAssistant`). `formPatchFromDraft` trae solo lo dicho y no toca lo ya escrito; avisa lo que el formulario no guarda así (proveedor que no existe, vencimiento). Nada se guarda solo: la persona revisa y toca Guardar.
+- **Pruebas:** `dictationGuide.test.ts` (6) y la prueba de humo (guía en Registrar con lo dictado, botón y panel en Productos). `npm test` 1191 pruebas pasan (154 archivos), `npm run build` bien.
+
 ## 2026-12-22 01:20 UTC — Bloque 191: Pitido de caja al leer un código, en todas partes
 - **Sonido de caja** (`scanner/beep.ts`, puro): un tono cuadrado de 2.73 kHz y 110 ms, con subida y bajada de 4 ms para que no chasquee, al leer bien un código; dos tonos graves si el código no sirve. `scanner/feedback.ts` lo toca con Web Audio y vibra. Se puede apagar por equipo (`pos-app/scan-sound`) en Equipo › Configuración › «Sonido al escanear», con botones para probarlo.
 - **Ahora pita en Registrar** (cámara y lector) y en el **formulario de Productos**. Ahí el Enter del lector USB ya no envía el formulario a medio llenar: revisa el código (`barcodeFieldEnter`: dígito de control y si ya es de otro producto, con «Editar ese producto»), pita y pasa al nombre. La Caja, el Inventario y los Comprobantes ya pitaban.

@@ -806,6 +806,16 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .tools-card h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .tools-card > details > summary, .tools-card summary { cursor: pointer; padding: 0.35rem 0; }
 
+/* Guía para dictar y dictado en el formulario (bloque 192) */
+.row.between { justify-content: space-between; align-items: center; }
+.dictation-guide ul { list-style: none; padding: 0; margin: 0.25rem 0; display: grid; gap: 0.2rem; }
+.dictation-guide li { padding: 0.15rem 0; }
+.dictation-guide li > span[aria-hidden] { display: inline-block; width: 1.2em; text-align: center; color: var(--muted); }
+.dictation-guide li.done > span[aria-hidden] { color: var(--ok); font-weight: 700; }
+.dictation-guide li.unsure > span[aria-hidden] { color: var(--text); font-weight: 700; }
+.dictation-guide p { margin: 0.2rem 0; }
+.dictation-panel { display: flex; flex-direction: column; gap: 0.5rem; }
+
 /* Vitrina › Catálogo base (bloque 189) */
 .catalog-list { list-style: none; padding: 0; }
 .catalog-list li { padding: 0.5rem 0; border-bottom: 1px solid var(--border-soft); }

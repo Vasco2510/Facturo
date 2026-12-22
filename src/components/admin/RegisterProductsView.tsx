@@ -28,6 +28,9 @@ import type { Product, Unit } from '../../domain/types';
 import { CameraScanner } from '../../scanner/CameraScanner';
 import { ScanInput } from '../../scanner/ScanInput';
 import { scanFeedback } from '../../scanner/feedback';
+import { DictationGuide } from './DictationGuide';
+import { dictationGuide } from '../../domain/dictationGuide';
+import { parseProductDictation } from '../../domain/productDictation';
 import { useCan } from '../../session/SessionContext';
 import { speechSupported, startDictation } from '../../speech/recognition';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
@@ -124,6 +127,8 @@ export function RegisterProductsView({
   }, [state.editingId, target]);
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'es')), [products]);
+  // Bloque 192: la guía se marca en vivo con lo que el lector del dictado ya entendió.
+  const liveGuide = useMemo(() => dictationGuide(state.transcript.trim() ? parseProductDictation(state.transcript, { categories, suppliers }) : null), [state.transcript, categories, suppliers]);
   const hints = useMemo(() => (state.step === 'revisar' ? duplicateHints(state, products) : []), [state, products]);
   // Bloque 157: ¿es de la plantilla? Por lo escrito en la ficha (lo de afuera se busca en el paso de dictar).
   const templateHints = useMemo(
@@ -307,7 +312,7 @@ export function RegisterProductsView({
             {state.codeSource === 'interno' && <small className="muted"> (interno, para imprimir su etiqueta)</small>}
           </p>
           {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
-          <p className="muted">Por ejemplo: «gaseosa inca kola de 500 ml, me cuesta 2.80 y la vendo a 3.50, tengo 24, proveedor Lindley».</p>
+          <DictationGuide guide={liveGuide} />
           {state.codeSource === 'escaneo' && !state.editingId && (
             <ScanProposal
               code={state.barcode}

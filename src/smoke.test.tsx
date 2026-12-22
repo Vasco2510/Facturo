@@ -116,6 +116,15 @@ describe('pantallas (render en servidor)', () => {
     const withVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: true }));
     for (const text of ['2. Dicta cómo es', '🎤 Dictar', 'Llenar la ficha', 'Escribir a mano', 'gaseosa inca kola de 500 ml a 3.50', '2000000000015']) expect(withVoice, text).toContain(text);
     expect(withVoice).not.toContain('no reconoce voz');
+    // Bloque 192: la guía de qué decir, marcada en vivo con lo ya dictado (marca y contenido sí; el precio también).
+    const plainVoice = withVoice.replace(/<!-- -->/g, '');
+    for (const text of ['Qué decir', 'Marca', ': Inca Kola', ': 500 ml', 'Cuántos tienes', '«tengo 24»', 'Ya está lo necesario']) expect(plainVoice, text).toContain(text);
+    // …y 🎤 Dictar en el formulario de Productos, con su panel.
+    expect(productsScreen).toContain('🎤 Dictar');
+    const { DictationPanel } = await import('./components/admin/DictationPanel');
+    const panel = wrap(createElement(DictationPanel, { categories: [], suppliers: [], speech: true, onFill: () => {}, onClose: () => {} })).replace(/<!-- -->/g, '');
+    for (const text of ['Qué decir', 'Falta decir: qué es y precio de venta', '🎤 Hablar', 'Llenar el formulario', 'Asistente: Sin IA']) expect(panel, text).toContain(text);
+    expect(panel).not.toContain('Vencimiento');
     const noVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: false }));
     for (const text of ['no reconoce voz', 'micrófono del teclado', 'Llenar la ficha', '<textarea']) expect(noVoice, text).toContain(text);
     expect(noVoice).not.toContain('🎤 Dictar');

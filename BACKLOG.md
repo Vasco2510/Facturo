@@ -700,7 +700,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     grave distinto si el código no es válido. Parámetros puros en `scanner/beep.ts` (probados); se puede apagar en
     Equipo › Configuración (por dispositivo). Terminado: pruebas de los parámetros y de que toda pantalla con escáner
     llama a la señal.
-192. [todo] **Guía para dictar y dictado en el formulario.** Al dictar (Registrar y Productos › Nuevo producto) se ve una
+192. [hecho 2026-12-22] **Guía para dictar y dictado en el formulario.** Al dictar (Registrar y Productos › Nuevo producto) se ve una
     plantilla con lo que conviene decir —nombre, marca, contenido, precio de venta, costo, stock, categoría, proveedor,
     vencimiento— y cada dato se marca ✓ en vivo cuando se entendió (`parseProductDictation` sobre lo dictado), con un
     ejemplo. Botón 🎤 «Dictar» en el formulario Nuevo producto que llena sus campos con «Sin IA» o la IA configurada

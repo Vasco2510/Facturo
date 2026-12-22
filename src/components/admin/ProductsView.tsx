@@ -31,6 +31,8 @@ import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ProductCard } from './ProductCard';
 import { ProfileFields } from './ProfileFields';
 import { RegisterWays } from './RegisterWays';
+import { DictationPanel } from './DictationPanel';
+import type { FormDictationPatch } from '../../domain/dictationGuide';
 import type { ModuleSection } from '../../domain/access';
 import { EMPTY_PROFILE_TEXT, parseProfileText, productLabel, profileToText, type ProfileText } from '../../domain/productProfile';
 
@@ -89,6 +91,8 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
   const [history, setHistory] = useState<{ productId: string; changes: PriceChange[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dictating, setDictating] = useState(false);
+  const [dictNotes, setDictNotes] = useState<string[]>([]);
   const [codeHint, setCodeHint] = useState<{ text: string; owner?: Product } | null>(null);
   // Resultado de la última edición rápida, junto a las tarjetas.
   const [cardNotice, setCardNotice] = useState<string | null>(null);
@@ -207,6 +211,19 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     reload();
   }
 
+  /** Lo dictado llena solo los campos que se dijeron (bloque 192); el resto queda como la persona lo dejó. */
+  function applyDictation(patch: FormDictationPatch, notes: string[]) {
+    const { brand, content, note, ...main } = patch;
+    setForm((f) => ({
+      ...f,
+      ...main,
+      profile: { ...f.profile, ...(brand != null ? { brand } : {}), ...(content != null ? { content } : {}), ...(note != null ? { note } : {}) },
+    }));
+    setDictNotes(notes);
+    setDictating(false);
+    document.getElementById('product-form-name')?.focus();
+  }
+
   function startEdit(p: Product) {
     setForm(toForm(p, products));
     setPhoto({ value: null, changed: false, forId: p.id });
@@ -259,7 +276,25 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
       <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
       </div>
       {access.edit && <form id="product-form" className="product-form" onSubmit={save}>
-        <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
+        <div className="row between">
+          <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
+          {!dictating && <button type="button" className="reg-mic" onClick={() => { setDictating(true); setDictNotes([]); }}>🎤 Dictar</button>}
+        </div>
+        {dictating && (
+          <DictationPanel
+            categories={categories}
+            suppliers={suppliers}
+            code={form.barcode}
+            onFill={applyDictation}
+            onClose={() => setDictating(false)}
+          />
+        )}
+        {dictNotes.length > 0 && (
+          <ul className="warn-text" aria-live="polite">
+            <li>Se llenó lo que dijiste: revisa los campos antes de guardar.</li>
+            {dictNotes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        )}
         <input
           aria-label="Código de barras (escanéalo aquí)"
           placeholder="Código de barras (escanéalo aquí)"
