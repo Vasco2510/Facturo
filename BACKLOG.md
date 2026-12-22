@@ -727,7 +727,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 
 #### Etapa U — Herramientas (fundaciones)
-196. [todo] **Regla nueva de paquetes.** `docs/PAQUETES.md` (licencias, mantenimiento, dev antes que app, lockfile) y las
+196. [hecho 2026-12-22] **Regla nueva de paquetes.** `docs/PAQUETES.md` (licencias, mantenimiento, dev antes que app, lockfile) y las
     reglas actualizadas en CLAUDE.md, AGENTS.md, docs/RETOMAR.md y este archivo. `src/tooling/depsPolicy.ts`: lee
     `package-lock.json` y clasifica cada licencia (permitida, con condición, prohibida, sin licencia; expresiones
     `OR`/`AND`). Terminado: `depsPolicy.test.ts` revisa el lockfile real y `npm run deps:check` lo corre solo.

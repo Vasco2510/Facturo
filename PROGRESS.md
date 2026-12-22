@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 04:22 UTC — Bloque 196: Regla nueva de paquetes
+- V45C0 autorizó el 2026-12-21 instalar paquetes que ayuden a mejorar la app y el proceso. Plan de Etapas U a Y
+  (bloques 196–219) en `docs/PLAN-REDISENO.md` y BACKLOG, antes del Almacén.
+- `docs/PAQUETES.md`: licencias permitidas / con condición / prohibidas, mantenimiento, dev antes que app, lockfile en el
+  commit; sigue prohibido crear cuentas, claves, pagos y publicar. Reglas actualizadas en CLAUDE.md, AGENTS.md,
+  docs/RETOMAR.md, docs/ROADMAP.md y BACKLOG (regla 8).
+- `src/tooling/depsPolicy.ts`: clasifica expresiones SPDX (`OR` = la mejor opción, `AND` = todas, `WITH`, paréntesis) y
+  recorre `package-lock.json`. La prueba revisa el lockfile real: hoy 105 paquetes, ninguno prohibido; 12 con condición
+  (lightningcss, MPL-2.0, dependencia de Vite: se usa sin modificar). `npm run deps:check` = prueba + `npm audit --omit=dev
+  --audit-level=high` (0 vulnerabilidades).
+- Pruebas: 1217 en verde (156 archivos). tsc y `npm run build` pasan.
+
 ## 2026-12-22 01:39 UTC — Bloque 195: Bloque SQL de la etapa
 **Migración `0036_trazabilidad_productos.sql`**, aplicada al proyecto real el 2026-12-22 con respaldo automático previo (`antes-0036`); `--revisar`: «SIN FALTANTES» (solo agrega; la guardia de migraciones la aprueba sin excepciones).
 - `products.created_by`, `created_via`, `edited_at`, `edited_by`. Trigger `products_zz_audit`: al crear, quién sale de la sesión (`auth.uid()`; lo que mande la fila no cuenta) y la vía de la transacción; al cambiar la ficha, el último cambio. Mover stock o la foto no cuenta, y nadie puede reescribir el alta. Lleva «zz» porque los triggers corren en orden alfabético: así la guarda de permisos de la 0018, que compara la fila entera, solo ve lo que pidió la persona. Se descubrió porque la prueba 16 falló con el nombre anterior.
