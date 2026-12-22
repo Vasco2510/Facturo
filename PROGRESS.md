@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 01:14 UTC — Proteger los datos del dueño en la nube
+**Sin bloque ni migración** (pedido del dueño: que lo registrado no se pierda con los cambios futuros).
+- **Respaldo** `scripts/db-backup.sh [etiqueta]`: foto consistente (una transacción de solo lectura) de todas las tablas de `public` en CSV UTF-8 → `.cache/respaldos/` (ignorado por git; tiene datos reales y reservados). `psql \copy` porque el proyecto real es Postgres 17 y el pg_dump 16 no lo acepta. Primer respaldo real: 33 tablas, 6267 filas (0 productos del dueño aún).
+- **`db-apply.sh` respalda solo** antes de aplicar migraciones o cargar el catálogo; sin respaldo no cambia nada. La conexión segura pasó a `scripts/db-env.sh` (compartida; fuerza UTF-8).
+- **Restaurar** `scripts/db-restore.sh <carpeta> --confirmo-reemplazar`: una transacción, respalda antes el estado actual, acepta respaldos más viejos que la base, no toca `schema_migrations`.
+- **Guardia** `src/data/migrationSafety.ts` + test: `npm test` falla si una migración borra o reescribe datos fuera de las funciones sin `-- aprobado-borra-datos: motivo`. Las 35 aplicadas: solo un `update` de la 0018 que rellena nulos (revisado).
+- **Prueba de punta a punta** `supabase/tests/backup_restore.sh` (en `sql-test.sh`): datos → respaldo → desastre → restauración → cada tabla idéntica por huella md5; también con una columna agregada después. Encontró un error real (tildes dañadas por la página de códigos de Windows), corregido.
+- `npm test` 1176 pruebas pasan (151 archivos), `npm run build` bien, `bash scripts/sql-test.sh` «TODAS LAS PRUEBAS SQL PASARON».
+
 ## 2026-12-21 20:03 UTC — Preparar la publicación en Cloudflare Workers
 **Sin bloque ni migración** (pedido del dueño). Decisión: Workers en vez de Pages.
 - `wrangler.jsonc`: solo archivos estáticos desde `./dist`, nombre `facturo`, sin claves ni paquetes nuevos (Cloudflare usa `npx wrangler deploy`). Pasos y variables en `docs/RETOMAR.md` §2.3; ROADMAP al día.

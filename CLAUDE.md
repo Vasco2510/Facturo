@@ -28,8 +28,14 @@ bash scripts/sql-test.sh   # SQL tests on a throwaway Postgres 16 (port 5439, da
 # (wraps supabase/tests/run_local.sh; the cluster must use a real UTF-8 locale such as ICU es-PE: with locale C test 13 fails)
 bash scripts/db-apply.sh             # apply pending supabase/migrations to the REAL project (SUPABASE_DB_URL in .env.local)
 bash scripts/db-apply.sh --estado    # applied / pending (public.schema_migrations); --revisar runs scripts/db-check.sql
+bash scripts/db-backup.sh [etiqueta]  # CSV snapshot of every public table → .cache/respaldos/ (real business data: never commit/share)
+bash scripts/db-restore.sh <carpeta> --confirmo-reemplazar   # one transaction; backs up the current state first
 ```
-`db-apply.sh` never prints the connection string or password and never loads `seed.sql`. A new migration must also add
+`db-apply.sh` never prints the connection string or password and never loads `seed.sql`.
+**The owner's data must never be lost:** `db-apply.sh` backs up before applying migrations or loading the catalog (and
+stops if the backup fails); migrations may only ADD — `src/data/migrationSafety.test.ts` fails on top-level drop
+table/column/schema, truncate, delete, update or column type changes unless the previous line says
+`-- aprobado-borra-datos: <motivo>` (only with V45C0's approval). Details: `supabase/README.md` › «Los datos del dueño». A new migration must also add
 its objects to the lists in `scripts/db-check.sql` (run_local.sh runs it strict and fails otherwise).
 `npm test` and `npm run build` must both pass before a change is considered done.
 

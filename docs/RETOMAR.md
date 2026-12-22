@@ -94,6 +94,9 @@ Siempre manda el BACKLOG: se toma el **primer** bloque `[todo]` en el orden del 
   repo (es **público**), publicar la app. Lo que necesite eso se marca `[necesita a V45C0: motivo]` y se salta.
 - Cada dato persistido nuevo necesita migración de los datos guardados (con prueba). Dinero en céntimos enteros, precios
   con IGV, días de Lima (`localDayKey`).
+- **Los datos del dueño no se pierden:** las migraciones solo agregan (lo vigila `migrationSafety.test.ts`) y
+  `db-apply.sh` respalda antes de cambiar la base. Restaurar: `bash scripts/db-restore.sh <carpeta> --confirmo-reemplazar`.
+  Los respaldos (`.cache/respaldos/`) tienen datos reales: nunca al repo ni a un chat. Ver `supabase/README.md`.
 - Cada tanda/etapa termina con su bloque SQL (migración + prueba en `supabase/tests/` + fila en `supabase/README.md`).
 
 ## 5. Entorno (lo que costó descubrir)

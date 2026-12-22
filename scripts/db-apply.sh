@@ -13,63 +13,17 @@
 # Supabase (Connect › Session pooler), con la clave de la base. Si el usuario quedó como «postgres.xxxx», se completa
 # con el id del proyecto de VITE_SUPABASE_URL. Para probar este script contra otro Postgres: FACTURO_DB_URL=… bash …
 #
-# SEGURIDAD: la cadena y la clave nunca se imprimen ni van en la línea de comandos de psql: se separan en
-# PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE solo para este proceso. No usar `set -x` aquí.
+# SEGURIDAD: la cadena y la clave nunca se imprimen ni van en la línea de comandos de psql (scripts/db-env.sh las
+# separa en PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE solo para este proceso). No usar `set -x` aquí.
 # Nunca carga supabase/seed.sql (datos de demostración): la base real es para los datos de verdad.
+# DATOS DEL DUEÑO: antes de aplicar migraciones o cargar el catálogo hace un respaldo (scripts/db-backup.sh); si el
+# respaldo falla, no cambia nada. Las migraciones no pueden borrar datos sin aprobación: src/data/migrationSafety.test.ts.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-for d in "/c/Program Files/PostgreSQL/16/bin" "/c/Program Files/PostgreSQL/17/bin" /usr/lib/postgresql/16/bin; do
-  if [ -x "$d/psql" ] || [ -x "$d/psql.exe" ]; then PATH="$d:$PATH"; break; fi
-done
-command -v psql >/dev/null || { echo "No encuentro psql (PostgreSQL 16)." >&2; exit 1; }
-
 MODE="${1:-aplicar}"
 case "$MODE" in aplicar|--estado|--revisar|--catalogo) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo]" >&2; exit 2;; esac
 
-env_value() { # valor de una clave de .env.local, sin comillas ni \r
-  [ -f "$ROOT/.env.local" ] || return 0
-  grep -E "^$1=" "$ROOT/.env.local" | head -1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//"
-}
-urldecode() { local s="${1//+/ }"; printf '%b' "${s//%/\\x}"; }
-
-URL="${FACTURO_DB_URL:-$(env_value SUPABASE_DB_URL)}"
-[ -n "$URL" ] || { echo "Falta SUPABASE_DB_URL en .env.local (cadena del Session pooler de Supabase)." >&2; exit 1; }
-case "$URL" in postgres://*|postgresql://*) ;; *) echo "SUPABASE_DB_URL no empieza con postgresql://" >&2; exit 1;; esac
-
-# postgresql://usuario[:clave]@host[:puerto][/base][?opciones]
-rest="${URL#*://}"
-rest="${rest%%\?*}"
-cred="${rest%@*}"
-[ "$cred" != "$rest" ] || cred=""
-hostpart="${rest##*@}"
-db="postgres"
-if [ "${hostpart#*/}" != "$hostpart" ]; then db="${hostpart#*/}"; hostpart="${hostpart%%/*}"; fi
-host="${hostpart%%:*}"
-port="5432"
-[ "${hostpart#*:}" = "$hostpart" ] || port="${hostpart#*:}"
-user="${cred%%:*}"
-pass=""
-[ "${cred#*:}" = "$cred" ] || pass="${cred#*:}"
-user="$(urldecode "$user")"
-pass="$(urldecode "$pass")"
-
-if [ "$user" = "postgres.xxxx" ] || [ "$user" = "postgres.[YOUR-PROJECT-REF]" ]; then
-  ref="$(env_value VITE_SUPABASE_URL | sed -E 's#^https?://([^.]+)\..*#\1#')"
-  [ -n "$ref" ] || { echo "El usuario de SUPABASE_DB_URL es un marcador y no hay VITE_SUPABASE_URL para completarlo." >&2; exit 1; }
-  user="postgres.$ref"
-  echo "Aviso: el usuario de SUPABASE_DB_URL era un marcador; uso postgres.<id del proyecto de VITE_SUPABASE_URL>."
-fi
-case "$pass" in
-  *YOUR-PASSWORD*|*tu_clave*|*TU_CLAVE*|*tu-clave*|*xxxx*)
-    echo "La clave de SUPABASE_DB_URL en .env.local es un marcador: pon la clave real de la base (Supabase ›" >&2
-    echo "Project Settings › Database; si no la recuerdas, «Reset database password») y vuelve a correr." >&2
-    exit 1;;
-esac
-
-export PGHOST="$host" PGPORT="$port" PGUSER="$user" PGDATABASE="$db" PGAPPNAME="facturo-db-apply" PGCONNECT_TIMEOUT=20
-[ -z "$pass" ] || export PGPASSWORD="$pass"
-case "$host" in localhost|127.0.0.1|::1) ;; *) export PGSSLMODE="${PGSSLMODE:-require}";; esac
-unset URL rest cred pass
+source "$ROOT/scripts/db-env.sh"
 
 PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
@@ -81,6 +35,7 @@ if [ "$MODE" = "--catalogo" ]; then
   shopt -s nullglob
   parts=("$ROOT"/.cache/off/catalog-base-[0-9]*.sql)
   [ ${#parts[@]} -gt 0 ] || { echo "No hay .cache/off/catalog-base-*.sql: corre antes npm run catalog:build" >&2; exit 1; }
+  bash "$ROOT/scripts/db-backup.sh" antes-de-catalogo || { echo "Sin respaldo no cargo nada." >&2; exit 1; }
   echo "Cargando el catálogo base: ${#parts[@]} parte(s)…"
   for f in "${parts[@]}"; do
     printf '  %s: ' "$(basename "$f")"
@@ -107,7 +62,7 @@ revoke all on public.schema_migrations from anon, authenticated;
 SQL
 
 applied="$("${PSQL[@]}" -At -F '|' -c "select version, checksum from public.schema_migrations order by version")"
-pending=0
+todo=()
 for f in "$ROOT"/supabase/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   v="$(basename "$f")"
   [[ "$v" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || { echo "Nombre de migración raro: $v" >&2; exit 1; }
@@ -118,15 +73,25 @@ for f in "$ROOT"/supabase/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
     elif [ "$MODE" = "--estado" ]; then echo "  ya aplicada: $v"; fi
     continue
   fi
-  pending=$((pending + 1))
-  if [ "$MODE" = "--estado" ]; then echo "  pendiente:   $v"; continue; fi
-  echo "  aplicando:   $v"
-  if ! "${PSQL[@]}" -1 -f "$f" -c "insert into public.schema_migrations (version, checksum) values ('$v', '$sum')" \
-       2> >(grep -v -E '^(psql:[^ ]+: )?NOTICE:' >&2); then
-    echo "Falló $v: se revirtió entera (la base quedó como antes de ese archivo). Corrígela y vuelve a correr." >&2
-    exit 1
-  fi
+  if [ "$MODE" = "--estado" ]; then echo "  pendiente:   $v"; fi
+  todo+=("$f")
 done
+pending=${#todo[@]}
+
+if [ "$MODE" != "--estado" ] && [ "$pending" -gt 0 ]; then
+  first="$(basename "${todo[0]}")"
+  bash "$ROOT/scripts/db-backup.sh" "antes-${first%%_*}" || { echo "Sin respaldo no aplico migraciones." >&2; exit 1; }
+  for f in "${todo[@]}"; do
+    v="$(basename "$f")"
+    sum="$(md5sum "$f" | cut -d' ' -f1)"
+    echo "  aplicando:   $v"
+    if ! "${PSQL[@]}" -1 -f "$f" -c "insert into public.schema_migrations (version, checksum) values ('$v', '$sum')" \
+         2> >(grep -v -E '^(psql:[^ ]+: )?NOTICE:' >&2); then
+      echo "Falló $v: se revirtió entera (la base quedó como antes de ese archivo). Corrígela y vuelve a correr." >&2
+      exit 1
+    fi
+  done
+fi
 
 if [ "$MODE" = "--estado" ]; then echo "Pendientes: $pending"; exit 0; fi
 echo "Listo: $pending migración(es) aplicada(s). Para revisar qué falta: bash scripts/db-apply.sh --revisar"

@@ -103,6 +103,29 @@ bash scripts/db-apply.sh --revisar   # corre scripts/db-check.sql: debe terminar
   que anon no tenga permisos en public. Al agregar una migración, suma ahí lo que crea: `run_local.sh` lo corre en modo
   estricto y falla si algo de la base de prueba no está en las listas.
 
+### Los datos del dueño no se pierden
+Publicar una versión nueva de la app no toca la base (son archivos estáticos). Lo que sí la toca —migraciones y la
+carga del catálogo— pasa por tres protecciones:
+1. **Respaldo automático:** `db-apply.sh` corre `scripts/db-backup.sh` antes de aplicar migraciones o cargar el
+   catálogo; si el respaldo falla, no cambia nada. El respaldo es una foto consistente de todas las tablas de `public`
+   en CSV (`.cache/respaldos/AAAA-MM-DD_HHMMSS_<etiqueta>/`, con el conteo de filas en `_tablas.txt`). Usa `psql \copy`
+   porque el proyecto es Postgres 17 y el `pg_dump` 16 de la PC no lo acepta. **Tiene datos reales y reservados**
+   (clientes, ventas, `admin_secrets`): va en `.cache/` (ignorado por git), nunca al repo ni a un chat.
+2. **Las migraciones solo agregan:** `src/data/migrationSafety.test.ts` (parte de `npm test`) falla si una migración
+   trae, fuera de las funciones, `drop table`, `drop column`, `drop schema`, `truncate`, `delete`, `update` o un cambio
+   de tipo de columna. Se reescribe para que agregue (columna nueva con valor por defecto, copiar sin borrar lo viejo).
+   Solo si de verdad hace falta y el dueño lo aprobó: la línea anterior a la sentencia lleva
+   `-- aprobado-borra-datos: <motivo y bloque>`.
+3. **Restaurar:** `bash scripts/db-restore.sh .cache/respaldos/<carpeta> --confirmo-reemplazar` reemplaza los datos
+   por los del respaldo en UNA transacción (si falla, no cambia nada), después de respaldar el estado actual
+   («antes-de-restaurar», para poder deshacer). Acepta respaldos más viejos que la base (las columnas nuevas toman su
+   valor por defecto); no toca `schema_migrations`. Si una migración posterior creó una tabla que apunta a una
+   restaurada, se detiene sin cambiar nada. `supabase/tests/backup_restore.sh` (lo corre `scripts/sql-test.sh`) lo
+   prueba de punta a punta: datos → respaldo → desastre → restauración → cada tabla idéntica.
+
+No cubren las cuentas (Supabase Auth) ni los archivos de Storage (logo, fotos), que siguen en Supabase. Para respaldos
+diarios fuera de la PC: **Supabase Pro** (respaldo diario automático, 7 días) antes de que el negocio dependa de la app.
+
 ### Diferencias con el Postgres de las pruebas
 - **Privilegios por defecto:** Supabase da todo a anon y authenticated sobre lo nuevo de public. `0001` se los quita
   (service_role los conserva) para que valgan solo los `grant` de cada migración; el simulador los imita y
