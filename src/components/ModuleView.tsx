@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
-import { dataUsage, localRepo } from '../data';
+import { useEffect, useMemo, useState } from 'react';
+import { dataUsage, localRepo, repo } from '../data';
+import { reviewAlert } from '../domain/catalogReview';
+import { OPEN_REVIEW_KEY } from './admin/CatalogReview';
 import { backupReminder, readLastBackup, reminderText } from '../data/backupReminder';
 import { storageUsage, usageText } from '../data/storageUsage';
 import { moduleOf, visibleModules, type AppModule, type ModuleSection, type VisibleModule } from '../domain/access';
@@ -70,6 +72,15 @@ export function ModuleView({
     return space ?? reminderText(backupReminder(readLastBackup(), sales));
   }, [mod.id, section]);
   const canBackup = can(user, 'respaldo');
+  // Bloque 194: aviso de datos incompletos para quien maneja productos (fuera de la Caja). Se lee al cambiar de módulo.
+  const canProducts = can(user, 'productos');
+  const [dataAlert, setDataAlert] = useState<{ count: number; text: string } | null>(null);
+  useEffect(() => {
+    if (mod.id === 'caja' || !canProducts) return setDataAlert(null);
+    let live = true;
+    repo.listProducts().then((p) => live && setDataAlert(reviewAlert(p))).catch(() => live && setDataAlert(null));
+    return () => { live = false; };
+  }, [mod.id, canProducts]);
 
   return (
     <section className={`module module-${mod.id}`}>
@@ -86,6 +97,20 @@ export function ModuleView({
         <div className="row backup-reminder" role="status">
           <span>⚠ {reminder}</span>
           {canBackup && <button type="button" onClick={() => onGo(moduleOf('respaldo'), 'respaldo')}>Ir a Respaldo</button>}
+        </div>
+      )}
+      {dataAlert && section !== 'productos' && (
+        <div className="row backup-reminder data-alert" role="status">
+          <span>⚠ {dataAlert.text}</span>
+          <button
+            type="button"
+            onClick={() => {
+              try { sessionStorage.setItem(OPEN_REVIEW_KEY, '1'); } catch { /* sin sessionStorage: se abre a mano */ }
+              onGo(moduleOf('productos'), 'productos');
+            }}
+          >
+            Revisar ahora
+          </button>
         </div>
       )}
       {section === 'vender' && <CheckoutView cashier={name} />}

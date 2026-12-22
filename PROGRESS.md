@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-22 01:33 UTC — Bloque 194: Avisos de datos incompletos para el admin
+**Sin datos persistidos nuevos ni SQL.**
+- **`domain/catalogReview.ts` ampliado:** diez avisos en tres pesos. **Impide vender:** sin precio; de la plantilla y todavía con su código interno. **Daña reportes:** sin costo, sin categoría, código con dígito mal, nombre repetido. **Recomendado:** sin proveedor, sin marca o contenido (envasados), perecible sin vida útil, sin stock mínimo; los combos quedan fuera de estos. Cada aviso trae una línea de qué hacer (`ISSUE_HELP`). `levelCounts`, `reviewAlert` (solo lo importante, para no cansar) e `issuesByPerson` (quién registró los incompletos, con el `audit` del 193).
+- **Revisión del catálogo** (Productos): agrupada por peso, lo recomendado plegado, con qué hacer, quién registró cada producto y el resumen por persona.
+- **Aviso al entrar** (`ModuleView`, fuera de la Caja, para quien tiene «productos»): «12 productos tienen datos por completar: 3 no se pueden vender bien y 9 dañan tus reportes» con «Revisar ahora», que abre Productos con la revisión desplegada.
+- **Pruebas:** `catalogReview.test.ts` (3 nuevas, las de antes con `include: 'importante'`) y la prueba de humo de la revisión. `npm test` 1209 pruebas pasan (155 archivos), `npm run build` bien.
+
 ## 2026-12-22 01:30 UTC — Bloque 193: Quién registró cada producto y cuándo
 **Persistido nuevo:** `Product.audit` (SCHEMA_VERSION 21). Lo de la base (columnas y trigger) va en el bloque 195; la app y la base falsa ya lo usan.
 - **Dominio `domain/productAudit.ts`:** `ProductAudit` {createdAt, createdBy, createdVia, updatedAt, updatedBy}; vías formulario, voz, plantilla, importación, caja. `cleanAudit` (no confía en lo guardado), `auditOnCreate`/`auditOnUpdate`, `backfillAudit` (migración: recupera quién y cuándo de la nota «Creó … (código …)»; sin nota queda «sin dato», no se inventa), `auditLines` («Registrado por Ana el 21/12/2026 a las 10:30, por voz · Último cambio: …»), `productRegistry` con filtros (persona, fechas de Lima, vía, incluir cambios), `registryByUser`, `registryToCsv` y `productHistory` (alta + notas que lo nombran + cambios de precio).

@@ -22,7 +22,7 @@ import { priceList, priceListCount, priceListTitle } from '../../domain/priceLis
 import { localDayKey } from '../../domain/closing';
 import { printElement } from '../../print/printElement';
 import { PriceListSheet } from './PriceListSheet';
-import { CatalogReview } from './CatalogReview';
+import { CatalogReview, OPEN_REVIEW_KEY } from './CatalogReview';
 import { catalogFileName, catalogToCsv } from '../../domain/catalogExport';
 import { downloadText } from '../../export/download';
 import { productsAccess } from '../../domain/access';
@@ -91,6 +91,16 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
   const [history, setHistory] = useState<{ productId: string; changes: PriceChange[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Bloque 194: si se llegó desde el aviso «Revisar ahora», la revisión del catálogo se abre y se muestra.
+  const [openReview] = useState(() => {
+    try {
+      const v = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(OPEN_REVIEW_KEY);
+      if (v) sessionStorage.removeItem(OPEN_REVIEW_KEY);
+      return !!v;
+    } catch {
+      return false;
+    }
+  });
   const [dictating, setDictating] = useState(false);
   const [dictNotes, setDictNotes] = useState<string[]>([]);
   /** El formulario se llenó dictando: el alta queda anotada «por voz» (bloque 193). */
@@ -104,6 +114,10 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
   const priceLocked = !!form.id && !access.prices;
   const reload = () => repo.listProducts().then(setProducts);
   const loadPhoto = (id: string) => repo.getProductPhoto(id).then((value) => setPhotos((m) => ({ ...m, [id]: value })));
+  // Llegó desde «Revisar ahora»: mostrar la revisión cuando ya hay productos.
+  useEffect(() => {
+    if (openReview && products.length) document.getElementById('catalog-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [openReview, products.length > 0]);
   // Carga las fotos que faltan cuando aparecen productos nuevos.
   useEffect(() => {
     for (const p of products) if (!(p.id in photos)) loadPhoto(p.id);
@@ -279,7 +293,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
       {access.prices && <SuggestedPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       <PriceChangesReport products={products} />
-      <CatalogReview products={products} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
+      <CatalogReview products={products} open={openReview} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
       </div>
       {access.edit && <form id="product-form" className="product-form" onSubmit={save}>
         <div className="row between">

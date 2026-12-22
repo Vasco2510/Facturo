@@ -829,3 +829,11 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .registry-table button.link { padding: 0; text-align: left; color: var(--primary); text-decoration: underline; cursor: pointer; }
 .registry-history td { background: var(--surface-2); }
 .product-audit { margin: 0 0 0.35rem; }
+
+/* Revisión del catálogo por peso y aviso al entrar (bloque 194) */
+.review-level { margin: 0.5rem 0; }
+.review-level h4 { margin: 0.5rem 0 0.25rem; font-size: 0.95rem; }
+.review-level.level-impide h4 { color: var(--err); }
+.review-help { margin: 0 0 0.35rem; }
+.badge.level-impide { color: var(--err); font-weight: 700; }
+.badge.level-recomendado { opacity: 0.85; }

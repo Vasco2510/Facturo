@@ -121,6 +121,13 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Qué decir', 'Marca', ': Inca Kola', ': 500 ml', 'Cuántos tienes', '«tengo 24»', 'Ya está lo necesario']) expect(plainVoice, text).toContain(text);
     // …y 🎤 Dictar en el formulario de Productos, con su panel.
     expect(productsScreen).toContain('🎤 Dictar');
+    // Bloque 194: revisión del catálogo por peso, con qué hacer y quién lo registró.
+    const { CatalogReview } = await import('./components/admin/CatalogReview');
+    const reviewed = wrap(createElement(CatalogReview, { open: true, onPick: () => {}, products: [
+      { id: 'r1', barcode: '7750182000123', name: 'Sin precio', priceCents: 0, stock: 0, minStock: 0, unit: 'und' as const, active: true, audit: { createdBy: 'Ana' } },
+      { id: 'r2', barcode: '7751271001342', name: 'Sin proveedor', priceCents: 100, costCents: 50, category: 'X', stock: 0, minStock: 0, unit: 'und' as const, active: true },
+    ] })).replace(/<!-- -->/g, '');
+    for (const text of ['Impide vender (1)', 'No se puede cobrar', 'lo registró Ana', 'Recomendado', 'Por completar según quién los registró: Ana 1']) expect(reviewed, text).toContain(text);
     // Bloque 193: Vitrina › Registros (quién registró cada producto y cuándo).
     const registry = screen(byId('vitrina'), 'registros');
     expect(registry).toMatch(/Cargando|Registros de productos/);

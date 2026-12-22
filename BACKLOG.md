@@ -712,7 +712,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Ficha del producto: «Registrado por X el …, por voz · Último cambio por Y el …» y su historial (cambios de precio y
     notas de actividad). Reporte Vitrina › «Registros de productos» (admin): filtros por persona, fechas y vía, CSV.
     Terminado: pruebas del dominio, contrato en los dos backends y prueba de humo.
-194. [todo] **Avisos de datos incompletos para el admin.** Ampliar `catalogReview`: sin precio, sin costo, sin categoría,
+194. [hecho 2026-12-22] **Avisos de datos incompletos para el admin.** Ampliar `catalogReview`: sin precio, sin costo, sin categoría,
     sin proveedor, sin marca o contenido (envasados), código interno pendiente, perecible sin vida útil, sin stock
     mínimo, código con dígito mal, nombre repetido; cada aviso con su peso (impide vender / daña reportes /
     recomendado) y quién registró el producto (193). Aviso al entrar para quien tiene «productos» («12 productos con
