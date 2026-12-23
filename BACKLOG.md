@@ -723,6 +723,58 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     llenan; revoke a anon; `db-check.sql`; `tests/36_*.sql` en `run_local.sh`; fila en `supabase/README.md`. Solo
     agrega columnas (la guardia de migraciones lo exige). Terminado: `bash scripts/sql-test.sh`.
 
+### Etapa C2 — Escaneo de caja, sesión y pantalla principal (pedido de V45C0 el 2026-12-23; va antes del bloque 199)
+<!-- Lo que el dueño vio al usar la app. Orden: lo más chico y lo que más se usa primero. La pantalla de referencia
+     (una app de banco) está en .cache/referencias/ y NO se sube: se imita la organización, no la marca. -->
+220. [hecho 2026-12-23] **Pitido grabado de caja.** El sonido de lectura es el pitido real que consiguió el dueño: recortado de su
+    grabación (780 Hz, 135 ms, fundidos de 3 y 20 ms, 19 KB) en `public/sounds/pitido-caja.wav`, precargado una vez y
+    tocado con Web Audio (sin demora); funciona sin internet (precache del service worker). Si no carga, suena el pitido
+    sintético. En Equipo › Configuración: «Caja de supermercado» (por defecto), «Pitido agudo» o «Sin sonido» (la
+    preferencia vieja on/off se lee igual). Terminado: pruebas de la preferencia (3 valores y los viejos), del plan de
+    sonido y de que el precache incluye el archivo.
+221. [todo] **La sesión no se pierde.** Si se cierra la app o el navegador, al volver se entra directo y en la misma
+    pantalla (módulo, sección), sin volver a escribir el PIN, mientras el equipo esté «recordado»: sesión en
+    `localStorage` con vencimiento por inactividad (por defecto 12 h, el dueño la cambia o la apaga; «Bloquear» o
+    «Cambiar de usuario» la cierran). En la nube la sesión de Supabase ya queda; solo se salta el paso del PIN dentro del
+    plazo. El carrito en curso tampoco se pierde. Terminado: pruebas puras de la sesión (vence, se renueva, se cierra) y
+    de la ruta guardada; e2e: recargar la página y seguir en la misma pantalla con el mismo carrito.
+222. [todo] **Una lectura por producto y cantidad rápida.** La cámara no suma dos veces el mismo código mientras siga a la
+    vista (se vuelve a contar solo si sale del cuadro o pasan 1,5 s sin verlo); el lector USB mantiene su regla. Tras leer,
+    una barra de cantidad del último producto: ×2 ×3 ×5 ×10, + y −, y teclado (5 cajas iguales = una lectura + «×5»).
+    Lógica pura en `domain/scanDedupe.ts`. Terminado: pruebas de la deduplicación (mismo código seguido, otro código,
+    vuelve tras salir) y de la cantidad.
+223. [todo] **Pantalla Escanear.** Pantalla propia: arriba una franja rectangular de cámara que ocupa como máximo el 20 % del
+    alto visible, con guía de dónde poner el código; debajo, en letra pequeña, la lista de lo leído (nombre, precio,
+    «registrado» o «no registrado» con botón «Registrar»). Lectura continua como en caja: leer, pitar, seguir. Modos:
+    vender (pasa a la Caja), consultar precio y registrar productos nuevos. Terminado: prueba de humo, prueba pura del
+    tamaño de la franja y e2e con códigos simulados.
+224. [todo] **Pantalla principal en vino y blanco.** Inicio de Facturo inspirado en la referencia: cabecera con degradado vino
+    (burdeos/granate) y saludo, menú rápido de íconos en cuadrícula (accesos según permisos: Vender, Productos, Registrar,
+    Comprobantes, Reportes, Equipo, «Ver todo»), tarjetas de resumen debajo (ventas de hoy, datos por completar, por
+    vencer) y dos botones grandes fijos abajo, con «Escanear» como principal. Tema «Vino y blanco» nuevo en
+    `THEME_PRESETS` (claro y oscuro, contraste ≥ 4.5:1) y por defecto para negocios nuevos; los temas ya guardados no
+    cambian. Íconos lucide (paquete). Terminado: pruebas del tema y de los accesos por permiso, prueba de humo, capturas e2e.
+225. [todo] **Dictado con Whisper e IA de Groq, con respaldo Claude.** El 🎤 graba audio (MediaRecorder) y la función
+    `ai-proxy` lo transcribe con Groq Whisper (`whisper-large-v3-turbo`); la ficha la completa un modelo gratis de Groq con
+    salida JSON; si Groq falla o se acaba su cuota, Claude Haiku; si no hay ninguno, el dictado del navegador y las reglas
+    «Sin IA» como hoy. Cadena configurable en Equipo › Configuración › Asistente. Las claves solo como secretos de
+    Supabase. Terminado: pruebas de la cadena con fetch falso (Groq ok, Groq cae → Claude, todo cae → reglas) y del
+    límite mensual.
+226. [necesita a V45C0: crear la cuenta gratis de Groq y guardar GROQ_API_KEY y ANTHROPIC_API_KEY como secretos de Supabase; desplegar ai-proxy]
+    **Encender la IA del dictado.** Con el 225 hecho: `supabase secrets set …`, `supabase functions deploy ai-proxy` y
+    probar un dictado real. Terminado: un producto dictado de verdad con Groq y otro forzando el respaldo Claude.
+227. [todo] **Precios de la competencia (recolector).** Script local `node scripts/precios-mercado.mjs` (no corre en el
+    navegador): busca cada código de barras de la tienda en Plaza Vea, Metro, Wong (catálogo público VTEX) y Tottus, y
+    guarda solo nombre, precio, precio de oferta, fecha y enlace en `.cache/precios/`. Respeta `robots.txt`, va despacio
+    (1 consulta cada 2 s por tienda), se identifica y guarda caché; uso interno, no se republica. Lógica pura de lectura
+    y emparejamiento en `domain/marketPrices.ts`. Terminado: pruebas con respuestas guardadas de ejemplo (sin red).
+228. [todo] **Comparar con el mercado.** En Vitrina › Productos y en el precio sugerido: «Plaza Vea S/ 4.90 · Tottus S/ 5.10
+    (hace 3 días)», alerta si estás muy por encima o por debajo, y reporte de los productos con más diferencia. Carga con
+    `bash scripts/db-apply.sh --precios`. Terminado: pruebas de la comparación y prueba de humo.
+229. [todo] **Bloque SQL de la etapa.** Migración `0037`: tabla `market_prices` (producto, tienda, precio, oferta, fecha,
+    enlace; solo lectura para el equipo, carga solo por el rol del script), vista de la última lectura por tienda,
+    `settings.session` (plazo de la sesión recordada) y lo necesario del 220–225. Test SQL, `db-check.sql` y README.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

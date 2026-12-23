@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
+import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
 
 /** Genera dist/sw.js con la lista de archivos del build (ver src/pwa/serviceWorker.ts). */
 function offlineServiceWorker(): Plugin {
@@ -14,7 +14,7 @@ function offlineServiceWorker(): Plugin {
       base = c.base;
     },
     generateBundle(_opts, bundle) {
-      const files = precacheList([...Object.keys(bundle), 'index.html', 'manifest.webmanifest', 'icon.svg'], base);
+      const files = precacheList([...Object.keys(bundle), ...PUBLIC_PRECACHE], base);
       this.emitFile({ type: 'asset', fileName: SW_FILE, source: serviceWorkerSource(files, base) });
     },
   };

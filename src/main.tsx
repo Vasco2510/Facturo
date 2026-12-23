@@ -7,6 +7,7 @@ import { backend, cloudClient, initData, repo } from './data';
 import type { CloudClient } from './data/cloudAuth';
 import { SettingsProvider } from './settings/SettingsContext';
 import { startOfflineSupport } from './pwa/register';
+import { preloadScanSound } from './scanner/feedback';
 import './styles.css';
 
 startOfflineSupport();
@@ -15,6 +16,9 @@ startOfflineSupport();
 // después se muestra la app (la pantalla de ingreso o la caja si ya hay sesión en esta pestaña).
 // Con VITE_BACKEND=supabase va antes la puerta de la nube (correo y contraseña) y, ya dentro, la configuración y el
 // equipo se leen de la nube (bloque 176). Si algo falla, un aviso, nunca en blanco.
+// Bloque 220: el pitido grabado se decodifica de entrada para que la primera lectura ya suene con él.
+void preloadScanSound();
+
 void initData().then(async () => {
   let content: ReactNode;
   if (backend.kind === 'error') {

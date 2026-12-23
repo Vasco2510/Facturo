@@ -3,6 +3,26 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-23 15:47 UTC — Bloque 220: Pitido grabado de caja
+- Pedido de V45C0 (2026-12-23): nueva Etapa C2 (bloques 220–229) antes del 199: pitido real, sesión que no se pierde,
+  una lectura por producto con cantidad rápida, pantalla Escanear (franja de cámara ≤ 20 % del alto + lista), pantalla
+  principal en vino y blanco, dictado con Groq Whisper + IA de Groq con respaldo Claude, precios de la competencia.
+- El dueño dejó en `public/` un video de 7,8 s (H.264 + AAC) y una captura de referencia. Ambos se movieron a
+  `.cache/referencias/` (privado): la captura muestra su nombre y la marca de un banco, y `public/` se sube al repo
+  público y se publica.
+- Análisis del audio con Chrome (decodifica AAC): el pitido de la grabación es un tono de **780 Hz** muy limpio (pureza
+  0,90 frente a ≤ 0,5 del ruido), tres veces (55, 130 y 315 ms). Se recortó el de 4,21 s: 135 ms de tono + cola, fundido
+  de entrada 3 ms y de salida 20 ms, normalizado a 0,9 → `public/sounds/pitido-caja.wav` (WAV PCM 44,1 kHz mono, 19 KB).
+- `scanner/beep.ts`: `ScanSound` caja / agudo / off (lo guardado antes como on/off se lee igual), `SCAN_SOUNDS`,
+  `okSoundSource` (grabación si está lista; si no, el tono). `scanner/feedback.ts`: `preloadScanSound()` (fetch +
+  decodeAudioData una vez, al arrancar en `main.tsx`; si falla reintenta en la próxima lectura) y `AudioBufferSource`
+  para tocarlo sin demora; el error sigue con los dos tonos graves.
+- `pwa/serviceWorker.ts` `PUBLIC_PRECACHE` (index, manifest, ícono y el pitido): suena sin internet (`dist/sw.js` lo lista).
+- Equipo › Configuración › Sonido al escanear: tres opciones; al elegir, suena.
+- Pruebas: 1221 en verde (157 archivos; el WAV real se revisa: RIFF/WAVE, 44,1 kHz, 0,08–0,4 s, < 40 KB, en precache).
+  e2e `sonido.e2e.ts`: Chromium lo descarga y decodifica. `npm run e2e` en verde en los 4 proyectos (axe sin hallazgos
+  nuevos). tsc y build pasan.
+
 ## 2026-12-22 04:34 UTC — Bloque 198: Accesibilidad automática
 - Paquete nuevo (dev): `@axe-core/playwright` 4.14 (MPL-2.0, aceptada con condición: se usa sin modificar).
 - `e2e/axe.ts`: axe-core con WCAG 2.0/2.1/2.2 A y AA en cada pantalla del recorrido; hallazgo = «pantalla › regla».

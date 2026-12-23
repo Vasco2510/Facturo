@@ -1,5 +1,8 @@
 /**
- * Pitido de caja al leer un código (bloque 191). Lo puro: qué tonos suenan y si este equipo tiene el sonido encendido.
+ * Pitido de caja al leer un código (bloques 191 y 220).
+ * Bloque 220: por defecto suena la GRABACIÓN de una caja que consiguió el dueño (`SCAN_SAMPLE_FILE`, recortada de su
+ * video: tono de 780 Hz, 135 ms); el tono sintético queda como opción «Pitido agudo» y como respaldo si la grabación
+ * aún no cargó o no se pudo decodificar. Lo puro: qué tonos suenan y si este equipo tiene el sonido encendido.
  * El sonido de un lector de supermercado es un tono agudo, corto y «cuadrado» (~2.7 kHz, ~110 ms); el error, dos
  * tonos graves. Entrada y salida de volumen de unos milisegundos para que no chasquee el parlante.
  * Preferencia del equipo (no del negocio): `localStorage` con su propia clave, como el asistente (domain/aiSettings.ts).
@@ -42,24 +45,46 @@ export const beepLength = (plan: BeepPlan) => Math.max(...plan.tones.map((t) => 
 
 export const SCAN_SOUND_KEY = 'pos-app/scan-sound';
 
+/** Archivo de `public/` con el pitido grabado (también va en el precache: suena sin internet). */
+export const SCAN_SAMPLE_FILE = 'sounds/pitido-caja.wav';
+
+/** Sonido elegido en este equipo. */
+export type ScanSound = 'caja' | 'agudo' | 'off';
+
+export const SCAN_SOUNDS: { id: ScanSound; label: string; help: string }[] = [
+  { id: 'caja', label: 'Caja de supermercado', help: 'El pitido grabado de una caja registradora.' },
+  { id: 'agudo', label: 'Pitido agudo', help: 'Un tono electrónico corto, más agudo.' },
+  { id: 'off', label: 'Sin sonido', help: 'Solo vibra el celular.' },
+];
+
+/** Qué tocar para un código leído bien: la grabación si ya está lista; si no, el tono sintético. */
+export function okSoundSource(choice: ScanSound, sampleReady: boolean): 'grabacion' | 'tono' | 'nada' {
+  if (choice === 'off') return 'nada';
+  return choice === 'caja' && sampleReady ? 'grabacion' : 'tono';
+}
+
 interface TextStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-/** Encendido salvo que en este equipo se haya apagado a propósito. */
-export function readScanSound(store: TextStore | null | undefined): boolean {
+/**
+ * El sonido de este equipo. Lo guardado antes del bloque 220 era 'on'/'off': 'on' (o nada) es «Caja de
+ * supermercado» y 'off' sigue apagado.
+ */
+export function readScanSound(store: TextStore | null | undefined): ScanSound {
   try {
-    return store?.getItem(SCAN_SOUND_KEY) !== 'off';
+    const v = store?.getItem(SCAN_SOUND_KEY);
+    return v === 'off' ? 'off' : v === 'agudo' ? 'agudo' : 'caja';
   } catch {
-    return true;
+    return 'caja';
   }
 }
 
-export function writeScanSound(store: TextStore | null | undefined, on: boolean) {
+export function writeScanSound(store: TextStore | null | undefined, sound: ScanSound) {
   try {
-    store?.setItem(SCAN_SOUND_KEY, on ? 'on' : 'off');
+    store?.setItem(SCAN_SOUND_KEY, sound);
   } catch {
-    /* sin almacenamiento: queda encendido */
+    /* sin almacenamiento: queda el de fábrica */
   }
 }
