@@ -24,3 +24,30 @@ test('escanear dos productos, cobrar en efectivo y ver la venta en el historial'
   await expect(page.locator('main')).toContainText('11.10');
   expect(errors).toEqual([]);
 });
+
+test('en la cámara: 5 iguales = una lectura + «5»; ▲ y ▼ ajustan de a uno (bloque 222)', async ({ page }, info) => {
+  test.skip(info.project.name.endsWith('oscuro'), 'no depende del color');
+  const errors = collectPageErrors(page);
+  await enterAsOwner(page);
+  await goTo(page, 'Caja');
+  await page.getByRole('button', { name: /Cámara/ }).click();
+  await expect(page.getByRole('dialog', { name: /Cámara/ })).toBeVisible();
+  // La cámara falsa no lee códigos: se escribe en el campo de la Caja, como haría un lector USB con la cámara abierta.
+  const scan = page.getByLabel('Código de barras');
+  await scan.fill(internalEAN13(1)); // Arroz extra 1 kg, S/ 4.80
+  await scan.press('Enter');
+  const qty = page.getByRole('group', { name: 'Cantidad de Arroz extra 1 kg' });
+  await expect(qty.getByText('Último leído')).toBeVisible();
+  await qty.getByRole('button', { name: 'Más' }).click();
+  await qty.getByRole('button', { name: '5', exact: true }).click();
+  await expect(qty.locator('output')).toHaveText('5');
+  await qty.getByRole('button', { name: 'Sumar uno de Arroz extra 1 kg' }).click();
+  await qty.getByRole('button', { name: 'Sumar uno de Arroz extra 1 kg' }).click();
+  await qty.getByRole('button', { name: 'Restar uno de Arroz extra 1 kg' }).click();
+  await expect(qty.locator('output')).toHaveText('6');
+  await expect(qty).toContainText('28.80');
+  await page.screenshot({ path: `.cache/capturas/${info.project.name}/1b-caja-camara-cantidad.png`, animations: 'disabled' });
+  await page.getByRole('dialog', { name: /Cámara/ }).getByRole('button', { name: 'Cobrar' }).click();
+  await expect(page.getByRole('heading', { name: /Cobrar S\/\s?28\.80/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});

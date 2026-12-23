@@ -837,3 +837,15 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .review-help { margin: 0 0 0.35rem; }
 .badge.level-impide { color: var(--err); font-weight: 700; }
 .badge.level-recomendado { opacity: 0.85; }
+
+/* Bloque 222: cantidad del último leído (▼ n ▲, atajos 5 y 10 plegados). Botones de al menos 44 px (dedo). */
+.last-qty { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; margin: 0.5rem 0;
+  background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); }
+.last-qty-name { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.last-qty > .link { flex: none; padding-inline: 0.25rem; }
+.last-qty-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.last-qty-step { display: inline-flex; align-items: center; gap: 0.25rem; }
+.last-qty-step button, .last-qty-quick button { min-width: var(--tap, 44px); min-height: var(--tap, 44px); font-size: 1.1rem; }
+.last-qty-step output { min-width: 2.5ch; text-align: center; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.last-qty-quick { display: inline-flex; gap: 0.25rem; }
+.last-qty.compact { margin: 0; background: var(--card); color: var(--text); }

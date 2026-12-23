@@ -343,6 +343,11 @@ describe('pantallas (render en servidor)', () => {
     const camRepeat = renderToString(createElement(StackCamera, { ...camProps, repeat: '7750000000999', stack: [], onPay: undefined }));
     for (const text of ['¿Lleva otro igual?', 'Sumar otro', 'Apunta a un código']) expect(camRepeat).toContain(text);
     expect(camRepeat).not.toContain('>Cobrar<');
+    // Bloque 222: cantidad del último leído con ▲ ▼ dentro de la cámara (no mientras pregunta por el repetido).
+    const arroz = { productId: 'p1', barcode: '2000000000015', name: 'Arroz extra 1 kg', unitPriceCents: 480, quantity: 3, stock: 40 };
+    const camQty = renderToString(createElement(StackCamera, { ...camProps, lastLine: arroz, onSetQty: noop })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    for (const text of ['Último leído', 'Arroz extra 1 kg', 'Sumar uno de Arroz extra 1 kg', 'Restar uno de Arroz extra 1 kg', '>3<', 'S/ 14.40', '>Más<']) expect(camQty, text).toContain(text);
+    expect(renderToString(createElement(StackCamera, { ...camProps, repeat: '1', lastLine: arroz, onSetQty: noop }))).not.toContain('Último leído');
     // Bloque 151: «Sin código». El botón está en la Caja; la cuadrícula, las formas de venta y el teclado se dibujan.
     expect(vendorAlone).toContain('Sin código');
     const { BulkGrid, BulkEntry } = await import('./components/BulkCash');

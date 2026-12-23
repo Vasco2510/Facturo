@@ -1,6 +1,7 @@
 import { productLabel } from '../domain/productProfile';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { bulkConflict, cartReducer, lineTotal, linesOverStock } from '../domain/cart';
+import { lastCountedLine } from '../domain/quickQty';
 import type { BulkSale } from '../domain/bulk';
 import { checkoutTotals, discountLabel, isAutoDiscount, type DiscountInput } from '../domain/discount';
 import { loadCart, refreshCart, saveCart } from '../domain/cartStorage';
@@ -343,6 +344,9 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [paying, holdCurrent, mayCharge]);
 
+  // Bloque 222: en la cámara el carrito no se ve: ahí va la cantidad del último leído con ▲ ▼ (en la vista normal ya la
+  // tiene la línea de arriba del carrito, con − y +; repetirla saturaría la pantalla).
+  const lastLine = lastCountedLine(lines);
   return (
     <section className={mayCharge ? 'checkout has-cash-bar' : 'checkout'}>
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
@@ -406,6 +410,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           }}
           onDismissRepeat={() => setRepeat(null)}
           onUndo={undoScan}
+          lastLine={consultingRef.current ? null : lastLine}
+          onSetQty={(productId, quantity) => dispatch({ type: 'setQty', productId, quantity })}
           onClose={closeCamera}
           onPay={mayCharge && lines.length ? () => {
             closeCamera();

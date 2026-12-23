@@ -738,7 +738,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     «Cambiar de usuario» la cierran). En la nube la sesión de Supabase ya queda; solo se salta el paso del PIN dentro del
     plazo. El carrito en curso tampoco se pierde. Terminado: pruebas puras de la sesión (vence, se renueva, se cierra) y
     de la ruta guardada; e2e: recargar la página y seguir en la misma pantalla con el mismo carrito.
-222. [en curso desde 2026-12-23 17:10 UTC] **Una lectura por producto y cantidad rápida.** La cámara no suma dos veces el mismo código mientras siga a la
+222. [hecho 2026-12-23] **Una lectura por producto y cantidad rápida.** La cámara no suma dos veces el mismo código mientras siga a la
     vista (se vuelve a contar solo si sale del cuadro o pasan 1,5 s sin verlo); el lector USB mantiene su regla. Tras leer,
     el último producto muestra su cantidad con **dos flechas ▲ ▼** (cada toque suma o resta 1) y, sin saturar, un solo
     atajo plegable con ×5 y ×10 (5 cajas iguales = una lectura + «×5»). Respuesta de V45C0 del 2026-12-23. Lógica pura en

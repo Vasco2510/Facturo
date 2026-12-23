@@ -3,6 +3,20 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-23 16:18 UTC — Bloque 222: Una lectura por producto y cantidad rápida
+- La deduplicación de la cámara ya existía (bloque 120, `scanGate` en `domain/stackScan.ts`): el mismo código a la vista
+  no se vuelve a sumar y, si reaparece dentro de 1,5 s, la Caja pregunta «¿Lleva otro igual?». Lo nuevo es la cantidad.
+- `domain/quickQty.ts`: `stepQty` (de a uno, nunca baja de 1 ni pasa 9999), `QUICK_AMOUNTS` = 5 y 10, `countsByUnit` (a
+  granel no aplica), `lastCountedLine` (el último leído va arriba del carrito).
+- `components/LastQtyStepper.tsx`: «Último leído», nombre, precio c/u y total, ▼ cantidad ▲ (botones de 44 px) y
+  «Más» plegado con 5 y 10 (respuesta de V45C0: flechas arriba/abajo, sin saturar). Va en la cámara de la Caja
+  (`StackCamera`, no mientras pregunta por el repetido ni en Consultar). En la vista normal no se muestra: la línea de
+  arriba del carrito ya tiene − y + (la captura e2e mostró que repetirlo saturaba). Será la base de la pantalla
+  Escanear (223).
+- Playwright con cámara falsa (`--use-fake-device-for-media-stream`, permiso de cámara). e2e: abrir la cámara, leer el
+  arroz una vez, «Más» → 5, ▲ ▲ ▼ → 6, S/ 28.80, Cobrar desde la cámara → «Cobrar S/ 28.80».
+- Pruebas: 1234 en verde (159 archivos). `npm run e2e`: 11 pasan, 9 omitidas a propósito. tsc y build pasan.
+
 ## 2026-12-23 15:52 UTC — Bloque 221: La sesión no se pierde
 - Antes la sesión vivía en `sessionStorage` (se perdía al cerrar la pestaña o el navegador) y la app abría siempre en
   Caja. El carrito ya se guardaba en `localStorage` (`cartStorage.ts`) y no cambia.
