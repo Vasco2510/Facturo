@@ -4,6 +4,9 @@ import { BulkEditor } from './BulkEditor';
 import { countAdjustment } from '../../domain/inventory';
 import { isValidQty, parseQty } from '../../domain/scale';
 import { parsePEN } from '../../domain/money';
+import { compareWithMarket, diffText, pricesByCode } from '../../domain/marketCompare';
+import type { MarketPrice } from '../../domain/marketPrices';
+import { MarketLine } from './MarketView';
 import type { PriceChange, Product } from '../../domain/types';
 import { applyQuickEdit, filterShowcase, planQuickEdit, SHOWCASE_STATUS_LABEL, type QuickEditDraft, type ShowcaseStatus } from '../../domain/showcase';
 import { productPhotos, repo } from '../../data';
@@ -81,6 +84,16 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [form, setForm] = useState<Form>(empty);
+  // Bloque 228: precios del mercado para el producto de la ficha (si hay lecturas).
+  const [market, setMarket] = useState<MarketPrice[]>([]);
+  useEffect(() => {
+    let alive = true;
+    repo.listMarketPrices().then((m) => alive && setMarket(m), () => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const marketByCode = useMemo(() => pricesByCode(market), [market]);
   const [photo, setPhoto] = useState<PhotoDraft>({ value: null, changed: false });
   const [filter, setFilter] = useState('');
   const [category, setCategory] = useState('');
@@ -361,6 +374,10 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
           <input inputMode="decimal" aria-label="Precio con IGV" disabled={priceLocked} title={priceLocked ? 'No tienes permiso para cambiar precios' : undefined} placeholder={form.unit === 'kg' ? 'Precio por kg con IGV (S/)' : 'Precio con IGV (S/)'} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
           <input inputMode="decimal" aria-label="Costo" placeholder="Costo (opcional)" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} />
         </div>
+        {(() => {
+          const c = compareWithMarket({ barcode: form.barcode.trim(), altBarcodes: parseAltCodes(form.altCodes), priceCents: 0 }, marketByCode, new Date(), parsePEN(form.price) ?? 0);
+          return c ? <MarketLine line={c.line} alert={c.alert} diff={diffText(c)} /> : null;
+        })()}
         <input
           aria-label="Precio por mayor (opcional)"
           disabled={priceLocked}

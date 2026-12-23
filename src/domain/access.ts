@@ -32,6 +32,7 @@ export type ModuleSection =
   | 'cargar'
   | 'catalogo'
   | 'registros'
+  | 'mercado'
   | 'apariencia'
   | 'movimiento'
   | 'historial'
@@ -91,6 +92,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'catalogo', label: 'Catálogo base', anyOf: ['productos'] },
       // Quién registró cada producto y cuándo (bloque 193): trazabilidad para quien ve los reportes (admin y dueño).
       { id: 'registros', label: 'Registros', anyOf: ['ver_reportes'] },
+      // Precios de la competencia (bloque 228): para decidir precios; lo ve quien los cambia o ve los reportes.
+      { id: 'mercado', label: 'Mercado', anyOf: ['cambiar_precios', 'ver_reportes'] },
       // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
       { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },
     ],

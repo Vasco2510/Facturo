@@ -902,3 +902,12 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 /* Cabecera azul marino: «Mi PIN» y «Cambiar de usuario» con el texto de la cabecera (el color de enlace no se lee ahí). */
 header button.link { color: var(--on-header); text-decoration: underline; text-underline-offset: 3px; }
 header button.link.selected { font-weight: 700; }
+
+/* Bloque 228: comparar con el mercado. La alerta va en texto y en color (nunca solo color). */
+.market-table { width: 100%; border-collapse: collapse; }
+.market-table th, .market-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+.market-price { display: block; font-size: 0.85rem; }
+.market-line { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }
+.market-caro, .market-line.market-caro { color: var(--err); }
+.market-barato, .market-line.market-barato { color: var(--warn-strong, var(--text)); }
+.market-table tr.market-caro td:first-child, .market-table tr.market-barato td:first-child { color: var(--text); font-weight: 600; }

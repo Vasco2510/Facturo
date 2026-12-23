@@ -8,6 +8,8 @@
 #   bash scripts/db-apply.sh --revisar   corre scripts/db-check.sql (qué falta en la base; no cambia nada)
 #   bash scripts/db-apply.sh --catalogo  carga el catálogo base (bloque 187): corre .cache/off/catalog-base-*.sql, que
 #                                        arma `npm run catalog:build`; cada parte es import_catalog_base (repetible)
+#   bash scripts/db-apply.sh --precios   carga los precios del mercado (bloque 228): corre .cache/precios/carga.sql, que
+#                                        arma `npm run precios:mercado` (import_market_prices, repetible)
 #
 # La conexión sale de SUPABASE_DB_URL en .env.local (ignorado por git): la cadena del «Session pooler» del panel de
 # Supabase (Connect › Session pooler), con la clave de la base. Si el usuario quedó como «postgres.xxxx», se completa
@@ -21,7 +23,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-aplicar}"
-case "$MODE" in aplicar|--estado|--revisar|--catalogo) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo]" >&2; exit 2;; esac
+case "$MODE" in aplicar|--estado|--revisar|--catalogo|--precios) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo|--precios]" >&2; exit 2;; esac
 
 source "$ROOT/scripts/db-env.sh"
 
@@ -29,6 +31,16 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
 if [ "$MODE" = "--revisar" ]; then
   exec "${PSQL[@]}" -f "$ROOT/scripts/db-check.sql"
+fi
+
+if [ "$MODE" = "--precios" ]; then
+  f="$ROOT/.cache/precios/carga.sql"
+  [ -s "$f" ] || { echo "No hay .cache/precios/carga.sql: corre antes npm run precios:mercado" >&2; exit 1; }
+  bash "$ROOT/scripts/db-backup.sh" antes-de-precios || { echo "Sin respaldo no cargo nada." >&2; exit 1; }
+  echo "Cargando precios del mercado…"
+  "${PSQL[@]}" -At -1 -f "$f" || { echo "Falló la carga (se revirtió entera)." >&2; exit 1; }
+  "${PSQL[@]}" -At -c "select 'Última lectura por tienda: ' || coalesce(string_agg(store || ' ' || n, ', ' order by store), 'ninguna') from (select store, count(*) n from public.market_prices_latest group by store) s" || true
+  exit 0
 fi
 
 if [ "$MODE" = "--catalogo" ]; then

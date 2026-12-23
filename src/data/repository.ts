@@ -1,4 +1,5 @@
 import type { ActivityEntry } from '../domain/activity';
+import type { MarketPrice } from '../domain/marketPrices';
 import type { ProductVia } from '../domain/productAudit';
 import type { User, UserInput } from '../domain/users';
 import type { LoginResult } from '../domain/login';
@@ -116,6 +117,13 @@ export interface PosRepository {
   listCatalogBase(since?: string): Promise<CatalogBaseItem[]>;
   /** Un ítem visible del catálogo base por código (con sus variantes UPC/EAN), o null. Local: null. */
   findCatalogBase(code: string): Promise<CatalogBaseItem | null>;
+  /**
+   * Precios del mercado (bloque 228): la última lectura de cada tienda y código. Local: lo importado en este equipo
+   * (archivo del recolector `npm run precios:mercado`); nube: la vista `market_prices_latest` (0037; vacío si falta).
+   */
+  listMarketPrices(): Promise<MarketPrice[]>;
+  /** Local: junta un archivo del recolector con lo anterior y devuelve cuántas lecturas quedan. Nube: se cargan con `db-apply.sh --precios`. */
+  importMarketPrices(prices: MarketPrice[]): Promise<number>;
   /** Corrige (con `id`), oculta o agrega a mano un ítem del catálogo base (bloque 189). Solo el dueño; local: no hay. Devuelve el id. */
   saveCatalogBaseItem(input: CatalogItemInput, user: string): Promise<string>;
   schedulePrice(input: { productId: string; priceCents: number; startsOn: string; user: string }): Promise<ScheduledPrice>;

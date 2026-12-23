@@ -28,6 +28,7 @@ import { PantryTemplateView } from './admin/PantryTemplateView';
 import { StoreSetupView } from './admin/StoreSetupView';
 import { ProductRegistryView } from './admin/ProductRegistryView';
 import { CatalogBaseView } from './admin/CatalogBaseView';
+import { MarketView } from './admin/MarketView';
 import { PortionGuideView } from './admin/PortionGuideView';
 import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
@@ -136,6 +137,7 @@ export function ModuleView({
       )}
       {section === 'catalogo' && <CatalogBaseView user={name} />}
       {section === 'registros' && <ProductRegistryView />}
+      {section === 'mercado' && <MarketView />}
       {section === 'apariencia' && <AppearanceView />}
       {section === 'movimiento' && <DayMovementView />}
       {section === 'historial' && <HistoryView />}

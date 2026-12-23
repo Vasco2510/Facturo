@@ -1,3 +1,4 @@
+import { cleanMarketPrice, mergeLatest, type MarketPrice } from '../domain/marketPrices';
 import { DEFAULT_BULK, isStockFree, sellFromRef } from '../domain/bulk';
 import type { CatalogBaseItem, CatalogItemInput } from '../domain/catalogBase';
 import { cleanProfile, productLabel, profileOf, withProfile } from '../domain/productProfile';
@@ -59,6 +60,9 @@ import {
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { auditOnCreate, auditOnUpdate, backfillAudit, cleanAudit, type ProductVia } from '../domain/productAudit';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
+
+/** Bloque 228: precios del mercado importados en este equipo (fuera del estado de la app). */
+const MARKET_PRICES_KEY = 'pos-app/market-prices';
 
 export const SCHEMA_VERSION = 21;
 
@@ -818,6 +822,22 @@ export class LocalRepository implements PosRepository {
     this.note(s, 'producto', user, bulkPriceText(input, plan.apply.length, scopeName));
     this.save(s);
     return plan;
+  }
+
+  /** Precios del mercado (bloque 228): en este equipo, fuera del estado de la app (no van en respaldos ni migraciones). */
+  async listMarketPrices(): Promise<MarketPrice[]> {
+    try {
+      const raw = this.store.getItem(MARKET_PRICES_KEY);
+      return raw ? mergeLatest((JSON.parse(raw) as unknown[]).map(cleanMarketPrice).filter((p): p is MarketPrice => p !== null)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async importMarketPrices(prices: MarketPrice[]): Promise<number> {
+    const all = mergeLatest(await this.listMarketPrices(), prices.map(cleanMarketPrice).filter((p): p is MarketPrice => p !== null));
+    this.store.setItem(MARKET_PRICES_KEY, JSON.stringify(all));
+    return all.length;
   }
 
   /** El catálogo base vive solo en la nube (bloque 188): aquí no hay, sin error. */

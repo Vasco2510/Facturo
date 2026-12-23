@@ -19,6 +19,7 @@ import type { ProductVia } from '../domain/productAudit';
 import { cashMoveFromRow, creditAccountFromRow, creditPaymentFromRow, saleFromRows, saleRpcArgs, shiftFromRow, statementEntryFromRow } from './cloudCashRows';
 import { appearanceVersionFromRow, customerFromRow, logoFileName, nameLookup, priceChangeFromRow, productFromRow, productPhotoPath, productSaveRow, promotionFromRow, promotionRow, scheduledPriceFromRow, settingsFromRow, settingsSaveArgs, supplierFromRow, supplierRow } from './cloudRows';
 import { activityFromRow, INVITE_PREFIX, inviteIdOf, movementFromRow, purchaseDocFromRows, purchaseDraftArg, supplierPaymentFromRow, userFromTeamRow } from './cloudStockRows';
+import { marketPriceFromRow, type MarketPrice } from '../domain/marketPrices';
 import { MISSING_MIGRATION_TEXT, must, type CloudDb, type CloudRow, type CloudSelect } from './cloudDb';
 import { PosError, type AuthorizeStepResult, type PosRepository, type ProductInput, type SaveProductOptions } from './repository';
 import type { ActivityEntry } from '../domain/activity';
@@ -674,6 +675,17 @@ export class SupabaseRepository implements PosRepository {
       order: [{ column: 'updated_at' }, { column: 'id' }],
     });
     return rows.map(catalogItemFromRow);
+  }
+
+  /** Vista `market_prices_latest` (0037). Si la base todavía no la tiene, no hay precios (no es un error de la caja). */
+  async listMarketPrices(): Promise<MarketPrice[]> {
+    const res = await (await this.getDb()).select('market_prices_latest', { order: [{ column: 'barcode' }, { column: 'store' }] });
+    if (res.error && ['PGRST205', '42P01'].includes(res.error.code ?? '')) return [];
+    return (must(res) ?? []).map(marketPriceFromRow).filter((p): p is MarketPrice => p !== null);
+  }
+
+  async importMarketPrices(_prices: MarketPrice[]): Promise<number> {
+    throw new PosError('En la nube los precios del mercado se cargan desde la PC: bash scripts/db-apply.sh --precios');
   }
 
   async findCatalogBase(code: string): Promise<CatalogBaseItem | null> {

@@ -108,6 +108,9 @@ describe('pantallas (render en servidor)', () => {
       }
     }
     const byId = (id: string) => modules.find((m) => m.id === id)!;
+    // Bloque 228: Vitrina › Mercado (sin lecturas todavía; en local, importar el archivo del recolector).
+    const mercado = screen(byId('vitrina'), 'mercado');
+    for (const t of ['Comparar con el mercado', 'Importar precios', 'Cargando']) expect(mercado, t).toContain(t);
     expect(screen(byId('caja'), 'vender')).toContain('Cobrar');
     expect(screen(byId('caja'), 'vender')).not.toContain('Pantallas de');
     const productsScreen = screen(byId('vitrina'), 'productos');
@@ -442,7 +445,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

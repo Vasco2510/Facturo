@@ -17,6 +17,7 @@ import {
   cacheKey,
   isFresh,
   latestPrices,
+  marketPricesLoadSql,
   marketTargets,
   parseTottus,
   parseVtex,
@@ -115,5 +116,7 @@ it('recolecta precios del mercado', async () => {
   const all = latestPrices(cache);
   const day = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(`${dir}/precios-${day}.json`, JSON.stringify(all, null, 1), 'utf8');
+  // Para la nube: bash scripts/db-apply.sh --precios carga este archivo (repetible: lo ya cargado no se duplica).
+  fs.writeFileSync(`${dir}/carga.sql`, marketPricesLoadSql(all), 'utf8');
   console.log(JSON.stringify({ respaldo: csv, productos: targets.length, tiendas: summary, lecturas: all.length, archivo: `${dir}/precios-${day}.json` }, null, 2));
 });

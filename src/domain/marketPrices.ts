@@ -310,3 +310,80 @@ export function productsFromBackupCsv(rows: string[][]): { barcode: string; name
       active: a >= 0 ? r[a] === 't' || r[a] === 'true' : h >= 0 ? r[h] !== 't' && r[h] !== 'true' : true,
     }));
 }
+
+/**
+ * SQL de carga para `bash scripts/db-apply.sh --precios` (función `import_market_prices` de la migración 0037): un
+ * solo archivo con una sentencia por trozo.
+ */
+export function marketPricesLoadSql(prices: readonly MarketPrice[], chunk = 500): string {
+  const out: string[] = [];
+  for (let i = 0; i < prices.length; i += chunk) {
+    // El texto viene de afuera: sin la etiqueta de las comillas no puede cerrar el literal.
+    const json = JSON.stringify(prices.slice(i, i + chunk)).replace(/\$precios\$/g, '');
+    out.push(`select import_market_prices($precios$${json}$precios$::jsonb);\n`);
+  }
+  return out.join('');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// En la app: leer lo cargado (archivo del recolector o la vista de la nube)
+
+const STORE_IDS = new Set<string>(MARKET_STORES.map((s) => s.id));
+const URL_OK = /^https:\/\/www\.(plazavea\.com\.pe|metro\.pe|wong\.pe|tottus\.com\.pe)\//;
+
+/** Una lectura válida (mismas reglas que `pos_market_price_problem` de la 0037) o null. */
+export function cleanMarketPrice(v: unknown): MarketPrice | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const int = (x: unknown) => typeof x === 'number' && Number.isInteger(x);
+  if (typeof o.store !== 'string' || !STORE_IDS.has(o.store)) return null;
+  if (typeof o.barcode !== 'string' || !/^\d{8,14}$/.test(o.barcode)) return null;
+  if (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 160) return null;
+  if (!int(o.priceCents) || (o.priceCents as number) <= 0 || (o.priceCents as number) > 10_000_000) return null;
+  if (!int(o.regularCents) || (o.regularCents as number) < (o.priceCents as number)) return null;
+  if (o.match !== 'codigo' && o.match !== 'nombre') return null;
+  if (o.score != null && (typeof o.score !== 'number' || o.score < 0 || o.score > 1)) return null;
+  const url = typeof o.url === 'string' ? o.url : '';
+  if (url && !URL_OK.test(url)) return null;
+  if (typeof o.at !== 'string' || !Number.isFinite(Date.parse(o.at))) return null;
+  return {
+    store: o.store as MarketStoreId, barcode: o.barcode, name: o.name.trim(), priceCents: o.priceCents as number,
+    regularCents: o.regularCents as number, offer: (o.regularCents as number) > (o.priceCents as number),
+    available: typeof o.available === 'boolean' ? o.available : null, url, at: new Date(o.at).toISOString(), match: o.match,
+    ...(typeof o.score === 'number' ? { score: o.score } : {}),
+  };
+}
+
+/** Lee un archivo `precios-AAAA-MM-DD.json`: las lecturas válidas y cuántas se descartaron. */
+export function readMarketFile(text: string): { prices: MarketPrice[]; skipped: number } | { error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { error: 'El archivo no es JSON' };
+  }
+  if (!Array.isArray(raw)) return { error: 'El archivo no es una lista de precios (usa el precios-AAAA-MM-DD.json del recolector)' };
+  const prices = raw.map(cleanMarketPrice).filter((p): p is MarketPrice => p !== null);
+  return { prices, skipped: raw.length - prices.length };
+}
+
+/** Junta lecturas y deja la más reciente de cada tienda y código. */
+export function mergeLatest(...lists: readonly (readonly MarketPrice[])[]): MarketPrice[] {
+  const best = new Map<string, MarketPrice>();
+  for (const list of lists) {
+    for (const p of list) {
+      const k = cacheKey(p.store, p.barcode);
+      const cur = best.get(k);
+      if (!cur || Date.parse(p.at) > Date.parse(cur.at)) best.set(k, p);
+    }
+  }
+  return [...best.values()];
+}
+
+/** Fila de la vista `market_prices_latest` (0037) → lectura. */
+export function marketPriceFromRow(r: Record<string, unknown>): MarketPrice | null {
+  return cleanMarketPrice({
+    store: r.store, barcode: r.barcode, name: r.name, priceCents: r.price_cents, regularCents: r.regular_cents,
+    available: r.available, url: r.url, match: r.match, score: r.score == null ? undefined : Number(r.score), at: r.read_at,
+  });
+}

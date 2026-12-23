@@ -150,3 +150,15 @@ describe('qué buscar', () => {
     expect(productsFromBackupCsv([['barcode', 'name', 'hidden'], ['7750182002363', 'Gaseosa', 'f'], ['7751271027656', 'Leche', 't']]).map((p) => p.active)).toEqual([true, false]);
   });
 });
+
+describe('SQL de carga', () => {
+  it('una sentencia por trozo y un nombre no puede cerrar el literal', async () => {
+    const { marketPricesLoadSql } = await import('./marketPrices');
+    const p = { store: 'plazavea', barcode: '7750182002363', name: 'Raro $precios$; drop table x;', priceCents: 270, regularCents: 270, offer: false, available: true, url: '', at: AT, match: 'codigo' } as const;
+    const sql = marketPricesLoadSql([p, p, p], 2);
+    expect(sql.match(/^select import_market_prices\(\$precios\$\[/gm)).toHaveLength(2);
+    expect(sql.match(/\$precios\$/g)).toHaveLength(4);
+    expect(sql).toContain('Raro ; drop table x;');
+    expect(marketPricesLoadSql([])).toBe('');
+  });
+});

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatPEN } from '../../domain/money';
 import type { BulkScope } from '../../domain/bulkPrice';
 import { NO_CATEGORY, categoryKey, endingsText, parseEndings, suggestedPlan, suggestedProblem, validMarginPct, type PricingConfig, type SuggestOnly, type SuggestedPriceInput } from '../../domain/suggestedPrice';
@@ -7,6 +7,9 @@ import type { Product } from '../../domain/types';
 import type { Supplier } from '../../domain/suppliers';
 import { useSettings } from '../../settings/SettingsContext';
 import { repo } from '../../data';
+import { compareWithMarket, diffText, pricesByCode } from '../../domain/marketCompare';
+import type { MarketPrice } from '../../domain/marketPrices';
+import { MarketLine } from './MarketView';
 
 const numText = (n: number) => String(n).replace('.', ',');
 const parseNum = (t: string): number | null => {
@@ -26,6 +29,17 @@ export function SuggestedPrices(props: { products: Product[]; suppliers: Supplie
   const [byCategory, setByCategory] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(settings.pricing.byCategory).map(([k, v]) => [k, numText(v)])));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Bloque 228: el sugerido junto a los precios del mercado (si hay lecturas).
+  const [market, setMarket] = useState<MarketPrice[]>([]);
+  useEffect(() => {
+    let alive = true;
+    repo.listMarketPrices().then((m) => alive && setMarket(m), () => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const byCode = useMemo(() => pricesByCode(market), [market]);
+  const byId = useMemo(() => new Map(props.products.map((p) => [p.id, p])), [props.products]);
 
   // Categorías con productos y las que ya tienen margen propio.
   const rowsOfCategories = useMemo(() => {
@@ -171,7 +185,14 @@ export function SuggestedPrices(props: { products: Product[]; suppliers: Supplie
               <tbody>
                 {plan.rows.map((r) => (
                   <tr key={r.productId} className={r.problem ? 'warn' : undefined}>
-                    <td>{r.name}{r.active ? '' : ' (inactivo)'}</td>
+                    <td>
+                      {r.name}{r.active ? '' : ' (inactivo)'}
+                      {(() => {
+                        const p = byId.get(r.productId);
+                        const c = p && compareWithMarket(p, byCode, new Date(), r.newCents);
+                        return c ? <><br /><MarketLine line={c.line} alert={c.alert} diff={diffText(c)} /></> : null;
+                      })()}
+                    </td>
                     <td>{formatPEN(r.costCents)}</td>
                     <td>{r.oldCents > 0 ? formatPEN(r.oldCents) : 'sin precio'}</td>
                     <td>{formatPEN(r.newCents)}</td>
