@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, normalizeSettings, settingsProblem } from './settings';
+import { deriveTheme } from './theme';
 
 describe('configuración del negocio', () => {
   it('completa valores por defecto y descarta basura', () => {
@@ -8,7 +9,7 @@ describe('configuración del negocio', () => {
     expect(s.businessName).toBe('Bodega Rosita');
     expect(s.ruc).toBe('');
     expect('extra' in s).toBe(false);
-    expect(s.theme.primary).toBe('#0f766e');
+    expect(s.theme.primary).toBe('#6d1a36'); // vino de fábrica desde el bloque 224
     expect(s.typography).toEqual({ font: 'system', size: 'normal', headingFont: 'system', headingWeight: 'bold', totalSize: 'normal' });
     // Bloque 143: lo guardado antes (solo letra y tamaño) pone la misma letra en los títulos.
     expect(normalizeSettings({ typography: { font: 'rounded', size: 'large' } }).typography).toEqual({ font: 'rounded', size: 'large', headingFont: 'rounded', headingWeight: 'bold', totalSize: 'normal' });
@@ -22,7 +23,7 @@ describe('configuración del negocio', () => {
     const nuevo = normalizeSettings({ colorMode: 'auto', themeDark: { primary: '#93c5fd', text: 'x' } });
     expect(nuevo.colorMode).toBe('auto');
     // Los botones siguen al color principal si no tenían color propio (bloque 142).
-    expect(nuevo.themeDark).toEqual({ ...DEFAULT_SETTINGS.themeDark, primary: '#93c5fd', button: '#93c5fd' });
+    expect(nuevo.themeDark).toEqual(deriveTheme({ ...DEFAULT_SETTINGS.themeDark, primary: '#93c5fd' }));
     expect(normalizeSettings({ colorMode: 'noche' }).colorMode).toBe('claro');
   });
   it('los datos de antes del bloque 142 ganan colores derivados y el estilo de fábrica', () => {
@@ -33,7 +34,7 @@ describe('configuración del negocio', () => {
     const nuevo = normalizeSettings({ style: { corners: 'rectas', density: 'x', cashButtons: 'grande' }, theme: { header: '#123456', error: 'rojo' } });
     expect(nuevo.style).toEqual({ corners: 'rectas', density: 'normal', cashButtons: 'grande' });
     expect(nuevo.theme.header).toBe('#123456');
-    expect(nuevo.theme.error).toBe('#b91c1c');
+    expect(nuevo.theme.error).toBe(DEFAULT_SETTINGS.theme.error); // error inválido: el de fábrica
   });
   it('valida nombre, RUC y teléfono', () => {
     expect(settingsProblem(DEFAULT_SETTINGS)).toBeNull();

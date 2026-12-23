@@ -1,19 +1,19 @@
 :root {
-  --accent: #0f766e;
-  --bg: #f8fafc;
+  --accent: #6d1a36;
+  --bg: #f2f3f5;
   --card: #fff;
-  --text: #0f172a;
+  --text: #1b2333;
   --muted: #64748b;
   --warn: #f2e0d3;
   --warn-strong: #b45309;
-  --err: #b91c1c;
+  --err: #b42318;
   --on-accent: #fff;
-  --btn: #0f766e;
+  --btn: #6d1a36;
   --on-btn: #fff;
-  --header: #fff;
-  --on-header: #0f172a;
+  --header: #16213e;
+  --on-header: #fff;
   --on-err: #fff;
-  --ok: #047857;
+  --ok: #1f7a55;
   --ok-bg: #d1fae5;
   --border: #cbd5e1;
   --border-soft: #e2e8f0;
@@ -875,3 +875,30 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .scan-log-item.no-registrado .scan-log-status { color: var(--err); font-weight: 600; }
 .scan-log-meta .link { min-height: 32px; padding: 0 0.25rem; font-size: 0.8rem; }
 .scan-screen .stack-camera-bottom { background: var(--surface-1, var(--card)); border-top: 1px solid var(--border-soft); }
+
+/* Bloque 224: Inicio. Cabecera con degradado vino/azul marino (--grad-header, el texto --on-header ya cumple 4.5:1),
+   grilla de accesos con íconos y dos botones grandes fijos abajo, al alcance del pulgar. Solo tokens del tema. */
+.home { display: grid; gap: var(--gap); padding-bottom: calc(var(--tap) * 2 + 2.5rem); }
+.home-hero { background: var(--grad-header, var(--header)); color: var(--on-header); border-radius: var(--radius-lg, var(--radius-card)); padding: 1.1rem 1.2rem 1.2rem; box-shadow: var(--shadow-2, none); }
+.home-hero h1 { margin: 0; font-size: 1.5rem; color: inherit; }
+.home-greet { margin: 0; opacity: 0.9; }
+.home-figure { margin: 0.8rem 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }
+.home-figure strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.home-figure small { opacity: 0.9; }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.6rem; }
+.home-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; min-height: 5.5rem; padding: 0.6rem 0.4rem; background: var(--surface-1, var(--card)); color: var(--text); border: 1px solid var(--border-soft); border-radius: var(--radius-lg, var(--radius-card)); box-shadow: var(--shadow-1, none); font-size: 0.85rem; font-weight: 600; text-align: center; transition: transform var(--dur-fast, 150ms) var(--ease, ease); }
+.home-tile:hover { transform: translateY(-1px); }
+.home-tile-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--surface-3, var(--bg)); color: var(--accent); }
+.home-card { display: flex; gap: 0.7rem; align-items: center; text-align: left; background: var(--surface-1, var(--card)); color: var(--text); border: 1px solid var(--border-soft); border-left: 4px solid var(--warn-strong, var(--accent)); border-radius: var(--radius-lg, var(--radius-card)); padding: 0.7rem 0.9rem; }
+.home-card span { display: grid; gap: 0.15rem; }
+.home-card small { color: var(--muted); font-weight: 400; }
+.home-choose { border: 1px solid var(--border-soft); border-radius: var(--radius-lg, var(--radius-card)); padding: 0.6rem 0.8rem; }
+.home-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.6rem max(0.75rem, env(safe-area-inset-left)) calc(0.6rem + env(safe-area-inset-bottom)); background: var(--surface-1, var(--card)); border-top: 1px solid var(--border-soft); box-shadow: var(--shadow-2, none); }
+.home-main { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: calc(var(--tap) * 1.5); font-size: 1.1rem; font-weight: 700; border-radius: var(--radius-lg, var(--radius-btn)); background: var(--surface-2, var(--card)); color: var(--text); border: 1px solid var(--border-soft); }
+.home-main.primary { background: var(--grad-btn, var(--btn)); color: var(--on-btn); border-color: var(--btn); }
+.home-actions .home-change { grid-column: 1 / -1; justify-self: center; min-height: 32px; font-size: 0.8rem; }
+.home-actions.single { grid-template-columns: 1fr; }
+@media (min-width: 900px) { .home { max-width: 860px; margin-inline: auto; } .home-actions { position: static; background: none; border: 0; box-shadow: none; padding: 0; } .home { padding-bottom: 0; } }
+/* Cabecera azul marino: «Mi PIN» y «Cambiar de usuario» con el texto de la cabecera (el color de enlace no se lee ahí). */
+header button.link { color: var(--on-header); text-decoration: underline; text-underline-offset: 3px; }
+header button.link.selected { font-weight: 700; }

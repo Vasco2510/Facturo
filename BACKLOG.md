@@ -749,7 +749,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     «registrado» o «no registrado» con botón «Registrar»). Lectura continua como en caja: leer, pitar, seguir. Modos:
     vender (pasa a la Caja), consultar precio y registrar productos nuevos. Terminado: prueba de humo, prueba pura del
     tamaño de la franja y e2e con códigos simulados.
-224. [todo] **Pantalla principal en vino y blanco.** Inicio de Facturo inspirado en la referencia: cabecera con degradado vino
+224. [hecho 2026-12-23] **Pantalla principal en vino y blanco.** Inicio de Facturo inspirado en la referencia: cabecera con degradado vino
     (burdeos/granate) y saludo, menú rápido de íconos en cuadrícula (accesos según permisos: Vender, Productos, Registrar,
     Comprobantes, Reportes, Equipo, «Ver todo»), tarjetas de resumen debajo (ventas de hoy, datos por completar, por
     vencer) y dos botones grandes fijos abajo: «Escanear» (principal) y un segundo de uso frecuente que aún no se define (V45C0, 2026-12-23): queda **configurable** por el dueño entre Vender, Consultar precio y Registrar, con «Vender» por defecto. Tema «Vino y blanco» nuevo en

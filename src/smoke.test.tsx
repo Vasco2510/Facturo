@@ -70,8 +70,16 @@ describe('pantallas (render en servidor)', () => {
     expect(login).toContain('sin PIN');
     expect(login).not.toContain('Cobrar');
     expect(renderToString(createElement(LoginView, { users: [], onLogin: () => {} }))).toContain('No hay usuarios activos');
-    // Con sesión del Dueño entra directo a la caja.
+    // Con sesión del Dueño entra a Inicio (bloque 224): accesos rápidos y los dos botones grandes.
     writeSession(globalThis.sessionStorage, { userId: users[0].id, at: '2026-12-16T15:00:00Z' });
+    const { startRemembered, withNav, writeRemembered } = await import('./domain/rememberedSession');
+    // Recordada en Caja: al abrir, vuelve a donde estaba.
+    const inCaja = (id: string) => writeRemembered(globalThis.localStorage, withNav(startRemembered(id, new Date()), 'caja', 'vender', new Date()));
+    globalThis.localStorage.removeItem('pos-app/remembered-session');
+    const inicio = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users }))).replace(/<!-- -->/g, '');
+    for (const t of ['>Inicio</button>', 'Accesos rápidos', 'Consultar precio', 'Movimiento del día', 'Ver todo', '>Escanear<', 'Cambiar el segundo botón']) expect(inicio).toContain(t);
+    expect(inicio).not.toContain('Cobrar');
+    inCaja(users[0].id);
     const html = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
     expect(html).toContain('Cambiar de usuario');
     for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`>${label}</button>`);
@@ -211,7 +219,7 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Versiones y archivo', 'Exportar apariencia (.json)', 'Importar apariencia (.json)', 'Cada «Guardar» deja una versión']) expect(look, text).toContain(text);
     // Bloque 141: temas listos y modo claro / oscuro / automático.
     const colors = wrap(createElement(AppearanceView, { initialSection: 'colores' }));
-    for (const text of ['Temas listos', 'Verde Facturo', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {
+    for (const text of ['Temas listos', 'Vino y azul marino', 'Verde fresco', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {
       expect(colors, text).toContain(text);
     }
     // Bloque 142: colores de cabecera, botones y avisos; estilo con esquinas, densidad y botones de la Caja.
@@ -306,6 +314,7 @@ describe('pantallas (render en servidor)', () => {
     let team = await repo.listUsers();
     const asUser = (id: string) => {
       writeSession(globalThis.sessionStorage, { userId: id, at: '2026-12-16T15:00:00Z' });
+      inCaja(id);
       return wrap(createElement(App, { initialUsers: team }));
     };
     // Vendedor: Caja, Historial y su turno; sin Admin. El dueño aún no tiene PIN, pero Mía sí:

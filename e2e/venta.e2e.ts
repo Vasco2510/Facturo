@@ -62,3 +62,26 @@ test('en la cámara: 5 iguales = una lectura + «5»; ▲ y ▼ ajustan de a uno
   await expect(page.getByRole('heading', { name: /Cobrar S\/\s?28\.80/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Inicio: «Escanear» abre la cámara de Caja y «Consultar precio» entra en modo consulta (bloque 224)', async ({ page }, info) => {
+  test.skip(info.project.name.endsWith('oscuro'), 'no depende del color');
+  const errors = collectPageErrors(page);
+  await enterAsOwner(page);
+  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Inicio', exact: true })).toHaveClass(/selected/);
+  await page.getByRole('button', { name: 'Escanear', exact: true }).click();
+  const camera = page.getByRole('dialog', { name: /Cámara/ });
+  await expect(camera).toBeVisible();
+  await expect(camera.getByRole('radio', { name: 'Vender' })).toHaveAttribute('aria-checked', 'true');
+  await camera.getByRole('button', { name: 'Listo', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Inicio', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('button', { name: 'Consultar precio' }).click();
+  await expect(camera.getByRole('radio', { name: 'Consultar precio' })).toHaveAttribute('aria-checked', 'true');
+  // El segundo botón se cambia en este equipo y queda guardado.
+  await camera.getByRole('button', { name: 'Listo', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Inicio', exact: true }).click();
+  await page.getByRole('button', { name: 'Cambiar el segundo botón' }).click();
+  await page.getByRole('radio', { name: 'Registrar producto' }).click();
+  await expect(page.locator('.home-actions').getByRole('button', { name: 'Registrar producto' })).toBeVisible();
+  await page.screenshot({ path: `.cache/capturas/${info.project.name}/inicio.png`, fullPage: true, animations: 'disabled' });
+  expect(errors).toEqual([]);
+});

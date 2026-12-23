@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DARK_THEME, DEFAULT_THEME, MIN_CONTRAST, THEME_PRESETS, activeTheme, contrastRatio, isDarkTheme, mix, normalizeColorMode, normalizeHex, normalizeTheme, presetOf, readableOn, resolveColorMode, themeToCssVars, themeWarnings } from './theme';
+import { DEFAULT_DARK_THEME, DEFAULT_THEME, deriveTheme, MIN_CONTRAST, THEME_PRESETS, activeTheme, contrastRatio, isDarkTheme, mix, normalizeColorMode, normalizeHex, normalizeTheme, presetOf, readableOn, resolveColorMode, themeToCssVars, themeWarnings } from './theme';
 
 describe('colores de la marca', () => {
   it('normaliza hex', () => {
@@ -10,7 +10,8 @@ describe('colores de la marca', () => {
   });
   it('rellena el tema con valores por defecto', () => {
     expect(normalizeTheme(undefined)).toEqual(DEFAULT_THEME);
-    expect(normalizeTheme({ primary: '#f00', text: 'nope' })).toEqual({ ...DEFAULT_THEME, primary: '#ff0000', button: '#ff0000' });
+    // Otro color base = un tema propio: los extras que falten se calculan desde la base (como los datos de antes del 142).
+    expect(normalizeTheme({ primary: '#f00', text: 'nope' })).toEqual(deriveTheme({ ...DEFAULT_THEME, primary: '#ff0000' }));
   });
   it('calcula contraste WCAG', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 1);
@@ -35,9 +36,9 @@ describe('colores de la marca', () => {
 });
 
 describe('temas listos y modo oscuro (bloque 141)', () => {
-  it('hay seis temas con ids únicos y colores válidos', () => {
-    expect(THEME_PRESETS).toHaveLength(6);
-    expect(new Set(THEME_PRESETS.map((p) => p.id)).size).toBe(6);
+  it('hay siete temas con ids únicos y colores válidos (bloque 224: + Vino y azul marino)', () => {
+    expect(THEME_PRESETS).toHaveLength(7);
+    expect(new Set(THEME_PRESETS.map((p) => p.id)).size).toBe(7);
     for (const p of THEME_PRESETS) {
       expect(normalizeTheme(p.light)).toEqual(p.light);
       expect(normalizeTheme(p.dark)).toEqual(p.dark);
@@ -84,12 +85,13 @@ describe('temas listos y modo oscuro (bloque 141)', () => {
     const uva = THEME_PRESETS.find((p) => p.id === 'uva')!;
     expect(presetOf({ ...uva.light }, { ...uva.dark })?.id).toBe('uva');
     expect(presetOf({ ...uva.light, primary: '#000000' }, uva.dark)).toBeNull();
-    expect(normalizeTheme({ primary: '#123' }, DEFAULT_DARK_THEME)).toEqual({ ...DEFAULT_DARK_THEME, primary: '#112233', button: '#112233' });
+    expect(normalizeTheme({ primary: '#123' }, DEFAULT_DARK_THEME)).toEqual(deriveTheme({ ...DEFAULT_DARK_THEME, primary: '#112233' }));
+    expect(normalizeTheme({}, DEFAULT_DARK_THEME)).toEqual(DEFAULT_DARK_THEME); // sin nada: el oscuro de fábrica tal cual
   });
 
   it('en un tema oscuro los errores se aclaran para leerse', () => {
-    expect(themeToCssVars(DEFAULT_THEME)['--err']).toBe('#b91c1c');
-    expect(themeToCssVars(DEFAULT_DARK_THEME)['--err']).toBe('#fca5a5');
+    expect(themeToCssVars(DEFAULT_THEME)['--err']).toBe('#b42318');
+    expect(themeToCssVars(DEFAULT_DARK_THEME)['--err']).toBe('#ff8a80');
   });
 });
 

@@ -41,7 +41,26 @@ export function deriveTheme(b: BaseTheme): Theme {
   };
 }
 
-export const DEFAULT_THEME: Theme = deriveTheme({
+/**
+ * Tema de fábrica desde el bloque 224 (pedido de V45C0): blanco y vino (granate) tendiendo a oscuros, con plomos y azul
+ * marino. Fondo plomo muy claro, tarjetas blancas, texto azul marino casi negro, cabecera azul marino y botones vino. El
+ * verde queda solo para «éxito» (venta registrada): es un significado, no decoración. Los datos ya guardados con otro
+ * tema no cambian (normalizeSettings conserva lo guardado).
+ */
+export const DEFAULT_THEME: Theme = {
+  primary: '#6d1a36',
+  accent: '#1f7a55',
+  background: '#f2f3f5',
+  surface: '#ffffff',
+  text: '#1b2333',
+  header: '#16213e',
+  button: '#6d1a36',
+  warning: '#9a5b13',
+  error: '#b42318',
+};
+
+/** El verde de fábrica hasta el bloque 223: queda como tema listo «Verde fresco». */
+export const GREEN_THEME: Theme = deriveTheme({
   primary: '#0f766e',
   accent: '#047857',
   background: '#f8fafc',
@@ -78,7 +97,10 @@ export function normalizeTheme(raw: unknown, fallback: Theme = DEFAULT_THEME): T
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const base: BaseTheme = { ...fallback };
   for (const k of ['primary', 'accent', 'background', 'surface', 'text'] as const) base[k] = normalizeHex(r[k]) ?? fallback[k];
-  const out = deriveTheme(base);
+  // Extras que faltan: si la base es la del tema de respaldo, sus propios extras (el tema de fábrica tiene cabecera azul
+  // marino propia, bloque 224); si no, se calculan desde la base como siempre (los datos viejos se ven igual).
+  const sameBase = (['primary', 'accent', 'background', 'surface', 'text'] as const).every((k) => base[k] === fallback[k]);
+  const out = sameBase ? { ...fallback } : deriveTheme(base);
   for (const k of EXTRA_KEYS) out[k] = normalizeHex(r[k]) ?? out[k];
   return out;
 }
@@ -218,7 +240,19 @@ export interface ThemePreset {
 }
 
 /** Los colores oscuros de fábrica (acompañan a DEFAULT_THEME). */
-export const DEFAULT_DARK_THEME: Theme = deriveTheme({
+export const DEFAULT_DARK_THEME: Theme = {
+  primary: '#d0708c',
+  accent: '#4fbf8b',
+  background: '#0e1424',
+  surface: '#182036',
+  text: '#e7e9ee',
+  header: '#0a0f1c',
+  button: '#9b2c4f',
+  warning: '#f5b748',
+  error: '#ff8a80',
+};
+
+export const GREEN_DARK_THEME: Theme = deriveTheme({
   primary: '#2dd4bf',
   accent: '#34d399',
   background: '#0f172a',
@@ -228,7 +262,8 @@ export const DEFAULT_DARK_THEME: Theme = deriveTheme({
 
 /** Seis temas de partida, cada uno con su versión clara y oscura; todos pasan WCAG AA (probado). */
 export const THEME_PRESETS: readonly ThemePreset[] = [
-  { id: 'facturo', label: 'Verde Facturo', help: 'El de fábrica: sobrio y fresco.', light: DEFAULT_THEME, dark: DEFAULT_DARK_THEME },
+  { id: 'facturo', label: 'Vino y azul marino', help: 'El de Facturo: blanco, vino, plomos y azul marino. Elegante y serio.', light: DEFAULT_THEME, dark: DEFAULT_DARK_THEME },
+  { id: 'verde', label: 'Verde fresco', help: 'Sobrio y fresco (el de fábrica hasta diciembre 2026).', light: GREEN_THEME, dark: GREEN_DARK_THEME },
   {
     id: 'oceano',
     label: 'Azul océano',

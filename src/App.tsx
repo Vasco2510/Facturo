@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChangePinForm, LoginView } from './components/LoginView';
 import { ModuleView } from './components/ModuleView';
+import { HomeView } from './components/HomeView';
 import { UpdateBanner } from './components/UpdateBanner';
 import { StorageAlert } from './components/StorageAlert';
 import { repo } from './data';
@@ -56,11 +57,13 @@ function initialSession(tab: KeyValueStore, device: KeyValueStore, users: User[]
     const user = sessionUser({ userId: rem.userId, at: rem.at }, users);
     if (user) {
       const module = MODULE_IDS.find((m) => m === rem.module) ?? 'caja';
-      return { user, rem, module, sections: (rem.sections ?? {}) as Partial<Record<AppModule, ModuleSection>> };
+      // Bloque 224: sin lugar guardado (o estaba en Inicio) se vuelve a Inicio.
+      const home = !rem.module || rem.module === 'inicio';
+      return { user, rem, module, home, sections: (rem.sections ?? {}) as Partial<Record<AppModule, ModuleSection>> };
     }
   }
   clearRemembered(device, tab); // vencida o de alguien que ya no puede entrar
-  return { user: sessionUser(readSession(tab), users), rem: null, module: 'caja' as AppModule, sections: {} };
+  return { user: sessionUser(readSession(tab), users), rem: null, module: 'caja' as AppModule, home: true, sections: {} };
 }
 
 /**
@@ -78,6 +81,8 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
   // Módulo elegido y la última pantalla vista en cada módulo; «Mi PIN» se abre aparte. Con sesión recordada, donde estaba.
   const [mod, setMod] = useState<AppModule>(start.module);
   const [lastSection, setLastSection] = useState<Partial<Record<AppModule, ModuleSection>>>(start.sections);
+  // Bloque 224: Inicio no es un módulo; es la llegada después del PIN y el botón «Inicio» de la cabecera.
+  const [home, setHome] = useState(start.home);
   const remembered = useRef<RememberedSession | null>(start.rem);
   // Quien ya estaba dentro (sesión de la pestaña de antes del bloque 221) pasa a tener sesión recordada.
   useEffect(() => {
@@ -117,6 +122,7 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
     remember(startRemembered(u.id, new Date()));
     setCurrent(u);
     setMod('caja');
+    setHome(true);
     setLastSection({});
     setPinOpen(false);
   };
@@ -176,7 +182,13 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
   const go = (m: AppModule, section: ModuleSection) => {
     if (remembered.current) remember(withNav(remembered.current, m, section, new Date()));
     setMod(m);
+    setHome(false);
     setLastSection((prev) => ({ ...prev, [m]: section }));
+    setPinOpen(false);
+  };
+  const goHome = () => {
+    if (remembered.current) remember({ ...remembered.current, module: 'inicio', lastActive: new Date().toISOString() });
+    setHome(true);
     setPinOpen(false);
   };
 
@@ -185,10 +197,11 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
       <header>
         {brand}
         <nav className="tabs modules" aria-label="Módulos">
+          <button type="button" className={!pinOpen && home ? 'selected' : ''} onClick={goHome}>Inicio</button>
           {modules.map((m) => (
             <button
               key={m.id}
-              className={!pinOpen && nav?.module.id === m.id ? 'selected' : ''}
+              className={!pinOpen && !home && nav?.module.id === m.id ? 'selected' : ''}
               onClick={() => go(m.id, lastSection[m.id] ?? m.sections[0].id)}
             >
               {m.label}
@@ -207,6 +220,8 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
         <main>
           {pinOpen ? (
             <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setPinOpen(false)} onCancel={() => setPinOpen(false)} />
+          ) : home && nav ? (
+            <HomeView user={current} onGo={go} tab={store} device={device} />
           ) : nav ? (
             <ModuleView module={nav.module} section={nav.section} onGo={go} user={current} onTeamChanged={refreshUsers} />
           ) : (

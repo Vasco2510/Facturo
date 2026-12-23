@@ -23,6 +23,7 @@ import { tiersSummary } from '../domain/wholesale';
 import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
 import { repo } from '../data';
 import { StackCamera } from './StackCamera';
+import { takeCameraIntent } from '../domain/home';
 import { ProductThumb } from './ProductThumb';
 import { pushScan, undoLastScan, type ScanEntry } from '../domain/stackScan';
 import { ScanInput } from '../scanner/ScanInput';
@@ -72,6 +73,15 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   useEffect(() => {
     saveCart(window.localStorage, lines);
   }, [lines]);
+
+  // Bloque 224: «Escanear» o «Consultar precio» en Inicio dejan un aviso de un solo uso: entrar con la cámara abierta.
+  useEffect(() => {
+    if (typeof sessionStorage === 'undefined') return;
+    const intent = takeCameraIntent(sessionStorage);
+    if (!intent) return;
+    setConsulting(intent === 'consultar');
+    openCamera();
+  }, []);
 
   useEffect(() => {
     saveHeld(window.localStorage, held);
