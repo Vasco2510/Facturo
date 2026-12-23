@@ -2,6 +2,7 @@ import { productLabel } from '../domain/productProfile';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { bulkConflict, cartReducer, lineTotal, linesOverStock } from '../domain/cart';
 import { lastCountedLine } from '../domain/quickQty';
+import { addScanLog, type ScanLogItem } from '../domain/scanScreen';
 import type { BulkSale } from '../domain/bulk';
 import { checkoutTotals, discountLabel, isAutoDiscount, type DiscountInput } from '../domain/discount';
 import { loadCart, refreshCart, saveCart } from '../domain/cartStorage';
@@ -43,6 +44,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const [camera, setCamera] = useState(false);
   // Cámara con productos apilados (bloque 120): lecturas para «deshacer el último» y código repetido por confirmar.
   const [scans, setScans] = useState<ScanEntry[]>([]);
+  // Bloque 223: todo lo leído con la cámara (también lo no registrado y las consultas), para la lista de la pantalla Escanear.
+  const [scanLog, setScanLog] = useState<ScanLogItem[]>([]);
   const [repeat, setRepeat] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   // «Sin código» (bloque 151): granel por peso, monto o porción.
@@ -245,14 +248,21 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   }, [scaleCfg, showCard]);
 
   /** Lectura de la cámara apilada: suma y guarda la lectura para poder deshacerla. */
-  const cameraCode = useCallback(async (code: string) => {
+  const cameraCode = useCallback(async (code: string, qty?: number) => {
     setRepeat(null);
-    const entry = await handleCode(code);
+    const known = await repo.findProductByBarcode(code);
+    const consult = consultingRef.current;
+    const entry = await handleCode(code, qty);
     if (entry) setScans((s) => pushScan(s, entry));
+    const base = { code, at: Date.now(), ...(known ? { name: productLabel(known), priceCents: known.priceCents } : {}) };
+    if (consult) setScanLog((l) => addScanLog(l, { ...base, status: known ? 'consulta' : 'no-registrado' }));
+    else if (entry) setScanLog((l) => addScanLog(l, { ...base, name: entry.name, status: 'registrado', quantity: entry.quantity }));
+    else if (!known) setScanLog((l) => addScanLog(l, { ...base, status: 'no-registrado' }));
   }, [handleCode]);
 
   function openCamera() {
     setScans([]);
+    setScanLog([]);
     setRepeat(null);
     setCamera(true);
   }
@@ -351,7 +361,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     <section className={mayCharge ? 'checkout has-cash-bar' : 'checkout'}>
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
       <div className="scan-bar">
-        <ScanInput ref={inputRef} onCode={handleCode} />
+        <ScanInput ref={inputRef} onCode={(c, q) => (camera ? cameraCode(c, q) : handleCode(c, q))} />
         <button type="button" onClick={() => (camera ? closeCamera() : openCamera())}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
         <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}>🔍 Buscar</button>
         {mayCharge && (
@@ -411,6 +421,14 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           onDismissRepeat={() => setRepeat(null)}
           onUndo={undoScan}
           lastLine={consultingRef.current ? null : lastLine}
+          log={scanLog}
+          mode={consultingRef.current ? 'consultar' : 'vender'}
+          onMode={mayConsult ? (m) => setConsulting(m === 'consultar') : undefined}
+          onRegister={mayRegister ? (code) => {
+            closeCamera();
+            setUnknown(code);
+            setRegistering(true);
+          } : undefined}
           onSetQty={(productId, quantity) => dispatch({ type: 'setQty', productId, quantity })}
           onClose={closeCamera}
           onPay={mayCharge && lines.length ? () => {

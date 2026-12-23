@@ -3,6 +3,22 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-23 16:39 UTC — Bloque 223: Pantalla Escanear
+- La cámara de la Caja pasa a ser la pantalla Escanear (`StackCamera`, pedido de V45C0 del 2026-12-23): arriba una
+  franja rectangular de cámara de a lo más el 20 % del alto visible (`CameraScanner strip`, alto al día si se gira el
+  celular), debajo el total en vivo, Vender / Consultar precio, la cantidad ▲▼ del último leído (bloque 222) y la lista de
+  lo leído en letra pequeña (0,8 rem): nombre, precio, «agregado» / «no registrado» con botón «Registrar» (abre el
+  registro rápido de la Caja con ese código) / «consulta». Abajo Deshacer, Cobrar y Listo. Colores del tema (antes era
+  negro fijo).
+- `domain/scanScreen.ts`: `stripHeightPx` (el 20 %, hacia abajo), `addScanLog` (más nueva arriba, clave correlativa,
+  últimas 40), `scanLogSummary` («2 leídos · 1 sin registrar»).
+- Con la pantalla abierta, el lector USB (o lo escrito) entra por el mismo camino que la cámara: aparece en la lista y
+  se puede deshacer; «3*código» se respeta.
+- e2e (cámara falsa): la franja mide ≤ 20 % y > 15 % del alto; un código desconocido aparece como «no registrado» con
+  «Registrar». Captura en `.cache/capturas/celular-claro/1b-caja-camara-cantidad.png`.
+- Pruebas: 1237 en verde (160 archivos). tsc y build pasan. Para ahorrar, en el bloque solo se corrieron las pruebas
+  de esta pantalla en navegador (las de recorrido no la tocan).
+
 ## 2026-12-23 16:18 UTC — Bloque 222: Una lectura por producto y cantidad rápida
 - La deduplicación de la cámara ya existía (bloque 120, `scanGate` en `domain/stackScan.ts`): el mismo código a la vista
   no se vuelve a sumar y, si reaparece dentro de 1,5 s, la Caja pregunta «¿Lleva otro igual?». Lo nuevo es la cantidad.

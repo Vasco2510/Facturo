@@ -348,6 +348,13 @@ describe('pantallas (render en servidor)', () => {
     const camQty = renderToString(createElement(StackCamera, { ...camProps, lastLine: arroz, onSetQty: noop })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
     for (const text of ['Último leído', 'Arroz extra 1 kg', 'Sumar uno de Arroz extra 1 kg', 'Restar uno de Arroz extra 1 kg', '>3<', 'S/ 14.40', '>Más<']) expect(camQty, text).toContain(text);
     expect(renderToString(createElement(StackCamera, { ...camProps, repeat: '1', lastLine: arroz, onSetQty: noop }))).not.toContain('Último leído');
+    // Bloque 223: pantalla Escanear: franja de cámara, Vender/Consultar y la lista de lo leído (con «Registrar» si falta).
+    const log = [
+      { key: '2', code: '7750000000999', status: 'no-registrado' as const, at: 2 },
+      { key: '1', code: '2000000000015', status: 'registrado' as const, name: 'Arroz extra 1 kg', priceCents: 480, quantity: 1, at: 1 },
+    ];
+    const scanScreen = renderToString(createElement(StackCamera, { ...camProps, log, mode: 'vender', onMode: noop, onRegister: noop })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    for (const text of ['camera-strip', 'Vender', 'Consultar precio', 'Lo leído', 'Código 7750000000999', 'no registrado', '>Registrar<', 'Arroz extra 1 kg', 'S/ 4.80', 'agregado', '2 leídos · 1 sin registrar']) expect(scanScreen, text).toContain(text);
     // Bloque 151: «Sin código». El botón está en la Caja; la cuadrícula, las formas de venta y el teclado se dibujan.
     expect(vendorAlone).toContain('Sin código');
     const { BulkGrid, BulkEntry } = await import('./components/BulkCash');

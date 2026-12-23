@@ -744,7 +744,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     atajo plegable con ×5 y ×10 (5 cajas iguales = una lectura + «×5»). Respuesta de V45C0 del 2026-12-23. Lógica pura en
     `domain/scanDedupe.ts`. Terminado: pruebas de la deduplicación (mismo código seguido, otro código, vuelve tras salir)
     y de la cantidad (no baja de 1; a granel no aplica).
-223. [todo] **Pantalla Escanear.** Pantalla propia: arriba una franja rectangular de cámara que ocupa como máximo el 20 % del
+223. [hecho 2026-12-23] **Pantalla Escanear.** Pantalla propia: arriba una franja rectangular de cámara que ocupa como máximo el 20 % del
     alto visible, con guía de dónde poner el código; debajo, en letra pequeña, la lista de lo leído (nombre, precio,
     «registrado» o «no registrado» con botón «Registrar»). Lectura continua como en caja: leer, pitar, seguir. Modos:
     vender (pasa a la Caja), consultar precio y registrar productos nuevos. Terminado: prueba de humo, prueba pura del

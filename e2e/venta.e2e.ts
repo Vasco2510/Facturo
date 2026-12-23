@@ -46,6 +46,17 @@ test('en la cámara: 5 iguales = una lectura + «5»; ▲ y ▼ ajustan de a uno
   await qty.getByRole('button', { name: 'Restar uno de Arroz extra 1 kg' }).click();
   await expect(qty.locator('output')).toHaveText('6');
   await expect(qty).toContainText('28.80');
+  // Bloque 223: la franja no pasa del 20 % del alto y la lista muestra lo leído, también lo no registrado.
+  const strip = await page.locator('.camera-strip .camera-view').boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(strip!.height).toBeLessThanOrEqual(viewport.height * 0.2);
+  expect(strip!.height).toBeGreaterThan(viewport.height * 0.15);
+  await scan.fill('7750000000999');
+  await scan.press('Enter');
+  const read = page.getByRole('list', { name: 'Lo leído' });
+  await expect(read).toContainText('Código 7750000000999');
+  await expect(read).toContainText('no registrado');
+  await expect(read.getByRole('button', { name: 'Registrar' })).toBeVisible();
   await page.screenshot({ path: `.cache/capturas/${info.project.name}/1b-caja-camara-cantidad.png`, animations: 'disabled' });
   await page.getByRole('dialog', { name: /Cámara/ }).getByRole('button', { name: 'Cobrar' }).click();
   await expect(page.getByRole('heading', { name: /Cobrar S\/\s?28\.80/ })).toBeVisible();

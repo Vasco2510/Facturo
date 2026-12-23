@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMPTY_GATE, REPEAT_WINDOW_MS, scanGate } from '../domain/stackScan';
+import { stripHeightPx } from '../domain/scanScreen';
 
 interface Props {
   onCode: (code: string) => void;
@@ -9,6 +10,21 @@ interface Props {
   repeatCooldownMs?: number;
   /** Pantalla completa (Caja con productos apilados): el video ocupa todo el alto. */
   fullScreen?: boolean;
+  /** Franja rectangular (pantalla Escanear, bloque 223): a lo más el 20 % del alto visible. */
+  strip?: boolean;
+}
+
+/** Alto de la franja según la ventana, al día si se gira el celular. */
+function useStripHeight(on: boolean): number | undefined {
+  const [h, setH] = useState(() => (on && typeof window !== 'undefined' ? stripHeightPx(window.innerHeight) : undefined));
+  useEffect(() => {
+    if (!on) return;
+    const update = () => setH(stripHeightPx(window.innerHeight));
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [on]);
+  return h;
 }
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'];
@@ -19,7 +35,8 @@ type Detector = { detect(src: CanvasImageSource): Promise<{ rawValue: string }[]
  * Escaneo continuo con la cámara trasera. Usa BarcodeDetector nativo (Chrome Android)
  * y si no existe (iPhone, Firefox) carga ZXing como respaldo.
  */
-export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WINDOW_MS, fullScreen = false }: Props) {
+export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WINDOW_MS, fullScreen = false, strip = false }: Props) {
+  const stripHeight = useStripHeight(strip);
   const videoRef = useRef<HTMLVideoElement>(null);
   const onCodeRef = useRef(onCode);
   onCodeRef.current = onCode;
@@ -98,9 +115,11 @@ export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WIND
   }, [repeatCooldownMs]);
 
   return (
-    <div className={fullScreen ? 'camera camera-full' : 'camera'}>
-      <video ref={videoRef} muted playsInline />
-      <div className="camera-guide" />
+    <div className={strip ? 'camera camera-strip' : fullScreen ? 'camera camera-full' : 'camera'}>
+      <div className="camera-view" style={strip ? { height: stripHeight } : undefined}>
+        <video ref={videoRef} muted playsInline />
+        <div className="camera-guide" aria-hidden="true" />
+      </div>
       {error ? <p className="error">{error}</p> : <small className="muted">Cámara ({engine || 'iniciando'}) — apunta a los códigos uno tras otro</small>}
     </div>
   );

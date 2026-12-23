@@ -849,3 +849,29 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .last-qty-step output { min-width: 2.5ch; text-align: center; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .last-qty-quick { display: inline-flex; gap: 0.25rem; }
 .last-qty.compact { margin: 0; background: var(--card); color: var(--text); }
+
+/* Bloque 223: pantalla Escanear. Franja de cámara (≤ 20 % del alto, lo calcula domain/scanScreen.ts) y debajo la lista
+   en letra pequeña. Con los colores del tema (no negro fijo): solo la franja es oscura para ver el video. */
+.camera-view { position: relative; }
+.camera-strip { margin: 0; }
+.camera-strip .camera-view { width: 100%; overflow: hidden; background: var(--header, var(--text)); }
+.camera-strip video { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0; }
+.camera-strip .camera-guide { left: 8%; right: 8%; top: 18%; height: 64%; border-radius: var(--radius, 8px); }
+.camera-strip > small, .camera-strip > .error { display: block; padding: 0.125rem 0.75rem; font-size: 0.75rem; }
+.scan-screen { background: var(--bg); color: var(--text); }
+.scan-screen .stack-camera-top { padding: 0.5rem 0.75rem 0.25rem; background: var(--surface-1, var(--card)); border-bottom: 1px solid var(--border-soft); }
+.scan-screen .stack-camera-total { font-size: 1.15rem; }
+.scan-modes { padding: 0.375rem 0.75rem; }
+.scan-message { margin: 0 0.75rem; font-size: 0.85rem; }
+.scan-screen .scan-message.ok { color: var(--ok); }
+.scan-screen .scan-message.error { color: var(--err); }
+.scan-screen .last-qty { margin: 0.25rem 0.75rem; }
+.scan-screen .stack-camera-repeat { margin: 0.25rem 0.75rem; }
+.scan-log { flex: 1; min-height: 0; overflow-y: auto; margin: 0.25rem 0 0; padding: 0 0.75rem; list-style: none; font-size: 0.8rem; }
+.scan-log-item { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; padding: 0.375rem 0; border-bottom: 1px solid var(--border-soft); }
+.scan-log-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-log-meta { display: inline-flex; gap: 0.5rem; align-items: center; flex: none; color: var(--muted); }
+.scan-log-item.registrado .scan-log-status { color: var(--ok); }
+.scan-log-item.no-registrado .scan-log-status { color: var(--err); font-weight: 600; }
+.scan-log-meta .link { min-height: 32px; padding: 0 0.25rem; font-size: 0.8rem; }
+.scan-screen .stack-camera-bottom { background: var(--surface-1, var(--card)); border-top: 1px solid var(--border-soft); }
