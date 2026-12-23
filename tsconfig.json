@@ -14,5 +14,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "vite.config.ts", "scripts/supabase-smoke.ts", "scripts/catalog-build.ts"]
+  "include": ["src", "vite.config.ts", "scripts/supabase-smoke.ts", "scripts/catalog-build.ts", "scripts/precios-mercado.ts"]
 }

@@ -771,7 +771,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Falta: `supabase secrets set GROQ_API_KEY=…` (y si quiere, cuentas gratis de Gemini y OpenRouter; Anthropic al
     final), `supabase functions deploy ai-proxy` y probar un dictado real. Terminado: un producto dictado de verdad con
     Groq y otro forzando cada respaldo.
-227. [todo] **Precios de la competencia (recolector).** Script local `node scripts/precios-mercado.mjs` (no corre en el
+227. [hecho 2026-12-23] **Precios de la competencia (recolector).** Script local `node scripts/precios-mercado.mjs` (no corre en el
     navegador): busca cada código de barras de la tienda en Plaza Vea, Metro, Wong (catálogo público VTEX) y Tottus, y
     guarda solo nombre, precio, precio de oferta, fecha y enlace en `.cache/precios/`. Respeta `robots.txt`, va despacio
     (1 consulta cada 2 s por tienda), se identifica y guarda caché; uso interno, no se republica. Lógica pura de lectura
