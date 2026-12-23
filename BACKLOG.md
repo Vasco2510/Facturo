@@ -755,7 +755,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     vencer) y dos botones grandes fijos abajo: «Escanear» (principal) y un segundo de uso frecuente que aún no se define (V45C0, 2026-12-23): queda **configurable** por el dueño entre Vender, Consultar precio y Registrar, con «Vender» por defecto. Tema «Vino y blanco» nuevo en
     `THEME_PRESETS` (claro y oscuro, contraste ≥ 4.5:1) y por defecto para negocios nuevos; los temas ya guardados no
     cambian. Íconos lucide (paquete). Terminado: pruebas del tema y de los accesos por permiso, prueba de humo, capturas e2e.
-225. [todo] **Dictado con IA gratuita primero; Claude al final.** (V45C0, 2026-12-23: «Claude debe ser la última bala».)
+225. [hecho 2026-12-23] **Dictado con IA gratuita primero; Claude al final.** (V45C0, 2026-12-23: «Claude debe ser la última bala».)
     El 🎤 graba audio (MediaRecorder) y la función `ai-proxy` recorre una cadena; si un proveedor falla, se pasó de su
     cuota (HTTP 429) o responde algo inválido, sigue el siguiente y ese queda en pausa unos minutos.
     Voz → texto: Groq `whisper-large-v3-turbo` → Groq `whisper-large-v3` (otra cuota) → Gemini (audio, capa gratis, si

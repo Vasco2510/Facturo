@@ -3,8 +3,9 @@
  * respuesta y llevar el tope mensual. No usa nada de Deno ni importa nada: `index.ts` (Deno) solo la conecta con el
  * entorno, y las pruebas de vitest (`src/data/aiProxyLogic.test.ts`) la corren con un `fetch` falso.
  *
- * Reglas fijas: la clave de Anthropic solo existe aquí (`deps.apiKey`, que `index.ts` lee de `ANTHROPIC_API_KEY`) y
- * nunca se devuelve ni se escribe en un mensaje; al navegador solo vuelve la ficha o un error en español. El pedido
+ * Bloque 225: una cadena de proveedores, los gratuitos primero (Groq, Gemini, OpenRouter) y Claude al final; ver
+ * «Cadena de proveedores». Reglas fijas: las claves solo existen aquí (`deps.keys`, que `index.ts` lee de los secretos)
+ * y nunca se devuelven ni se escriben en un mensaje; al navegador solo vuelve la ficha o un error en español. El pedido
  * lleva únicamente el dictado, el código y los nombres de categorías y proveedores: nada de clientes ni de ventas.
  */
 
@@ -184,7 +185,9 @@ const isStr = (v: unknown): v is string => typeof v === 'string';
 export function checkFicha(v: unknown): AiFicha | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
-  const str = (k: string) => (o[k] == null ? null : isStr(o[k]) ? (o[k] as string).slice(0, 200) : undefined);
+  // Algunos modelos escriben «null» o «» como texto: es lo mismo que no decirlo (visto con gpt-oss-20b, bloque 225).
+  const blank = (x: unknown) => x == null || (isStr(x) && /^(null|none|n\/a|)$/i.test(x.trim()));
+  const str = (k: string) => (blank(o[k]) ? null : isStr(o[k]) ? (o[k] as string).trim().slice(0, 200) : undefined);
   const num = (k: string) => (o[k] == null ? null : isNum(o[k]) ? (o[k] as number) : undefined);
   const name = str('name'), brand = str('brand'), category = str('category'), supplier = str('supplier');
   const expiry = str('expiry'), note = str('note');
@@ -240,20 +243,321 @@ export function quotaFromRpc(v: unknown): QuotaState | null {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Cadena de proveedores (bloque 225): gratis primero, Claude al final
+
+/**
+ * Groq, Gemini y OpenRouter hablan el formato de OpenAI (`/chat/completions`), así que un solo adaptador sirve para
+ * los tres; Anthropic usa el suyo. `format`: 'schema' = salida estructurada con el esquema (los modelos que la
+ * aceptan); 'json' = modo JSON y el esquema va escrito en el sistema.
+ */
+export type ProviderId = 'groq' | 'gemini' | 'openrouter' | 'anthropic';
+
+export interface ChainStep {
+  /** Nombre único del paso (proveedor:modelo): la pausa es por paso, cada modelo de Groq tiene su propia cuota. */
+  id: string;
+  provider: ProviderId;
+  model: string;
+  url: string;
+  format: 'schema' | 'json' | 'anthropic';
+}
+
+export const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+export const GROQ_STT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
+export const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+export const GEMINI_NATIVE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+/** Modelos por defecto de cada proveedor, en el orden de la cadena (BACKLOG 225). */
+export const GROQ_TEXT_MODELS = ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-120b'] as const;
+export const GROQ_STT_MODELS = ['whisper-large-v3-turbo', 'whisper-large-v3'] as const;
+export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
+export const OPENROUTER_FREE_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
+
+export interface ProviderKeys {
+  groq?: string;
+  gemini?: string;
+  openrouter?: string;
+  anthropic?: string;
+}
+
+const hasKey = (k: string | undefined): k is string => typeof k === 'string' && k.trim().length > 0;
+export const anyKey = (keys: ProviderKeys): boolean => Object.values(keys).some(hasKey);
+
+/** La cadena de texto → ficha: solo los proveedores con clave, Claude siempre al final. */
+export function textChain(keys: ProviderKeys, claudeModel: string = DEFAULT_MODEL, openrouterModel: string = OPENROUTER_FREE_MODEL): ChainStep[] {
+  const steps: ChainStep[] = [];
+  if (hasKey(keys.groq)) {
+    for (const model of GROQ_TEXT_MODELS) steps.push({ id: `groq:${model}`, provider: 'groq', model, url: GROQ_CHAT_URL, format: model.startsWith('openai/') ? 'schema' : 'json' });
+  }
+  if (hasKey(keys.gemini)) steps.push({ id: `gemini:${GEMINI_TEXT_MODEL}`, provider: 'gemini', model: GEMINI_TEXT_MODEL, url: GEMINI_CHAT_URL, format: 'schema' });
+  if (hasKey(keys.openrouter)) steps.push({ id: `openrouter:${openrouterModel}`, provider: 'openrouter', model: openrouterModel, url: OPENROUTER_CHAT_URL, format: 'json' });
+  if (hasKey(keys.anthropic)) steps.push({ id: `anthropic:${claudeModel}`, provider: 'anthropic', model: claudeModel, url: ANTHROPIC_URL, format: 'anthropic' });
+  return steps;
+}
+
+/** Instrucción extra del modo JSON: la forma de la ficha escrita, para los modelos sin salida estructurada. */
+const JSON_SHAPE =
+  ' Responde SOLO un objeto JSON con exactamente estas claves: name, brand, content_amount (número), content_unit ' +
+  '("ml", "g", "und" o null), unit ("und", "kg" o null), category, price_soles (número), cost_soles (número), stock ' +
+  '(número), min_stock (número), supplier, expiry (AAAA-MM-DD), note. Lo que no se dijo va en null.';
+
+/** Cuerpo de `/chat/completions` (formato OpenAI). */
+export function buildOpenAiRequest(req: AiRequest, step: Pick<ChainStep, 'model' | 'format'>): Record<string, unknown> {
+  const schema = step.format === 'schema';
+  return {
+    model: step.model,
+    max_tokens: 1024,
+    temperature: 0,
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT + (schema ? '' : JSON_SHAPE) },
+      { role: 'user', content: userPrompt(req) },
+    ],
+    response_format: schema ? { type: 'json_schema', json_schema: { name: 'ficha', strict: true, schema: FICHA_SCHEMA } } : { type: 'json_object' },
+  };
+}
+
+/** Lee la respuesta de `/chat/completions`: el contenido del primer mensaje con el JSON de la ficha. */
+export function parseOpenAiResponse(json: unknown): ParsedAnswer {
+  const choice = (json as { choices?: unknown } | null)?.choices;
+  if (!Array.isArray(choice) || !choice[0] || typeof choice[0] !== 'object') return { ok: false, reason: 'respuesta sin contenido' };
+  const c = choice[0] as { finish_reason?: unknown; message?: { content?: unknown } };
+  if (c.finish_reason === 'length') return { ok: false, reason: 'respuesta cortada' };
+  const text = c.message?.content;
+  if (!isStr(text)) return { ok: false, reason: 'respuesta sin texto' };
+  let parsed: unknown;
+  try {
+    // Algunos modelos envuelven el JSON en ```json … ```: se toma lo que hay entre la primera { y la última }.
+    const a = text.indexOf('{'), b = text.lastIndexOf('}');
+    parsed = JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text);
+  } catch {
+    return { ok: false, reason: 'la respuesta no es JSON' };
+  }
+  const ficha = checkFicha(parsed);
+  return ficha ? { ok: true, ficha } : { ok: false, reason: 'la ficha no tiene la forma esperada' };
+}
+
+// ---- Pausas: un paso que se pasó de su cuota o falló descansa unos minutos ----
+
+/** Hasta cuándo (ms) descansa cada paso. Vive en memoria de la función: se pierde al reiniciarla, y está bien. */
+export type Pauses = Map<string, number>;
+
+export const PAUSE_MS = { cuota: 5 * 60_000, clave: 30 * 60_000, caido: 60_000 } as const;
+export const MAX_PAUSE_MS = 30 * 60_000;
+
+/** Cuánto descansa un paso según cómo falló; `retryAfter` (segundos, del encabezado) manda si viene, con tope. */
+export function pauseFor(kind: FailKind, retryAfter?: string | null): number {
+  if (kind === 'invalida') return 0; // otro dictado puede salir bien
+  if (kind === 'cuota') {
+    const s = Number(retryAfter);
+    return Number.isFinite(s) && s > 0 ? Math.min(s * 1000, MAX_PAUSE_MS) : PAUSE_MS.cuota;
+  }
+  return kind === 'clave' ? PAUSE_MS.clave : PAUSE_MS.caido;
+}
+
+export type FailKind = 'cuota' | 'ocupado' | 'clave' | 'caido' | 'invalida';
+
+export interface Attempt {
+  id: string;
+  /** null = respondió bien. */
+  fail: FailKind | null;
+  reason?: string;
+}
+
+export type ChainResult =
+  | { ok: true; ficha: AiFicha; step: ChainStep; attempts: Attempt[] }
+  | { ok: false; attempts: Attempt[] };
+
+function failOfStatus(status: number): FailKind {
+  if (status === 429) return 'cuota';
+  if (status === 529 || status === 503) return 'ocupado';
+  if (status === 401 || status === 403) return 'clave';
+  return 'caido';
+}
+
+export interface ChainDeps {
+  fetch: typeof fetch;
+  keys: ProviderKeys;
+  pauses: Pauses;
+  now: () => number;
+  timeoutMs?: number;
+}
+
+function keyOf(keys: ProviderKeys, p: ProviderId): string {
+  return (keys[p] ?? '').trim();
+}
+
+function headersFor(step: ChainStep, key: string): Record<string, string> {
+  if (step.provider === 'anthropic') return { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION };
+  return { 'content-type': 'application/json', authorization: `Bearer ${key}` };
+}
+
+/**
+ * Recorre la cadena: salta los pasos en pausa, prueba cada uno y se queda con la primera ficha válida. Nunca devuelve
+ * el cuerpo de un proveedor (podría traer datos de la cuenta) ni la clave.
+ */
+export async function runTextChain(steps: readonly ChainStep[], input: AiRequest, deps: ChainDeps): Promise<ChainResult> {
+  const attempts: Attempt[] = [];
+  for (const step of steps) {
+    if ((deps.pauses.get(step.id) ?? 0) > deps.now()) continue;
+    const pause = (kind: FailKind, retryAfter?: string | null) => {
+      const ms = pauseFor(kind, retryAfter);
+      if (ms > 0) deps.pauses.set(step.id, deps.now() + ms);
+    };
+    let answer: ParsedAnswer;
+    try {
+      const res = await deps.fetch(step.url, {
+        method: 'POST',
+        headers: headersFor(step, keyOf(deps.keys, step.provider)),
+        body: JSON.stringify(step.format === 'anthropic' ? buildAnthropicRequest(input, step.model) : buildOpenAiRequest(input, step)),
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 25_000),
+      });
+      if (!res.ok) {
+        const kind = failOfStatus(res.status);
+        pause(kind, res.headers.get('retry-after'));
+        attempts.push({ id: step.id, fail: kind, reason: `HTTP ${res.status}` });
+        continue;
+      }
+      const json = await res.json();
+      answer = step.format === 'anthropic' ? parseAnthropicResponse(json) : parseOpenAiResponse(json);
+    } catch {
+      pause('caido');
+      attempts.push({ id: step.id, fail: 'caido', reason: 'sin respuesta' });
+      continue;
+    }
+    if (!answer.ok) {
+      attempts.push({ id: step.id, fail: 'invalida', reason: answer.reason });
+      continue;
+    }
+    attempts.push({ id: step.id, fail: null });
+    return { ok: true, ficha: answer.ficha, step, attempts };
+  }
+  return { ok: false, attempts };
+}
+
+// ---- Voz → texto ----
+
+export const MAX_AUDIO_CHARS = 2_000_000; // ~1.5 MB de audio en base64: un dictado de ~1 minuto sobra
+export const AUDIO_MIMES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/flac'] as const;
+
+export interface SttRequest {
+  audio: string; // base64 sin encabezado
+  mime: string;
+}
+
+export function parseSttRequest(o: Record<string, unknown>): Checked<SttRequest> {
+  if (typeof o.audio !== 'string' || !o.audio) return fail(400, 'Falta el audio');
+  if (o.audio.length > MAX_AUDIO_CHARS) return fail(413, 'El audio es demasiado largo (máximo ~1 minuto)');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(o.audio)) return fail(400, 'El audio debe ir en base64');
+  const mime = typeof o.mime === 'string' ? o.mime.split(';')[0].trim().toLowerCase() : '';
+  if (!(AUDIO_MIMES as readonly string[]).includes(mime)) return fail(400, 'Formato de audio no admitido');
+  return { ok: true, value: { audio: o.audio, mime } };
+}
+
+export function sttChain(keys: ProviderKeys): ChainStep[] {
+  const steps: ChainStep[] = [];
+  if (hasKey(keys.groq)) for (const model of GROQ_STT_MODELS) steps.push({ id: `groq:${model}`, provider: 'groq', model, url: GROQ_STT_URL, format: 'json' });
+  if (hasKey(keys.gemini)) steps.push({ id: `gemini-audio:${GEMINI_TEXT_MODEL}`, provider: 'gemini', model: GEMINI_TEXT_MODEL, url: GEMINI_NATIVE_URL, format: 'json' });
+  return steps;
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+const STT_PROMPT = 'Dictado de un producto de bodega peruana: nombre, marca, contenido, precio en soles, stock.';
+
+/** Arma el pedido de un paso de voz → texto (Whisper multipart en Groq; `generateContent` con el audio en Gemini). */
+export function buildSttFetch(step: ChainStep, input: SttRequest, key: string): { url: string; init: RequestInit } {
+  if (step.provider === 'gemini') {
+    return {
+      url: `${step.url}/${step.model}:generateContent`,
+      init: {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Transcribe este audio en español, tal cual, sin comentarios. ${STT_PROMPT}` }, { inline_data: { mime_type: input.mime, data: input.audio } }] }],
+          generationConfig: { temperature: 0 },
+        }),
+      },
+    };
+  }
+  const form = new FormData();
+  const ext = input.mime.split('/')[1].replace('x-', '').replace('mpeg', 'mp3').replace('mp4', 'm4a');
+  form.append('file', new Blob([base64ToBytes(input.audio) as BlobPart], { type: input.mime }), `dictado.${ext}`);
+  form.append('model', step.model);
+  form.append('language', 'es');
+  form.append('temperature', '0');
+  form.append('response_format', 'json');
+  form.append('prompt', STT_PROMPT);
+  return { url: step.url, init: { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form } };
+}
+
+export function parseSttResponse(step: ChainStep, json: unknown): string | null {
+  if (step.provider === 'gemini') {
+    const parts = (json as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] } | null)?.candidates?.[0]?.content?.parts;
+    const text = Array.isArray(parts) ? parts.map((p) => (isStr(p?.text) ? p.text : '')).join('') : '';
+    return text.trim() ? text.trim().slice(0, MAX_TEXT_CHARS) : null;
+  }
+  const text = (json as { text?: unknown } | null)?.text;
+  return isStr(text) && text.trim() ? text.trim().slice(0, MAX_TEXT_CHARS) : null;
+}
+
+export type SttResult = { ok: true; text: string; step: ChainStep; attempts: Attempt[] } | { ok: false; attempts: Attempt[] };
+
+export async function runSttChain(steps: readonly ChainStep[], input: SttRequest, deps: ChainDeps): Promise<SttResult> {
+  const attempts: Attempt[] = [];
+  for (const step of steps) {
+    if ((deps.pauses.get(step.id) ?? 0) > deps.now()) continue;
+    try {
+      const { url, init } = buildSttFetch(step, input, keyOf(deps.keys, step.provider));
+      const res = await deps.fetch(url, { ...init, signal: AbortSignal.timeout(deps.timeoutMs ?? 25_000) });
+      if (!res.ok) {
+        const kind = failOfStatus(res.status);
+        const ms = pauseFor(kind, res.headers.get('retry-after'));
+        if (ms > 0) deps.pauses.set(step.id, deps.now() + ms);
+        attempts.push({ id: step.id, fail: kind, reason: `HTTP ${res.status}` });
+        continue;
+      }
+      const text = parseSttResponse(step, await res.json());
+      if (!text) {
+        attempts.push({ id: step.id, fail: 'invalida', reason: 'no se entendió el audio' });
+        continue;
+      }
+      attempts.push({ id: step.id, fail: null });
+      return { ok: true, text, step, attempts };
+    } catch {
+      deps.pauses.set(step.id, deps.now() + PAUSE_MS.caido);
+      attempts.push({ id: step.id, fail: 'caido', reason: 'sin respuesta' });
+    }
+  }
+  return { ok: false, attempts };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // El manejador completo (con todo lo externo inyectado)
 
 export interface ProxyDeps {
-  /** ANTHROPIC_API_KEY. Si falta, la función responde que la IA no está encendida. */
-  apiKey: string | undefined;
+  /** ANTHROPIC_API_KEY (compatibilidad con el bloque 184; igual a `keys.anthropic`). */
+  apiKey?: string | undefined;
+  /** Claves de los proveedores (secretos de Supabase). Sin ninguna, la función responde que la IA no está encendida. */
+  keys?: ProviderKeys;
   supabaseUrl: string | undefined;
   /** Clave publishable/anon del proyecto (SUPABASE_ANON_KEY): la sesión de quien llama es la que cuenta. */
   anonKey: string | undefined;
   monthlyLimit?: number;
+  /** Modelo de Claude (último paso). */
   defaultModel?: string;
-  /** Modelos que el navegador puede pedir (por defecto, solo el modelo por defecto). */
+  /** Modelos de Claude que el navegador puede pedir (por defecto, solo el modelo por defecto). */
   allowedModels?: string[];
+  openrouterModel?: string;
   fetch: typeof fetch;
   timeoutMs?: number;
+  /** Pausas por paso (en `index.ts`, un Map que vive mientras la función siga despierta). */
+  pauses?: Pauses;
+  now?: () => number;
 }
 
 export interface ProxyRequest {
@@ -284,24 +588,65 @@ async function rpc(deps: ProxyDeps, auth: string, fn: string, args: Record<strin
   return { status: res.status, data };
 }
 
+/** Error final cuando ningún paso respondió: manda cómo falló el último que se probó. */
+function chainFailure(attempts: Attempt[]): ProxyResponse {
+  const last = attempts.at(-1);
+  const tried = attempts.map((a) => a.id);
+  if (!last) return reply(503, { error: 'Todos los proveedores de IA están en pausa, prueba en unos minutos', code: 'ocupado', tried });
+  switch (last.fail) {
+    case 'cuota':
+    case 'ocupado':
+      return reply(503, { error: 'Los proveedores de IA están ocupados, prueba en un momento', code: 'ocupado', tried });
+    case 'clave':
+      return reply(502, { error: 'Un proveedor de IA rechazó la clave del servidor', code: 'clave', tried });
+    case 'invalida':
+      return reply(502, { error: `Respuesta no usable: ${last.reason ?? 'inválida'}`, code: 'respuesta', tried });
+    default:
+      return reply(502, { error: 'No se pudo hablar con los proveedores de IA', code: 'proveedor', tried });
+  }
+}
+
+const sharedPauses: Pauses = new Map();
+
 /**
- * Atiende un pedido: sesión de Supabase (la valida la base al contar la consulta), tamaño, tope mensual, llamada a
- * Anthropic y respuesta con la ficha. Si Anthropic falla, la consulta no se cobra del tope.
+ * Atiende un pedido: sesión de Supabase (la valida la base al contar la consulta), tamaño, tope mensual, la cadena
+ * de proveedores y la respuesta con la ficha (o el texto, si llegó audio) y quién respondió. Si nadie responde, la
+ * consulta no se cobra del tope.
  */
 export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise<ProxyResponse> {
   if (req.method !== 'POST') return reply(405, { error: 'Usa POST' });
-  if (!deps.apiKey) return reply(503, { error: 'La IA no está encendida (falta la clave en el servidor)', code: 'sin_clave' });
+  const keys: ProviderKeys = { ...deps.keys, ...(deps.apiKey ? { anthropic: deps.apiKey } : {}) };
+  if (!anyKey(keys)) return reply(503, { error: 'La IA no está encendida (falta la clave en el servidor)', code: 'sin_clave' });
   if (!deps.supabaseUrl || !deps.anonKey) return reply(500, { error: 'La función no está configurada', code: 'sin_configuracion' });
   const auth = req.authorization ?? '';
   if (!/^Bearer\s+\S+$/i.test(auth)) return reply(401, { error: 'Falta iniciar sesión', code: 'sin_sesion' });
 
-  const parsed = parseAiRequest(req.bodyText);
-  if (!parsed.ok) return reply(parsed.status, { error: parsed.error });
-  const input = parsed.value;
-  const defaultModel = deps.defaultModel || DEFAULT_MODEL;
-  const allowed = deps.allowedModels?.length ? deps.allowedModels : [defaultModel];
-  const model = input.model ?? defaultModel;
-  if (!allowed.includes(model)) return reply(400, { error: 'Ese modelo no está permitido en esta función' });
+  // Audio (voz → texto) o dictado (texto → ficha).
+  let audio: SttRequest | null = null;
+  let input: AiRequest | null = null;
+  let model = deps.defaultModel || DEFAULT_MODEL;
+  if (req.bodyText.length > MAX_AUDIO_CHARS + 1000) return reply(413, { error: 'El pedido es demasiado grande' });
+  const isAudio = req.bodyText.length > MAX_BODY_CHARS || /^\s*\{\s*"audio"\s*:/.test(req.bodyText);
+  if (isAudio) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(req.bodyText);
+    } catch {
+      return req.bodyText.length > MAX_BODY_CHARS ? reply(413, { error: 'El pedido es demasiado grande' }) : reply(400, { error: 'El pedido no es JSON válido' });
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw)) return reply(413, { error: 'El pedido es demasiado grande' });
+    const st = parseSttRequest(raw as Record<string, unknown>);
+    if (!st.ok) return reply(st.status, { error: st.error });
+    audio = st.value;
+    if (!sttChain(keys).length) return reply(503, { error: 'La voz con IA no está encendida (falta la clave de Groq o Gemini)', code: 'sin_clave' });
+  } else {
+    const parsed = parseAiRequest(req.bodyText);
+    if (!parsed.ok) return reply(parsed.status, { error: parsed.error });
+    input = parsed.value;
+    const allowed = deps.allowedModels?.length ? deps.allowedModels : [model];
+    if (input.model && !allowed.includes(input.model)) return reply(400, { error: 'Ese modelo no está permitido en esta función' });
+    model = input.model ?? model;
+  }
 
   const limit = Math.max(1, Math.floor(deps.monthlyLimit ?? DEFAULT_MONTHLY_LIMIT));
   let quota: QuotaState | null;
@@ -329,30 +674,21 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
       /* si no se puede devolver, el tope queda un punto más alto: es lo prudente */
     }
   };
+  const chainDeps: ChainDeps = { fetch: deps.fetch, keys, pauses: deps.pauses ?? sharedPauses, now: deps.now ?? Date.now, timeoutMs: deps.timeoutMs };
 
-  let answer: ParsedAnswer;
-  try {
-    const res = await deps.fetch(ANTHROPIC_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': deps.apiKey, 'anthropic-version': ANTHROPIC_VERSION },
-      body: JSON.stringify(buildAnthropicRequest(input, model)),
-      signal: AbortSignal.timeout(deps.timeoutMs ?? 25_000),
-    });
-    if (!res.ok) {
+  if (audio) {
+    const r = await runSttChain(sttChain(keys), audio, chainDeps);
+    if (!r.ok) {
       await release();
-      // No se devuelve el cuerpo de Anthropic: podría traer detalles de la cuenta.
-      if (res.status === 429 || res.status === 529) return reply(503, { error: 'Anthropic está ocupado, prueba en un momento', code: 'ocupado' });
-      if (res.status === 401 || res.status === 403) return reply(502, { error: 'Anthropic rechazó la clave del servidor', code: 'clave' });
-      return reply(502, { error: `Anthropic respondió con un error (${res.status})`, code: 'anthropic' });
+      return chainFailure(r.attempts);
     }
-    answer = parseAnthropicResponse(await res.json());
-  } catch {
-    await release();
-    return reply(502, { error: 'No se pudo hablar con Anthropic', code: 'anthropic' });
+    return reply(200, { text: r.text, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
   }
-  if (!answer.ok) {
+
+  const r = await runTextChain(textChain(keys, model, deps.openrouterModel), input!, chainDeps);
+  if (!r.ok) {
     await release();
-    return reply(502, { error: `Respuesta no usable: ${answer.reason}`, code: 'respuesta' });
+    return chainFailure(r.attempts);
   }
-  return reply(200, { ficha: answer.ficha, model, used: quota.used, limit: quota.limit });
+  return reply(200, { ficha: r.ficha, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
 }

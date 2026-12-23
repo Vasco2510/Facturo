@@ -48,7 +48,7 @@ function fakeNet(opts: {
     throw new Error(`url inesperada ${u}`);
   }) as typeof fetch;
   const deps = (over: Partial<ProxyDeps> = {}): ProxyDeps => ({
-    apiKey: KEY, supabaseUrl: 'https://proyecto.supabase.co', anonKey: 'sb_publishable_x', fetch: f, ...over,
+    apiKey: KEY, supabaseUrl: 'https://proyecto.supabase.co', anonKey: 'sb_publishable_x', fetch: f, pauses: new Map(), ...over,
   });
   return { calls, deps, anthropicCalls: () => calls.filter((c) => c.url === ANTHROPIC_URL), releases: () => calls.filter((c) => c.url.includes('ai_release_query')).length };
 }
@@ -113,7 +113,7 @@ describe('ai-proxy: manejador completo (fetch falso)', () => {
     const net = fakeNet({ quota: { allowed: true, used: 7, limit: 300 } });
     const r = await handleAiProxy(post(), net.deps());
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ ficha: FICHA, model: 'claude-haiku-4-5', used: 7, limit: 300 });
+    expect(r.body).toEqual({ ficha: FICHA, provider: 'anthropic', model: 'claude-haiku-4-5', used: 7, limit: 300 });
     // La base recibe la sesión del usuario (no la clave de Anthropic).
     const rpc = net.calls.find((c) => c.url.includes('ai_consume_query'))!;
     expect((rpc.init.headers as Record<string, string>).authorization).toBe('Bearer jwt-del-usuario');

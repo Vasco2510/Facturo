@@ -19,7 +19,8 @@ export const DEFAULT_AI_SETTINGS: AiSettings = { provider: 'ninguna', model: AI_
 
 export const AI_PROVIDER_LABELS: Record<AiProviderChoice, string> = {
   ninguna: 'Sin IA (reglas del dictado)',
-  anthropic: 'Anthropic (Claude Haiku 4.5)',
+  // El id sigue siendo «anthropic» (lo guardado en cada equipo no cambia); desde el bloque 225 es una cadena.
+  anthropic: 'IA en la nube (gratis primero; Claude al final)',
 };
 
 interface TextStore {

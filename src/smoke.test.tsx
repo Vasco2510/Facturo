@@ -156,7 +156,7 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 184: el asistente por defecto es «Sin IA» y su elección vive en Equipo › Configuración › Asistente.
     expect(withVoice.replace(/<!-- -->/g, '')).toContain('Asistente: Sin IA');
     const settingsScreen = screen(byId('equipo'), 'configuracion');
-    for (const text of ['Asistente', 'Sin IA (reglas del dictado)', 'Anthropic (Claude Haiku 4.5)', 'nunca clientes ni ventas', 'necesita la nube']) expect(settingsScreen, text).toContain(text);
+    for (const text of ['Asistente', 'Sin IA (reglas del dictado)', 'IA en la nube (gratis primero; Claude al final)', 'nunca clientes ni ventas', 'necesita la nube']) expect(settingsScreen, text).toContain(text);
     // Bloque 191: el pitido de caja se apaga o prueba en este equipo.
     for (const text of ['Sonido al escanear', 'Caja de supermercado', 'Probar: código leído']) expect(settingsScreen, text).toContain(text);
     // Bloque 221: cuánto se recuerda la sesión en este equipo.

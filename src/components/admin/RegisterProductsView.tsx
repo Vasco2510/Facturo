@@ -1,7 +1,7 @@
 import { productLabel } from '../../domain/productProfile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { catalogCanReceive, catalogRepo, cloudRepo, productPhotos } from '../../data';
-import { createAssistant } from '../../data/aiClient';
+import { createAssistant, transcribeAudio } from '../../data/aiClient';
 import type { PosRepository } from '../../data/repository';
 import { formatPEN } from '../../domain/money';
 import {
@@ -33,6 +33,8 @@ import { dictationGuide } from '../../domain/dictationGuide';
 import { parseProductDictation } from '../../domain/productDictation';
 import { useCan } from '../../session/SessionContext';
 import { speechSupported, startDictation } from '../../speech/recognition';
+import { recordingSupported, startRecording } from '../../speech/recorder';
+import { appendTranscript, voiceMode } from '../../domain/voiceInput';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ScanProposal, TemplateMatchList } from '../ScanProposal';
 import { useSettings } from '../../settings/SettingsContext';
@@ -86,6 +88,12 @@ export function RegisterProductsView({
   const [filling, setFilling] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const dictation = useRef<{ stop: () => void } | null>(null);
+  // Bloque 225: con IA en la nube el 🎤 graba y la función transcribe; si eso falla, el dictado del navegador.
+  const [recordFailed, setRecordFailed] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const canRecord = useMemo(() => recordingSupported(), []);
+  const mode = voiceMode({ usesAi: assistant.usesAi, canRecord, hasSpeech, recordFailed });
+  const discard = useRef(false);
 
   async function load() {
     setLoading(true);
@@ -172,8 +180,36 @@ export function RegisterProductsView({
     }
   }
 
+  async function record() {
+    setSpeechError(null);
+    const handle = await startRecording({
+      onDone: (audio) => {
+        dictation.current = null;
+        setListening(false);
+        if (discard.current) return void (discard.current = false);
+        setTranscribing(true);
+        void transcribeAudio(audio)
+          .then((r) => {
+            if (r.ok) return setState((s) => setTranscript(s, appendTranscript(s.transcript, r.text)));
+            setRecordFailed(true);
+            setSpeechError(`${r.message}. Vuelve a tocar 🎤: ahora dicta el navegador.`);
+          })
+          .finally(() => setTranscribing(false));
+      },
+      onError: (msg) => {
+        setRecordFailed(true);
+        setSpeechError(`${msg}. Vuelve a tocar 🎤: ahora dicta el navegador.`);
+      },
+    });
+    if (handle) {
+      dictation.current = handle;
+      setListening(true);
+    }
+  }
+
   function listen() {
     if (listening) return stopListening();
+    if (mode === 'grabar') return void record();
     setSpeechError(null);
     const base = state.transcript;
     const handle = startDictation({
@@ -340,14 +376,15 @@ export function RegisterProductsView({
               aria-label="Lo dictado"
             />
           </label>
-          {listening && <p className="reg-interim" aria-live="polite">🎤 {interim || 'Escuchando…'}</p>}
+          {listening && <p className="reg-interim" aria-live="polite">🎤 {interim || (mode === 'grabar' ? 'Grabando… toca ■ al terminar' : 'Escuchando…')}</p>}
+          {transcribing && <p className="reg-interim" aria-live="polite">Pasando la voz a texto…</p>}
           {speechError && <p className="error">{speechError}</p>}
           {state.error && <p className="error">{state.error}</p>}
           <div className="reg-actions">
-            <button type="button" className="big" onClick={() => { stopListening(); setState(resetItem); }}>Cancelar</button>
+            <button type="button" className="big" onClick={() => { discard.current = listening; stopListening(); setState(resetItem); }}>Cancelar</button>
             <button type="button" className="big" onClick={() => { stopListening(); setState(skipDictation); }}>Escribir a mano</button>
-            {hasSpeech && (
-              <button type="button" className={`big reg-mic${listening ? ' listening' : ''}`} onClick={listen}>
+            {mode !== 'ninguno' && (
+              <button type="button" className={`big reg-mic${listening ? ' listening' : ''}`} onClick={listen} disabled={transcribing}>
                 {listening ? '■ Parar' : '🎤 Dictar'}
               </button>
             )}

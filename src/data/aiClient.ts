@@ -7,6 +7,7 @@ import { AiAssistant } from '../domain/aiAssistant';
 import { anthropicProvider, type AiInvokeResult } from '../domain/aiAnthropic';
 import { readAiSettings, type AiSettings } from '../domain/aiSettings';
 import { backend } from './index';
+import { bytesToBase64 } from '../domain/voiceInput';
 
 /** ¿Puede este equipo usar un proveedor de IA? (hace falta la nube: la función y la sesión están en Supabase). */
 export function aiAvailable(): boolean {
@@ -34,6 +35,18 @@ export async function invokeAiProxy(body: Record<string, unknown>): Promise<AiIn
   } catch (e) {
     return { ok: false, message: (e as Error).message, offline: true };
   }
+}
+
+/**
+ * Bloque 225: manda el audio grabado a `ai-proxy`, que lo transcribe (Groq Whisper → Gemini). Devuelve el texto o un
+ * error en español; quien llama sigue con el dictado del navegador si falla.
+ */
+export async function transcribeAudio(audio: Blob): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
+  const bytes = new Uint8Array(await audio.arrayBuffer());
+  const r = await invokeAiProxy({ audio: bytesToBase64(bytes), mime: audio.type });
+  if (!r.ok) return { ok: false, message: r.message };
+  const text = (r.data as { text?: unknown } | null)?.text;
+  return typeof text === 'string' && text.trim() ? { ok: true, text } : { ok: false, message: 'No se entendió el audio' };
 }
 
 /** El asistente que corresponde a lo elegido: «Anthropic» solo con backend supabase; si no, «Sin IA». */
