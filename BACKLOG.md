@@ -738,11 +738,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     «Cambiar de usuario» la cierran). En la nube la sesión de Supabase ya queda; solo se salta el paso del PIN dentro del
     plazo. El carrito en curso tampoco se pierde. Terminado: pruebas puras de la sesión (vence, se renueva, se cierra) y
     de la ruta guardada; e2e: recargar la página y seguir en la misma pantalla con el mismo carrito.
-222. [todo] **Una lectura por producto y cantidad rápida.** La cámara no suma dos veces el mismo código mientras siga a la
+222. [en curso desde 2026-12-23 17:10 UTC] **Una lectura por producto y cantidad rápida.** La cámara no suma dos veces el mismo código mientras siga a la
     vista (se vuelve a contar solo si sale del cuadro o pasan 1,5 s sin verlo); el lector USB mantiene su regla. Tras leer,
-    una barra de cantidad del último producto: ×2 ×3 ×5 ×10, + y −, y teclado (5 cajas iguales = una lectura + «×5»).
-    Lógica pura en `domain/scanDedupe.ts`. Terminado: pruebas de la deduplicación (mismo código seguido, otro código,
-    vuelve tras salir) y de la cantidad.
+    el último producto muestra su cantidad con **dos flechas ▲ ▼** (cada toque suma o resta 1) y, sin saturar, un solo
+    atajo plegable con ×5 y ×10 (5 cajas iguales = una lectura + «×5»). Respuesta de V45C0 del 2026-12-23. Lógica pura en
+    `domain/scanDedupe.ts`. Terminado: pruebas de la deduplicación (mismo código seguido, otro código, vuelve tras salir)
+    y de la cantidad (no baja de 1; a granel no aplica).
 223. [todo] **Pantalla Escanear.** Pantalla propia: arriba una franja rectangular de cámara que ocupa como máximo el 20 % del
     alto visible, con guía de dónde poner el código; debajo, en letra pequeña, la lista de lo leído (nombre, precio,
     «registrado» o «no registrado» con botón «Registrar»). Lectura continua como en caja: leer, pitar, seguir. Modos:
@@ -751,18 +752,25 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 224. [todo] **Pantalla principal en vino y blanco.** Inicio de Facturo inspirado en la referencia: cabecera con degradado vino
     (burdeos/granate) y saludo, menú rápido de íconos en cuadrícula (accesos según permisos: Vender, Productos, Registrar,
     Comprobantes, Reportes, Equipo, «Ver todo»), tarjetas de resumen debajo (ventas de hoy, datos por completar, por
-    vencer) y dos botones grandes fijos abajo, con «Escanear» como principal. Tema «Vino y blanco» nuevo en
+    vencer) y dos botones grandes fijos abajo: «Escanear» (principal) y un segundo de uso frecuente que aún no se define (V45C0, 2026-12-23): queda **configurable** por el dueño entre Vender, Consultar precio y Registrar, con «Vender» por defecto. Tema «Vino y blanco» nuevo en
     `THEME_PRESETS` (claro y oscuro, contraste ≥ 4.5:1) y por defecto para negocios nuevos; los temas ya guardados no
     cambian. Íconos lucide (paquete). Terminado: pruebas del tema y de los accesos por permiso, prueba de humo, capturas e2e.
-225. [todo] **Dictado con Whisper e IA de Groq, con respaldo Claude.** El 🎤 graba audio (MediaRecorder) y la función
-    `ai-proxy` lo transcribe con Groq Whisper (`whisper-large-v3-turbo`); la ficha la completa un modelo gratis de Groq con
-    salida JSON; si Groq falla o se acaba su cuota, Claude Haiku; si no hay ninguno, el dictado del navegador y las reglas
-    «Sin IA» como hoy. Cadena configurable en Equipo › Configuración › Asistente. Las claves solo como secretos de
-    Supabase. Terminado: pruebas de la cadena con fetch falso (Groq ok, Groq cae → Claude, todo cae → reglas) y del
-    límite mensual.
-226. [necesita a V45C0: crear la cuenta gratis de Groq y guardar GROQ_API_KEY y ANTHROPIC_API_KEY como secretos de Supabase; desplegar ai-proxy]
-    **Encender la IA del dictado.** Con el 225 hecho: `supabase secrets set …`, `supabase functions deploy ai-proxy` y
-    probar un dictado real. Terminado: un producto dictado de verdad con Groq y otro forzando el respaldo Claude.
+225. [todo] **Dictado con IA gratuita primero; Claude al final.** (V45C0, 2026-12-23: «Claude debe ser la última bala».)
+    El 🎤 graba audio (MediaRecorder) y la función `ai-proxy` recorre una cadena; si un proveedor falla, se pasó de su
+    cuota (HTTP 429) o responde algo inválido, sigue el siguiente y ese queda en pausa unos minutos.
+    Voz → texto: Groq `whisper-large-v3-turbo` → Groq `whisper-large-v3` (otra cuota) → Gemini (audio, capa gratis, si
+    hay clave) → el dictado del navegador (gratis). Texto → ficha (JSON): Groq `openai/gpt-oss-20b` → Groq
+    `qwen/qwen3.8-27b` → Groq `openai/gpt-oss-120b` → Gemini Flash (capa gratis) → OpenRouter modelos `:free` → **Claude
+    Haiku** → reglas «Sin IA». Un solo adaptador compatible con OpenAI sirve para Groq, Gemini y OpenRouter. Cada
+    proveedor se activa solo si su clave existe; la respuesta dice quién contestó. Las claves solo como secretos de
+    Supabase (`GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`); `backend.test.ts` falla si
+    alguna aparece en `src/`. Terminado: pruebas de la cadena con fetch falso (Groq ok; Groq 429 → siguiente; todo cae →
+    Claude; sin Claude → reglas), del orden y de la pausa; prueba real local con la clave de Groq de `.env.local`.
+226. [necesita a V45C0: guardar las claves como secretos de Supabase y desplegar ai-proxy] **Encender la IA del dictado.**
+    La clave de Groq ya está en `.env.local` como `GROQ_API_KEY` (probada el 2026-12-23: 11 modelos, Whisper incluido).
+    Falta: `supabase secrets set GROQ_API_KEY=…` (y si quiere, cuentas gratis de Gemini y OpenRouter; Anthropic al
+    final), `supabase functions deploy ai-proxy` y probar un dictado real. Terminado: un producto dictado de verdad con
+    Groq y otro forzando cada respaldo.
 227. [todo] **Precios de la competencia (recolector).** Script local `node scripts/precios-mercado.mjs` (no corre en el
     navegador): busca cada código de barras de la tienda en Plaza Vea, Metro, Wong (catálogo público VTEX) y Tottus, y
     guarda solo nombre, precio, precio de oferta, fecha y enlace en `.cache/precios/`. Respeta `robots.txt`, va despacio

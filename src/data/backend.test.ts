@@ -48,9 +48,11 @@ describe('resolveBackend', () => {
   });
 });
 
-// La cadena de la base (con su clave) es solo para los scripts de la PC: jamás en el código de la app.
-describe('SUPABASE_DB_URL fuera de src/', () => {
-  it('ningún archivo de la app la lee', async () => {
+// La cadena de la base y las claves de IA (bloque 225: Groq, Anthropic) son solo para la PC o los secretos de Supabase:
+// jamás en el código de la app, que se descarga en el navegador.
+const SERVER_ONLY = ['SUPABASE_DB_URL', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'CLOUDFLARE_API_TOKEN'];
+describe('secretos fuera de src/', () => {
+  it('ningún archivo de la app los lee ni hay una variable VITE_ con clave de IA', async () => {
     const nodeFs = 'node:fs';
     const fs: { readdirSync(d: URL, o: { recursive: true }): string[]; readFileSync(f: URL, e: string): string } = await import(/* @vite-ignore */ nodeFs);
     const root = new URL('../', import.meta.url);
@@ -58,7 +60,12 @@ describe('SUPABASE_DB_URL fuera de src/', () => {
       .readdirSync(root, { recursive: true })
       .map((f) => String(f).replace(/\\/g, '/'))
       .filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'))
-      .filter((f) => fs.readFileSync(new URL(f, root), 'utf8').includes('SUPABASE_DB_URL'));
+      .flatMap((f) => {
+        const text = fs.readFileSync(new URL(f, root), 'utf8');
+        const hits = SERVER_ONLY.filter((name) => text.includes(name));
+        if (/VITE_\w*(GROQ|ANTHROPIC|GEMINI|OPENROUTER|CLOUDFLARE)/.test(text)) hits.push('VITE_ con clave de IA');
+        return hits.map((h) => `${f}: ${h}`);
+      });
     expect(offenders).toEqual([]);
   });
 });
