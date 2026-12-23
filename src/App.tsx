@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChangePinForm, LoginView } from './components/LoginView';
 import { ModuleView } from './components/ModuleView';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -11,13 +11,56 @@ import { useSettings } from './settings/SettingsContext';
 import { SessionProvider } from './session/SessionContext';
 import { resolveNav, visibleModules, type AppModule, type ModuleSection } from './domain/access';
 import { headerNameOf } from './domain/texts';
+import {
+  clearRemembered,
+  readRemembered,
+  readRememberHours,
+  rememberedStillValid,
+  startRemembered,
+  touchRemembered,
+  withNav,
+  writeRemembered,
+  type RememberedSession,
+} from './domain/rememberedSession';
 
-/** La sesión vive en sessionStorage: se pierde al cerrar la pestaña. Sin él (pruebas), una memoria de paso. */
-function sessionStore(): KeyValueStore {
-  const g = globalThis as { sessionStorage?: KeyValueStore };
-  if (g.sessionStorage) return g.sessionStorage;
+/** Memoria de la pestaña (sessionStorage) o del equipo (localStorage). Sin ellos (pruebas), una memoria de paso. */
+function browserStore(kind: 'sessionStorage' | 'localStorage'): KeyValueStore {
+  try {
+    const g = globalThis as { sessionStorage?: KeyValueStore; localStorage?: KeyValueStore };
+    const s = g[kind];
+    if (s) return s;
+  } catch {
+    /* almacenamiento bloqueado */
+  }
   const data = new Map<string, string>();
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+}
+const sessionStore = () => browserStore('sessionStorage');
+
+const MODULE_IDS: readonly AppModule[] = ['caja', 'vitrina', 'cuentas', 'finanzas', 'equipo'];
+
+/**
+ * Bloque 221: dónde vive la sesión recordada según la preferencia de este equipo (0 = solo la pestaña). Se lee cada
+ * vez, así el cambio en Equipo › Configuración vale desde el siguiente paso.
+ */
+function rememberTarget(tab: KeyValueStore, device: KeyValueStore) {
+  const hours = readRememberHours(device);
+  return { hours, store: hours > 0 ? device : tab };
+}
+
+/** Al abrir la app: la sesión recordada si sigue en plazo y la persona sigue activa; si no, la de la pestaña. */
+function initialSession(tab: KeyValueStore, device: KeyValueStore, users: User[]) {
+  const { hours, store } = rememberTarget(tab, device);
+  const rem = readRemembered(store);
+  if (rememberedStillValid(rem, new Date(), hours)) {
+    const user = sessionUser({ userId: rem.userId, at: rem.at }, users);
+    if (user) {
+      const module = MODULE_IDS.find((m) => m === rem.module) ?? 'caja';
+      return { user, rem, module, sections: (rem.sections ?? {}) as Partial<Record<AppModule, ModuleSection>> };
+    }
+  }
+  clearRemembered(device, tab); // vencida o de alguien que ya no puede entrar
+  return { user: sessionUser(readSession(tab), users), rem: null, module: 'caja' as AppModule, sections: {} };
 }
 
 /**
@@ -27,12 +70,19 @@ function sessionStore(): KeyValueStore {
  */
 export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUserId?: string }) {
   const [store] = useState(sessionStore);
+  const [device] = useState(() => browserStore('localStorage'));
   const [users, setUsers] = useState(initialUsers);
   const allowed = (list: User[]) => (onlyUserId ? list.filter((u) => u.id === onlyUserId) : list);
-  const [current, setCurrent] = useState<User | null>(() => sessionUser(readSession(store), allowed(initialUsers)));
-  // Módulo elegido y la última pantalla vista en cada módulo; «Mi PIN» se abre aparte.
-  const [mod, setMod] = useState<AppModule>('caja');
-  const [lastSection, setLastSection] = useState<Partial<Record<AppModule, ModuleSection>>>({});
+  const [start] = useState(() => initialSession(store, device, allowed(initialUsers)));
+  const [current, setCurrent] = useState<User | null>(start.user);
+  // Módulo elegido y la última pantalla vista en cada módulo; «Mi PIN» se abre aparte. Con sesión recordada, donde estaba.
+  const [mod, setMod] = useState<AppModule>(start.module);
+  const [lastSection, setLastSection] = useState<Partial<Record<AppModule, ModuleSection>>>(start.sections);
+  const remembered = useRef<RememberedSession | null>(start.rem);
+  // Quien ya estaba dentro (sesión de la pestaña de antes del bloque 221) pasa a tener sesión recordada.
+  useEffect(() => {
+    if (start.user && !remembered.current) remember(startRemembered(start.user.id, new Date()));
+  }, []);
   const [pinOpen, setPinOpen] = useState(false);
   const { settings } = useSettings();
 
@@ -56,8 +106,15 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
       setCurrent((c) => (c ? sessionUser({ userId: c.id, at: '' }, list) : c));
     });
   };
+  const remember = (next: RememberedSession) => {
+    remembered.current = next;
+    const { hours, store: target } = rememberTarget(store, device);
+    if (hours === 0) clearRemembered(device);
+    writeRemembered(target, next);
+  };
   const login = (u: User) => {
     writeSession(store, { userId: u.id, at: new Date().toISOString() });
+    remember(startRemembered(u.id, new Date()));
     setCurrent(u);
     setMod('caja');
     setLastSection({});
@@ -65,8 +122,34 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
   };
   const logout = () => {
     clearSession(store);
+    clearRemembered(store, device);
+    remembered.current = null;
     setCurrent(null);
   };
+
+  // Bloque 221: cada toque o tecla cuenta como actividad (como mucho una escritura por minuto). Al volver a la app
+  // después del plazo, la sesión se cierra y se pide el PIN.
+  useEffect(() => {
+    if (!current) return;
+    const onActivity = () => {
+      const rem = remembered.current;
+      if (!rem) return;
+      const now = new Date();
+      const { hours } = rememberTarget(store, device);
+      if (!rememberedStillValid(rem, now, hours)) return logout();
+      const next = touchRemembered(rem, now);
+      if (next) remember(next);
+    };
+    const onVisible = () => document.visibilityState === 'visible' && onActivity();
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [current?.id]);
 
   const brand = (
     <div className="brand">
@@ -91,6 +174,7 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
   const modules = visibleModules(current, settings.texts);
   const nav = resolveNav(current, mod, lastSection[mod], settings.texts);
   const go = (m: AppModule, section: ModuleSection) => {
+    if (remembered.current) remember(withNav(remembered.current, m, section, new Date()));
     setMod(m);
     setLastSection((prev) => ({ ...prev, [m]: section }));
     setPinOpen(false);

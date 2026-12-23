@@ -7,6 +7,7 @@ import { useSession } from '../../session/SessionContext';
 import { ScaleEditor } from './ScaleEditor';
 import { AssistantSettings } from './AssistantSettings';
 import { ScanSoundSettings } from './ScanSoundSettings';
+import { RememberSessionSettings } from './RememberSessionSettings';
 import { LOOKUP_NOTICE } from '../../domain/productLookup';
 
 /** Equipo › Configuración: datos del negocio que salen en la cabecera y en el ticket. */
@@ -97,6 +98,7 @@ export function SettingsView() {
       </div>
     </form>
     <ScanSoundSettings />
+    <RememberSessionSettings />
     <AssistantSettings />
     </>
   );

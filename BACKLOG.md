@@ -732,7 +732,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     sintético. En Equipo › Configuración: «Caja de supermercado» (por defecto), «Pitido agudo» o «Sin sonido» (la
     preferencia vieja on/off se lee igual). Terminado: pruebas de la preferencia (3 valores y los viejos), del plan de
     sonido y de que el precache incluye el archivo.
-221. [todo] **La sesión no se pierde.** Si se cierra la app o el navegador, al volver se entra directo y en la misma
+221. [hecho 2026-12-23] **La sesión no se pierde.** Si se cierra la app o el navegador, al volver se entra directo y en la misma
     pantalla (módulo, sección), sin volver a escribir el PIN, mientras el equipo esté «recordado»: sesión en
     `localStorage` con vencimiento por inactividad (por defecto 12 h, el dueño la cambia o la apaga; «Bloquear» o
     «Cambiar de usuario» la cierran). En la nube la sesión de Supabase ya queda; solo se salta el paso del PIN dentro del
@@ -773,7 +773,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     `bash scripts/db-apply.sh --precios`. Terminado: pruebas de la comparación y prueba de humo.
 229. [todo] **Bloque SQL de la etapa.** Migración `0037`: tabla `market_prices` (producto, tienda, precio, oferta, fecha,
     enlace; solo lectura para el equipo, carga solo por el rol del script), vista de la última lectura por tienda,
-    `settings.session` (plazo de la sesión recordada) y lo necesario del 220–225. Test SQL, `db-check.sql` y README.
+    y lo necesario del 222–225 (el plazo de la sesión recordada quedó como preferencia de cada equipo: no va a la base). Test SQL, `db-check.sql` y README.
 
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->

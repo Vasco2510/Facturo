@@ -3,6 +3,25 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-23 15:52 UTC — Bloque 221: La sesión no se pierde
+- Antes la sesión vivía en `sessionStorage` (se perdía al cerrar la pestaña o el navegador) y la app abría siempre en
+  Caja. El carrito ya se guardaba en `localStorage` (`cartStorage.ts`) y no cambia.
+- `domain/rememberedSession.ts`: sesión recordada {persona, entrada, última actividad, módulo y pantalla de cada módulo}
+  con plazo por inactividad (`rememberedStillValid`; un reloj adelantado no la estira), actividad anotada como mucho una
+  vez por minuto (`touchRemembered`), `withNav`, lectura estricta (lo raro = pedir el PIN). Plazo = preferencia de ESTE
+  equipo (`pos-app/session-remember`): no recordar, 1 h, 4 h, 12 h (por defecto), 24 h, 3 días. Con «no recordar» el
+  registro vive en `sessionStorage` (como antes).
+- `App.tsx`: al abrir, la sesión recordada si sigue en plazo y la persona sigue activa (y en la nube, si es la persona de
+  la cuenta), en el módulo y la pantalla donde estaba; toques, teclas y volver a la app cuentan como actividad y, si ya
+  venció, se cierra y pide el PIN. «Bloquear» / «Cambiar de usuario» la borran. Una sesión de pestaña abierta antes de
+  este bloque pasa a recordada sola.
+- Equipo › Configuración › «Mantener la sesión en este equipo» (`admin/RememberSessionSettings.tsx`), con el consejo de
+  un plazo corto en celulares compartidos. No hay datos nuevos en la base: el bloque 229 ya no necesita `settings.session`.
+- e2e `sesion.e2e.ts`: entrar, poner arroz en el carrito, ir a Vitrina › Registrar, «cerrar el navegador» (lo guardado
+  pasa a un navegador nuevo sin la memoria de la pestaña) → entra sin PIN, en Registrar, con el arroz en el carrito;
+  «Cambiar de usuario» y recargar → pide el PIN.
+- Pruebas: 1230 en verde (158 archivos). `npm run e2e`: 9 pasan, 7 omitidas a propósito. tsc y build pasan.
+
 ## 2026-12-23 15:47 UTC — Bloque 220: Pitido grabado de caja
 - Pedido de V45C0 (2026-12-23): nueva Etapa C2 (bloques 220–229) antes del 199: pitido real, sesión que no se pierde,
   una lectura por producto con cantidad rápida, pantalla Escanear (franja de cámara ≤ 20 % del alto + lista), pantalla
