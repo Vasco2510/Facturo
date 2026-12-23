@@ -779,7 +779,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 228. [hecho 2026-12-23] **Comparar con el mercado.** En Vitrina › Productos y en el precio sugerido: «Plaza Vea S/ 4.90 · Tottus S/ 5.10
     (hace 3 días)», alerta si estás muy por encima o por debajo, y reporte de los productos con más diferencia. Carga con
     `bash scripts/db-apply.sh --precios`. Terminado: pruebas de la comparación y prueba de humo.
-229. [en curso desde 2026-12-23 19:40 UTC] **Bloque SQL de la etapa.** Migración `0037`: tabla `market_prices` (producto, tienda, precio, oferta, fecha,
+229. [hecho 2026-12-23] **Bloque SQL de la etapa.** Migración `0037`: tabla `market_prices` (producto, tienda, precio, oferta, fecha,
     enlace; solo lectura para el equipo, carga solo por el rol del script), vista de la última lectura por tienda,
     y lo necesario del 222–225 (el plazo de la sesión recordada quedó como preferencia de cada equipo: no va a la base). Test SQL, `db-check.sql` y README.
 
