@@ -77,13 +77,23 @@ describe('pantallas (render en servidor)', () => {
     const inCaja = (id: string) => writeRemembered(globalThis.localStorage, withNav(startRemembered(id, new Date()), 'caja', 'vender', new Date()));
     globalThis.localStorage.removeItem('pos-app/remembered-session');
     const inicio = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users }))).replace(/<!-- -->/g, '');
-    for (const t of ['>Inicio</button>', 'Accesos rápidos', 'Consultar precio', 'Movimiento del día', 'Ver todo', '>Escanear<', 'Cambiar el segundo botón']) expect(inicio).toContain(t);
+    for (const t of ['aria-label="Inicio"', 'Accesos rápidos', 'Consultar precio', 'Movimiento del día', 'Ver todo', '>Escanear<', 'Cambiar el segundo botón']) expect(inicio).toContain(t);
     expect(inicio).not.toContain('Cobrar');
     inCaja(users[0].id);
     const html = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
-    expect(html).toContain('Cambiar de usuario');
+    // Bloque 233: la franja es una línea («Nombre – Rol» y el menú); Mi PIN y Cambiar de usuario están en el menú.
+    expect(html.replace(/<!-- -->/g, '')).toContain('Dueño – Dueño');
+    expect(html).toContain('aria-label="Menú"');
+    expect(html).not.toContain('Mi PIN');
     for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`>${label}</button>`);
-    expect(html).toContain('Mi PIN');
+    const { AppMenu } = await import('./components/AppMenu');
+    const noop0 = () => {};
+    const menuProps = { user: { name: 'Rosa', role: 'vendedor' as const }, modules: visibleModules(users[0]), current: 'caja' as const, canConfigure: true, onlyOnePerson: false, onHome: noop0, onModule: noop0, onConfigure: noop0, onPin: noop0, onLock: noop0, onClose: noop0 };
+    const menu = renderToString(createElement(AppMenu, menuProps)).replace(/<!-- -->/g, '');
+    for (const t of ['Rosa – Vendedor', 'Ir a', 'Inicio', 'Caja', 'Mi cuenta', 'Mi PIN', 'Configuración', 'Cambiar de usuario', 'Cerrar el menú']) expect(menu, t).toContain(t);
+    expect(menu).not.toContain('Salir de la nube');
+    const cloudMenu = renderToString(createElement(AppMenu, { ...menuProps, onlyOnePerson: true, account: { email: 'duena@tienda.pe', becameOwner: true, onSignOut: noop0 } })).replace(/<!-- -->/g, '');
+    for (const t of ['duena@tienda.pe', 'Quedaste como dueño del negocio', 'Bloquear', 'Salir de la nube']) expect(cloudMenu, t).toContain(t);
     expect(html).not.toContain('Admin');
     expect(html).toContain('Arroz');
     expect(html).toContain('Cobrar');
@@ -553,13 +563,15 @@ describe('puerta de la nube (render en servidor)', () => {
     for (const text of ['Sin internet', 'Reintentar', 'Salir de la nube', 'duena@tienda.pe']) expect(offline).toContain(text);
 
     const inside = gate({ initial: { status: 'dentro', email: 'duena@tienda.pe', profile: { id: 'u-1', name: 'duena', role: 'owner', active: true, becameOwner: true } } });
-    for (const text of ['APP-ADENTRO', 'duena@tienda.pe', 'Dueño', 'Quedaste como dueño del negocio', 'Salir de la nube', 'Los datos se guardan en la nube']) expect(inside).toContain(text);
+    // Bloque 233: sin barra de la nube arriba; el correo y «Salir de la nube» pasan al menú de la app.
+    expect(inside).toContain('APP-ADENTRO');
+    for (const text of ['Los datos se guardan en la nube', 'Salir de la nube']) expect(inside).not.toContain(text);
     expect(client.calls).toEqual([]); // dibujar no llama a la nube
 
     // Bloque 176: la app de adentro recibe el perfil de la nube y solo deja entrar a esa persona.
     const profile = { id: 'u-1', name: 'duena', role: 'owner' as const, active: true, becameOwner: false };
-    const asFn = renderToString(createElement(CloudGate, { client, initial: { status: 'dentro', email: 'duena@tienda.pe', profile } } as never, ((p: { id: string }) => createElement('p', null, `PERFIL-${p.id}`)) as never));
-    expect(asFn).toContain('PERFIL-u-1');
+    const asFn = renderToString(createElement(CloudGate, { client, initial: { status: 'dentro', email: 'duena@tienda.pe', profile } } as never, ((p: { id: string }, a: { email: string }) => createElement('p', null, `PERFIL-${p.id} ${a.email}`)) as never));
+    expect(asFn).toContain('PERFIL-u-1 duena@tienda.pe');
     const { CloudApp } = await import('./components/CloudApp');
     expect(renderToString(createElement(CloudApp, { profile }))).toContain('Leyendo los datos de la nube');
     const people = [

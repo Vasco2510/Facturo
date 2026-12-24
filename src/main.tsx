@@ -33,9 +33,9 @@ void initData().then(async () => {
     }
     content = (
       <CloudGate client={client} configError={problem}>
-        {(profile) => (
+        {(profile, account) => (
           <SettingsProvider>
-            <CloudApp profile={profile} />
+            <CloudApp profile={profile} account={account} />
           </SettingsProvider>
         )}
       </CloudGate>

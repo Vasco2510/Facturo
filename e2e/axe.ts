@@ -15,6 +15,8 @@ export async function axeScreen(page: Page, screen: string, into: AxeFindings): 
   const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   for (const v of r.violations) {
     into[`${screen} › ${v.id}`] = { impact: v.impact ?? 'desconocido', nodes: v.nodes.length, help: v.help };
+    // `AXE_DETALLE=1`: qué elementos fallan (para arreglar un hallazgo nuevo).
+    if (process.env.AXE_DETALLE) for (const n of v.nodes) console.log(`[axe] ${screen} › ${v.id}: ${n.target.join(' ')} — ${n.failureSummary ?? ''}`);
   }
 }
 

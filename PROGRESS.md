@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-24 23:38 UTC — Bloque 233: Diseño minimalista: franja de una línea y menú
+- La franja superior es una sola línea: Inicio (logo o casita) · «Nombre – Rol» · módulos (solo con 900 px o más) · menú ☰. Ya no muestra el ícono de persona, el nombre de la tienda, Mi PIN ni Cambiar de usuario.
+- Nuevo menú (`components/AppMenu.tsx`, lógica en `domain/appMenu.ts`): «Ir a» con Inicio y los módulos; «Mi cuenta» con el correo de la nube, Mi PIN, Configuración (si tiene el permiso), Bloquear o Cambiar de usuario, y Salir de la nube. Es un panel modal: el foco entra al abrir, Escape o tocar fuera lo cierra y el fondo queda `inert`.
+- Nube: se quitó la barra de CloudGate («correo · rol · Los datos se guardan en la nube · Salir de la nube»). `CloudGate` pasa la cuenta a `children(profile, account)`, que llega a `CloudApp` y luego a `App`.
+- El mapa de secciones quedó en `docs/UX.md`. Nuevo bloque 234: «Más opciones» dentro de cada pantalla.
+- e2e: `goTo` entra por el menú cuando la franja no muestra los módulos, y hay un nuevo `fromMenu`. El recorrido captura Inicio y el menú abierto. `AXE_DETALLE=1` imprime qué elemento falla. Corregí el contraste del título «Mi cuenta».
+- Pruebas: 1307 en 170 archivos, todas pasan. tsc y build OK. e2e completo: 13 pasan y 15 se omiten a propósito, sin hallazgos de axe nuevos.
+
 ## 2026-12-24 23:24 UTC — Bloque 232: Precio de mercado del producto que no tienes
 - Al leer un código que no está registrado (al vender o al consultar, con el lector o con la cámara), la Caja muestra en el acto «Precio en otras tiendas»: el nombre (del catálogo base / Open Food Facts o, si no hay, el de la tienda que lo tiene) y una fila por tienda, del más barato al más caro, con enlace, rango y promedio. Ej.: «Chocogrageas LA IBÉRICA Almendra Caja 100g — Plaza Vea S/ 17.00 · Wong S/ 18.00».
 - `domain/livePrices.ts` es puro y lo comparten el Worker y Vite. Consulta las 4 tiendas en paralelo: VTEX (Plaza Vea, Metro, Wong) por EAN y, si no aparece, por «nombre + presentación»; Tottus por nombre. Respeta robots.txt (cacheado 1 día), se identifica con `MARKET_AGENT` y corta a los 4 s por tienda, de modo que una lenta no frena a las demás. Exige la misma presentación cuando el nombre la dice y rechaza variantes (`variantClash`: «sin azúcar», «con almendras»…). Las respuestas completas quedan en memoria 6 h.

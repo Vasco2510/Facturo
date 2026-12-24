@@ -798,13 +798,18 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     pasa por `/api/precios` del Worker de Cloudflare (y del servidor de Vite en desarrollo), que respeta `robots.txt`,
     se identifica y corta a los 4 s por tienda. Terminado: pruebas con respuestas de ejemplo, smoke y una prueba real.
 
-233. [todo] **Diseño minimalista: lo de todos los días a la vista, lo demás en el menú.** Pedido de V45C0 el 2026-12-24.
+233. [hecho 2026-12-24] **Diseño minimalista: lo de todos los días a la vista, lo demás en el menú.** Pedido de V45C0 el 2026-12-24.
     La franja superior ocupa una sola línea: «Nombre – Rol» y el menú (hamburguesa). Fuera de ella: el ícono de persona,
     el correo, «Salir de la nube» y los textos de dónde se guarda. Mi PIN, Bloquear o Cambiar de usuario y la cuenta de
     la nube pasan a un menú de cuenta y configuración (como en las apps populares: el perfil y las preferencias no
     están en el feed). Las opciones complejas o poco usadas de cada pantalla van detrás de un desplegable. Plan de
     secciones escrito en docs/UX.md antes de tocar pantallas. Terminado: smoke + e2e de pantallas sin hallazgos nuevos
     de axe, capturas revisadas y la franja en una línea en celular.
+
+234. [todo] **«Más opciones» en cada pantalla.** Siguiendo el mapa de docs/UX.md (bloque 233): en cada pantalla queda a
+    la vista la acción principal y 3–4 secundarias; lo complejo o poco usado (p. ej. en la Caja: Poner en espera,
+    Descuento a la venta, atajos; en Productos: importar/exportar, cambios masivos) pasa a un desplegable «Más opciones».
+    Terminado: smoke + e2e de pantallas sin hallazgos nuevos, capturas revisadas pantalla por pantalla.
 
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->

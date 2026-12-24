@@ -90,3 +90,18 @@ tecnología, a veces sin internet. Si una regla choca con eso, gana la persona a
 - [ ] ¿Funciona con una mano en un celular de 360 px y sin internet (o dice qué no se puede)?
 - [ ] ¿Contraste, foco visible, `aria-label` y `aria-live` en orden? ¿Modo oscuro bien?
 - [ ] ¿Las palabras son las de la tienda?
+
+## Mapa de secciones (bloque 233, pedido de V45C0 el 2026-12-24)
+Regla: lo de todos los días se ve; lo de la cuenta y lo poco usado va detrás de un menú. Igual que en las apps que la
+gente ya usa (Facebook, WhatsApp, Yape): el perfil, la seguridad y las preferencias no están en la pantalla de trabajo.
+
+| Lugar | Qué va | Qué NO va |
+|---|---|---|
+| Franja superior (una línea) | Inicio (logo o casita) · «Nombre – Rol» · módulos (solo en pantallas de 900 px o más) · ☰ | correo, ícono de persona, «dónde se guarda», botones de cuenta |
+| Menú ☰ › Ir a | Inicio y los módulos que el usuario puede ver | — |
+| Menú ☰ › Mi cuenta | correo de la nube (si hay), Mi PIN, Configuración (si tiene el permiso), Bloquear / Cambiar de usuario, Salir de la nube | — |
+| Inicio | saludo, ventas de hoy, accesos rápidos, Escanear + segundo botón | — |
+| Cada pantalla | la acción principal grande; 3–4 secundarias a la vista | lo complejo o poco usado: va en «Más opciones» (bloque 234) |
+
+El menú es un panel modal a la derecha: el foco entra al abrir, Escape o tocar fuera lo cierra, y el fondo queda
+`inert` (no se puede tocar ni leer con lector de pantalla mientras está abierto).

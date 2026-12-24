@@ -1,6 +1,6 @@
+import type { CloudAccount } from '../domain/appMenu';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  roleWord,
   signInToCloud,
   signOutOfCloud,
   signUpToCloud,
@@ -10,7 +10,6 @@ import {
   type CloudProfile,
   type CloudState,
 } from '../data/cloudAuth';
-import { Ico } from './Ico';
 
 /**
  * Puerta de la nube (bloque 173, solo con VITE_BACKEND=supabase): correo y contraseña de Supabase Auth ANTES del
@@ -30,7 +29,7 @@ export function CloudGate({
   client: CloudClient | null;
   configError?: string;
   initial?: CloudState;
-  children: ReactNode | ((profile: CloudProfile) => ReactNode);
+  children: ReactNode | ((profile: CloudProfile, account: CloudAccount) => ReactNode);
 }) {
   const [state, setState] = useState<CloudState>(initial ?? { status: 'cargando' });
   const byUser = useRef(false);
@@ -117,20 +116,10 @@ export function CloudGate({
     );
   }
 
+  // Bloque 233: sin barra arriba. El correo y «Salir de la nube» viven en el menú de la app (Mi cuenta).
   const { profile } = state;
-  return (
-    <>
-      <div className="update-banner row" aria-label="Cuenta de la nube">
-        <span className="grow">
-          <Ico name="nube" /> {state.email} · {roleWord(profile.role)}
-          {profile.becameOwner && ' · Quedaste como dueño del negocio.'}
-          <small className="muted"> Los datos se guardan en la nube.</small>
-        </span>
-        <button type="button" className="link" onClick={() => void signOut()}>Salir de la nube</button>
-      </div>
-      {typeof children === 'function' ? children(profile) : children}
-    </>
-  );
+  const account: CloudAccount = { email: state.email, becameOwner: profile.becameOwner, onSignOut: () => void signOut() };
+  return <>{typeof children === 'function' ? children(profile, account) : children}</>;
 }
 
 /** Las pantallas de la puerta, con el mismo marco que la app. */

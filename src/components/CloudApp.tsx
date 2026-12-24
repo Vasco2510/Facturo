@@ -3,13 +3,14 @@ import { App } from '../App';
 import { repo } from '../data';
 import type { CloudProfile } from '../data/cloudAuth';
 import type { User } from '../domain/users';
+import type { CloudAccount } from '../domain/appMenu';
 
 /**
  * La app con backend supabase (bloque 176), ya dentro de la nube: lee el equipo de la base y muestra el ingreso con
  * PIN solo para la persona de la cuenta. Si no se puede leer (sin internet, migración que falta…), un aviso con
  * «Reintentar»; nunca pantalla en blanco. `initialUsers` es para la prueba de humo.
  */
-export function CloudApp({ profile, initialUsers = null }: { profile: CloudProfile; initialUsers?: User[] | null }) {
+export function CloudApp({ profile, account, initialUsers = null }: { profile: CloudProfile; account?: CloudAccount; initialUsers?: User[] | null }) {
   const [users, setUsers] = useState<User[] | null>(initialUsers);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -53,5 +54,5 @@ export function CloudApp({ profile, initialUsers = null }: { profile: CloudProfi
       </div>
     );
   }
-  return <App initialUsers={users} onlyUserId={profile.id} />;
+  return <App initialUsers={users} onlyUserId={profile.id} account={account} />;
 }

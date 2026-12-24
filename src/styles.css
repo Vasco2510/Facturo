@@ -931,3 +931,26 @@ header button.link.selected { font-weight: 700; }
 .live-store { min-width: 5.5rem; color: var(--muted); }
 .live-price { font-variant-numeric: tabular-nums; }
 .live-link { font-size: 0.85em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+
+/* Bloque 233: franja superior de una línea y menú de la app (diseño minimalista). */
+.app > header.topbar { flex-wrap: nowrap; align-items: center; gap: 0.5rem; padding: 0.3rem 0.5rem; }
+.topbar-home, .topbar-menu { flex: none; display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0.3rem; background: transparent; color: inherit; border-color: transparent; box-shadow: none; }
+.topbar-home .ico, .topbar-menu .ico { width: 1.45em; height: 1.45em; }
+.topbar-home .logo { height: 30px; width: auto; max-width: 64px; object-fit: contain; }
+.topbar-home.selected { background: var(--surface-3); color: var(--text); }
+.topbar-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.topbar .tabs.modules { width: auto; flex: none; flex-wrap: nowrap; }
+@media (max-width: 899px) { .topbar .tabs.modules { display: none; } }
+.app-menu-scrim { position: fixed; inset: 0; z-index: 40; background: var(--glass-scrim); }
+.app-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(320px, 88vw); overflow-y: auto; background: var(--card); color: var(--text); box-shadow: var(--shadow-1); border-left: 1px solid var(--border-soft); padding: 0.75rem 1rem 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.app-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.app-menu-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text); margin: 0.5rem 0 0.25rem; }
+.app-menu-mail { margin: 0 0 0.25rem; overflow-wrap: anywhere; }
+.app-menu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
+.app-menu-list button { width: 100%; display: flex; align-items: center; gap: 0.6rem; justify-content: flex-start; text-align: left; min-height: var(--tap); background: transparent; color: inherit; border-color: transparent; box-shadow: none; font-weight: 500; }
+.app-menu-list button:hover, .app-menu-list button.selected { background: var(--surface-3); }
+.app-menu-list button.selected { font-weight: 700; }
+.app-menu-account { border-top: 1px solid var(--border-soft); padding-top: 0.25rem; }
+button.icon-only { display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0.3rem; background: transparent; color: inherit; border-color: transparent; box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { .app-menu { animation: app-menu-in var(--dur, 200ms) var(--ease, ease-out); } }
+@keyframes app-menu-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }

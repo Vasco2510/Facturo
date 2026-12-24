@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { AppMenu } from './components/AppMenu';
+import { whoLine, type CloudAccount } from './domain/appMenu';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChangePinForm, LoginView } from './components/LoginView';
 import { ModuleView } from './components/ModuleView';
 import { HomeView } from './components/HomeView';
@@ -72,10 +74,12 @@ function initialSession(tab: KeyValueStore, device: KeyValueStore, users: User[]
  * bloque 176): la persona de la cuenta de Supabase; es la única que puede entrar con su PIN en este equipo (para
  * cambiar de persona se sale de la nube).
  */
-export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUserId?: string }) {
+export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[]; onlyUserId?: string; account?: CloudAccount }) {
   const [store] = useState(sessionStore);
   const [device] = useState(() => browserStore('localStorage'));
   const [users, setUsers] = useState(initialUsers);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const allowed = (list: User[]) => (onlyUserId ? list.filter((u) => u.id === onlyUserId) : list);
   const [start] = useState(() => initialSession(store, device, allowed(initialUsers)));
   const [current, setCurrent] = useState<User | null>(start.user);
@@ -195,10 +199,13 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
 
   return (
     <div className="app">
-      <header>
-        {brand}
+      {/* Bloque 233: una sola línea. Inicio · «Nombre – Rol» · módulos (solo en pantallas anchas) · menú. */}
+      <header className="topbar" inert={menuOpen || undefined}>
+        <button type="button" className={`topbar-home${!pinOpen && home ? ' selected' : ''}`} onClick={goHome} aria-label="Inicio" title="Inicio">
+          {settings.logo ? <img src={settings.logo} alt="" className="logo" /> : <Ico name="inicio" />}
+        </button>
+        <span className="topbar-who">{whoLine(current)}</span>
         <nav className="tabs modules" aria-label="Módulos">
-          <button type="button" className={!pinOpen && home ? 'selected' : ''} onClick={goHome}>Inicio</button>
           {modules.map((m) => (
             <button
               key={m.id}
@@ -209,16 +216,30 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
             </button>
           ))}
         </nav>
-        <div className="row">
-          <span title="Usuario que inició sesión"><Ico name="usuario" /> {current.name}</span>
-          <button type="button" className={`link${pinOpen ? ' selected' : ''}`} onClick={() => setPinOpen(true)}>Mi PIN</button>
-          <button type="button" className="link" onClick={logout}>{onlyUserId ? 'Bloquear' : 'Cambiar de usuario'}</button>
-        </div>
+        <button type="button" className="topbar-menu" aria-label="Menú" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="app-menu" onClick={() => setMenuOpen(true)}>
+          <Ico name="menu" />
+        </button>
       </header>
+      {menuOpen && (
+        <AppMenu
+          user={current}
+          modules={modules}
+          current={home ? 'inicio' : nav?.module.id ?? 'inicio'}
+          canConfigure={modules.some((m) => m.id === 'equipo' && m.sections.some((x) => x.id === 'configuracion'))}
+          onlyOnePerson={Boolean(onlyUserId)}
+          account={account}
+          onHome={goHome}
+          onModule={(m) => go(m, lastSection[m] ?? modules.find((x) => x.id === m)!.sections[0].id)}
+          onConfigure={() => go('equipo', 'configuracion')}
+          onPin={() => setPinOpen(true)}
+          onLock={logout}
+          onClose={closeMenu}
+        />
+      )}
       <UpdateBanner />
       <StorageAlert />
       <SessionProvider value={{ user: current, users }}>
-        <main>
+        <main inert={menuOpen || undefined}>
           {pinOpen ? (
             <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setPinOpen(false)} onCancel={() => setPinOpen(false)} />
           ) : home && nav ? (
