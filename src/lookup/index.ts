@@ -1,3 +1,4 @@
+import { readLiveAnswer, type LiveAnswer } from '../domain/livePrices';
 import { createOffLookup, isOffImageUrl, type ProductLookup } from '../domain/productLookup';
 import {
   CATALOG_CACHE_KEY,
@@ -108,3 +109,26 @@ export async function downloadLookupPhoto(url: string): Promise<string> {
   const blob = await res.blob();
   return resizeProductPhoto(new File([blob], 'foto.jpg', { type: blob.type || 'image/jpeg' }));
 }
+
+/**
+ * Precios de mercado en vivo de un código que no está registrado (bloque 232): pasa por `/api/precios` del mismo
+ * servidor que sirve la app (Worker de Cloudflare o Vite). null = sin conexión, sin servidor o respuesta rara.
+ */
+export async function fetchLivePrices(ean: string, q: string, signal?: AbortSignal): Promise<LiveAnswer | null> {
+  if (typeof fetch !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), LIVE_CLIENT_TIMEOUT_MS);
+  signal?.addEventListener('abort', () => ctrl.abort());
+  try {
+    const res = await fetch(`/api/precios?${new URLSearchParams({ ean, q })}`, { signal: ctrl.signal });
+    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null;
+    return readLiveAnswer(await res.json());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Un poco más que el tope por tienda del servidor (`LIVE_TIMEOUT_MS`). */
+const LIVE_CLIENT_TIMEOUT_MS = 6_000;

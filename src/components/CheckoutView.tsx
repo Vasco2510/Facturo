@@ -23,6 +23,8 @@ import { tiersSummary } from '../domain/wholesale';
 import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
 import { repo } from '../data';
 import { StackCamera } from './StackCamera';
+import { LivePrices } from './LivePrices';
+import { fetchLivePrices, scanLookup } from '../lookup';
 import { takeCameraIntent } from '../domain/home';
 import { ProductThumb } from './ProductThumb';
 import { pushScan, undoLastScan, type ScanEntry } from '../domain/stackScan';
@@ -65,6 +67,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   consultingRef.current = consulting && mayConsult;
   const [card, setCard] = useState<{ product: Product; view: PriceCard } | null>(null);
   const [unknown, setUnknown] = useState<string | null>(null);
+  // Bloque 232: código no registrado (al vender o al consultar) cuyo precio se busca en otras tiendas.
+  const [priceCode, setPriceCode] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
   const [message, setMessage] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
   const restored = useRef(lines.length > 0);
@@ -195,6 +199,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     setCard({ product, view: priceCard(product, { promotions: promosRef.current, products, day: localDayKey(new Date().toISOString()), photo }) });
     setMessage(null);
     setUnknown(null);
+    setPriceCode(null);
   }, []);
 
   /** Suma el código al carrito (o muestra su ficha en modo Consultar). Devuelve lo que se sumó, para deshacerlo. */
@@ -208,6 +213,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         scanFeedback(false);
         setCard(null);
         setUnknown(null);
+        setPriceCode(code);
         setMessage({ text: `Código ${code} no registrado.`, kind: 'error' });
         return null;
       }
@@ -244,9 +250,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       scanFeedback(false);
       setMessage({ text: `Código ${code} no registrado.`, kind: 'error' });
       setUnknown(code);
+      setPriceCode(code);
       return null;
     }
     setUnknown(null);
+    setPriceCode(null);
     setRegistering(false);
     scanFeedback(true);
     dispatch({ type: 'scan', product, quantity: qty });
@@ -368,6 +376,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   // Bloque 222: en la cámara el carrito no se ve: ahí va la cantidad del último leído con ▲ ▼ (en la vista normal ya la
   // tiene la línea de arriba del carrito, con − y +; repetirla saturaría la pantalla).
   const lastLine = lastCountedLine(lines);
+  const livePanel = priceCode ? <LivePrices key={priceCode} code={priceCode} lookup={scanLookup} online={settings.lookup.enabled} fetchPrices={fetchLivePrices} /> : null;
+
   return (
     <section className={mayCharge ? 'checkout has-cash-bar' : 'checkout'}>
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
@@ -419,6 +429,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           summary={cashBarSummary(lines, totals.totalCents)}
           stack={scans}
           message={message}
+          extra={livePanel}
           repeat={repeat}
           onCode={(c) => void cameraCode(c)}
           onRepeat={(c) => {
@@ -456,6 +467,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           )}
         </p>
       )}
+      {!camera && livePanel}
       {unknown && registering && (
         <QuickRegister
           key={unknown}

@@ -922,3 +922,12 @@ header button.link.selected { font-weight: 700; }
 .camera-guide.camera-flash { border-color: var(--scan-flash); box-shadow: var(--scan-flash-shadow); animation: scan-flash var(--scan-flash-ms, 380ms) ease-out forwards; }
 @keyframes scan-flash { 0% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .camera-guide.camera-flash { animation: none; } }
+
+/* Bloque 232: precio en otras tiendas de un código no registrado. Compacto: título, una fila por tienda. */
+.live-prices { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius-lg, 12px); padding: 0.6rem 0.8rem; margin: 0.5rem 0; }
+.live-prices p { margin: 0.2rem 0; }
+.live-prices-list { list-style: none; margin: 0.3rem 0; padding: 0; display: grid; gap: 0.25rem; }
+.live-prices-list li { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.live-store { min-width: 5.5rem; color: var(--muted); }
+.live-price { font-variant-numeric: tabular-nums; }
+.live-link { font-size: 0.85em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }

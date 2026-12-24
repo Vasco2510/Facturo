@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CameraScanner } from '../scanner/CameraScanner';
 import { formatPEN } from '../domain/money';
 import { SCAN_STATUS_LABEL, scanLogSummary, type ScanLogItem } from '../domain/scanScreen';
@@ -29,6 +30,8 @@ interface Props {
   onMode?: (mode: 'vender' | 'consultar') => void;
   /** Registrar un código que no está (solo si el usuario puede). */
   onRegister?: (code: string) => void;
+  /** Debajo del mensaje: precio en otras tiendas del código no registrado (bloque 232). */
+  extra?: ReactNode;
   onClose: () => void;
   /** Cobrar sin cerrar a mano la cámara (solo si el usuario puede vender y hay algo). */
   onPay?: () => void;
@@ -40,7 +43,7 @@ interface Props {
  * agregado / no registrado con «Registrar»); abajo «Deshacer el último», «Cobrar» y «Listo». Lectura continua: cada
  * código pita y se suma; el mismo código seguido dentro de 1.5 s no se suma: se pregunta «¿Sumar otro igual?».
  */
-export function StackCamera({ summary, stack, log = [], message, repeat, onCode, onRepeat, onConfirmRepeat, onDismissRepeat, onUndo, lastLine, onSetQty, mode = 'vender', onMode, onRegister, onClose, onPay }: Props) {
+export function StackCamera({ summary, stack, log = [], message, extra, repeat, onCode, onRepeat, onConfirmRepeat, onDismissRepeat, onUndo, lastLine, onSetQty, mode = 'vender', onMode, onRegister, onClose, onPay }: Props) {
   const last = stack[stack.length - 1];
   return (
     <div className="stack-camera scan-screen" role="dialog" aria-modal="true" aria-label="Cámara: escanea los productos uno tras otro">
@@ -67,6 +70,7 @@ export function StackCamera({ summary, stack, log = [], message, repeat, onCode,
       ) : (
         <>
           {message && <p className={`scan-message ${message.kind === 'error' ? 'error' : 'ok'}`} aria-live="polite">{message.text}</p>}
+          {extra}
           {lastLine && onSetQty && mode === 'vender' && <LastQtyStepper compact line={lastLine} onSet={(q) => onSetQty(lastLine.productId, q)} />}
         </>
       )}

@@ -62,8 +62,9 @@ público). Claves:
 `PROYECT_URL` (si aparece) no la usa nada. Vite lee `.env.local` al arrancar: tras cambiarlo, reiniciar `npm run dev`.
 
 ### 2.3 Publicar (decisión del dueño 2026-12-21: Cloudflare **Workers**, plan gratis; lo hace el dueño)
-Archivos estáticos, sin código de servidor: `wrangler.jsonc` publica `./dist` con el nombre `facturo` (debe ser igual
-al nombre del proyecto en Cloudflare). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
+Archivos estáticos y, desde el bloque 232, un Worker pequeño (`worker/index.ts`) que solo atiende `/api/precios`
+(precios de mercado en vivo; no usa claves ni variables). `wrangler.jsonc` publica `./dist` con el nombre `facturo`
+(debe ser igual al nombre del proyecto en Cloudflare); `run_worker_first` hace que solo `/api/*` pase por el Worker. En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
 compilación `npm run build`, publicación `npx wrangler deploy`, rama `desarrollo` hasta que se fusione el PR. Las
 variables van como **variables de compilación** (Build variables), no las del Worker en ejecución, porque Vite las
 incrusta al compilar: `NODE_VERSION=22`, `VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`.
@@ -86,7 +87,7 @@ no hace falta `_redirects`. El service worker solo se registra en producción.
      `npm run catalog:build` → `bash scripts/db-apply.sh --catalogo` (repetible, no pisa lo corregido a mano).
      Al escanear, la app lo usa (188, copia en el celular); el dueño lo corrige en Vitrina › Catálogo base (189).
    - I3 Registro claro, por voz y con trazabilidad 190–195 (hechos 2026-12-22): `docs/UX.md` (Norman, Nielsen,
-     Shneiderman), pitido de caja, guía «Qué decir» y 🎤 en el formulario, `Product.audit` + Vitrina › Registros,
+     Shneiderman), pitido de caja, guía «Qué decir» y «Dictar» en el formulario, `Product.audit` + Vitrina › Registros,
      avisos de datos incompletos por peso, migración 0036 (aplicada).
    - J Almacén 160–167: módulo nuevo con lotes y vencimientos, estadísticas, proyecciones, pedido de la semana,
      evaluador de promociones y sobrestock.

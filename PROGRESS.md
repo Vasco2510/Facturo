@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-24 23:24 UTC — Bloque 232: Precio de mercado del producto que no tienes
+- Al leer un código que no está registrado (al vender o al consultar, con el lector o con la cámara), la Caja muestra en el acto «Precio en otras tiendas»: el nombre (del catálogo base / Open Food Facts o, si no hay, el de la tienda que lo tiene) y una fila por tienda, del más barato al más caro, con enlace, rango y promedio. Ej.: «Chocogrageas LA IBÉRICA Almendra Caja 100g — Plaza Vea S/ 17.00 · Wong S/ 18.00».
+- `domain/livePrices.ts` es puro y lo comparten el Worker y Vite. Consulta las 4 tiendas en paralelo: VTEX (Plaza Vea, Metro, Wong) por EAN y, si no aparece, por «nombre + presentación»; Tottus por nombre. Respeta robots.txt (cacheado 1 día), se identifica con `MARKET_AGENT` y corta a los 4 s por tienda, de modo que una lenta no frena a las demás. Exige la misma presentación cuando el nombre la dice y rechaza variantes (`variantClash`: «sin azúcar», «con almendras»…). Las respuestas completas quedan en memoria 6 h.
+- Servidor: `worker/index.ts` atiende `/api/precios` y el resto va a ASSETS. `wrangler.jsonc` tiene `main` y `run_worker_first: ["/api/*"]`. En desarrollo y en `vite preview` atiende un middleware con el mismo manejador. Sin claves.
+- App: `fetchLivePrices` en `src/lookup` (6 s, null sin red) y `components/LivePrices.tsx`, que se muestra en la Caja y en la cámara apilada. Solo salen EAN/UPC reales, nunca los internos 200…
+- `parseTottus` acepta `{ needContent: false }` solo para el modo en vivo; el recolector (227) sigue estricto.
+- Prueba real: Vite → tiendas, 0.6–1.4 s por consulta. En el navegador: `FACTURO_PRECIOS_REAL=1 npx playwright test e2e/precios-real.e2e.ts` pasa en celular-claro y celular-oscuro. En «Chocolate Sublime 30 g» no hay coincidencia: ninguna tienda vende 30 g (tienen 38/50/100 g) y no se muestra un tamaño distinto como si fuera el mismo.
+- Pruebas: 1305 en 169 archivos, todas pasan. tsc y build OK. Nuevo bloque 233 (diseño minimalista, pedido de V45C0).
+
 ## 2026-12-24 23:16 UTC — Bloque 231: Destello verde al leer
 - Al aceptar una lectura de la cámara, el recuadro de lectura se enciende en verde durante 380 ms (menos de medio segundo), con un difuminado de 3 px alrededor, y luego se desvanece. Es la confirmación visual que acompaña al pitido.
 - La lógica pura está en `domain/scanFlash.ts`: duración, difuminado, color y estado `flashOn`/`flashVisible`. `applyTheme` aplica las variables `--scan-flash*`. El verde es fijo (#22c55e, contraste ≥ 3:1 sobre un video oscuro) porque sale sobre la imagen de la cámara, no sobre el tema.

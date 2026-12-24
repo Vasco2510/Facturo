@@ -360,6 +360,18 @@ describe('pantallas (render en servidor)', () => {
     const camQty = renderToString(createElement(StackCamera, { ...camProps, lastLine: arroz, onSetQty: noop })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
     for (const text of ['Último leído', 'Arroz extra 1 kg', 'Sumar uno de Arroz extra 1 kg', 'Restar uno de Arroz extra 1 kg', '>3<', 'S/ 14.40', '>Más<']) expect(camQty, text).toContain(text);
     expect(renderToString(createElement(StackCamera, { ...camProps, repeat: '1', lastLine: arroz, onSetQty: noop }))).not.toContain('Último leído');
+    // Bloque 232: precio en otras tiendas de un código no registrado (buscando, con precios, sin nada, sin red).
+    const { LivePrices } = await import('./components/LivePrices');
+    const liveBase = { code: '7750885012345', lookup: { label: () => '', lookup: async () => ({ status: 'not_found' as const }) }, online: false, fetchPrices: async () => null };
+    const liveHit = { store: 'tottus' as const, barcode: '7750885012345', name: 'Chocolate Sublime 30 g', priceCents: 230, regularCents: 230, offer: false, available: null, url: 'https://www.tottus.com.pe/x', at: '2026-12-24T15:00:00.000Z', match: 'nombre' as const };
+    const liveAnswer = { ean: '7750885012345', query: 'Chocolate Sublime 30 g', at: liveHit.at, results: [{ ...liveHit, store: 'plazavea' as const, priceCents: 210, regularCents: 210, match: 'codigo' as const }, liveHit], notFound: ['metro' as const], failed: ['wong' as const] };
+    const live = (initial: unknown) => renderToString(createElement(LivePrices, { ...liveBase, initial } as never)).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    expect(live({ status: 'buscando', title: 'Chocolate Sublime 30 g' })).toContain('Buscando precios en Plaza Vea, Metro, Wong y Tottus');
+    const liveOk = live({ status: 'listo', title: 'Chocolate Sublime 30 g', answer: liveAnswer });
+    for (const text of ['Chocolate Sublime 30 g', 'Plaza Vea', 'S/ 2.10', 'Tottus', 'S/ 2.30', 'promedio S/ 2.20', 'No respondieron: Wong', 'noopener']) expect(liveOk, text).toContain(text);
+    expect(live({ status: 'listo', title: 'X', answer: { ...liveAnswer, results: [], failed: [] } })).toContain('No lo encontramos');
+    expect(live({ status: 'sin-red', title: 'X' })).toContain('sin conexión');
+    expect(renderToString(createElement(LivePrices, { ...liveBase, code: '2000000000015' } as never))).toBe('');
     // Bloque 223: pantalla Escanear: franja de cámara, Vender/Consultar y la lista de lo leído (con «Registrar» si falta).
     const log = [
       { key: '2', code: '7750000000999', status: 'no-registrado' as const, at: 2 },

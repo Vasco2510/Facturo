@@ -209,17 +209,18 @@ const priceNumber = (s: unknown): number | null => {
  * llega a `MIN_NAME_SCORE` y tiene el mismo contenido. Sin contenido en la ficha no se empareja: en la prueba real,
  * «Salchicha Suiza» caía en «Salchicha de Huacho Suiza» y «cuaderno college» en uno de Barbie.
  */
-export function parseTottus(json: unknown, barcode: string, label: string, at: string): MarketPrice | null {
+export function parseTottus(json: unknown, barcode: string, label: string, at: string, opts: { needContent?: boolean } = {}): MarketPrice | null {
   const results = (json as { data?: { results?: unknown } } | null)?.data?.results;
   if (!Array.isArray(results)) return null;
   const want = contentOf(label);
-  if (!want) return null;
+  // En vivo (bloque 232) se acepta sin contenido: la pantalla muestra el nombre de la tienda para que se vea qué es.
+  if (!want && opts.needContent !== false) return null;
   let best: MarketPrice | null = null;
   for (const r of results as { displayName?: unknown; brand?: unknown; url?: unknown; prices?: unknown }[]) {
     if (typeof r?.displayName !== 'string' || !Array.isArray(r.prices)) continue;
     const full = `${r.displayName} ${typeof r.brand === 'string' ? r.brand : ''}`;
     const got = contentOf(r.displayName);
-    if (!got || got.unit !== want.unit || got.amount !== want.amount) continue;
+    if (want && (!got || got.unit !== want.unit || got.amount !== want.amount)) continue;
     const score = nameScore(label, full);
     if (score < MIN_NAME_SCORE || (best && score <= (best.score ?? 0))) continue;
     const ps = (r.prices as { type?: unknown; crossed?: unknown; price?: unknown }[])
