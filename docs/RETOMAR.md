@@ -64,7 +64,10 @@ público). Claves:
 ### 2.3 Publicar (decisión del dueño 2026-12-21: Cloudflare **Workers**, plan gratis; lo hace el dueño)
 Archivos estáticos y, desde el bloque 232, un Worker pequeño (`worker/index.ts`) que solo atiende `/api/precios`
 (precios de mercado en vivo; no usa claves ni variables). `wrangler.jsonc` publica `./dist` con el nombre `facturo`
-(debe ser igual al nombre del proyecto en Cloudflare); `run_worker_first` hace que solo `/api/*` pase por el Worker. En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
+(debe ser igual al nombre del proyecto en Cloudflare); `run_worker_first` hace que solo `/api/*` pase por el Worker.
+Búsqueda web de precios (bloque 235, opcional): crear la cuenta gratis de Brave Search API y poner la clave con
+`npx wrangler secret put BRAVE_SEARCH_API_KEY` (o en el panel: Worker › Settings › Variables and Secrets, tipo Secret).
+Sin ella la app consulta solo las tiendas (Plaza Vea, Metro, Wong, Tottus, Makro). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
 compilación `npm run build`, publicación `npx wrangler deploy`, rama `desarrollo` hasta que se fusione el PR. Las
 variables van como **variables de compilación** (Build variables), no las del Worker en ejecución, porque Vite las
 incrusta al compilar: `NODE_VERSION=22`, `VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`.

@@ -373,13 +373,14 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 232: precio en otras tiendas de un código no registrado (buscando, con precios, sin nada, sin red).
     const { LivePrices } = await import('./components/LivePrices');
     const liveBase = { code: '7750885012345', lookup: { label: () => '', lookup: async () => ({ status: 'not_found' as const }) }, online: false, fetchPrices: async () => null };
-    const liveHit = { store: 'tottus' as const, barcode: '7750885012345', name: 'Chocolate Sublime 30 g', priceCents: 230, regularCents: 230, offer: false, available: null, url: 'https://www.tottus.com.pe/x', at: '2026-12-24T15:00:00.000Z', match: 'nombre' as const };
-    const liveAnswer = { ean: '7750885012345', query: 'Chocolate Sublime 30 g', at: liveHit.at, results: [{ ...liveHit, store: 'plazavea' as const, priceCents: 210, regularCents: 210, match: 'codigo' as const }, liveHit], notFound: ['metro' as const], failed: ['wong' as const] };
+    const liveHit = { source: 'tottus', label: 'Tottus', name: 'Chocolate Sublime 30 g', priceCents: 230, regularCents: 230, offer: false, url: 'https://www.tottus.com.pe/x', match: 'nombre' as const };
+    const liveWeb = { source: 'vivanda.com.pe', label: 'vivanda.com.pe', name: 'Chocolate Sublime 30 g - Vivanda', priceCents: 250, regularCents: 250, offer: false, url: 'https://www.vivanda.com.pe/x', match: 'web' as const };
+    const liveAnswer = { ean: '7750885012345', query: 'Chocolate Sublime 30 g', at: '2026-12-24T15:00:00.000Z', web: true, results: [{ ...liveHit, source: 'plazavea', label: 'Plaza Vea', priceCents: 210, regularCents: 210, match: 'codigo' as const }, liveHit, liveWeb], notFound: ['Metro'], failed: ['Wong'] };
     const live = (initial: unknown) => renderToString(createElement(LivePrices, { ...liveBase, initial } as never)).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
-    expect(live({ status: 'buscando', title: 'Chocolate Sublime 30 g' })).toContain('Buscando precios en Plaza Vea, Metro, Wong y Tottus');
+    expect(live({ status: 'buscando', title: 'Chocolate Sublime 30 g' })).toContain('Buscando precios en supermercados y tiendas');
     const liveOk = live({ status: 'listo', title: 'Chocolate Sublime 30 g', answer: liveAnswer });
-    for (const text of ['Chocolate Sublime 30 g', 'Plaza Vea', 'S/ 2.10', 'Tottus', 'S/ 2.30', 'promedio S/ 2.20', 'No respondieron: Wong', 'noopener']) expect(liveOk, text).toContain(text);
-    expect(live({ status: 'listo', title: 'X', answer: { ...liveAnswer, results: [], failed: [] } })).toContain('No lo encontramos');
+    for (const text of ['Chocolate Sublime 30 g', 'Plaza Vea', 'S/ 2.10', 'Tottus', 'S/ 2.30', 'vivanda.com.pe', 'S/ 2.50', 'promedio S/ 2.30', 'No respondieron: Wong', 'pueden no estar al día', 'noopener']) expect(liveOk, text).toContain(text);
+    expect(live({ status: 'listo', title: 'X', answer: { ...liveAnswer, results: [], failed: [] } })).toContain('No lo encontramos en las tiendas ni en la web');
     expect(live({ status: 'sin-red', title: 'X' })).toContain('sin conexión');
     expect(renderToString(createElement(LivePrices, { ...liveBase, code: '2000000000015' } as never))).toBe('');
     // Bloque 223: pantalla Escanear: franja de cámara, Vender/Consultar y la lista de lo leído (con «Registrar» si falta).

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { liveQueryText, liveRange, type LiveAnswer } from '../domain/livePrices';
-import { storeLabel } from '../domain/marketCompare';
 import { searchableBarcode } from '../domain/marketPrices';
 import { formatPEN } from '../domain/money';
 import type { ScanLookup } from '../domain/catalogLookup';
@@ -63,30 +62,31 @@ export function LivePrices({ code, lookup, online, fetchPrices, initial }: Props
       <p className="live-prices-title">
         <Ico name="etiqueta" /> <strong>{state.title}</strong>
       </p>
-      {state.status === 'buscando' && <p className="muted">Buscando precios en Plaza Vea, Metro, Wong y Tottus…</p>}
+      {state.status === 'buscando' && <p className="muted">Buscando precios en supermercados y tiendas…</p>}
       {state.status === 'sin-red' && <p className="muted">No se pudo consultar las tiendas ahora (sin conexión).</p>}
       {state.status === 'listo' && (state.answer.results.length ? (
         <>
           <ul className="live-prices-list">
             {state.answer.results.map((p) => (
-              <li key={p.store}>
-                <span className="live-store">{storeLabel(p.store)}</span>
+              <li key={`${p.source}-${p.url}`}>
+                <span className="live-store">{p.label}</span>
                 <strong className="live-price">{formatPEN(p.priceCents)}</strong>
                 {p.offer && <span className="badge">oferta</span>}
                 {p.url && (
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="live-link" title={p.name}>
-                    {p.match === 'nombre' ? p.name : 'ver'}
+                    {p.match === 'codigo' ? 'ver' : p.name}
                   </a>
                 )}
               </li>
             ))}
           </ul>
           {range && range.min !== range.max && <small className="muted">Entre {formatPEN(range.min)} y {formatPEN(range.max)} · promedio {formatPEN(range.avg)}</small>}
-          {state.answer.failed.length > 0 && <small className="muted"> · No respondieron: {state.answer.failed.map(storeLabel).join(', ')}</small>}
+          {state.answer.failed.length > 0 && <small className="muted"> · No respondieron: {state.answer.failed.join(', ')}</small>}
+          {state.answer.results.some((r) => r.match === 'web') && <p className="muted live-note">Los precios de la web son los que muestra cada sitio: pueden no estar al día.</p>}
         </>
       ) : (
         <p className="muted">
-          {state.answer.failed.length && !state.answer.notFound.length ? 'Las tiendas no respondieron a tiempo.' : 'No lo encontramos en Plaza Vea, Metro, Wong ni Tottus.'}
+          {state.answer.failed.length && !state.answer.notFound.length ? 'Las tiendas no respondieron a tiempo.' : `No lo encontramos en ${state.answer.web ? 'las tiendas ni en la web' : 'Plaza Vea, Metro, Wong, Tottus ni Makro'}.`}
         </p>
       ))}
     </section>

@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-24 23:50 UTC — Bloque 235: Más fuentes de precio: Makro y la web
+- Pedido de V45C0: que los precios no se limiten a 4 tiendas. Se suma Makro (`LIVE_STORES`, VTEX por código y por nombre), que da precio mayorista y sirve como referencia de costo.
+- Búsqueda web: si hay clave de Brave Search (`BRAVE_SEARCH_API_KEY`, secreto del Worker; en la PC, `.env.local`; nunca con VITE_), se busca «nombre + presentación + precio» a la vez que las tiendas. De cada sitio, uno por dominio y sin repetir las tiendas que ya se consultan, se toma el precio en soles que muestra el título o el resumen. Se exige que sea el mismo producto: nombre parecido, sin variante distinta y, si lo dice, la misma presentación. Si se agota el cupo (429) o la clave es mala, aparece como «la web no respondió» y lo demás sigue.
+- Los resultados en vivo pasan a ser `LivePrice` (`source`/`label`/`match: 'codigo'|'nombre'|'web'`), separados de `MarketPrice` del recolector: no hizo falta tocar la base ni la migración 0037. La app valida la respuesta (solo enlaces https).
+- El panel muestra el dominio del sitio y su nombre de producto, y avisa que los precios de la web pueden no estar al día.
+- `backend.test.ts` vigila también `BRAVE_SEARCH_API_KEY`. `.env.example` y RETOMAR explican cómo poner la clave.
+- Pruebas: 1311 en 170 archivos, todas pasan. tsc y build OK. La prueba real en el navegador pasa (sin clave web: solo tiendas, Makro incluido).
+
 ## 2026-12-24 23:38 UTC — Bloque 233: Diseño minimalista: franja de una línea y menú
 - La franja superior es una sola línea: Inicio (logo o casita) · «Nombre – Rol» · módulos (solo con 900 px o más) · menú ☰. Ya no muestra el ícono de persona, el nombre de la tienda, Mi PIN ni Cambiar de usuario.
 - Nuevo menú (`components/AppMenu.tsx`, lógica en `domain/appMenu.ts`): «Ir a» con Inicio y los módulos; «Mi cuenta» con el correo de la nube, Mi PIN, Configuración (si tiene el permiso), Bloquear o Cambiar de usuario, y Salir de la nube. Es un panel modal: el foco entra al abrir, Escape o tocar fuera lo cierra y el fondo queda `inert`.

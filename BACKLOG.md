@@ -811,6 +811,11 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Descuento a la venta, atajos; en Productos: importar/exportar, cambios masivos) pasa a un desplegable «Más opciones».
     Terminado: smoke + e2e de pantallas sin hallazgos nuevos, capturas revisadas pantalla por pantalla.
 
+235. [hecho 2026-12-24] **Más fuentes de precio: Makro y la web.** Pedido de V45C0 el 2026-12-24: no limitarse a
+    las 4 tiendas. Se suma Makro (precio mayorista) y la búsqueda web «nombre + presentación + precio» con Brave Search
+    (clave `BRAVE_SEARCH_API_KEY` como secreto del Worker; sin ella solo tiendas). Terminado: pruebas con respuestas de
+    ejemplo, smoke y prueba real.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

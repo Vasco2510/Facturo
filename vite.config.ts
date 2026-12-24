@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
 import { createLiveHandler } from './src/domain/livePrices';
@@ -23,10 +23,11 @@ function offlineServiceWorker(): Plugin {
 
 /**
  * `/api/precios` en desarrollo y en `vite preview` (bloque 232): el mismo manejador que el Worker de Cloudflare, para
- * que la consulta de precios de mercado funcione igual en la PC y en el celular.
+ * que la consulta de precios de mercado funcione igual en la PC y en el celular. La clave del buscador web se lee de
+ * `.env.local` (`BRAVE_SEARCH_API_KEY`, sin prefijo VITE_: nunca llega al navegador).
  */
-function livePricesApi(): Plugin {
-  const handle = createLiveHandler({ fetch: (url, init) => fetch(url, init) });
+function livePricesApi(webKey: string | undefined): Plugin {
+  const handle = createLiveHandler({ fetch: (url, init) => fetch(url, init), webKey });
   type Req = { url?: string; method?: string };
   type Res = { statusCode: number; setHeader(k: string, v: string): void; end(body: string): void };
   const middleware = (req: Req, res: Res, next: () => void) => {
@@ -50,7 +51,7 @@ function livePricesApi(): Plugin {
 
 // `npm run dev:phone` sirve por HTTPS en la red local: la cámara del celular solo funciona con HTTPS.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), offlineServiceWorker(), livePricesApi(), ...(mode === 'phone' ? [basicSsl()] : [])],
+  plugins: [react(), offlineServiceWorker(), livePricesApi(loadEnv(mode, '.', 'BRAVE_').BRAVE_SEARCH_API_KEY || undefined), ...(mode === 'phone' ? [basicSsl()] : [])],
   // Las pruebas nunca hablan con la nube real aunque `.env.local` diga VITE_BACKEND=supabase: usan siempre el backend
   // local (los de la nube se prueban con bases falsas; el proyecto real solo con `npm run smoke:supabase`).
   test: { environment: 'node', env: { VITE_BACKEND: 'local' } },
