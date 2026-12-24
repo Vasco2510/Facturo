@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-24 23:16 UTC — Bloque 231: Destello verde al leer
+- Al aceptar una lectura de la cámara, el recuadro de lectura se enciende en verde durante 380 ms (menos de medio segundo), con un difuminado de 3 px alrededor, y luego se desvanece. Es la confirmación visual que acompaña al pitido.
+- La lógica pura está en `domain/scanFlash.ts`: duración, difuminado, color y estado `flashOn`/`flashVisible`. `applyTheme` aplica las variables `--scan-flash*`. El verde es fijo (#22c55e, contraste ≥ 3:1 sobre un video oscuro) porque sale sobre la imagen de la cámara, no sobre el tema.
+- Con `prefers-reduced-motion` el borde verde se ve fijo, sin animación. La doble lectura del mismo código (bloque 120) no enciende el destello: solo lo hace una lectura aceptada.
+- Pruebas: 1294 en 168 archivos, todas pasan. tsc y build OK.
+
 ## 2026-12-24 23:14 UTC — Bloque 230: Íconos de un color, sin emojis
 - Fuera los emojis de la interfaz (55, en 22 archivos): ahora son íconos de línea de un solo color (`components/Ico.tsx`, lucide-react ya incluido en la app; no se usa CDN porque la caja debe funcionar sin internet). Toman `currentColor`, así heredan el contraste ya revisado del tema y nunca quedan ocultos por el fondo, ni en claro ni en oscuro. Siempre `aria-hidden`; el botón que solo tiene ícono lleva su `aria-label`.
 - Los textos que nombraban un emoji ahora usan palabras: «Dictar», «Buscar», «· con foto», «Se guarda en la nube». Los `icon` de `APP_MODULES` también pasaron a palabras.

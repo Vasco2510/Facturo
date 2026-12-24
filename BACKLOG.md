@@ -789,7 +789,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     de una CDN, para que funcionen sin internet) que toman el color del texto (`currentColor`): nunca se pierden contra
     el fondo, en claro ni en oscuro. Un componente `Ico` con los nombres usados. Terminado: una prueba que falla si una
     pantalla vuelve a tener un emoji, smoke y capturas.
-231. [todo] **Destello verde al leer.** Cuando la cámara lee un código, el borde de la franja brilla verde (2–3 px de
+231. [hecho 2026-12-24] **Destello verde al leer.** Cuando la cámara lee un código, el borde de la franja brilla verde (2–3 px de
     difuminado) por menos de medio segundo; respeta «reducir movimiento». Terminado: prueba de la duración y del estado.
 232. [todo] **Precio de mercado del producto que no tienes.** Al escanear un código que no está registrado: se toma el
     nombre y la presentación sugeridos (catálogo base / Open Food Facts) y se buscan en vivo Plaza Vea, Metro y Wong (por

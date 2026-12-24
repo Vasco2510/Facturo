@@ -916,3 +916,9 @@ header button.link.selected { font-weight: 700; }
    así nunca quedan ocultos por el fondo: en un botón usan el color del botón y fuera de él, el del texto. */
 .ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; stroke: currentColor; }
 .price-card-nophoto .ico, .product-thumb-empty .ico, .product-card-photo .ico { width: 1.6em; height: 1.6em; color: var(--muted); opacity: 0.8; }
+
+/* Bloque 231: destello verde en el recuadro de lectura al leer un código (menos de 0.5 s, difuminado de 3 px). Colores y tiempos vienen de
+   domain/scanFlash.ts vía applyTheme. Con «reducir movimiento» se ve el borde fijo, sin animación, el mismo tiempo. */
+.camera-guide.camera-flash { border-color: var(--scan-flash); box-shadow: var(--scan-flash-shadow); animation: scan-flash var(--scan-flash-ms, 380ms) ease-out forwards; }
+@keyframes scan-flash { 0% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .camera-guide.camera-flash { animation: none; } }

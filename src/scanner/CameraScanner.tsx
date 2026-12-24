@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMPTY_GATE, REPEAT_WINDOW_MS, scanGate } from '../domain/stackScan';
 import { stripHeightPx } from '../domain/scanScreen';
+import { NO_FLASH, SCAN_FLASH_MS, flashOn } from '../domain/scanFlash';
 
 interface Props {
   onCode: (code: string) => void;
@@ -44,6 +45,13 @@ export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WIND
   onRepeatRef.current = onRepeat;
   const [error, setError] = useState<string | null>(null);
   const [engine, setEngine] = useState<string>('');
+  // Destello verde al aceptar una lectura (bloque 231): `n` como key reinicia la animación en cada código.
+  const [flash, setFlash] = useState(NO_FLASH);
+  useEffect(() => {
+    if (!flash.n) return;
+    const t = setTimeout(() => setFlash((f) => (f.n === flash.n ? { ...f, until: 0 } : f)), SCAN_FLASH_MS);
+    return () => clearTimeout(t);
+  }, [flash.n]);
 
   useEffect(() => {
     let stopped = false;
@@ -55,7 +63,10 @@ export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WIND
     const emit = (code: string) => {
       const r = scanGate(gate, code, Date.now(), repeatCooldownMs);
       gate = r.state;
-      if (r.verdict === 'accept') onCodeRef.current(code.trim());
+      if (r.verdict === 'accept') {
+        setFlash((f) => flashOn(f, Date.now()));
+        onCodeRef.current(code.trim());
+      }
       else if (r.verdict === 'repeat') onRepeatRef.current?.(code.trim());
     };
 
@@ -119,6 +130,7 @@ export function CameraScanner({ onCode, onRepeat, repeatCooldownMs = REPEAT_WIND
       <div className="camera-view" style={strip ? { height: stripHeight } : undefined}>
         <video ref={videoRef} muted playsInline />
         <div className="camera-guide" aria-hidden="true" />
+        {flash.until > 0 && <div key={flash.n} className="camera-guide camera-flash" aria-hidden="true" />}
       </div>
       {error ? <p className="error">{error}</p> : <small className="muted">Cámara ({engine || 'iniciando'}) — apunta a los códigos uno tras otro</small>}
     </div>
