@@ -40,6 +40,7 @@ import { scanFeedback } from '../scanner/feedback';
 import { useSettings } from '../settings/SettingsContext';
 import { resizePurchasePhoto } from '../settings/resizeLogo';
 import { ProductSearch } from './ProductSearch';
+import { Ico } from './Ico';
 
 const today = () => localDayKey(new Date().toISOString());
 const dayText = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
@@ -197,7 +198,7 @@ export function PurchaseDocsList({ docs, onOpen, onReview }: { docs: PurchaseDoc
                   <td className="num">{hasAmounts(d.type) ? formatPEN(d.baseCents) : '—'}</td>
                   <td className="num">{hasAmounts(d.type) ? formatPEN(d.igvCents) : '—'}</td>
                   <td className="num">{hasAmounts(d.type) ? formatPEN(d.totalCents) : '—'}</td>
-                  <td>{PURCHASE_STATUS_LABELS[d.status]}{d.condition === 'credito' ? ' · crédito' : ''}{d.hasPhoto ? ' · 📷' : ''}</td>
+                  <td>{PURCHASE_STATUS_LABELS[d.status]}{d.condition === 'credito' ? ' · crédito' : ''}{d.hasPhoto ? ' · con foto' : ''}</td>
                   <td className="row">
                     {d.status === 'borrador' && <button type="button" onClick={() => onOpen(d)}>Abrir</button>}
                     <button type="button" onClick={() => onReview(d)}>{d.status === 'borrador' ? 'Revisar' : 'Ver'}</button>
@@ -408,7 +409,7 @@ export function InvoiceReadSummary({ filled, unmatched, warnings, onClose }: { f
       {warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
       {unmatched.length > 0 && (
         <>
-          <p>Estas líneas no se reconocieron como productos del catálogo; agrégalas escaneando o con 🔍 Buscar:</p>
+          <p>Estas líneas no se reconocieron como productos del catálogo; agrégalas escaneando o con «Buscar»:</p>
           <ul>
             {unmatched.map((l, i) => (
               <li key={i}>{l.quantity} × {l.description}{l.amountCents != null ? ` · ${formatPEN(l.amountCents)}` : ''}</li>
@@ -559,7 +560,7 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
           )}
           <div className="row wrap">
             <label className="button-like">
-              📷 Tomar foto
+              <Ico name="camara" /> Tomar foto
               <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pickPhoto(f); }} />
             </label>
             <label className="button-like">
@@ -572,8 +573,8 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
 
         <div className="purchase-form">
           <div className="row wrap">
-            <button type="button" onClick={() => setPasting((v) => !v)}>{pasting ? 'Cancelar' : '📋 Pegar texto'}</button>
-            {photoReader && photo && <button type="button" disabled={busy} onClick={() => void readPhoto()}>🔎 Leer la foto ({photoReader.label})</button>}
+            <button type="button" onClick={() => setPasting((v) => !v)}>{pasting ? 'Cancelar' : <><Ico name="pegar" /> Pegar texto</>}</button>
+            {photoReader && photo && <button type="button" disabled={busy} onClick={() => void readPhoto()}><Ico name="leer" /> Leer la foto ({photoReader.label})</button>}
             <small className="muted">Pega el texto de la factura (del PDF o del correo) y se llena la plantilla para revisar.</small>
           </div>
           {pasting && (
@@ -655,8 +656,8 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
           <h3>Líneas</h3>
           <div className="scan-bar">
             <ScanInput ref={scanRef} onCode={(c, q) => void onCode(c, q)} />
-            <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
-            <button type="button" onClick={() => setSearch((s) => !s)}>🔍 Buscar</button>
+            <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Cámara</>}</button>
+            <button type="button" onClick={() => setSearch((s) => !s)}><Ico name="buscar" /> Buscar</button>
           </div>
           {camera && <CameraScanner onCode={(c) => void onCode(c, 1)} />}
           {search && <ProductSearch onPick={(p) => addProduct(p)} onClose={() => setSearch(false)} />}

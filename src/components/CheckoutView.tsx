@@ -38,6 +38,7 @@ import { can } from '../domain/permissions';
 import { priceCard, type PriceCard } from '../domain/priceCheck';
 import { cashBarSummary } from '../domain/touchCash';
 import { useSession } from '../session/SessionContext';
+import { Ico } from './Ico';
 
 export function CheckoutView({ cashier }: { cashier: string }) {
   // El carrito en curso se guarda en el navegador: si se recarga la página a media venta, vuelve.
@@ -372,11 +373,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
       <div className="scan-bar">
         <ScanInput ref={inputRef} onCode={(c, q) => (camera ? cameraCode(c, q) : handleCode(c, q))} />
-        <button type="button" onClick={() => (camera ? closeCamera() : openCamera())}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
-        <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}>🔍 Buscar</button>
+        <button type="button" onClick={() => (camera ? closeCamera() : openCamera())}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Cámara</>}</button>
+        <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}><Ico name="buscar" /> Buscar</button>
         {mayCharge && (
           <button type="button" className="bulk-open" title="Vender por peso, monto o porción lo que no tiene código: verduras, queso, carnes, pan" onClick={() => setBulking(true)}>
-            🥬 Sin código
+            <Ico name="granel" /> Sin código
           </button>
         )}
         {mayConsult && (
@@ -391,7 +392,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               inputRef.current?.focus();
             }}
           >
-            🏷 Consultar
+            <Ico name="etiqueta" /> Consultar
           </button>
         )}
       </div>
@@ -481,7 +482,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             {lastSale.payments.some((p) => p.changeCents) ? ` · Vuelto ${formatPEN(lastSale.payments.reduce((a, p) => a + (p.changeCents ?? 0), 0))}` : ''}
             {lastSale.customer ? ` · ${lastSale.customer.docType} ${lastSale.customer.docNumber}` : ''}
           </span>
-          <button type="button" onClick={() => printTicket(lastSale, settings)}>🖨 Imprimir ticket</button>
+          <button type="button" onClick={() => printTicket(lastSale, settings)}><Ico name="imprimir" /> Imprimir ticket</button>
         </div>
       )}
 
@@ -527,7 +528,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               {l.bulk && <small className="bulk-line-text">Entregar: {l.bulk.text}</small>}
               {lowAfter.get(l.productId)?.map((w) => (
                 <small key={w.productId} className="low-after" title={`Mínimo: ${w.minStock}`}>
-                  ⚠ {w.productId === l.productId ? 'Quedarán' : `${w.name}: quedarán`} {w.remaining}{w.remaining < 0 ? ' (menos de cero)' : ''}, mínimo {w.minStock}: reponer
+                  <Ico name="alerta" /> {w.productId === l.productId ? 'Quedarán' : `${w.name}: quedarán`} {w.remaining}{w.remaining < 0 ? ' (menos de cero)' : ''}, mínimo {w.minStock}: reponer
                 </small>
               ))}
               </div>
@@ -668,7 +669,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               window.scrollTo?.({ top: 0, behavior: 'smooth' });
             }}
           >
-            🔍
+            <Ico name="buscar" />
           </button>
           <button type="button" className="primary big cash-bar-pay" disabled={!lines.length} onClick={() => setPaying(true)}>
             <span>Cobrar</span>
@@ -714,7 +715,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
 export function PriceCardView({ card, onAdd, onClose }: { card: PriceCard; onAdd: () => void; onClose: () => void }) {
   return (
     <div className="price-card" role="region" aria-label={`Precio de ${card.name}`}>
-      {card.photo ? <img src={card.photo} alt={card.name} loading="lazy" /> : <div className="price-card-nophoto" aria-hidden="true">🏷</div>}
+      {card.photo ? <img src={card.photo} alt={card.name} loading="lazy" /> : <div className="price-card-nophoto" aria-hidden="true"><Ico name="etiqueta" /></div>}
       <div className="price-card-body">
         <strong className="price-card-name">{card.name}</strong>
         <small className="muted">{card.barcode}{card.category ? ` · ${card.category}` : ''}</small>
@@ -727,7 +728,7 @@ export function PriceCardView({ card, onAdd, onClose }: { card: PriceCard; onAdd
         {card.promotions.length > 0 && (
           <ul className="price-card-list">
             {card.promotions.map((p) => (
-              <li key={p.id}>🎁 Promo: {p.label} · {p.detail}{p.until ? ` · ${p.until}` : ''}</li>
+              <li key={p.id}><Ico name="regalo" /> Promo: {p.label} · {p.detail}{p.until ? ` · ${p.until}` : ''}</li>
             ))}
           </ul>
         )}

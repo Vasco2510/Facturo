@@ -25,6 +25,7 @@ import { CategoryCount } from './CategoryCount';
 import { NegativeStock } from './NegativeStock';
 import { visibleInventoryModes, type InventoryMode } from '../../domain/access';
 import { useSubject } from '../../session/SessionContext';
+import { Ico } from '../Ico';
 
 type Mode = InventoryMode;
 
@@ -82,7 +83,7 @@ function ScanBar({ onCode, inputRef }: { onCode: (code: string, qty?: number) =>
     <>
       <div className="scan-bar">
         <ScanInput ref={inputRef} onCode={onCode} />
-        <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
+        <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Cámara</>}</button>
       </div>
       {camera && <CameraScanner onCode={(c) => onCode(c, 1)} />}
     </>
@@ -431,7 +432,7 @@ function Restock() {
         {view === 'ventas' && byVelocity.length > 0 && (
           <>
             <button type="button" onClick={() => downloadText(`pedido_ventas_${localDayKey(new Date().toISOString())}.csv`, ordersToCsv(byVelocity))}>Exportar CSV</button>
-            <button type="button" onClick={() => printElement(<VelocitySheet orders={byVelocity} business={data.business} coverDays={coverDays} />, { pageCss: 'size: A4; margin: 12mm;' })}>🖨 Imprimir</button>
+            <button type="button" onClick={() => printElement(<VelocitySheet orders={byVelocity} business={data.business} coverDays={coverDays} />, { pageCss: 'size: A4; margin: 12mm;' })}><Ico name="imprimir" /> Imprimir</button>
           </>
         )}
       </div>

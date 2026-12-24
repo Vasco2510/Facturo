@@ -68,13 +68,13 @@ export const APP_MODULES: readonly ModuleDef[] = [
   {
     id: 'caja',
     label: 'Caja',
-    icon: '🛒',
+    icon: 'caja',
     sections: [{ id: 'vender', label: 'Caja', anyOf: ['vender', 'consultar_precios'] }],
   },
   {
     id: 'vitrina',
     label: 'Vitrina',
-    icon: '🏷',
+    icon: 'etiqueta',
     sections: [
       { id: 'productos', label: 'Productos', anyOf: ['productos', 'cambiar_precios'] },
       // Alta rápida desde el celular: escanear, dictar y guardar (bloque 183). El mismo permiso que crear productos.
@@ -101,7 +101,7 @@ export const APP_MODULES: readonly ModuleDef[] = [
   {
     id: 'cuentas',
     label: 'Cuentas',
-    icon: '📒',
+    icon: 'cuaderno',
     sections: [
       // Inicio de Cuentas (bloque 122): el tablero del día contra ayer y la semana pasada.
       { id: 'movimiento', label: 'Movimiento del día', anyOf: ['ver_movimiento_dia'] },
@@ -122,7 +122,7 @@ export const APP_MODULES: readonly ModuleDef[] = [
   {
     id: 'finanzas',
     label: 'Finanzas',
-    icon: '💰',
+    icon: 'dinero',
     sections: [
       { id: 'reportes', label: 'Reportes', anyOf: ['ver_reportes'] },
       { id: 'contador', label: 'Para el contador', anyOf: ['ver_reportes', 'ver_finanzas'] },
@@ -133,7 +133,7 @@ export const APP_MODULES: readonly ModuleDef[] = [
   {
     id: 'equipo',
     label: 'Equipo',
-    icon: '👥',
+    icon: 'equipo',
     sections: [
       { id: 'usuarios', label: 'Usuarios', anyOf: ['gestionar_equipo'] },
       { id: 'actividad', label: 'Actividad', anyOf: ['ver_reportes'] },

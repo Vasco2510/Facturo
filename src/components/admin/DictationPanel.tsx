@@ -5,6 +5,7 @@ import { parseProductDictation } from '../../domain/productDictation';
 import { appendDictation } from '../../domain/productRegister';
 import { speechSupported, startDictation } from '../../speech/recognition';
 import { DictationGuide } from './DictationGuide';
+import { Ico } from '../Ico';
 
 /**
  * 🎤 Dictar en el formulario de Vitrina › Productos (bloque 192): se habla, se ve lo entendido con la guía, y «Llenar
@@ -68,21 +69,21 @@ export function DictationPanel({ categories, suppliers, code, speech, onFill, on
   return (
     <div className="dictation-panel card inset" aria-label="Dictar el producto">
       <DictationGuide guide={guide} />
-      {!hasSpeech && <p className="warn-text">Este navegador no reconoce voz: toca el cuadro y usa el micrófono del teclado (🎤), o escribe.</p>}
+      {!hasSpeech && <p className="warn-text">Este navegador no reconoce voz: toca el cuadro y usa el micrófono del teclado, o escribe.</p>}
       <label className="field">
         Lo dictado (puedes corregirlo)
         <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Dicta o escribe aquí" />
       </label>
-      {listening && <p className="reg-interim" aria-live="polite">🎤 {interim || 'Escuchando…'}</p>}
+      {listening && <p className="reg-interim" aria-live="polite"><Ico name="microfono" /> {interim || 'Escuchando…'}</p>}
       {error && <p className="error">{error}</p>}
       <small className="muted">Asistente: {assistant.label}</small>
       <div className="row wrap">
         <button type="button" onClick={() => { stop(); onClose(); }}>Cerrar</button>
         {hasSpeech && (
-          <button type="button" className={`reg-mic${listening ? ' listening' : ''}`} onClick={listen}>{listening ? '■ Parar' : '🎤 Hablar'}</button>
+          <button type="button" className={`reg-mic${listening ? ' listening' : ''}`} onClick={listen}>{listening ? '■ Parar' : <><Ico name="microfono" /> Hablar</>}</button>
         )}
         <button type="button" className="primary" onClick={() => void fill()} disabled={!text.trim() || filling}>
-          {filling ? 'Pensando…' : assistant.usesAi ? '✨ Llenar con IA' : 'Llenar el formulario'}
+          {filling ? 'Pensando…' : assistant.usesAi ? <><Ico name="ia" /> Llenar con IA</> : 'Llenar el formulario'}
         </button>
       </div>
     </div>

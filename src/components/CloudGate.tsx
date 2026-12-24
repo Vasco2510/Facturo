@@ -10,6 +10,7 @@ import {
   type CloudProfile,
   type CloudState,
 } from '../data/cloudAuth';
+import { Ico } from './Ico';
 
 /**
  * Puerta de la nube (bloque 173, solo con VITE_BACKEND=supabase): correo y contraseña de Supabase Auth ANTES del
@@ -121,7 +122,7 @@ export function CloudGate({
     <>
       <div className="update-banner row" aria-label="Cuenta de la nube">
         <span className="grow">
-          ☁ {state.email} · {roleWord(profile.role)}
+          <Ico name="nube" /> {state.email} · {roleWord(profile.role)}
           {profile.becameOwner && ' · Quedaste como dueño del negocio.'}
           <small className="muted"> Los datos se guardan en la nube.</small>
         </span>

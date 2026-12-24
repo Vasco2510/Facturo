@@ -31,7 +31,7 @@ export const REGISTER_WAYS: readonly RegisterWay[] = [
     id: 'formulario',
     title: 'Formulario',
     when: 'Para un producto con muchos datos (por mayor, granel, combo) o para corregir uno que ya existe.',
-    how: 'Llenas los campos de «Nuevo producto», más abajo. También puedes tocar 🎤 Dictar para que se llenen solos.',
+    how: 'Llenas los campos de «Nuevo producto», más abajo. También puedes tocar «Dictar» para que se llenen solos.',
     here: true,
     action: 'Ir al formulario',
   },

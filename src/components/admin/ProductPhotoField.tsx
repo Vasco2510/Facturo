@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ALLOWED_PHOTO_TYPES } from '../../domain/productPhoto';
 import { resizeProductPhoto } from '../../settings/resizeLogo';
+import { Ico } from '../Ico';
 
 /** Foto elegida en el formulario; se guarda recién con «Guardar» (solo si `changed`). */
 export interface PhotoDraft {
@@ -40,7 +41,7 @@ export function ProductPhotoField({ draft, onChange }: { draft: PhotoDraft; onCh
           <input type="file" accept={accept} hidden disabled={busy} onChange={pick} />
         </label>
         <label className="button-like">
-          📷 Tomar foto
+          <Ico name="camara" /> Tomar foto
           <input type="file" accept={accept} capture="environment" hidden disabled={busy} onChange={pick} />
         </label>
         {draft.value && (

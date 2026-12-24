@@ -16,6 +16,7 @@ import {
   type TeamDraft,
 } from '../../domain/team';
 import type { User } from '../../domain/users';
+import { Ico } from '../Ico';
 
 const ROLE_HELP: Record<Role, string> = {
   owner: 'Tiene todos los permisos, siempre. Es el único que crea o cambia administradores.',
@@ -85,7 +86,7 @@ export function TeamView({ actorId, onChanged, initialUsers = null, cloud = back
         {rows.map(({ user: u, editable, permissionCount }) => (
           <li key={u.id} className={`card team-user${u.active ? '' : ' inactive'}`}>
             <div className="team-user-head">
-              <strong>👤 {u.name}</strong>
+              <strong><Ico name="usuario" /> {u.name}</strong>
               <span className="badge">{ROLE_LABELS[u.role]}</span>
               {u.id === actor.id && <span className="badge">Tú</span>}
               {u.invited && <span className="badge">Invitación pendiente</span>}

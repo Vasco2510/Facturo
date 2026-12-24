@@ -783,6 +783,21 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     enlace; solo lectura para el equipo, carga solo por el rol del script), vista de la última lectura por tienda,
     y lo necesario del 222–225 (el plazo de la sesión recordada quedó como preferencia de cada equipo: no va a la base). Test SQL, `db-check.sql` y README.
 
+### Etapa C3 — Aspecto profesional y precio del producto que no tienes (pedido de V45C0 el 2026-12-24; va antes del 199)
+230. [hecho 2026-12-24] **Íconos de un color, sin emojis.** («No podemos tener "camarita" y que sea un emoji».) Los
+    botones y avisos usan íconos de línea de un solo color (`lucide-react`, ISC, ya instalado; van dentro de la app, no
+    de una CDN, para que funcionen sin internet) que toman el color del texto (`currentColor`): nunca se pierden contra
+    el fondo, en claro ni en oscuro. Un componente `Ico` con los nombres usados. Terminado: una prueba que falla si una
+    pantalla vuelve a tener un emoji, smoke y capturas.
+231. [todo] **Destello verde al leer.** Cuando la cámara lee un código, el borde de la franja brilla verde (2–3 px de
+    difuminado) por menos de medio segundo; respeta «reducir movimiento». Terminado: prueba de la duración y del estado.
+232. [todo] **Precio de mercado del producto que no tienes.** Al escanear un código que no está registrado: se toma el
+    nombre y la presentación sugeridos (catálogo base / Open Food Facts) y se buscan en vivo Plaza Vea, Metro y Wong (por
+    código y, si no, por «nombre + presentación») y Tottus (por nombre). Se muestra lo antes posible: «Chocolate Sublime
+    30 g — Tottus S/ 2.30 · Plaza Vea S/ 2.10 · Wong S/ 2.40». Las tiendas no aceptan llamadas del navegador (CORS):
+    pasa por `/api/precios` del Worker de Cloudflare (y del servidor de Vite en desarrollo), que respeta `robots.txt`,
+    se identifica y corta a los 4 s por tienda. Terminado: pruebas con respuestas de ejemplo, smoke y una prueba real.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

@@ -911,3 +911,8 @@ header button.link.selected { font-weight: 700; }
 .market-caro, .market-line.market-caro { color: var(--err); }
 .market-barato, .market-line.market-barato { color: var(--warn-strong, var(--text)); }
 .market-table tr.market-caro td:first-child, .market-table tr.market-barato td:first-child { color: var(--text); font-weight: 600; }
+
+/* Bloque 230: íconos de un solo color (lucide). Toman el color del texto que los rodea (currentColor),
+   así nunca quedan ocultos por el fondo: en un botón usan el color del botón y fuera de él, el del texto. */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; stroke: currentColor; }
+.price-card-nophoto .ico, .product-thumb-empty .ico, .product-card-photo .ico { width: 1.6em; height: 1.6em; color: var(--muted); opacity: 0.8; }

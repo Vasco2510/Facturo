@@ -8,6 +8,7 @@ import { cardAlerts, planQuickEdit, quickEditDraft, quickEditFields, canQuickEdi
 import type { PriceChange, Product } from '../../domain/types';
 import { tiersSummary } from '../../domain/wholesale';
 import { auditLines } from '../../domain/productAudit';
+import { Ico } from '../Ico';
 
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -58,7 +59,7 @@ export function ProductCard(props: {
   return (
     <article className={['product-card', p.active ? '' : 'inactive', alerts.some((a) => a.kind === 'negativo') ? 'warn' : ''].join(' ')}>
       <div className="product-card-photo">
-        {props.photo ? <img src={props.photo} alt={`Foto de ${productLabel(p)}`} loading="lazy" /> : <span aria-hidden="true">📦</span>}
+        {props.photo ? <img src={props.photo} alt={`Foto de ${productLabel(p)}`} loading="lazy" /> : <span aria-hidden="true"><Ico name="paquete" /></span>}
       </div>
       {draft ? (
         <form className="quick-edit" onSubmit={save}>

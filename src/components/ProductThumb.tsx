@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { productPhotos } from '../data';
+import { Ico } from './Ico';
 
 /**
  * Miniatura de un producto en la Caja (bloque 121): carrito, búsqueda por nombre y teclas rápidas.
@@ -20,7 +21,7 @@ export function ProductThumb({ productId, name, size = 'md' }: { productId: stri
 
   return (
     <span className={`product-thumb product-thumb-${size}`} aria-hidden={photo ? undefined : true}>
-      {photo ? <img src={photo} alt={`Foto de ${name}`} loading="lazy" decoding="async" /> : <span className="product-thumb-empty">📦</span>}
+      {photo ? <img src={photo} alt={`Foto de ${name}`} loading="lazy" decoding="async" /> : <span className="product-thumb-empty"><Ico name="paquete" /></span>}
     </span>
   );
 }

@@ -42,6 +42,7 @@ import { downloadLookupPhoto, scanLookup, syncCatalogBase } from '../../lookup';
 import { applyLookupInfo, associateProduct, fromTemplateItem, MODE_TEXT, queryFromForm, templateMatches } from '../../domain/registerProposal';
 import type { LookupInfo } from '../../domain/productLookup';
 import type { PantryItem } from '../../domain/pantryTemplate';
+import { Ico } from '../Ico';
 
 const MARK_LABEL: Record<FieldMark, string> = { alta: 'seguro', media: 'revisa', baja: 'dudoso', editado: 'corregido' };
 
@@ -192,13 +193,13 @@ export function RegisterProductsView({
           .then((r) => {
             if (r.ok) return setState((s) => setTranscript(s, appendTranscript(s.transcript, r.text)));
             setRecordFailed(true);
-            setSpeechError(`${r.message}. Vuelve a tocar 🎤: ahora dicta el navegador.`);
+            setSpeechError(`${r.message}. Vuelve a tocar «Dictar»: ahora dicta el navegador.`);
           })
           .finally(() => setTranscribing(false));
       },
       onError: (msg) => {
         setRecordFailed(true);
-        setSpeechError(`${msg}. Vuelve a tocar 🎤: ahora dicta el navegador.`);
+        setSpeechError(`${msg}. Vuelve a tocar «Dictar»: ahora dicta el navegador.`);
       },
     });
     if (handle) {
@@ -297,7 +298,7 @@ export function RegisterProductsView({
     }
   }
 
-  const where = inCloud ? '☁ Se guarda en la nube' : 'Se guarda en este equipo';
+  const where = inCloud ? 'Se guarda en la nube' : 'Se guarda en este equipo';
   const markOf = (f: RegisterField) => state.marks[f];
   const Mark = ({ f }: { f: RegisterField }) => {
     const m = markOf(f);
@@ -333,7 +334,7 @@ export function RegisterProductsView({
           {state.error && <p className="error">{state.error}</p>}
           {loading && <small className="muted">Cargando el catálogo…</small>}
           <div className="reg-actions">
-            <button type="button" className="big" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Abrir cámara'}</button>
+            <button type="button" className="big" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Abrir cámara</>}</button>
             <button type="button" className="big primary" onClick={() => setState((s) => withoutCode(s, products))} disabled={loading}>
               Sin código
             </button>
@@ -363,7 +364,7 @@ export function RegisterProductsView({
           )}
           <small className="muted">Asistente: {assistant.label} (se cambia en Equipo › Configuración › Asistente)</small>
           {!hasSpeech && (
-            <p className="warn-text">Este navegador no reconoce voz. Toca el cuadro y usa el micrófono del teclado (🎤) para dictar, o escribe.</p>
+            <p className="warn-text">Este navegador no reconoce voz. Toca el cuadro y usa el micrófono del teclado para dictar, o escribe.</p>
           )}
           <label className="field">
             Lo dictado (puedes corregirlo)
@@ -376,7 +377,7 @@ export function RegisterProductsView({
               aria-label="Lo dictado"
             />
           </label>
-          {listening && <p className="reg-interim" aria-live="polite">🎤 {interim || (mode === 'grabar' ? 'Grabando… toca ■ al terminar' : 'Escuchando…')}</p>}
+          {listening && <p className="reg-interim" aria-live="polite"><Ico name="microfono" /> {interim || (mode === 'grabar' ? 'Grabando… toca ■ al terminar' : 'Escuchando…')}</p>}
           {transcribing && <p className="reg-interim" aria-live="polite">Pasando la voz a texto…</p>}
           {speechError && <p className="error">{speechError}</p>}
           {state.error && <p className="error">{state.error}</p>}
@@ -385,11 +386,11 @@ export function RegisterProductsView({
             <button type="button" className="big" onClick={() => { stopListening(); setState(skipDictation); }}>Escribir a mano</button>
             {mode !== 'ninguno' && (
               <button type="button" className={`big reg-mic${listening ? ' listening' : ''}`} onClick={listen} disabled={transcribing}>
-                {listening ? '■ Parar' : '🎤 Dictar'}
+                {listening ? '■ Parar' : <><Ico name="microfono" /> Dictar</>}
               </button>
             )}
             <button type="button" className="big primary" onClick={fill} disabled={!state.transcript.trim() || filling}>
-              {filling ? 'Pensando…' : assistant.usesAi ? '✨ Llenar con IA' : 'Llenar la ficha'}
+              {filling ? 'Pensando…' : assistant.usesAi ? <><Ico name="ia" /> Llenar con IA</> : 'Llenar la ficha'}
             </button>
           </div>
         </div>
@@ -490,7 +491,7 @@ export function RegisterProductsView({
           {state.error && <p className="error">{state.error}</p>}
           <div className="reg-actions">
             <button type="button" className="big" onClick={() => setState(resetItem)} disabled={busy}>Cancelar</button>
-            <button type="button" className="big" onClick={() => setState(backToDictation)} disabled={busy}>🎤 Volver a dictar</button>
+            <button type="button" className="big" onClick={() => setState(backToDictation)} disabled={busy}><Ico name="microfono" /> Volver a dictar</button>
             <button type="button" className="big primary reg-save" onClick={save} disabled={busy || loading}>
               {busy ? 'Guardando…' : 'Guardar y siguiente'}
             </button>

@@ -17,6 +17,7 @@ import { SEARCH_LIMIT, searchKind, searchSales } from '../domain/saleSearch';
 import { salesListToCsv } from '../domain/csv';
 import { localDayKey } from '../domain/closing';
 import { downloadText } from '../export/download';
+import { Ico } from './Ico';
 
 const TYPE_LABEL: Record<StockMovement['type'], string> = { sale: 'Venta', purchase: 'Ingreso', adjustment: 'Ajuste', return: 'Devolución', void: 'Anulación' };
 
@@ -85,7 +86,7 @@ export function HistoryView() {
               </p>
               {shown.length > 0 && mayExport && (
                 <button type="button" onClick={() => downloadText(`ventas-busqueda-${localDayKey(new Date().toISOString())}.csv`, salesListToCsv(shown))}>
-                  ⬇ Exportar lo encontrado (CSV)
+                  <Ico name="descargar" /> Exportar lo encontrado (CSV)
                 </button>
               )}
             </div>
@@ -142,7 +143,7 @@ export function HistoryView() {
                 ))}
                 {open === s.id && (
                   <div className="row end" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={() => printTicket(s, settings)}>🖨 Reimprimir ticket</button>
+                    <button type="button" onClick={() => printTicket(s, settings)}><Ico name="imprimir" /> Reimprimir ticket</button>
                   </div>
                 )}
                 {open === s.id && s.status === 'completed' && mayVoid && (

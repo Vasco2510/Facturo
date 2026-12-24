@@ -38,6 +38,7 @@ import { DictationPanel } from './DictationPanel';
 import type { FormDictationPatch } from '../../domain/dictationGuide';
 import type { ModuleSection } from '../../domain/access';
 import { EMPTY_PROFILE_TEXT, parseProfileText, productLabel, profileToText, type ProfileText } from '../../domain/productProfile';
+import { Ico } from '../Ico';
 
 interface Form {
   id: string;
@@ -311,7 +312,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
       {access.edit && <form id="product-form" className="product-form" onSubmit={save}>
         <div className="row between">
           <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
-          {!dictating && <button type="button" className="reg-mic" onClick={() => { setDictating(true); setDictNotes([]); }}>🎤 Dictar</button>}
+          {!dictating && <button type="button" className="reg-mic" onClick={() => { setDictating(true); setDictNotes([]); }}><Ico name="microfono" /> Dictar</button>}
         </div>
         {dictating && (
           <DictationPanel
@@ -444,7 +445,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
             printElement(<PriceListSheet sections={sections} title={title} businessName={settings.businessName || 'Mi Tienda'} />, { pageCss: 'size: A4; margin: 12mm;' });
           }}
         >
-          🖨 Lista de precios
+          <Ico name="imprimir" /> Lista de precios
         </button>
         <button
           type="button"

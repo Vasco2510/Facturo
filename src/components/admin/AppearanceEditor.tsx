@@ -39,6 +39,7 @@ import {
   withAppearanceData,
   type AppearanceVersion,
 } from '../../domain/appearanceVersions';
+import { Ico } from '../Ico';
 
 /**
  * Vitrina › Apariencia (bloque 140): la cara del sistema por secciones (Marca, Colores, Letras, Estilo, Textos, Ícono)
@@ -614,7 +615,7 @@ export function AppearancePreview({ draft, palette = 'claro' }: { draft: Appeara
       <figure className="preview" style={vars}>
         <figcaption className="muted">Tarjeta de producto</figcaption>
         <article className="product-card">
-          <div className="product-card-photo"><span aria-hidden="true">📦</span></div>
+          <div className="product-card-photo"><span aria-hidden="true"><Ico name="paquete" /></span></div>
           <div className="product-card-body">
             <strong className="product-card-name">Arroz extra 1 kg</strong>
             <small className="muted">7750000000011</small>

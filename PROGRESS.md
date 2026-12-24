@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-24 23:14 UTC — Bloque 230: Íconos de un color, sin emojis
+- Fuera los emojis de la interfaz (55, en 22 archivos): ahora son íconos de línea de un solo color (`components/Ico.tsx`, lucide-react ya incluido en la app; no se usa CDN porque la caja debe funcionar sin internet). Toman `currentColor`, así heredan el contraste ya revisado del tema y nunca quedan ocultos por el fondo, ni en claro ni en oscuro. Siempre `aria-hidden`; el botón que solo tiene ícono lleva su `aria-label`.
+- Los textos que nombraban un emoji ahora usan palabras: «Dictar», «Buscar», «· con foto», «Se guarda en la nube». Los `icon` de `APP_MODULES` también pasaron a palabras.
+- CSS `.ico` (1.15em, alineado al texto) y una versión más grande y gris para las fotos que faltan.
+- Nueva prueba `src/tooling/noEmoji.test.ts`: falla si vuelve a aparecer un emoji (`\p{Extended_Pictographic}`) en el código de la interfaz (fuera de los comentarios).
+- Pruebas: 1290 en 167 archivos, todas pasan. tsc y build OK. El e2e de pantallas en celular-oscuro pasa, sin hallazgos de axe nuevos.
+
 ## 2026-12-23 17:13 UTC — Bloque 229: Bloque SQL de la etapa
 - **Migración `0037_precios_mercado.sql`** (solo agrega): tabla `market_prices` (tienda, código, nombre, precio, precio normal ≥ precio, disponibilidad, enlace solo a las 4 tiendas, `match` código/nombre + `score`, `read_at`; única por tienda + código + fecha; RLS: el personal activo lee), vista `market_prices_latest` (`security_invoker`, última lectura por tienda y código, con `offer`), `pos_market_price_problem(jsonb)` (validador, nadie lo ejecuta desde la app) e `import_market_prices(jsonb)` (security definer, solo el rol de la base; repetible: devuelve nuevas / ya cargadas / inválidas). `revoke execute … from public, anon` y también de `authenticated` para las dos funciones; `revoke all` de anon en tabla y vista.
 - Del 222–225 no va nada a la base (cantidad rápida y pantalla Escanear son de la caja; la sesión recordada es una preferencia del equipo; la cadena de IA vive en `ai-proxy`).

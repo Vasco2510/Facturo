@@ -23,6 +23,7 @@ import {
   writeRemembered,
   type RememberedSession,
 } from './domain/rememberedSession';
+import { Ico } from './components/Ico';
 
 /** Memoria de la pestaña (sessionStorage) o del equipo (localStorage). Sin ellos (pruebas), una memoria de paso. */
 function browserStore(kind: 'sessionStorage' | 'localStorage'): KeyValueStore {
@@ -209,7 +210,7 @@ export function App({ initialUsers, onlyUserId }: { initialUsers: User[]; onlyUs
           ))}
         </nav>
         <div className="row">
-          <span title="Usuario que inició sesión">👤 {current.name}</span>
+          <span title="Usuario que inició sesión"><Ico name="usuario" /> {current.name}</span>
           <button type="button" className={`link${pinOpen ? ' selected' : ''}`} onClick={() => setPinOpen(true)}>Mi PIN</button>
           <button type="button" className="link" onClick={logout}>{onlyUserId ? 'Bloquear' : 'Cambiar de usuario'}</button>
         </div>

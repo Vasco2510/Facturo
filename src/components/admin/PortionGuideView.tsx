@@ -6,6 +6,7 @@ import { formatPEN } from '../../domain/money';
 import type { Product } from '../../domain/types';
 import { PortionGuideSheet } from '../../print/PortionGuideSheet';
 import { printElement } from '../../print/printElement';
+import { Ico } from '../Ico';
 
 const amountsText = (cents: number[]) => cents.map((c) => (c / 100).toFixed(2).replace(/\.00$/, '')).join(', ');
 
@@ -77,7 +78,7 @@ export function PortionGuideView() {
             disabled={guides.length === 0 || !amounts}
             onClick={() => printElement(<PortionGuideSheet guides={guides} businessName={businessName} withPhotos={withPhotos} />, { pageCss: 'size: A4; margin: 10mm;' })}
           >
-            🖨 Imprimir guía
+            <Ico name="imprimir" /> Imprimir guía
           </button>
           <div className="portion-preview" aria-label="Vista previa">
             <PortionGuideSheet guides={guides} withPhotos={withPhotos} />

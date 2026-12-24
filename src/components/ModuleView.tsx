@@ -34,6 +34,7 @@ import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
 import { ShiftsReport } from './admin/ShiftsReport';
 import { TeamView } from './admin/TeamView';
+import { Ico } from './Ico';
 
 /** Lo que aún no tiene contenido (Finanzas › Flujo de caja hasta la Etapa E). */
 export function ComingSoon({ title, text }: { title: string; text: string }) {
@@ -96,13 +97,13 @@ export function ModuleView({
       )}
       {reminder && section !== 'respaldo' && (
         <div className="row backup-reminder" role="status">
-          <span>⚠ {reminder}</span>
+          <span><Ico name="alerta" /> {reminder}</span>
           {canBackup && <button type="button" onClick={() => onGo(moduleOf('respaldo'), 'respaldo')}>Ir a Respaldo</button>}
         </div>
       )}
       {dataAlert && section !== 'productos' && (
         <div className="row backup-reminder data-alert" role="status">
-          <span>⚠ {dataAlert.text}</span>
+          <span><Ico name="alerta" /> {dataAlert.text}</span>
           <button
             type="button"
             onClick={() => {

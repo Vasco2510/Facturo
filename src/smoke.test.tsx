@@ -125,13 +125,13 @@ describe('pantallas (render en servidor)', () => {
     const reg0 = await import('./domain/productRegister');
     const dictStep = reg0.setTranscript(reg0.withoutCode(reg0.initialRegisterState(), []), 'gaseosa inca kola de 500 ml a 3.50');
     const withVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: true }));
-    for (const text of ['2. Dicta cómo es', '🎤 Dictar', 'Llenar la ficha', 'Escribir a mano', 'gaseosa inca kola de 500 ml a 3.50', '2000000000015']) expect(withVoice, text).toContain(text);
+    for (const text of ['2. Dicta cómo es', '</svg> Dictar', 'Llenar la ficha', 'Escribir a mano', 'gaseosa inca kola de 500 ml a 3.50', '2000000000015']) expect(withVoice, text).toContain(text);
     expect(withVoice).not.toContain('no reconoce voz');
     // Bloque 192: la guía de qué decir, marcada en vivo con lo ya dictado (marca y contenido sí; el precio también).
     const plainVoice = withVoice.replace(/<!-- -->/g, '');
     for (const text of ['Qué decir', 'Marca', ': Inca Kola', ': 500 ml', 'Cuántos tienes', '«tengo 24»', 'Ya está lo necesario']) expect(plainVoice, text).toContain(text);
-    // …y 🎤 Dictar en el formulario de Productos, con su panel.
-    expect(productsScreen).toContain('🎤 Dictar');
+    // …y «Dictar» en el formulario de Productos, con su panel.
+    expect(productsScreen).toContain('</svg> Dictar');
     // Bloque 194: revisión del catálogo por peso, con qué hacer y quién lo registró.
     const { CatalogReview } = await import('./components/admin/CatalogReview');
     const reviewed = wrap(createElement(CatalogReview, { open: true, onPick: () => {}, products: [
@@ -144,18 +144,18 @@ describe('pantallas (render en servidor)', () => {
     expect(registry).toMatch(/Cargando|Registros de productos/);
     const { DictationPanel } = await import('./components/admin/DictationPanel');
     const panel = wrap(createElement(DictationPanel, { categories: [], suppliers: [], speech: true, onFill: () => {}, onClose: () => {} })).replace(/<!-- -->/g, '');
-    for (const text of ['Qué decir', 'Falta decir: qué es y precio de venta', '🎤 Hablar', 'Llenar el formulario', 'Asistente: Sin IA']) expect(panel, text).toContain(text);
+    for (const text of ['Qué decir', 'Falta decir: qué es y precio de venta', '</svg> Hablar', 'Llenar el formulario', 'Asistente: Sin IA']) expect(panel, text).toContain(text);
     expect(panel).not.toContain('Vencimiento');
     const noVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: false }));
     for (const text of ['no reconoce voz', 'micrófono del teclado', 'Llenar la ficha', '<textarea']) expect(noVoice, text).toContain(text);
-    expect(noVoice).not.toContain('🎤 Dictar');
+    expect(noVoice).not.toContain('</svg> Dictar');
     // Detección real: con webkitSpeechRecognition en window aparece el botón del micrófono.
     const { speechSupported } = await import('./speech/recognition');
     expect(speechSupported()).toBe(false);
     expect(speechSupported({ webkitSpeechRecognition: class {} as never })).toBe(true);
     const filled = reg0.applyDictation(dictStep, { categories: ['Bebidas'], suppliers: [], today: '2026-12-18' });
     const review = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: { ...filled, saved: [{ id: 'x', name: 'Pan', isNew: true }] }, speech: false, inCloud: true }));
-    for (const text of ['3. Revisa y guarda', 'Guardar y siguiente', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', '☁ Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
+    for (const text of ['3. Revisa y guarda', 'Guardar y siguiente', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', 'Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
     // Bloque 184: el asistente por defecto es «Sin IA» y su elección vive en Equipo › Configuración › Asistente.
     expect(withVoice.replace(/<!-- -->/g, '')).toContain('Asistente: Sin IA');
     const settingsScreen = screen(byId('equipo'), 'configuracion');
@@ -404,7 +404,7 @@ describe('pantallas (render en servidor)', () => {
     const { bulkDraftFrom } = await import('./domain/bulkDraft');
     const bulkEditor = flat(wrap(createElement(BulkEditor, { draft: bulkDraftFrom(apioG), onChange: () => {} })));
     for (const text of ['Formas de venta a granel', 'Por peso', 'Por monto', 'Porciones fijas (1/8)', 'Atado chico', 'Monto mínimo por venta', 'Control de stock del granel', 'Sin control']) expect(bulkEditor).toContain(text);
-    // Bloque 121: fotos en la Caja. Un producto con foto se ve en miniatura en el carrito; sin foto, 📦.
+    // Bloque 121: fotos en la Caja. Un producto con foto se ve en miniatura en el carrito; sin foto, un ícono de paquete.
     // La foto se lee de a una y queda en memoria (en el servidor no corren los efectos: la dejamos leída antes).
     const { productPhotos } = await import('./data');
     const { ProductThumb } = await import('./components/ProductThumb');
@@ -421,7 +421,7 @@ describe('pantallas (render en servidor)', () => {
     else storage.setItem('pos-app/cart', cartBefore);
     expect(renderToString(createElement(ProductThumb, { productId: conFoto.id, name: 'Galleta', size: 'sm' }))).toContain('product-thumb-sm');
     const sinFoto = renderToString(createElement(ProductThumb, { productId: 'sin-foto', name: 'Pan' }));
-    expect(sinFoto).toContain('📦');
+    expect(sinFoto).toContain('product-thumb-empty');
     expect(sinFoto).not.toContain('<img');
     const anaUser = team.find((u) => u.id === ana.id)!;
     const asAna = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: anaUser, users: team } }, el));

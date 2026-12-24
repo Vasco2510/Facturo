@@ -6,6 +6,7 @@ import type { PriceChange, Product } from '../../domain/types';
 import { repo } from '../../data';
 import { LabelsSheet } from '../../print/LabelsSheet';
 import { printElement } from '../../print/printElement';
+import { Ico } from '../Ico';
 
 const today = () => localDayKey(new Date().toISOString());
 
@@ -87,7 +88,7 @@ export function LabelsView() {
         {noBars > 0 && ` ${noBars} sin código EAN-13: se imprime solo el número.`}
       </p>
       <button type="button" className="primary" disabled={labels.length === 0} onClick={() => printElement(<LabelsSheet labels={labels} businessName={businessName} />, { pageCss: 'size: A4; margin: 8mm;' })}>
-        🖨 Imprimir etiquetas
+        <Ico name="imprimir" /> Imprimir etiquetas
       </button>
       {labels.length > 0 && (
         <div className="labels-preview" aria-label="Vista previa">

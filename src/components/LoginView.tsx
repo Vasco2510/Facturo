@@ -4,6 +4,7 @@ import { lockText, loginChoices } from '../domain/login';
 import { newPinProblem } from '../domain/pin';
 import { ROLE_LABELS } from '../domain/permissions';
 import type { User } from '../domain/users';
+import { Ico } from './Ico';
 
 /**
  * Pantalla de ingreso (bloque 107): elegir usuario con botones grandes y escribir su PIN.
@@ -27,7 +28,7 @@ export function LoginView({ users, onLogin }: { users: User[]; onLogin: (user: U
       <div className="login-users">
         {choices.map((u) => (
           <button key={u.id} type="button" className="big login-user" onClick={() => setChosen(u)}>
-            <span>👤 {u.name}</span>
+            <span><Ico name="usuario" /> {u.name}</span>
             <small className="muted">{ROLE_LABELS[u.role]}{u.pinHash ? '' : ' · sin PIN'}</small>
           </button>
         ))}

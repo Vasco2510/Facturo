@@ -15,6 +15,7 @@ import {
 } from '../domain/payables';
 import { purchaseDocReference, type PurchaseDoc } from '../domain/purchaseDocs';
 import { useCan } from '../session/SessionContext';
+import { Ico } from './Ico';
 
 const dayText = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
@@ -58,7 +59,7 @@ export function PayablesView({ user }: { user: string }) {
       </div>
       {summary.alerts.length > 0 && (
         <ul className="warn-text" aria-label="Avisos de vencimiento">
-          {summary.alerts.map((a) => <li key={a.docId} className={a.level === 'vencido' ? 'error' : undefined}>{a.level === 'vencido' ? '⛔ ' : '⚠ '}{a.message}</li>)}
+          {summary.alerts.map((a) => <li key={a.docId} className={a.level === 'vencido' ? 'error' : undefined}><Ico name="alerta" /> {a.message}</li>)}
         </ul>
       )}
       {message && <p className="ok" role="status">{message}</p>}
