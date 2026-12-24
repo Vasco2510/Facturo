@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { liveQueryText, liveRange, type LiveAnswer } from '../domain/livePrices';
+import { prefillFromLive, type FichaPrefill } from '../domain/fichaFill';
 import { searchableBarcode } from '../domain/marketPrices';
 import { formatPEN } from '../domain/money';
 import type { ScanLookup } from '../domain/catalogLookup';
@@ -12,13 +13,17 @@ interface Props {
   online: boolean;
   /** Pide los precios (`fetchLivePrices` de src/lookup); en las pruebas, uno falso. */
   fetchPrices: (ean: string, q: string, signal: AbortSignal) => Promise<LiveAnswer | null>;
+  /** «Completar ficha» (bloque 236): llena el alta rápida con lo encontrado. Sin la prop, no hay botón. */
+  onComplete?: (prefill: FichaPrefill) => void;
   /** Para el render en servidor: el estado ya resuelto. */
   initial?: State;
 }
 
+type Named = { name: string; brand?: string; content?: string };
+
 type State =
   | { status: 'buscando'; title: string }
-  | { status: 'listo'; title: string; answer: LiveAnswer }
+  | { status: 'listo'; title: string; answer: LiveAnswer; info?: Named }
   | { status: 'sin-red'; title: string };
 
 /** El nombre sugerido no puede frenar la búsqueda: si tarda más que esto, se busca solo por código. */
@@ -28,7 +33,7 @@ const NAME_WAIT_MS = 1_200;
  * Precio de mercado de un código que no está registrado (bloque 232): «Chocolate Sublime 30 g» y debajo un precio por
  * tienda, del más barato al más caro, con enlace a la ficha de la tienda. Solo para EAN/UPC reales.
  */
-export function LivePrices({ code, lookup, online, fetchPrices, initial }: Props) {
+export function LivePrices({ code, lookup, online, fetchPrices, onComplete, initial }: Props) {
   const [state, setState] = useState<State>(initial ?? { status: 'buscando', title: `Código ${code}` });
 
   useEffect(() => {
@@ -47,7 +52,8 @@ export function LivePrices({ code, lookup, online, fetchPrices, initial }: Props
       if (!alive) return;
       // Sin sugerencia del catálogo, el nombre lo da la tienda que lo encontró por código.
       const storeName = q ? '' : answer?.results.find((r) => r.match === 'codigo')?.name ?? '';
-      setState(answer ? { status: 'listo', title: storeName || title, answer } : { status: 'sin-red', title });
+      const info = named?.status === 'found' ? { name: named.info.name, ...(named.info.brand ? { brand: named.info.brand } : {}), ...(named.info.content ? { content: named.info.content } : {}) } : undefined;
+      setState(answer ? { status: 'listo', title: storeName || title, answer, ...(info ? { info } : {}) } : { status: 'sin-red', title });
     })();
     return () => {
       alive = false;
@@ -82,6 +88,14 @@ export function LivePrices({ code, lookup, online, fetchPrices, initial }: Props
           </ul>
           {range && range.min !== range.max && <small className="muted">Entre {formatPEN(range.min)} y {formatPEN(range.max)} · promedio {formatPEN(range.avg)}</small>}
           {state.answer.failed.length > 0 && <small className="muted"> · No respondieron: {state.answer.failed.join(', ')}</small>}
+          {onComplete && (
+            <div className="live-actions">
+              <button type="button" className="live-complete" onClick={() => onComplete(prefillFromLive({ title: state.title, info: state.info, results: state.answer.results }))}>
+                Completar ficha
+              </button>
+              <small className="muted">con el nombre, la presentación y el precio promedio</small>
+            </div>
+          )}
           {state.answer.results.some((r) => r.match === 'web') && <p className="muted live-note">Los precios de la web son los que muestra cada sitio: pueden no estar al día.</p>}
         </>
       ) : (

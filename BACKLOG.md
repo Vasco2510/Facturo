@@ -816,6 +816,11 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     (clave `BRAVE_SEARCH_API_KEY` como secreto del Worker; sin ella solo tiendas). Terminado: pruebas con respuestas de
     ejemplo, smoke y prueba real.
 
+236. [hecho 2026-12-24] **«Completar ficha» y movimiento suave.** Pedido de V45C0 el 2026-12-24 (flujo
+    del producto no registrado, puntos b–e): botón verde pequeño en el cuadro de precios que llena el alta rápida con
+    nombre, presentación y el precio promedio; la ficha no se guarda sin nombre, precio y presentación; al cambiar de
+    sección la pantalla entra suave desde abajo o desde arriba. Terminado: pruebas, smoke y prueba real.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

@@ -954,3 +954,17 @@ header button.link.selected { font-weight: 700; }
 button.icon-only { display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0.3rem; background: transparent; color: inherit; border-color: transparent; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) { .app-menu { animation: app-menu-in var(--dur, 200ms) var(--ease, ease-out); } }
 @keyframes app-menu-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Bloque 236: «Completar ficha», pequeño, delgado y en negrita, en el verde de acción. */
+.live-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.4rem; }
+button.live-complete { min-height: 32px; padding: 0.15rem 0.8rem; font-size: 0.85rem; font-weight: 700; line-height: 1.2; border-radius: 999px; background: var(--go); color: var(--on-go); border-color: var(--go); box-shadow: none; }
+button.live-complete:hover { filter: brightness(1.08); }
+/* Bloque 236: cambio de pantalla suave. Entra desde abajo al ir adelante, desde arriba al volver (200 ms).
+   Se mueve con `top` (no transform) para no arrastrar las barras fijas como «Cobrar». */
+.nav-enter { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .nav-enter.nav-abajo { animation: nav-from-below var(--dur, 200ms) var(--ease, ease-out); }
+  .nav-enter.nav-arriba { animation: nav-from-above var(--dur, 200ms) var(--ease, ease-out); }
+}
+@keyframes nav-from-below { from { opacity: 0.35; top: 18px; } to { opacity: 1; top: 0; } }
+@keyframes nav-from-above { from { opacity: 0.35; top: -18px; } to { opacity: 1; top: 0; } }

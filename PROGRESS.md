@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-24 23:58 UTC — Bloque 236: «Completar ficha» y movimiento suave
+- Cuadro de precios de mercado: nuevo botón verde «Completar ficha» (pequeño, delgado, en negrita; token fijo `--go` #15803d, texto con 5:1 de contraste). Solo aparece si quien está en la Caja puede registrar productos. Abre el alta rápida precargada y baja suave hasta ella; si se estaba en la cámara, la cierra.
+- `domain/fichaFill.ts` (con pruebas):
+  - `prefillFromLive`: el nombre sale sin la cantidad ni el envase; la presentación con envase y cantidad («botella 500 ml», «bolsa 1 kg»), tomada de la sugerencia o de los nombres de las tiendas; el precio es el promedio de lo encontrado.
+  - `fichaMissing` y `missingText`: la ficha no está completa sin nombre, precio de venta y presentación.
+- QuickRegister: nuevo campo «Presentación» (va a `Product.content`). Muestra «Falta: …» mientras no esté completa y no guarda sin los tres datos. Con ficha precargada dice «Ficha completada con lo encontrado: precio S/ X (promedio de N precios). Revisa y guarda.» En Consultar, registra sin sumar al carrito.
+- Movimiento entre secciones (`domain/navMotion.ts`, con pruebas): la pantalla nueva entra desde abajo al ir adelante y desde arriba al volver, en 200 ms. Se mueve con `top` y no con `transform`, para no arrastrar las barras fijas. La página sube suave al principio. Con «reducir movimiento» no se anima.
+- Prueba real en el navegador: escanear un código real → precios de Plaza Vea y Wong → «Completar ficha» → nombre «Chocograjeas LA IBÉRICA Almendra», presentación «caja 100 g», precio S/ 17.50 (promedio de 2 precios).
+- Pruebas: 1317 en 172 archivos, todas pasan. tsc y build OK. e2e completo: 13 pasan y 15 se omiten a propósito, sin hallazgos de axe nuevos.
+
 ## 2026-12-24 23:50 UTC — Bloque 235: Más fuentes de precio: Makro y la web
 - Pedido de V45C0: que los precios no se limiten a 4 tiendas. Se suma Makro (`LIVE_STORES`, VTEX por código y por nombre), que da precio mayorista y sirve como referencia de costo.
 - Búsqueda web: si hay clave de Brave Search (`BRAVE_SEARCH_API_KEY`, secreto del Worker; en la PC, `.env.local`; nunca con VITE_), se busca «nombre + presentación + precio» a la vez que las tiendas. De cada sitio, uno por dominio y sin repetir las tiendas que ya se consultan, se toma el precio en soles que muestra el título o el resumen. Se exige que sea el mismo producto: nombre parecido, sin variante distinta y, si lo dice, la misma presentación. Si se agota el cupo (429) o la clave es mala, aparece como «la web no respondió» y lo demás sigue.

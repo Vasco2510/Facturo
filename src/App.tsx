@@ -1,3 +1,4 @@
+import { navDirection, navPosition, type NavDirection } from './domain/navMotion';
 import { AppMenu } from './components/AppMenu';
 import { whoLine, type CloudAccount } from './domain/appMenu';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -79,6 +80,7 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   const [device] = useState(() => browserStore('localStorage'));
   const [users, setUsers] = useState(initialUsers);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [motion, setMotion] = useState<{ place: number; dir: NavDirection }>({ place: Number.NaN, dir: 'igual' });
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const allowed = (list: User[]) => (onlyUserId ? list.filter((u) => u.id === onlyUserId) : list);
   const [start] = useState(() => initialSession(store, device, allowed(initialUsers)));
@@ -184,17 +186,23 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   // Módulos y pantallas según los permisos (access.ts); si lo elegido ya no le corresponde, lo primero que tenga.
   const modules = visibleModules(current, settings.texts);
   const nav = resolveNav(current, mod, lastSection[mod], settings.texts);
+  // Bloque 236: dirección del cambio de pantalla y subida suave al principio de la pantalla nueva.
+  const place = pinOpen ? -1 : home ? navPosition(modules, 'inicio') : nav ? navPosition(modules, nav.module.id, nav.section) : 0;
+  if (motion.place !== place) setMotion({ place, dir: Number.isNaN(motion.place) ? 'igual' : navDirection(motion.place, place) });
+  const toTop = () => typeof window !== 'undefined' && window.scrollY > 0 && window.scrollTo({ top: 0, behavior: 'smooth' });
   const go = (m: AppModule, section: ModuleSection) => {
     if (remembered.current) remember(withNav(remembered.current, m, section, new Date()));
     setMod(m);
     setHome(false);
     setLastSection((prev) => ({ ...prev, [m]: section }));
     setPinOpen(false);
+    toTop();
   };
   const goHome = () => {
     if (remembered.current) remember({ ...remembered.current, module: 'inicio', lastActive: new Date().toISOString() });
     setHome(true);
     setPinOpen(false);
+    toTop();
   };
 
   return (
@@ -240,15 +248,18 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
       <StorageAlert />
       <SessionProvider value={{ user: current, users }}>
         <main inert={menuOpen || undefined}>
-          {pinOpen ? (
-            <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setPinOpen(false)} onCancel={() => setPinOpen(false)} />
-          ) : home && nav ? (
-            <HomeView user={current} onGo={go} tab={store} device={device} />
-          ) : nav ? (
-            <ModuleView module={nav.module} section={nav.section} onGo={go} user={current} onTeamChanged={refreshUsers} />
-          ) : (
-            <p className="muted">Tu usuario no tiene permisos para ninguna pantalla. Pide al dueño que te los dé en Equipo.</p>
-          )}
+          {/* Bloque 236: la pantalla nueva entra desde abajo (hacia adelante) o desde arriba (hacia atrás). */}
+          <div key={place} className={`nav-enter nav-${motion.dir}`}>
+            {pinOpen ? (
+              <ChangePinForm title={`Cambiar el PIN de ${current.name}`} userId={current.id} onDone={() => setPinOpen(false)} onCancel={() => setPinOpen(false)} />
+            ) : home && nav ? (
+              <HomeView user={current} onGo={go} tab={store} device={device} />
+            ) : nav ? (
+              <ModuleView module={nav.module} section={nav.section} onGo={go} user={current} onTeamChanged={refreshUsers} />
+            ) : (
+              <p className="muted">Tu usuario no tiene permisos para ninguna pantalla. Pide al dueño que te los dé en Equipo.</p>
+            )}
+          </div>
         </main>
       </SessionProvider>
     </div>

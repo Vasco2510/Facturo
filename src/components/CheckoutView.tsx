@@ -24,6 +24,7 @@ import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type H
 import { repo } from '../data';
 import { StackCamera } from './StackCamera';
 import { LivePrices } from './LivePrices';
+import type { FichaPrefill } from '../domain/fichaFill';
 import { fetchLivePrices, scanLookup } from '../lookup';
 import { takeCameraIntent } from '../domain/home';
 import { ProductThumb } from './ProductThumb';
@@ -69,6 +70,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const [unknown, setUnknown] = useState<string | null>(null);
   // Bloque 232: código no registrado (al vender o al consultar) cuyo precio se busca en otras tiendas.
   const [priceCode, setPriceCode] = useState<string | null>(null);
+  // Bloque 236: ficha precargada por «Completar ficha» (nombre, presentación, precio promedio).
+  const [prefill, setPrefill] = useState<FichaPrefill | null>(null);
   const [registering, setRegistering] = useState(false);
   const [message, setMessage] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
   const restored = useRef(lines.length > 0);
@@ -376,7 +379,17 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   // Bloque 222: en la cámara el carrito no se ve: ahí va la cantidad del último leído con ▲ ▼ (en la vista normal ya la
   // tiene la línea de arriba del carrito, con − y +; repetirla saturaría la pantalla).
   const lastLine = lastCountedLine(lines);
-  const livePanel = priceCode ? <LivePrices key={priceCode} code={priceCode} lookup={scanLookup} online={settings.lookup.enabled} fetchPrices={fetchLivePrices} /> : null;
+  /** «Completar ficha»: abre el alta rápida del código con lo encontrado y baja suave hasta ella. */
+  const completeFicha = (code: string) => (p: FichaPrefill) => {
+    if (camera) closeCamera();
+    setUnknown(code);
+    setPrefill(p);
+    setRegistering(true);
+    requestAnimationFrame(() => document.getElementById('quick-register')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  const livePanel = priceCode ? (
+    <LivePrices key={priceCode} code={priceCode} lookup={scanLookup} online={settings.lookup.enabled} fetchPrices={fetchLivePrices} onComplete={mayRegister ? completeFicha(priceCode) : undefined} />
+  ) : null;
 
   return (
     <section className={mayCharge ? 'checkout has-cash-bar' : 'checkout'}>
@@ -470,17 +483,23 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       {!camera && livePanel}
       {unknown && registering && (
         <QuickRegister
-          key={unknown}
+          key={`${unknown}${prefill ? `-${prefill.name}-${prefill.priceCents ?? ''}` : ''}`}
           barcode={unknown}
+          prefill={prefill ?? undefined}
           onSaved={(product) => {
-            dispatch({ type: 'scan', product });
-            setMessage({ text: `${productLabel(product)} registrado y agregado — ${formatPEN(product.priceCents)}`, kind: 'ok' });
+            // En Consultar se registra sin sumarlo al carrito.
+            const sell = !consultingRef.current;
+            if (sell) dispatch({ type: 'scan', product });
+            setMessage({ text: `${productLabel(product)} registrado${sell ? ' y agregado' : ''} — ${formatPEN(product.priceCents)}`, kind: 'ok' });
             setUnknown(null);
+            setPriceCode(null);
+            setPrefill(null);
             setRegistering(false);
             inputRef.current?.focus();
           }}
           onCancel={() => {
             setRegistering(false);
+            setPrefill(null);
             inputRef.current?.focus();
           }}
         />

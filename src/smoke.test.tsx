@@ -382,6 +382,15 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Chocolate Sublime 30 g', 'Plaza Vea', 'S/ 2.10', 'Tottus', 'S/ 2.30', 'vivanda.com.pe', 'S/ 2.50', 'promedio S/ 2.30', 'No respondieron: Wong', 'pueden no estar al día', 'noopener']) expect(liveOk, text).toContain(text);
     expect(live({ status: 'listo', title: 'X', answer: { ...liveAnswer, results: [], failed: [] } })).toContain('No lo encontramos en las tiendas ni en la web');
     expect(live({ status: 'sin-red', title: 'X' })).toContain('sin conexión');
+    // Bloque 236: «Completar ficha» en el cuadro (solo si se puede registrar) y el alta rápida precargada.
+    const withButton = renderToString(createElement(LivePrices, { ...liveBase, onComplete: () => {}, initial: { status: 'listo', title: 'Chocolate Sublime 30 g', answer: liveAnswer } } as never));
+    expect(withButton).toContain('Completar ficha');
+    expect(liveOk).not.toContain('Completar ficha');
+    const { QuickRegister } = await import('./components/QuickRegister');
+    const quick = wrap(createElement(QuickRegister, { barcode: '7750885012345', prefill: { name: 'Chocolate Sublime', content: '30 g', priceCents: 227, pricesUsed: 3 }, onSaved: () => {}, onCancel: () => {} })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    for (const t of ['Ficha completada con lo encontrado', 'S/ 2.27', 'promedio de 3 precios', 'Presentación', 'value="30 g"', 'value="2.27"', 'value="Chocolate Sublime"']) expect(quick, t).toContain(t);
+    const quickEmpty = wrap(createElement(QuickRegister, { barcode: '7750885012345', onSaved: () => {}, onCancel: () => {} })).replace(/<!-- -->/g, '');
+    expect(quickEmpty).toContain('Falta: nombre, precio de venta y presentación.');
     expect(renderToString(createElement(LivePrices, { ...liveBase, code: '2000000000015' } as never))).toBe('');
     // Bloque 223: pantalla Escanear: franja de cámara, Vender/Consultar y la lista de lo leído (con «Registrar» si falta).
     const log = [

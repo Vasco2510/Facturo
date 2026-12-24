@@ -171,6 +171,9 @@ function warnBg(t: Theme): string {
   return mix(t.warning, t.surface, 0.82);
 }
 
+/** Verde de acción positiva (bloque 236): con texto blanco da 5:1 de contraste. */
+export const GO_GREEN = '#15803d';
+
 /**
  * Variables CSS que usa styles.css. Se derivan bordes, texto secundario y fondos suaves para que todo combine;
  * cada `--on-*` es el texto legible sobre ese color.
@@ -185,6 +188,9 @@ export function themeToCssVars(t: Theme): Record<string, string> {
     '--on-header': readableOn(t.header),
     '--ok': t.accent,
     '--ok-bg': mix(t.accent, t.surface, 0.85),
+    // Bloque 236: verde de «seguir / completar» (botón «Completar ficha»). Fijo, como el destello de lectura.
+    '--go': GO_GREEN,
+    '--on-go': readableOn(GO_GREEN),
     '--bg': t.background,
     '--card': t.surface,
     '--text': t.text,

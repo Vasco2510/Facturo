@@ -18,5 +18,13 @@ test('un código no registrado muestra su precio en otras tiendas', async ({ pag
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('listitem').first()).toContainText(/S\/\s?\d+\.\d{2}/, { timeout: 8_000 });
   await panel.screenshot({ path: `.cache/capturas/${info.project.name}/precios-en-vivo.png` });
+  // Bloque 236: «Completar ficha» llena el alta rápida con nombre, presentación y el precio promedio.
+  await panel.getByRole('button', { name: 'Completar ficha' }).click();
+  const ficha = page.locator('#quick-register');
+  await expect(ficha).toContainText('Ficha completada con lo encontrado');
+  await expect(ficha.getByLabel('Nombre')).not.toHaveValue('');
+  await expect(ficha.getByLabel('Presentación')).toHaveValue(/\d/);
+  await expect(ficha.getByLabel('Precio (S/)')).toHaveValue(/^\d+\.\d{2}$/);
+  await ficha.screenshot({ path: `.cache/capturas/${info.project.name}/ficha-completada.png` });
   expect(errors).toEqual([]);
 });
