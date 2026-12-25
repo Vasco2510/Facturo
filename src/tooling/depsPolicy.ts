@@ -13,8 +13,23 @@ export const CONDITIONAL_LICENSES: Readonly<Record<string, string>> = {
   'CC-BY-3.0': 'datos con atribución',
 };
 
-/** Paquetes concretos aceptados fuera de la regla, con su motivo. Vacío hoy. */
-export const LICENSE_EXCEPTIONS: Readonly<Record<string, string>> = {};
+/**
+ * Binarios de libvips (LGPL-3.0) que trae `sharp`, dependencia de miniflare → wrangler (bloque 238). Solo corren en la
+ * máquina de desarrollo para simular el Worker: nunca llegan al celular ni al Worker publicado, se usan sin modificar
+ * y enlazados dinámicamente. La prueba exige que sigan siendo `dev`.
+ */
+export const SHARP_LIBVIPS_REASON = 'libvips (LGPL) de sharp, solo en desarrollo vía wrangler/miniflare; no se distribuye';
+const SHARP_BINARIES = [
+  'sharp-libvips-darwin-arm64', 'sharp-libvips-darwin-x64', 'sharp-libvips-linux-arm', 'sharp-libvips-linux-arm64',
+  'sharp-libvips-linux-ppc64', 'sharp-libvips-linux-riscv64', 'sharp-libvips-linux-s390x', 'sharp-libvips-linux-x64',
+  'sharp-libvips-linuxmusl-arm64', 'sharp-libvips-linuxmusl-x64', 'sharp-wasm32', 'sharp-win32-arm64', 'sharp-win32-ia32',
+  'sharp-win32-x64',
+];
+
+/** Paquetes concretos aceptados fuera de la regla, con su motivo. Todos deben ser de desarrollo. */
+export const LICENSE_EXCEPTIONS: Readonly<Record<string, string>> = Object.fromEntries(
+  SHARP_BINARIES.map((b) => [`@img/${b}`, SHARP_LIBVIPS_REASON]),
+);
 
 export type LicenseVerdict = 'permitida' | 'condicion' | 'prohibida' | 'sin-licencia';
 

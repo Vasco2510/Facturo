@@ -10,6 +10,8 @@ Desde el 2026-12-21 (autorizado por V45C0) un bloque **puede instalar paquetes**
    - Con condición: MPL-2.0 (se usa sin modificar sus archivos), CC-BY-4.0 / CC-BY-3.0 (datos, por ejemplo caniuse-lite).
    - Prohibidas: GPL, AGPL, LGPL, SSPL, BUSL, licencias comerciales y paquetes **sin licencia**.
    Una excepción se agrega a `LICENSE_EXCEPTIONS` en `src/tooling/depsPolicy.ts` con el motivo.
+   Hoy (bloque 238): los binarios `@img/sharp-*` (libvips, LGPL-3.0) que trae wrangler → miniflare. Solo de
+   desarrollo, no se distribuyen ni se modifican; `depsPolicy.test.ts` falla si alguno deja de ser `dev`.
 3. **Mantenido y conocido.** Última versión de menos de un año, autor u organización reconocible, sin avisos de
    seguridad altos (`npm audit --omit=dev` sin «high» ni «critical»).
 4. **Desarrollo antes que app.** Si solo se usa para probar, compilar o revisar va en `devDependencies`. Lo que llega al

@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 01:14 UTC — Bloque 238: Proteger /api/precios y cabeceras de seguridad
+Seguridad de la ruta pública de precios y de la app publicada (pedido de V45C0: «enfoquemos en la seguridad de la app»).
+- `src/domain/apiGuard.ts` (`guardPrices`), usado por el Worker y por el servidor de Vite:
+  1) solo pedidos de la propia app (`Sec-Fetch-Site`/`Origin`/`Referer`); otra web o un script → 403;
+  2) caché compartida de 24 h (`caches.default`) por código + nombre; solo respuestas completas, y la segunda consulta no gasta cupo ni cuenta para el límite;
+  3) 30 consultas por minuto por IP → 429 con `Retry-After`, contadas por el binding `PRECIOS_LIMIT` de Cloudflare (`wrangler.jsonc`, gratis), con un contador en memoria si falta. Si el contador o la caché fallan, la consulta igual responde.
+- `public/_headers`: nosniff, sin marcos ajenos (X-Frame-Options + CSP frame-ancestors), object-src/base-uri/form-action, HSTS, COOP, Permissions-Policy (cámara y micrófono solo la app).
+- Paquete: `wrangler` 4.172.1 en devDependencies, exacto (aviso de Cloudflare «actualiza wrangler»; la 4.173+ pide Node 22.19 y aquí hay 22.16). Su dependencia sharp trae binarios libvips LGPL: excepción en `LICENSE_EXCEPTIONS`, solo de desarrollo, con una prueba que exige que sigan siendo `dev`. `npm audit --omit=dev`: 0.
+- Comprobado: `wrangler deploy --dry-run` lista `PRECIOS_LIMIT (30 requests/60s)`; servidor real: sin cabeceras 403, cross-site 403, desde la app 200 (Brave), consulta 31 del minuto 429; e2e real de precios pasa.
+Tests: 1341 pasan (174 archivos). tsc limpio, build OK.
+
 ## 2026-12-25 00:33 UTC — Bloque 237: Cadena de buscadores web
 Cadena de buscadores web para el precio de mercado (pedido de V45C0: «tengamos las otras como un sistema de fallback… a prueba de casos complicados»).
 - `src/domain/webSearch.ts`: proveedores Tavily → Serper → Brave → SerpApi (petición y lectura de cada respuesta a `WebItem`), `usableKey` (rechaza vacías, cortas o de ejemplo), `outcomeOf` (ok / cupo 429-402 / clave 401-403 / caído / raro) y pausas por proveedor (1 h, 6 h, 60 s, 5 min).

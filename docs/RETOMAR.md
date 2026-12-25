@@ -69,7 +69,13 @@ Búsqueda web de precios (bloques 235 y 237, opcional): cadena Tavily → Serper
 tengan clave, en ese orden, y la que agota su cupo o falla queda en pausa (cupo 1 h, clave mala 6 h, caída 1 min).
 Secretos del Worker (panel: Worker › Settings › Variables and Secrets, tipo Secret, o `npx wrangler secret put …`):
 `TAVILY_API_KEY`, `SERPER_API_KEY`, `BRAVE_SEARCH_API_KEY`, `SERPAPI_API_KEY`. En la PC, las mismas en `.env.local`.
-Sin ninguna la app consulta solo las tiendas (Plaza Vea, Metro, Wong, Tottus, Makro). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
+Sin ninguna la app consulta solo las tiendas (Plaza Vea, Metro, Wong, Tottus, Makro).
+Protección de `/api/precios` (bloque 238, `src/domain/apiGuard.ts`): solo responde a la propia app (403 a otras webs y
+scripts), guarda 24 h cada respuesta completa en la caché de Cloudflare (la segunda consulta del mismo producto no gasta
+cupo) y limita a 30 consultas por minuto por IP con el binding `PRECIOS_LIMIT` de `wrangler.jsonc` (gratis, no hay que
+crear nada). `public/_headers` pone las cabeceras de seguridad de la app (sin marcos ajenos, nosniff, HSTS, cámara y
+micrófono solo para la app). wrangler va fijado en `devDependencies` (4.172.1: la última que acepta Node 22.12; la
+4.173+ pide 22.19); para revisar sin publicar: `npx wrangler deploy --dry-run --outdir .cache/wrangler-dry`. En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
 compilación `npm run build`, publicación `npx wrangler deploy`, rama `desarrollo` hasta que se fusione el PR. Las
 variables van como **variables de compilación** (Build variables), no las del Worker en ejecución, porque Vite las
 incrusta al compilar: `NODE_VERSION=22`, `VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { licenseProblems, licenseSummary, licenseVerdict, lockLicenses } from './depsPolicy';
+import { LICENSE_EXCEPTIONS, licenseProblems, licenseSummary, licenseVerdict, lockLicenses } from './depsPolicy';
 
 // Sin @types/node en el proyecto: se carga fs de forma dinámica (solo corre en las pruebas, en Node).
 const nodeFs = 'node:fs';
@@ -70,5 +70,12 @@ describe('package-lock.json real', () => {
     const problems = licenseProblems(lock).map((p) => `${p.name}@${p.version}: ${p.license || '(sin licencia)'}`);
     expect(problems, `Licencias no permitidas. Ver docs/PAQUETES.md.\n${problems.join('\n')}`).toEqual([]);
     console.info(`Licencias: ${licenseSummary(list)}`);
+  });
+
+  it('las excepciones de licencia son solo de desarrollo: nunca llegan a la app', async () => {
+    const fs: { readFileSync(f: URL, e: string): string } = await import(/* @vite-ignore */ nodeFs);
+    const list = lockLicenses(JSON.parse(fs.readFileSync(LOCK, 'utf8')));
+    const shipped = list.filter((p) => p.name in LICENSE_EXCEPTIONS && !p.dev).map((p) => p.name);
+    expect(shipped).toEqual([]);
   });
 });

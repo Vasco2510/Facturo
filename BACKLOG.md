@@ -827,6 +827,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    Precios web absurdos frente a las tiendas se descartan. Terminado: `webSearch.test.ts` y `livePrices.test.ts` cubren
    cadena, pausas, proveedor colgado, respuesta vacía y valores atípicos; prueba real con Brave.
 
+238. [hecho 2026-12-25] **Proteger /api/precios y cabeceras de seguridad.** Pedido de V45C0 el 2026-12-25 («enfoquemos en la
+   seguridad de la app»): la ruta de precios es pública y podría gastar el cupo de los buscadores. Solo desde la app,
+   caché de 24 h por producto, 30 consultas por minuto por IP (binding de Cloudflare), cabeceras de seguridad en
+   `public/_headers`, wrangler fijado en el proyecto (aviso de Cloudflare). Terminado: `apiGuard.test.ts`, la política
+   de licencias pasa, `wrangler deploy --dry-run` muestra el binding, prueba real 403/200/429.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

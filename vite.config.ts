@@ -3,6 +3,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
+import { guardPrices, windowLimiter } from './src/domain/apiGuard';
 import { createLiveHandler } from './src/domain/livePrices';
 import type { WebKeys } from './src/domain/webSearch';
 import { webKeysFromEnv } from './worker/webKeys';
@@ -30,13 +31,18 @@ function offlineServiceWorker(): Plugin {
  * al navegador).
  */
 function livePricesApi(webKeys: WebKeys): Plugin {
-  const handle = createLiveHandler({ fetch: (url, init) => fetch(url, init), webKeys });
-  type Req = { url?: string; method?: string };
+  // Igual que el Worker (bloque 238): solo desde la app y con límite por IP; sin caché compartida en desarrollo.
+  const handle = guardPrices(createLiveHandler({ fetch: (url, init) => fetch(url, init), webKeys }), { limiter: windowLimiter() });
+  type Req = { url?: string; method?: string; headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } };
   type Res = { statusCode: number; setHeader(k: string, v: string): void; end(body: string): void };
   const middleware = (req: Req, res: Res, next: () => void) => {
     if (!req.url?.startsWith('/api/precios')) return next();
     void (async () => {
-      const r = await handle(new Request(new URL(req.url ?? '/', 'http://localhost'), { method: req.method ?? 'GET' }));
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers ?? {})) if (typeof v === 'string') headers.set(k, v);
+      headers.set('cf-connecting-ip', req.socket?.remoteAddress ?? 'local');
+      const host = headers.get('host') ?? 'localhost';
+      const r = await handle(new Request(new URL(req.url ?? '/', `http://${host}`), { method: req.method ?? 'GET', headers }));
       res.statusCode = r.status;
       r.headers.forEach((v, k) => res.setHeader(k, v));
       res.end(await r.text());
