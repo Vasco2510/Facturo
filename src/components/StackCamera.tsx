@@ -5,6 +5,7 @@ import { SCAN_STATUS_LABEL, scanLogSummary, type ScanLogItem } from '../domain/s
 import { scanCountLabel, type ScanEntry } from '../domain/stackScan';
 import type { CartLine } from '../domain/types';
 import { LastQtyStepper } from './LastQtyStepper';
+import { Ico } from './Ico';
 
 interface Props {
   /** Resumen en vivo del carrito («3 productos · S/ 12.50»). */
@@ -30,6 +31,8 @@ interface Props {
   onMode?: (mode: 'vender' | 'consultar') => void;
   /** Registrar un código que no está (solo si el usuario puede). */
   onRegister?: (code: string) => void;
+  /** Bloque 240: descartar un código no registrado leído por casualidad (papelera roja «Desechar»). */
+  onDiscard?: (code: string) => void;
   /** Debajo del mensaje: precio en otras tiendas del código no registrado (bloque 232). */
   extra?: ReactNode;
   onClose: () => void;
@@ -43,7 +46,7 @@ interface Props {
  * agregado / no registrado con «Registrar»); abajo «Deshacer el último», «Cobrar» y «Listo». Lectura continua: cada
  * código pita y se suma; el mismo código seguido dentro de 1.5 s no se suma: se pregunta «¿Sumar otro igual?».
  */
-export function StackCamera({ summary, stack, log = [], message, extra, repeat, onCode, onRepeat, onConfirmRepeat, onDismissRepeat, onUndo, lastLine, onSetQty, mode = 'vender', onMode, onRegister, onClose, onPay }: Props) {
+export function StackCamera({ summary, stack, log = [], message, extra, repeat, onCode, onRepeat, onConfirmRepeat, onDismissRepeat, onUndo, lastLine, onSetQty, mode = 'vender', onMode, onRegister, onDiscard, onClose, onPay }: Props) {
   const last = stack[stack.length - 1];
   return (
     <div className="stack-camera scan-screen" role="dialog" aria-modal="true" aria-label="Cámara: escanea los productos uno tras otro">
@@ -84,6 +87,11 @@ export function StackCamera({ summary, stack, log = [], message, extra, repeat, 
               <span className="scan-log-status">{SCAN_STATUS_LABEL[i.status]}</span>
               {i.status === 'no-registrado' && onRegister && (
                 <button type="button" className="link" onClick={() => onRegister(i.code)}>Registrar</button>
+              )}
+              {i.status === 'no-registrado' && onDiscard && (
+                <button type="button" className="discard" onClick={() => onDiscard(i.code)} aria-label={`Desechar el código ${i.code}`} title="No registrar: se leyó por casualidad">
+                  <Ico name="papelera" /> Desechar
+                </button>
               )}
             </span>
           </li>

@@ -5,6 +5,7 @@
  * lleva su texto o su `aria-label`.
  */
 import {
+  ArrowLeft,
   Camera,
   ClipboardPaste,
   Cloud,
@@ -26,6 +27,7 @@ import {
   Sparkles,
   Square,
   Tag,
+  Trash2,
   TriangleAlert,
   UserRound,
   type LucideIcon,
@@ -55,6 +57,8 @@ const ICONS = {
   parar: Square,
   etiqueta: Tag,
   usuario: UserRound,
+  papelera: Trash2,
+  atras: ArrowLeft,
 } satisfies Record<string, LucideIcon>;
 
 export type IcoName = keyof typeof ICONS;

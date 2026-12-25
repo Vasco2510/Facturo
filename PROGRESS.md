@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 04:10 UTC — Bloque 240: Lista de la venta, vibración y «atrás»
+Lista de la venta, vibración y «atrás» (pedido de V45C0 «Control de edge cases o flujos» + «Desechar»).
+- `domain/cartRules.ts`: `repeatedScan` (un código una vez por venta; a granel otra pesada sí, la misma etiqueta no), `canDecrease` (−1 desde 2), `shortName` (por palabras enteras), `lineTitle` (código solo sin nombre), `removeQuestion`. Carrito: acción `bringUp`.
+- Caja: código repetido = aviso «… ya está en la lista. Para llevar otro, toca +1.», vibración de aviso y la línea sube (en la cámara queda con ▲); las teclas rápidas siguen sumando (`tap`). Ya no se pregunta «¿Sumar otro?». Papelera roja en cada línea → `ConfirmDialog` al centro, 16 px, «No» enfocado. «+1» siempre; «−» apagado con 1 unidad. «Desechar» (rojo, pequeño) en el aviso de no registrado y en la lista de la cámara.
+- `domain/haptics.ts`: toque 15 ms, leído 70 ms, aviso y error con dos pulsos (los pitidos usan los mismos patrones). En iPhone el navegador no vibra.
+- Destello: 650 ms (antes 380), borde de 5 px, halo de 18 px por fuera y brillo por dentro.
+- «Atrás» (`domain/backNav.ts`, `session/backStack.ts`): flecha arriba a la izquierda fuera de Inicio; el botón atrás del celular cierra primero lo abierto (menú, cámara, confirmación), luego vuelve a la pantalla anterior, luego Inicio; en Inicio avisa «Toca atrás otra vez para salir de Facturo» y un segundo toque en 2,5 s sale.
+- e2e nuevo `e2e/lista.e2e.ts` (6 en pc y celular); e2e completo: 19 pasan, sin hallazgos nuevos de axe.
+Tests: 1373 pasan (177 archivos). tsc limpio, build OK.
+
 ## 2026-12-25 03:56 UTC — Operación: migración 0037 aplicada y revisión de Cloudflare
 
 - Con los permisos nuevos (todo menos pagar): `bash scripts/db-apply.sh` aplicó `0037_precios_mercado.sql` al proyecto real

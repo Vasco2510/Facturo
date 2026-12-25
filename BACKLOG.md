@@ -841,6 +841,13 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    ritmo durante el mes; caché web de 7 días; contador exacto en un Durable Object. Terminado: `webBudget.test.ts`
    (ritmo, topes, mes de Lima, caché, contador caído, objeto), wrangler dev real con el contador en 1 tras 3 consultas.
 
+240. [hecho 2026-12-25] **Lista de la venta, vibración y «atrás».** Pedido de V45C0 el 2026-12-25: un código se escanea una sola vez por
+   venta (repetido = aviso y +1 a la vista); en la lista, nombre (código solo sin nombre), papelera con confirmación al
+   centro en 16 px con el nombre abreviado, +1 siempre, −1 solo con 2 o más; papelera roja «Desechar» para un código no
+   registrado leído por casualidad; más vibración y un destello con más cuerpo (bajo 1 s); flecha «Atrás» y el botón
+   atrás del celular dentro de la app (en Inicio, dos veces para salir). Terminado: `cartRules`, `backNav`, `scanFlash`
+   tests y `e2e/lista.e2e.ts`.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

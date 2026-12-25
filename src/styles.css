@@ -919,8 +919,8 @@ header button.link.selected { font-weight: 700; }
 
 /* Bloque 231: destello verde en el recuadro de lectura al leer un código (menos de 0.5 s, difuminado de 3 px). Colores y tiempos vienen de
    domain/scanFlash.ts vía applyTheme. Con «reducir movimiento» se ve el borde fijo, sin animación, el mismo tiempo. */
-.camera-guide.camera-flash { border-color: var(--scan-flash); box-shadow: var(--scan-flash-shadow); animation: scan-flash var(--scan-flash-ms, 380ms) ease-out forwards; }
-@keyframes scan-flash { 0% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+.camera-guide.camera-flash { border-color: var(--scan-flash); border-width: var(--scan-flash-border, 5px); box-shadow: var(--scan-flash-shadow); animation: scan-flash var(--scan-flash-ms, 650ms) ease-out forwards; }
+@keyframes scan-flash { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .camera-guide.camera-flash { animation: none; } }
 
 /* Bloque 232: precio en otras tiendas de un código no registrado. Compacto: título, una fila por tienda. */
@@ -968,3 +968,23 @@ button.live-complete:hover { filter: brightness(1.08); }
 }
 @keyframes nav-from-below { from { opacity: 0.35; top: 18px; } to { opacity: 1; top: 0; } }
 @keyframes nav-from-above { from { opacity: 0.35; top: -18px; } to { opacity: 1; top: 0; } }
+
+/* Bloque 240: flecha «Atrás» (arriba a la izquierda, como en las apps) y aviso antes de salir. */
+.topbar-back { flex: none; display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0.3rem; background: transparent; color: inherit; border-color: transparent; box-shadow: none; }
+.topbar-back .ico { width: 1.5em; height: 1.5em; }
+.back-hint { position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; margin: 0; padding: 0.6rem 1rem; border-radius: var(--radius-lg, 12px); background: var(--text); color: var(--bg); font-size: 16px; box-shadow: var(--shadow-1); max-width: calc(100vw - 2rem); text-align: center; }
+
+/* Bloque 240: confirmación al centro, letra de 16 px. */
+.confirm-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; background: var(--glass-scrim); }
+.confirm-dialog { width: min(22rem, 100%); background: var(--card); color: var(--text); border: 1px solid var(--border-soft); border-radius: var(--radius-dialog, 14px); padding: 1.1rem 1rem 1rem; box-shadow: var(--shadow-1); }
+.confirm-dialog p { margin: 0 0 1rem; font-size: 16px; line-height: 1.4; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.confirm-actions button { min-height: var(--tap); font-size: 16px; }
+button.danger { background: var(--err); color: var(--on-err); border-color: var(--err); }
+
+/* Bloque 240: papelera de la línea y «Desechar» (rojo, pequeño). −1 apagado con una sola unidad. */
+.cart .line-remove { display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0.2rem; background: transparent; color: var(--err); border-color: transparent; box-shadow: none; }
+.cart .line-remove .ico { width: 1.3em; height: 1.3em; }
+.cart .qty button:disabled { opacity: 0.35; cursor: not-allowed; }
+button.discard { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.5rem; padding: 0.15rem 0.5rem; min-height: 32px; font-size: 0.85em; background: transparent; color: var(--err); border: 1px solid var(--err); border-radius: var(--radius-btn, 8px); box-shadow: none; }
+.stack-camera button.discard { background: var(--err); color: var(--on-err); border-color: var(--err); }

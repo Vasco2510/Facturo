@@ -10,6 +10,8 @@ export type CartAction =
   | { type: 'addBulk'; product: Product; sale: BulkSale }
   | { type: 'setQty'; productId: string; quantity: number }
   | { type: 'remove'; productId: string }
+  /** Bloque 240: el código repetido no suma; su línea sube arriba (a la vista, con su +1). */
+  | { type: 'bringUp'; productId: string }
   | { type: 'clear' }
   | { type: 'replace'; lines: CartLine[] }
   | { type: 'setDiscount'; productId: string; discount?: DiscountInput };
@@ -67,6 +69,10 @@ export function cartReducer(lines: CartLine[], action: CartAction): CartLine[] {
       });
     case 'remove':
       return lines.filter((l) => l.productId !== action.productId);
+    case 'bringUp': {
+      const i = lines.findIndex((l) => l.productId === action.productId);
+      return i <= 0 ? lines : [lines[i], ...lines.slice(0, i), ...lines.slice(i + 1)];
+    }
     case 'clear':
       return [];
     case 'replace':

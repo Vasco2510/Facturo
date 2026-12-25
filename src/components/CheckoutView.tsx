@@ -42,6 +42,10 @@ import { priceCard, type PriceCard } from '../domain/priceCheck';
 import { cashBarSummary } from '../domain/touchCash';
 import { useSession } from '../session/SessionContext';
 import { Ico } from './Ico';
+import { ConfirmDialog } from './ConfirmDialog';
+import { canDecrease, lineTitle, removeQuestion, repeatedScan } from '../domain/cartRules';
+import { haptic } from '../domain/haptics';
+import { useBackClose } from '../session/backStack';
 
 export function CheckoutView({ cashier }: { cashier: string }) {
   // El carrito en curso se guarda en el navegador: si se recarga la página a media venta, vuelve.
@@ -52,6 +56,9 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   // Bloque 223: todo lo leído con la cámara (también lo no registrado y las consultas), para la lista de la pantalla Escanear.
   const [scanLog, setScanLog] = useState<ScanLogItem[]>([]);
   const [repeat, setRepeat] = useState<string | null>(null);
+  // Bloque 240: códigos ya leídos en esta venta (un código se escanea una sola vez) y la línea por quitar (papelera).
+  const seenCodes = useRef(new Set<string>());
+  const [removing, setRemoving] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   // «Sin código» (bloque 151): granel por peso, monto o porción.
   const [bulking, setBulking] = useState(false);
@@ -144,6 +151,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
 
   const linesRef = useRef(lines);
   linesRef.current = lines;
+  // Venta nueva (carrito vacío: cobrada, en espera o vaciada): los códigos se pueden volver a leer.
+  if (!lines.length && seenCodes.current.size) seenCodes.current = new Set();
   const saleDiscountRef = useRef(saleDiscount);
   saleDiscountRef.current = saleDiscount;
   const heldRef = useRef(held);
@@ -206,7 +215,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   }, []);
 
   /** Suma el código al carrito (o muestra su ficha en modo Consultar). Devuelve lo que se sumó, para deshacerlo. */
-  const handleCode = useCallback(async (code: string, qtyIn?: number): Promise<ScanEntry | null> => {
+  const handleCode = useCallback(async (code: string, qtyIn?: number, opts: { tap?: boolean } = {}): Promise<ScanEntry | null> => {
     setLastSale(null);
     if (consultingRef.current) {
       let found = await repo.findProductByBarcode(code);
@@ -226,12 +235,16 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     }
     let qty = qtyIn ?? 1;
     let product = await repo.findProductByBarcode(code);
+    let viaScale = false;
     if (!product) {
       // ¿Etiqueta de balanza? Trae el PLU y el peso (o el precio) dentro del código.
       const read = parseScaleBarcode(code, scaleCfg);
       if (read) {
         product = await repo.findProductByPlu(read.plu);
-        if (product) qty = scaleQuantity(read, product.priceCents);
+        if (product) {
+          qty = scaleQuantity(read, product.priceCents);
+          viaScale = true;
+        }
         else {
           scanFeedback(false);
           setMessage({ text: `Etiqueta de balanza con PLU ${read.plu}, pero ningún producto a granel tiene ese PLU. Asígnalo en Vitrina › Productos.`, kind: 'error' });
@@ -239,7 +252,19 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           return null;
         }
       }
-    } else if (product.unit === 'kg' && qtyIn == null) {
+    }
+    // Bloque 240: un código, una vez por venta. Leído otra vez no suma: avisa, vibra y sube su línea (con su +1).
+    // Las teclas rápidas (`tap`) son toques del vendedor, no lecturas: esas sí suman.
+    const dup = product && !opts.tap ? repeatedScan(linesRef.current, product, code, seenCodes.current) : null;
+    if (product && dup) {
+      haptic('aviso');
+      dispatch({ type: 'bringUp', productId: product.id });
+      setUnknown(null);
+      setPriceCode(null);
+      setMessage({ text: dup, kind: 'error' });
+      return null;
+    }
+    if (product && product.unit === 'kg' && qtyIn == null && !viaScale) {
       const answer = window.prompt(`Peso de ${productLabel(product)} en kg (ej. 0,750)`);
       if (answer == null) return null;
       qty = parseQty(answer);
@@ -260,6 +285,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     setPriceCode(null);
     setRegistering(false);
     scanFeedback(true);
+    seenCodes.current.add(code.trim());
     dispatch({ type: 'scan', product, quantity: qty });
     setMessage({
       text: product.unit === 'kg' ? `${qty} kg de ${productLabel(product)} — ${formatPEN(lineTotal({ unitPriceCents: product.priceCents, quantity: qty }))}` : `${qty > 1 ? qty + ' × ' : ''}${productLabel(product)} — ${formatPEN(product.priceCents)}`,
@@ -292,6 +318,20 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   function closeCamera() {
     setCamera(false);
     setRepeat(null);
+    inputRef.current?.focus();
+  }
+  // Bloque 240: el botón «atrás» del celular cierra la cámara en vez de salir de Facturo.
+  useBackClose(camera, closeCamera);
+
+  /** «Desechar»: un código no registrado leído por casualidad se descarta sin registrarlo. */
+  function discardCode(code: string) {
+    haptic('toque');
+    setScanLog((l) => l.filter((i) => !(i.code === code && i.status !== 'registrado')));
+    setUnknown((u) => (u === code ? null : u));
+    setPriceCode((c) => (c === code ? null : c));
+    setRegistering(false);
+    setPrefill(null);
+    setMessage(null);
     inputRef.current?.focus();
   }
 
@@ -422,7 +462,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       {consulting && mayConsult && <p className="muted consult-hint">Modo Consultar: lo que escanees o busques muestra su precio y stock, sin agregarse al carrito.</p>}
       {bulking && <BulkCash onAdd={addBulk} onClose={() => { setBulking(false); inputRef.current?.focus(); }} />}
       {card && <PriceCardView card={card.view} onAdd={() => addFromCard(card.product)} onClose={() => setCard(null)} />}
-      <QuickKeysBar keys={settings.quickKeys} onPick={(b) => void handleCode(b.barcode)} />
+      <QuickKeysBar keys={settings.quickKeys} onPick={(b) => void handleCode(b.barcode, undefined, { tap: true })} />
       {searching && (
         <ProductSearch
           onPick={(product) => {
@@ -447,8 +487,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           onCode={(c) => void cameraCode(c)}
           onRepeat={(c) => {
             if (consultingRef.current) return; // en Consultar no se suma nada
-            scanFeedback(false);
-            setRepeat(c);
+            // Bloque 240: ya no se pregunta «¿sumar otro?»: la Caja avisa que ya está en la lista (con su +1).
+            void cameraCode(c);
           }}
           onConfirmRepeat={() => {
             if (repeat) void cameraCode(repeat);
@@ -459,6 +499,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           log={scanLog}
           mode={consultingRef.current ? 'consultar' : 'vender'}
           onMode={mayConsult ? (m) => setConsulting(m === 'consultar') : undefined}
+          onDiscard={discardCode}
           onRegister={mayRegister ? (code) => {
             closeCamera();
             setUnknown(code);
@@ -477,6 +518,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           {message.text}
           {unknown && message.kind === 'error' && !registering && mayRegister && (
             <button type="button" className="link" onClick={() => setRegistering(true)}>Registrarlo ahora</button>
+          )}
+          {(unknown ?? priceCode) && message.kind === 'error' && !registering && (
+            <button type="button" className="discard" onClick={() => discardCode((unknown ?? priceCode)!)} title="No registrar este código: se leyó por casualidad">
+              <Ico name="papelera" /> Desechar
+            </button>
           )}
         </p>
       )}
@@ -552,7 +598,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             <div className="name">
               <ProductThumb productId={l.productId} name={l.name} />
               <div className="name-text">
-              {l.name}
+              {lineTitle(l)}
               <small>
                 {formatPEN(l.unitPriceCents)} {l.unit === 'kg' ? 'por kg' : 'c/u'}{l.quantity > l.stock ? ` · stock registrado: ${l.stock}` : ''}
               </small>
@@ -571,7 +617,19 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               </div>
             ) : (
               <div className="qty">
-                <button type="button" aria-label="Menos" onClick={() => dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity - 1 })}>−</button>
+                <button
+                  type="button"
+                  aria-label="Menos"
+                  disabled={!canDecrease(l)}
+                  title={canDecrease(l) ? undefined : 'Con 1 unidad, para quitarlo usa la papelera'}
+                  onClick={() => {
+                    if (!canDecrease(l)) return;
+                    haptic('toque');
+                    dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity - 1 });
+                  }}
+                >
+                  −
+                </button>
                 <input
                   aria-label={`Cantidad de ${l.name}`}
                   inputMode="numeric"
@@ -581,7 +639,16 @@ export function CheckoutView({ cashier }: { cashier: string }) {
                     if (Number.isFinite(q)) dispatch({ type: 'setQty', productId: l.productId, quantity: q });
                   }}
                 />
-                <button type="button" aria-label="Más" onClick={() => dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity + 1 })}>+</button>
+                <button
+                  type="button"
+                  aria-label="Más"
+                  onClick={() => {
+                    haptic('toque');
+                    dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity + 1 });
+                  }}
+                >
+                  +1
+                </button>
               </div>
             )}
             <div className="line-total">
@@ -598,7 +665,9 @@ export function CheckoutView({ cashier }: { cashier: string }) {
               )}
               {mayDiscount && <button type="button" className="link" onClick={() => setDiscounting(l.productId)}>{l.discount && !isAutoDiscount(l.discount) ? 'Editar desc.' : 'Desc.'}</button>}
             </div>
-            <button type="button" className="link line-remove" aria-label="Quitar" onClick={() => dispatch({ type: 'remove', productId: l.productId })}>✕</button>
+            <button type="button" className="line-remove" aria-label={`Quitar ${lineTitle(l)} de la venta`} title="Quitar de la venta" onClick={() => setRemoving(l.productId)}>
+              <Ico name="papelera" />
+            </button>
             {discounting === l.productId && (
               <DiscountForm
                 title={`Descuento en ${l.name}`}
@@ -618,6 +687,24 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           </li>
         ))}
       </ul>
+      {removing && (() => {
+        const line = lines.find((x) => x.productId === removing);
+        if (!line) return null;
+        return (
+          <ConfirmDialog
+            question={removeQuestion(line)}
+            confirmLabel="Quitar"
+            danger
+            onConfirm={() => {
+              haptic('toque');
+              dispatch({ type: 'remove', productId: line.productId });
+              setRemoving(null);
+              inputRef.current?.focus();
+            }}
+            onCancel={() => setRemoving(null)}
+          />
+        );
+      })()}
 
       <footer className="totals">
         {totals.discountCents > 0 && (

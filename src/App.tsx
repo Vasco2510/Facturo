@@ -27,6 +27,9 @@ import {
   type RememberedSession,
 } from './domain/rememberedSession';
 import { Ico } from './components/Ico';
+import { EXIT_WINDOW_MS, backStep, leavePlace, showBackArrow, type BackStep, type NavPlace } from './domain/backNav';
+import { haptic } from './domain/haptics';
+import { backStack, useBackClose, useOverlayCount } from './session/backStack';
 
 /** Memoria de la pestaña (sessionStorage) o del equipo (localStorage). Sin ellos (pruebas), una memoria de paso. */
 function browserStore(kind: 'sessionStorage' | 'localStorage'): KeyValueStore {
@@ -82,6 +85,13 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   const [menuOpen, setMenuOpen] = useState(false);
   const [motion, setMotion] = useState<{ place: number; dir: NavDirection }>({ place: Number.NaN, dir: 'igual' });
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // Bloque 240: recorrido de pantallas para «atrás» (flecha y botón del celular) y el aviso antes de salir.
+  const [trail, setTrail] = useState<NavPlace[]>([]);
+  const [exitUntil, setExitUntil] = useState(0);
+  const [exitHint, setExitHint] = useState(false);
+  const overlays = useOverlayCount();
+  useBackClose(menuOpen, closeMenu);
+  const backRef = useRef<() => BackStep['do']>(() => 'cerrar');
   const allowed = (list: User[]) => (onlyUserId ? list.filter((u) => u.id === onlyUserId) : list);
   const [start] = useState(() => initialSession(store, device, allowed(initialUsers)));
   const [current, setCurrent] = useState<User | null>(start.user);
@@ -96,6 +106,20 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
     if (start.user && !remembered.current) remember(startRemembered(start.user.id, new Date()));
   }, []);
   const [pinOpen, setPinOpen] = useState(false);
+  // Bloque 240: el «atrás» del celular no sale de Facturo. Hay siempre una entrada extra en el historial; al tocar
+  // atrás el navegador la consume, la app hace su «atrás» y la vuelve a poner. Solo «salir» (dos veces en Inicio) no
+  // la repone: así se puede salir a propósito.
+  useEffect(() => {
+    if (!current) return;
+    const arm = () => window.history.pushState({ facturo: 'atras' }, '');
+    if ((window.history.state as { facturo?: string } | null)?.facturo !== 'atras') arm();
+    const onPop = () => {
+      if (backRef.current() === 'salir') window.history.back();
+      else arm();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [current?.id]);
   const { settings } = useSettings();
 
   // Al cambiar de usuario se vuelve a leer la lista (nombres, PIN o permisos pudieron cambiar).
@@ -190,7 +214,9 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   const place = pinOpen ? -1 : home ? navPosition(modules, 'inicio') : nav ? navPosition(modules, nav.module.id, nav.section) : 0;
   if (motion.place !== place) setMotion({ place, dir: Number.isNaN(motion.place) ? 'igual' : navDirection(motion.place, place) });
   const toTop = () => typeof window !== 'undefined' && window.scrollY > 0 && window.scrollTo({ top: 0, behavior: 'smooth' });
-  const go = (m: AppModule, section: ModuleSection) => {
+  const here: NavPlace = pinOpen ? { kind: 'pin' } : home || !nav ? { kind: 'inicio' } : { kind: 'pantalla', module: nav.module.id, section: nav.section };
+  const go = (m: AppModule, section: ModuleSection, record = true) => {
+    if (record) setTrail((t) => leavePlace(t, here, { kind: 'pantalla', module: m, section }));
     if (remembered.current) remember(withNav(remembered.current, m, section, new Date()));
     setMod(m);
     setHome(false);
@@ -198,18 +224,46 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
     setPinOpen(false);
     toTop();
   };
-  const goHome = () => {
+  const goHome = (record = true) => {
+    if (record) setTrail([]);
     if (remembered.current) remember({ ...remembered.current, module: 'inicio', lastActive: new Date().toISOString() });
     setHome(true);
     setPinOpen(false);
     toTop();
   };
+  const openPin = () => {
+    setTrail((t) => leavePlace(t, here, { kind: 'pin' }));
+    setPinOpen(true);
+  };
+  /** «Atrás»: cierra lo abierto, vuelve a la pantalla anterior, o en Inicio avisa antes de salir (domain/backNav.ts). */
+  const doBack = (): BackStep['do'] => {
+    const step = backStep({ overlays: backStack.size(), trail, here, now: Date.now(), exitArmedUntil: exitUntil });
+    if (step.do === 'cerrar') backStack.closeTop();
+    else if (step.do === 'ir') {
+      setTrail(step.trail);
+      if (step.place.kind === 'inicio') goHome(false);
+      else if (step.place.kind === 'pin') setPinOpen(true);
+      else go(step.place.module as AppModule, step.place.section as ModuleSection, false);
+    } else if (step.do === 'avisar-salida') {
+      haptic('aviso');
+      setExitUntil(step.until);
+      setExitHint(true);
+      window.setTimeout(() => setExitHint(false), EXIT_WINDOW_MS);
+    }
+    return step.do;
+  };
+  backRef.current = doBack;
 
   return (
     <div className="app">
       {/* Bloque 233: una sola línea. Inicio · «Nombre – Rol» · módulos (solo en pantallas anchas) · menú. */}
       <header className="topbar" inert={menuOpen || undefined}>
-        <button type="button" className={`topbar-home${!pinOpen && home ? ' selected' : ''}`} onClick={goHome} aria-label="Inicio" title="Inicio">
+        {showBackArrow(here, overlays) && (
+          <button type="button" className="topbar-back" onClick={() => void doBack()} aria-label="Atrás" title="Atrás">
+            <Ico name="atras" />
+          </button>
+        )}
+        <button type="button" className={`topbar-home${!pinOpen && home ? ' selected' : ''}`} onClick={() => goHome()} aria-label="Inicio" title="Inicio">
           {settings.logo ? <img src={settings.logo} alt="" className="logo" /> : <Ico name="inicio" />}
         </button>
         <span className="topbar-who">{whoLine(current)}</span>
@@ -236,14 +290,15 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
           canConfigure={modules.some((m) => m.id === 'equipo' && m.sections.some((x) => x.id === 'configuracion'))}
           onlyOnePerson={Boolean(onlyUserId)}
           account={account}
-          onHome={goHome}
+          onHome={() => goHome()}
           onModule={(m) => go(m, lastSection[m] ?? modules.find((x) => x.id === m)!.sections[0].id)}
           onConfigure={() => go('equipo', 'configuracion')}
-          onPin={() => setPinOpen(true)}
+          onPin={openPin}
           onLock={logout}
           onClose={closeMenu}
         />
       )}
+      {exitHint && <p className="back-hint" role="status">Toca atrás otra vez para salir de Facturo</p>}
       <UpdateBanner />
       <StorageAlert />
       <SessionProvider value={{ user: current, users }}>

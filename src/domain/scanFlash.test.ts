@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './theme';
-import { NO_FLASH, SCAN_FLASH_BLUR_PX, SCAN_FLASH_COLOR, SCAN_FLASH_MS, flashOn, flashVisible, scanFlashVars } from './scanFlash';
+import { NO_FLASH, SCAN_FLASH_BLUR_PX, SCAN_FLASH_BORDER_PX, SCAN_FLASH_COLOR, SCAN_FLASH_MS, SCAN_FLASH_RING_PX, flashOn, flashVisible, scanFlashVars } from './scanFlash';
 
 describe('destello verde al leer (bloque 231)', () => {
   it('dura menos de medio segundo y difumina entre 2 y 3 px', () => {
-    expect(SCAN_FLASH_MS).toBeLessThan(500);
-    expect(SCAN_FLASH_MS).toBeGreaterThanOrEqual(200);
-    expect(SCAN_FLASH_BLUR_PX).toBeGreaterThanOrEqual(2);
-    expect(SCAN_FLASH_BLUR_PX).toBeLessThanOrEqual(3);
+    // Bloque 240: más largo que antes (380 ms) pero siempre bajo 1 s; con cuerpo: halo ancho y borde grueso.
+    expect(SCAN_FLASH_MS).toBeLessThan(1000);
+    expect(SCAN_FLASH_MS).toBeGreaterThan(380);
+    expect(SCAN_FLASH_BLUR_PX).toBeGreaterThanOrEqual(12);
+    expect(SCAN_FLASH_RING_PX).toBeGreaterThanOrEqual(5);
+    expect(SCAN_FLASH_BORDER_PX).toBeGreaterThanOrEqual(4);
   });
 
   it('el verde se distingue sobre un video oscuro (al menos 3:1)', () => {

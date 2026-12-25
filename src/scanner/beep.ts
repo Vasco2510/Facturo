@@ -7,6 +7,8 @@
  * tonos graves. Entrada y salida de volumen de unos milisegundos para que no chasquee el parlante.
  * Preferencia del equipo (no del negocio): `localStorage` con su propia clave, como el asistente (domain/aiSettings.ts).
  */
+import { HAPTICS } from '../domain/haptics';
+
 export interface Tone {
   /** Hz. */
   freq: number;
@@ -28,7 +30,7 @@ export interface BeepPlan {
 }
 
 export const BEEPS: Record<'ok' | 'error', BeepPlan> = {
-  ok: { tones: [{ freq: 2730, start: 0, duration: 0.11, type: 'square' }], volume: 0.12, ramp: 0.004, vibrate: 40 },
+  ok: { tones: [{ freq: 2730, start: 0, duration: 0.11, type: 'square' }], volume: 0.12, ramp: 0.004, vibrate: HAPTICS.leido as number },
   error: {
     tones: [
       { freq: 330, start: 0, duration: 0.14, type: 'square' },
@@ -36,7 +38,7 @@ export const BEEPS: Record<'ok' | 'error', BeepPlan> = {
     ],
     volume: 0.12,
     ramp: 0.006,
-    vibrate: [80, 40, 80],
+    vibrate: [...HAPTICS.error],
   },
 };
 
