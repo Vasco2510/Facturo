@@ -859,7 +859,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    `matchInvoiceLine`), la foto de Comprobantes y `costUpdateOffers`/`costChangeText`. Terminado: pruebas con las
    facturas reales (respuestas de la IA guardadas, sin red), prueba de humo y un recorrido real con una foto.
 
-242. [todo] **Precio de venta razonable con justificación.** Pedido de V45C0 el 2026-12-25: por cada producto, un precio
+242. [hecho 2026-12-25] **Precio de venta razonable con justificación.** Pedido de V45C0 el 2026-12-25: por cada producto, un precio
    competitivo calculado con una fórmula de pesos (costo unitario + margen objetivo de la categoría, precios de mercado
    guardados, precio actual para no dar saltos, rotación y días de stock), con piso de margen mínimo, tope de cambio por
    vez y terminaciones de la tienda; cada sugerencia trae al menos 3 líneas de justificación y una confianza. Módulo

@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 14:19 UTC — Bloque 242: Precio de venta razonable con justificación
+- `src/domain/rotation.ts` (puro, compartido con el 243): ventas de los últimos 30 días sin anuladas, devoluciones
+  restadas, combos contados en sus partes → unidades/día, días de stock y velocidad (rápida < 7 días, lenta > 60,
+  sin ventas); `basketPairs` = cuántas veces dos productos van en el mismo ticket.
+- `src/domain/priceAdvisor.ts` (puro): precio razonable por producto con costo. Fórmula de pesos
+  (costo × (1 + margen objetivo de la categoría) 0.45 · mediana del mercado × (1 + 5 % de bodega) 0.40 · precio actual
+  0.15; el peso que falta se reparte) × ajuste por rotación (−4 % lento, +3 % rápido); límites en orden: tope de
+  mercado (+15 % sobre la mediana), tope por vez (±15 %, salvo para salir de una pérdida) y piso del margen mínimo
+  (Configuración, o 10 %); redondeo a las terminaciones; cambios < 2 % se mantienen. Mercado: precio más nuevo por
+  tienda de los últimos 30 días, usando el precio NORMAL (una oferta de un día no fija el precio). Cada sugerencia trae
+  4–5 líneas de justificación (costo, mercado, rotación, resultado y aviso si con ese costo no se puede competir),
+  límites que actuaron y confianza (alta = 2+ tiendas y ventas). `advisePrices` ordena: a pérdida, sin precio y luego
+  los cambios grandes; filtros. Sin datos nuevos guardados ni SQL (aplicar = `saveProduct`, con historial de precios).
+- 18 pruebas nuevas; 1442 en 179 archivos; tsc y build bien.
+
 ## 2026-12-25 14:15 UTC — Bloque 241: Costos unitarios desde la foto de la factura
 - `src/domain/invoiceCosts.ts` (puro): de la factura leída (`InvoiceRead`, por IA o por texto pegado) sale el costo de
   UNA unidad de venta por línea: monto neto con IGV ÷ ((cantidad + bonificación) × unidades por paquete). Unidades por
