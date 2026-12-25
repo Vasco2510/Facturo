@@ -833,6 +833,11 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    `public/_headers`, wrangler fijado en el proyecto (aviso de Cloudflare). Terminado: `apiGuard.test.ts`, la política
    de licencias pasa, `wrangler deploy --dry-run` muestra el binding, prueba real 403/200/429.
 
+239. [hecho 2026-12-25] **Tope de créditos y caché web larga.** Pedido de V45C0 el 2026-12-25: Tavily «pay as you go» sin pasar
+   nunca de los 1.500 gratis, y guardar más tiempo lo que ya se buscó. Tope por buscador bajo su cuota gratis, gastado a
+   ritmo durante el mes; caché web de 7 días; contador exacto en un Durable Object. Terminado: `webBudget.test.ts`
+   (ritmo, topes, mes de Lima, caché, contador caído, objeto), wrangler dev real con el contador en 1 tras 3 consultas.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

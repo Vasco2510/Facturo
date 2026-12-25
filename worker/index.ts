@@ -10,7 +10,12 @@
  */
 import { guardPrices, windowLimiter, type Limiter, type ResponseCache } from '../src/domain/apiGuard';
 import { createLiveHandler } from '../src/domain/livePrices';
+import { memoryWebStore } from '../src/domain/webBudget';
+import { doWebStore, type DoNamespace } from './preciosStore';
 import { webKeysFromEnv } from './webKeys';
+
+// Cloudflare busca la clase del Durable Object entre lo que exporta este módulo (wrangler.jsonc › durable_objects).
+export { PreciosStore } from './preciosStore';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -20,9 +25,22 @@ interface Env {
   SERPAPI_API_KEY?: string;
   /** Rate limiting de Cloudflare (wrangler.jsonc › ratelimits). */
   PRECIOS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** Bloque 239: créditos de los buscadores y caché web de 7 días (wrangler.jsonc › durable_objects). */
+  PRECIOS_DB?: DoNamespace;
 }
 
 const memoryLimiter = windowLimiter();
+
+function pricesHandler(env: Env): (request: Request) => Promise<Response> {
+  // Sin el Durable Object (no debería pasar) el tope se cuenta en memoria: más débil, pero nunca sin tope.
+  const web = env.PRECIOS_DB ? doWebStore(env.PRECIOS_DB) : memoryWebStore();
+  return createLiveHandler({
+    fetch: (url, init) => fetch(url, init),
+    webKeys: webKeysFromEnv(env as unknown as Record<string, unknown>),
+    webBudget: web.budget,
+    webCache: web.cache,
+  });
+}
 
 function limiterFor(env: Env): Limiter {
   const binding = env.PRECIOS_LIMIT;
@@ -54,7 +72,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/precios') {
-      precios ??= createLiveHandler({ fetch: (url, init) => fetch(url, init), webKeys: webKeysFromEnv(env as unknown as Record<string, unknown>) });
+      precios ??= pricesHandler(env);
       const handle = precios;
       return guardPrices(handle, { limiter: limiterFor(env), cache: edgeCache() })(request);
     }

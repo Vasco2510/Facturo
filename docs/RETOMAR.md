@@ -75,7 +75,14 @@ scripts), guarda 24 h cada respuesta completa en la caché de Cloudflare (la seg
 cupo) y limita a 30 consultas por minuto por IP con el binding `PRECIOS_LIMIT` de `wrangler.jsonc` (gratis, no hay que
 crear nada). `public/_headers` pone las cabeceras de seguridad de la app (sin marcos ajenos, nosniff, HSTS, cámara y
 micrófono solo para la app). wrangler va fijado en `devDependencies` (4.172.1: la última que acepta Node 22.12; la
-4.173+ pide 22.19); para revisar sin publicar: `npx wrangler deploy --dry-run --outdir .cache/wrangler-dry`. En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
+4.173+ pide 22.19); para revisar sin publicar: `npx wrangler deploy --dry-run --outdir .cache/wrangler-dry`.
+Tope de créditos y caché larga (bloque 239, `src/domain/webBudget.ts` + Durable Object `worker/preciosStore.ts`,
+declarado en `wrangler.jsonc`, tipo SQLite, gratis): cada buscador tiene un tope bajo su cuota gratis (Tavily 1.400/mes
+de 1.500, Brave 900, SerpApi 230, Serper 200/mes y 2.400 en total) gastado a ritmo durante el mes de Lima (día d de D:
+como mucho tope × d/D + 10 %); al llegar al tope se salta al siguiente y, sin ninguno, solo tiendas: **nunca entra a la
+parte de pago**. Si el contador no responde, no se gasta. Lo que dijo la web de un producto se reusa 7 días (3 si no
+encontró nada). Probar el Worker de verdad en la PC: `npm run build` y `npx wrangler dev --local --port 8799` (lee
+`.env.local` solo en local; `wrangler deploy` no sube ese archivo); su estado queda en `.wrangler/` (ignorado por git). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
 compilación `npm run build`, publicación `npx wrangler deploy`, rama `desarrollo` hasta que se fusione el PR. Las
 variables van como **variables de compilación** (Build variables), no las del Worker en ejecución, porque Vite las
 incrusta al compilar: `NODE_VERSION=22`, `VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`.

@@ -15,5 +15,9 @@
   },
   // Bloque 238: límite por IP de /api/precios (30 por minuto; lo cuenta Cloudflare, sin costo). namespace_id es un
   // número elegido por nosotros, no una clave. Sin este binding el Worker usa un contador en memoria.
-  "ratelimits": [{ "name": "PRECIOS_LIMIT", "namespace_id": "2381", "simple": { "limit": 30, "period": 60 } }]
+  "ratelimits": [{ "name": "PRECIOS_LIMIT", "namespace_id": "2381", "simple": { "limit": 30, "period": 60 } }],
+  // Bloque 239: contador exacto de créditos de los buscadores web (tope bajo lo gratis) y caché web de 7 días.
+  // Tipo SQLite: incluido en el plan gratis. La migración «v1» solo crea la clase; no se edita una vez publicada.
+  "durable_objects": { "bindings": [{ "name": "PRECIOS_DB", "class_name": "PreciosStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PreciosStore"] }]
 }

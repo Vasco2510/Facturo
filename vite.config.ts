@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
 import { guardPrices, windowLimiter } from './src/domain/apiGuard';
 import { createLiveHandler } from './src/domain/livePrices';
+import { memoryWebStore } from './src/domain/webBudget';
 import type { WebKeys } from './src/domain/webSearch';
 import { webKeysFromEnv } from './worker/webKeys';
 
@@ -32,7 +33,10 @@ function offlineServiceWorker(): Plugin {
  */
 function livePricesApi(webKeys: WebKeys): Plugin {
   // Igual que el Worker (bloque 238): solo desde la app y con límite por IP; sin caché compartida en desarrollo.
-  const handle = guardPrices(createLiveHandler({ fetch: (url, init) => fetch(url, init), webKeys }), { limiter: windowLimiter() });
+  // Bloque 239: en la PC el tope de créditos y la caché web viven en memoria (se reinician con el servidor).
+  const web = memoryWebStore();
+  const live = createLiveHandler({ fetch: (url, init) => fetch(url, init), webKeys, webBudget: web.budget, webCache: web.cache });
+  const handle = guardPrices(live, { limiter: windowLimiter() });
   type Req = { url?: string; method?: string; headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } };
   type Res = { statusCode: number; setHeader(k: string, v: string): void; end(body: string): void };
   const middleware = (req: Req, res: Res, next: () => void) => {

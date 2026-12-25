@@ -32,6 +32,7 @@ import {
   type MarketStoreId,
 } from './marketPrices';
 import type { Cents } from './types';
+import { webCacheKey, webEntryFresh, type WebBudget, type WebCache } from './webBudget';
 import { activeProviders, outcomeOf, pauseProvider, type WebItem, type WebKeys, type WebPauses } from './webSearch';
 
 /** Tiempo máximo por fuente (todas sus consultas juntas). */
@@ -250,6 +251,10 @@ export interface LiveDeps {
   webKeys?: WebKeys;
   /** Pausas de los buscadores (se comparten entre consultas del mismo servidor). */
   webPauses?: WebPauses;
+  /** Bloque 239: créditos por buscador (sin él no hay tope; el Worker y Vite siempre lo pasan). */
+  webBudget?: WebBudget;
+  /** Bloque 239: lo que dijo la web de un producto, reusado 7 días. */
+  webCache?: WebCache;
 }
 
 /** Tiempo total para la web (los buscadores se prueban uno tras otro) y tope de cada uno. */
@@ -342,9 +347,18 @@ async function searchWeb(query: LiveQuery, deps: LiveDeps): Promise<{ prices: Li
   const deadline = now() + budget;
   // Cada buscador tiene a lo más algo más de la mitad del tiempo: si uno se cuelga, el siguiente alcanza a responder.
   const perProvider = Math.min(WEB_PROVIDER_TIMEOUT_MS, Math.round(budget * 0.55));
+  const key = webCacheKey(query.q);
+  const cached = await deps.webCache?.get(key).catch(() => undefined);
+  if (cached && webEntryFresh(cached, now())) return cached.via ? { prices: cached.prices, via: cached.via } : { prices: cached.prices };
   let answered = 0;
+  let tried = 0;
+  let found: { prices: LivePrice[]; via?: string } | null = null;
   for (const p of activeProviders(deps.webKeys ?? {}, pauses, now())) {
     if (now() >= deadline || answered >= 2) break;
+    // Sin crédito asegurado (tope del mes, ritmo, o el contador no respondió) ese buscador no se usa.
+    const allowed = deps.webBudget ? await deps.webBudget.take(p.id, now()).catch(() => false) : true;
+    if (!allowed) continue;
+    tried++;
     const req = p.request(query.q, deps.webKeys?.[p.id] ?? '');
     const r = await get(deps, req.url, Math.min(deadline, now() + perProvider), req);
     const outcome = outcomeOf(r?.status ?? null);
@@ -356,9 +370,17 @@ async function searchWeb(query: LiveQuery, deps: LiveDeps): Promise<{ prices: Li
     pauseProvider(pauses, p.id, 'ok', now());
     answered++;
     const prices = pricesFromWebItems(items, query.q);
-    if (prices.length) return { prices, via: p.label };
+    if (prices.length) {
+      found = { prices, via: p.label };
+      break;
+    }
   }
-  return answered ? { prices: [] } : 'fallo';
+  // Todos sin crédito este mes: la consulta sigue con las tiendas, sin marcar la web como caída ni guardar nada.
+  if (!tried) return { prices: [] };
+  if (!found && !answered) return 'fallo';
+  const result = found ?? { prices: [] };
+  await deps.webCache?.put(key, { at: now(), ...result }).catch(() => undefined);
+  return result;
 }
 
 /** Consulta todas las fuentes a la vez. Nunca lanza. */

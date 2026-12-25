@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 02:17 UTC — Bloque 239: Tope de créditos y caché web larga
+Tope de créditos de los buscadores web y caché larga (pedido de V45C0: Tavily «pay as you go» sin pasar nunca de los 1.500 gratis; guardar más tiempo lo ya buscado).
+- `src/domain/webBudget.ts`: `WEB_CAPS` (Tavily 1.400/mes, Brave 900, SerpApi 230, Serper 200/mes y 2.400 en total), ritmo por el mes de Lima (`pacedLimit`: tope × d/D + 10 %; lo no gastado se acumula), `takeCredit`, `monthUsage`, caché web de 7 días (3 si no hubo precios) con `webCacheKey` sin mayúsculas ni tildes.
+- `livePrices.ts` `searchWeb`: primero la caché; cada buscador solo con crédito reservado (contador caído = no se gasta); todos sin crédito = solo tiendas, sin marcar «la web» como caída.
+- `worker/preciosStore.ts`: Durable Object SQLite `PreciosStore` (binding `PRECIOS_DB`, migración v1 en `wrangler.jsonc`, gratis): contador exacto y caché; valida buscador, clave y tamaño. Vite usa `memoryWebStore`.
+- Por qué no Redis: pide otra cuenta (Upstash) y otra pieza; el Durable Object es de Cloudflare, exacto, persistente y no hay que crear nada.
+- Comprobado con `wrangler dev --local` (runtime real): respondió Tavily; 3 consultas (una nueva, una repetida, una con otro código y el nombre escrito distinto) dejaron el contador `uso:tavily:2026-12` en 1. Dry-run: `PRECIOS_DB` y `PRECIOS_LIMIT`.
+Tests: 1358 pasan (175 archivos). tsc limpio, build OK.
+
 ## 2026-12-25 01:14 UTC — Bloque 238: Proteger /api/precios y cabeceras de seguridad
 Seguridad de la ruta pública de precios y de la app publicada (pedido de V45C0: «enfoquemos en la seguridad de la app»).
 - `src/domain/apiGuard.ts` (`guardPrices`), usado por el Worker y por el servidor de Vite:
