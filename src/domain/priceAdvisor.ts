@@ -341,6 +341,16 @@ export function adviseProduct(p: Product, products: Product[], input: AdviseInpu
   };
 }
 
+/** Fecha del último cambio de precio de cada producto (bloque 247), desde el historial de cambios. */
+export function lastPriceChanges(changes: readonly { productId: string; createdAt: string }[]): Map<string, string> {
+  const last = new Map<string, string>();
+  for (const c of changes) {
+    const prev = last.get(c.productId);
+    if (!prev || Date.parse(c.createdAt) > Date.parse(prev)) last.set(c.productId, c.createdAt);
+  }
+  return last;
+}
+
 export type AdviceFilter = 'todos' | 'cambios' | 'subir' | 'bajar' | 'perdida' | 'sin-precio';
 
 export interface AdvicePlan {

@@ -77,8 +77,6 @@ números de los roles (1 %, +3 %, +5 puntos, 14 días, 20 %) por ahora son fijos
 
 ## 4. Pendiente
 
-- Leer la fecha del último cambio de precio de cada producto para frenar los cambios seguidos en la pantalla (la regla
-  ya está en el cálculo; hoy la pantalla no le pasa esas fechas).
 - Medir la elasticidad cuando haya meses de ventas con cambios de precio.
 - Etiquetar a mano un producto como «clave» aunque no tenga precio de supermercado (por ejemplo, el pan del día).
 

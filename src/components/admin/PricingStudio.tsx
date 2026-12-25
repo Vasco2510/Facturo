@@ -16,7 +16,7 @@ import { parseInvoiceText } from '../../domain/invoiceText';
 import type { MarketPrice } from '../../domain/marketPrices';
 import { formatPEN } from '../../domain/money';
 import { OFFERS_STORAGE_KEY, OFFER_KIND_LABEL, normalizeOffers, planOffers, type OfferConfig, type OfferProposal } from '../../domain/offerPlanner';
-import { ACTION_LABEL, ADVISOR_STORAGE_KEY, ROLE_LABEL, adviceLogText, advisePrices, normalizeAdvisor, type AdviceFilter, type AdvisorConfig, type PriceAdvice } from '../../domain/priceAdvisor';
+import { ACTION_LABEL, ADVISOR_STORAGE_KEY, ROLE_LABEL, lastPriceChanges, adviceLogText, advisePrices, normalizeAdvisor, type AdviceFilter, type AdvisorConfig, type PriceAdvice } from '../../domain/priceAdvisor';
 import { nextInternalCode } from '../../domain/productRegister';
 import { productLabel } from '../../domain/productProfile';
 import { isPromotionOn, type Promotion } from '../../domain/promotions';
@@ -60,12 +60,20 @@ export function PricingStudio({ user }: { user: string }) {
   const [sales, setSales] = useState<Sale[]>([]);
   const [market, setMarket] = useState<MarketPrice[]>([]);
   const [promos, setPromos] = useState<Promotion[]>([]);
+  const [lastChange, setLastChange] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<Msg>(null);
 
   const load = async () => {
     try {
-      const [p, s, m, pr] = await Promise.all([repo.listProducts(), repo.listSales(1_000_000), repo.listMarketPrices().catch(() => []), repo.listPromotions()]);
+      const [p, s, m, pr, ch] = await Promise.all([
+        repo.listProducts(),
+        repo.listSales(1_000_000),
+        repo.listMarketPrices().catch(() => []),
+        repo.listPromotions(),
+        repo.listAllPriceChanges().catch(() => []),
+      ]);
+      setLastChange(lastPriceChanges(ch));
       setProducts(p);
       setSales(s);
       setMarket(m);
@@ -112,7 +120,7 @@ export function PricingStudio({ user }: { user: string }) {
       ) : tab === 'costos' ? (
         <InvoiceCostsPanel products={products} user={user} onDone={done} onError={(t) => setMsg({ text: t, kind: 'error' })} onGoPrices={() => setTab('precios')} />
       ) : tab === 'precios' ? (
-        <AdvicePanel products={products} market={market} rot={rot} now={now} pricing={settings.pricing} minMargin={settings.minMarginPct} user={user} onDone={done} onError={(t) => setMsg({ text: t, kind: 'error' })} />
+        <AdvicePanel products={products} market={market} rot={rot} lastChange={lastChange} now={now} pricing={settings.pricing} minMargin={settings.minMarginPct} user={user} onDone={done} onError={(t) => setMsg({ text: t, kind: 'error' })} />
       ) : (
         <OffersPanel products={products} sales={sales} promos={promos} rot={rot} now={now} user={user} onDone={done} onError={(t) => setMsg({ text: t, kind: 'error' })} />
       )}
@@ -326,6 +334,7 @@ function AdvicePanel(props: {
   products: Product[];
   market: MarketPrice[];
   rot: ReturnType<typeof rotations>;
+  lastChange: Map<string, string>;
   now: Date;
   pricing: PricingConfig;
   minMargin: number | null;
@@ -339,8 +348,8 @@ function AdvicePanel(props: {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const plan = useMemo(
-    () => advisePrices(props.products, { pricing: props.pricing, minMarginPct: props.minMargin, market: props.market, rotations: props.rot, now: props.now, config: cfg }, filter),
-    [props.products, props.pricing, props.minMargin, props.market, props.rot, props.now, cfg, filter],
+    () => advisePrices(props.products, { pricing: props.pricing, minMarginPct: props.minMargin, market: props.market, rotations: props.rot, now: props.now, config: cfg, lastPriceChangeAt: props.lastChange }, filter),
+    [props.products, props.pricing, props.minMargin, props.market, props.rot, props.lastChange, props.now, cfg, filter],
   );
   const q = query.trim().toLowerCase();
   const rows = q ? plan.rows.filter((r) => r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q)) : plan.rows;

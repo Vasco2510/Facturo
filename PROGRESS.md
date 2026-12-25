@@ -3,6 +3,10 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 15:50 UTC — Bloque 247 (cierre): la pantalla frena etiquetas recién cambiadas
+- `lastPriceChanges(changes)` en `domain/priceAdvisor.ts` (el cambio más nuevo por producto); «Precios y ofertas» lee `repo.listAllPriceChanges()` y pasa `lastPriceChangeAt`, así un precio cambiado hace menos de 14 días se mantiene (salvo pérdida) y la tarjeta lo explica. Quitado de «Pendiente» en `docs/ESTRATEGIA-PRECIOS.md`.
+- 1486 pruebas en 183 archivos; tsc, build, lint (0 errores) y `e2e/precios.e2e.ts` (4 proyectos) OK.
+
 ## 2026-12-25 15:47 UTC — Bloque 247: Estrategia de precios de las cadenas → asesor de precios
 - Investigación (McKinsey, Umbrex, Impact Analytics, estudios con datos de caja del Banco de Inglaterra / Klenow-Malin / Campbell, Gestión-Nielsen y Fundes para Perú, literatura de precios terminados en 9) en `docs/ESTRATEGIA-PRECIOS.md`: roles por producto (KVI), índice frente a la competencia, precio regular estable con ofertas cortas, revisión al subir el costo, terminaciones; tabla de qué imitar y qué no en una bodega.
 - `domain/priceAdvisor.ts`: rol por producto `itemRole` (clave = con mercado y entre el 20 % más vendido o rota rápido; conveniencia = sin mercado y no top; base = el resto) con `topSellerThreshold`; clave: mercado con doble peso, recargo 1 %, tope +3 %; conveniencia: +5 puntos de margen; `ROLE_REVIEW_DAYS` 7/14/30; `lastPriceChangeAt` frena una etiqueta cambiada hace < 14 días salvo pérdida (la pantalla aún no pasa esas fechas). Nueva línea «Rol: …» en la justificación y su insignia en la tarjeta. `normalizeAdvisor` lee los campos nuevos.

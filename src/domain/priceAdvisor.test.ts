@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ADVISOR, ROLE_REVIEW_DAYS, adviceLogText, itemRole, topSellerThreshold, advisePrices, adviseProduct, advisorProblem, marketRef, type AdviseInput } from './priceAdvisor';
+import { DEFAULT_ADVISOR, ROLE_REVIEW_DAYS, adviceLogText, itemRole, lastPriceChanges, topSellerThreshold, advisePrices, adviseProduct, advisorProblem, marketRef, type AdviseInput } from './priceAdvisor';
 import type { MarketPrice } from './marketPrices';
 import { basketPairs, pairKey, rotationText, rotations, unitsByProduct, windowSales } from './rotation';
 import { DEFAULT_PRICING } from './suggestedPrice';
@@ -282,5 +282,19 @@ describe('roles por producto (bloque 247: lo que hacen las cadenas)', () => {
     expect(adviseProduct(loss, [loss], input)!.action).toBe('subir');
     const old = adviseProduct(p, [p], { ...input, lastPriceChangeAt: new Map([['1', daysAgo(20)]]) })!;
     expect(old.action).not.toBe('mantener');
+  });
+});
+
+describe('lastPriceChanges', () => {
+  it('el cambio más nuevo de cada producto', () => {
+    const m = lastPriceChanges([
+      { productId: 'a', createdAt: daysAgo(10) },
+      { productId: 'a', createdAt: daysAgo(2) },
+      { productId: 'b', createdAt: daysAgo(5) },
+      { productId: 'a', createdAt: daysAgo(7) },
+    ]);
+    expect(m.get('a')).toBe(daysAgo(2));
+    expect(m.get('b')).toBe(daysAgo(5));
+    expect(m.size).toBe(2);
   });
 });
