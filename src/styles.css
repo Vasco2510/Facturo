@@ -1026,3 +1026,7 @@ button.discard { display: inline-flex; align-items: center; gap: 0.25rem; margin
 .more-panel > button, .more-panel > label, .more-panel > a { width: 100%; justify-content: flex-start; text-align: left; }
 .more-options.up .more-panel { top: auto; bottom: calc(100% + 0.35rem); }
 .more-panel[hidden] { display: none; }
+
+/* Bloque 246: casilla «Ver PIN» / «Ver contraseña». */
+.show-secret { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); font-size: 0.95rem; color: var(--text); }
+.show-secret input { width: 1.25rem; height: 1.25rem; }

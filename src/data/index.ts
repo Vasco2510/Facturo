@@ -56,6 +56,11 @@ export async function cloudClient(): Promise<CloudClient | null> {
   return asCloudClient(await getSupabase(backend.config));
 }
 
+/** Acceso abierto (bloque 245): solo existe en la nube. */
+export const openAccess: { get(): Promise<boolean>; set(on: boolean): Promise<boolean> } | null = cloudRepo
+  ? { get: () => cloudRepo.getOpenAccess(), set: (on) => cloudRepo.setOpenAccess(on) }
+  : null;
+
 /** La carga de datos del equipo a la nube (bloque 177): solo con backend supabase. */
 export function cloudUploader(): UploadPort | null {
   if (backend.kind !== 'supabase' || !cloudRepo) return null;

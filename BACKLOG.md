@@ -872,6 +872,21 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 244. [hecho 2026-12-25] **Sección «Precios y ofertas».** Pantalla dedicada en Vitrina (permiso `cambiar_precios`) con tres partes:
    Costos desde factura (foto o texto), Precio sugerido (tabla con justificación, aplicar uno por uno o varios) y Plan
    de ofertas (aplicar como promoción/combo). Prueba de humo, e2e y documentación.
+245. [hecho 2026-12-25] **Acceso abierto temporal y entrar sin confirmar el correo.** Pedido de V45C0 el 2026-12-25 (no tiene el
+    celular del dueño y nadie podía entrar): Supabase Auth sin confirmación por correo (`mailer_autoconfirm`) y, mientras
+    `settings.open_access` esté prendido, quien cree una cuenta entra activo como vendedor con vender, consultar
+    precios, historial, productos y cambiar precios (nada de anular, descuentos, stock, finanzas ni equipo). Solo cuentas
+    nuevas y una vez (`open_access_reviewed`); el dueño lo apaga en Equipo › Configuración. Migración 0038 + prueba 38.
+    Terminado: pruebas SQL, prueba real de alta en el proyecto (cuenta de prueba borrada) y el interruptor del dueño.
+246. [hecho 2026-12-25] **PIN de 6 dígitos, «Ver PIN» y «¿Olvidaste tu PIN?».** Pedido de V45C0 el 2026-12-25: el PIN nuevo es de
+    6 números (se dice en pantalla; la casilla solo acepta números), los de antes sirven para entrar y se cambian en el
+    acto; casilla «Ver PIN» / «Ver contraseña» apagada hasta que la persona la marque; «¿Olvidaste tu PIN?»: en la nube
+    con la contraseña de la cuenta, en local con el PIN de quien gestiona el equipo. Base: `set_user_pin` con
+    `pos_pin_problem` (0038). Terminado: pruebas de dominio, SQL y `e2e/pin.e2e.ts`.
+247. [todo] **Estrategia de precios de las cadenas → asesor de precios.** Pedido de V45C0 el 2026-12-25: investigar cómo
+    fijan y actualizan precios los supermercados y grandes cadenas (estrategias, frecuencia, roles por categoría, precios
+    psicológicos, KVI…) y escribir en `docs/ESTRATEGIA-PRECIOS.md` qué conviene imitar en una bodega y qué no; luego
+    ajustar `domain/priceAdvisor.ts` (pesos, roles por categoría, frecuencia de revisión) con pruebas.
 
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->

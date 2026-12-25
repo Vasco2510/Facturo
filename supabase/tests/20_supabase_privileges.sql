@@ -33,6 +33,6 @@ select t.eq((select n.nspname::text from pg_extension e join pg_namespace n on n
 select t.eq(to_regprocedure('public.crypt(text,text)') is null, true, 'crypt no está en public');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d0', false);
 set role authenticated;
-select set_user_pin('00000000-0000-0000-0000-0000000000d0', '4321');
-select t.eq((select ok from authorize_action('00000000-0000-0000-0000-0000000000d0', 'descuentos', '4321')), true, 'el PIN se verifica con pgcrypto de extensions');
+select set_user_pin('00000000-0000-0000-0000-0000000000d0', '432100');
+select t.eq((select ok from authorize_action('00000000-0000-0000-0000-0000000000d0', 'descuentos', '432100')), true, 'el PIN se verifica con pgcrypto de extensions');
 reset role;

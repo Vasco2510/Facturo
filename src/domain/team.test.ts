@@ -163,9 +163,9 @@ describe('Pantalla Equipo: revisar antes de guardar', () => {
     expect(teamDraftProblem(owner, team, d)).toBeNull();
     expect(teamDraftProblem(owner, team, { ...d, name: 'r' })).toMatch(/al menos 2/);
     expect(teamDraftProblem(owner, team, { ...d, name: ' rosa ' })).toMatch(/Ya hay/);
-    expect(teamDraftProblem(owner, team, d, '1234', '1234')).toBeNull();
-    expect(teamDraftProblem(owner, team, d, '12', '12')).toMatch(/4 a 6/);
-    expect(teamDraftProblem(owner, team, d, '1234', '1235')).toMatch(/no coinciden/);
+    expect(teamDraftProblem(owner, team, d, '123456', '123456')).toBeNull();
+    expect(teamDraftProblem(owner, team, d, '12', '12')).toMatch(/6 dígitos/);
+    expect(teamDraftProblem(owner, team, d, '123456', '123457')).toMatch(/no coinciden/);
     expect(teamDraftProblem(owner, team, { ...d, role: 'owner' })).toBeNull();
   });
 
@@ -211,9 +211,9 @@ describe('Pantalla Equipo: revisar antes de guardar', () => {
     const d = { ...newDraft(actor), name: 'Caro' };
     const withDiscount = { ...d, permissions: togglePermission(d.permissions, 'descuentos', true) };
     expect(withDiscount.permissions).toEqual(['vender', 'descuentos']); // sin consultar precios ni historial: la jefa no los tiene
-    expect(teamDraftProblem(actor, users, withDiscount, '2468', '2468')).toBeNull();
+    expect(teamDraftProblem(actor, users, withDiscount, '246800', '246800')).toBeNull();
     const caro = await r.saveUser(withDiscount, actor.id);
-    await r.setUserPin(caro.id, '2468', actor.id);
-    expect((await r.listUsers()).find((u) => u.id === caro.id)).toMatchObject({ role: 'vendedor', permissions: ['vender', 'descuentos'], pinHash: await hashPin('2468') });
+    await r.setUserPin(caro.id, '246800', actor.id);
+    expect((await r.listUsers()).find((u) => u.id === caro.id)).toMatchObject({ role: 'vendedor', permissions: ['vender', 'descuentos'], pinHash: await hashPin('246800') });
   });
 });

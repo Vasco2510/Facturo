@@ -53,8 +53,8 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1
 set role authenticated;
 select t.eq((select r->>'role' || ':' || (r->>'active') || ':' || (r->>'became_owner') from claim_business_owner() r),
             'vendedor:true:false', 'entrar: Vanesa es vendedora activa y no reclama el negocio');
-select set_user_pin('00000000-0000-0000-0000-0000000000b1', '1357');
-select t.eq((select result from check_my_pin('1357')), 'ok', 'entrar: su PIN');
+select set_user_pin('00000000-0000-0000-0000-0000000000b1', '135700');
+select t.eq((select result from check_my_pin('135700')), 'ok', 'entrar: su PIN');
 reset role;
 
 -- Producto e ingreso (la dueña).

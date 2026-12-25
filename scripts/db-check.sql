@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0037): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0038): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -26,6 +26,7 @@ select 'tabla', n from (values
   ('cash_shifts'),
   ('catalog_base'),
   ('market_prices'),
+  ('open_access_reviewed'),
   ('combo_items'),
   ('credit_payments'),
   ('customers'),
@@ -202,6 +203,10 @@ select 'función', n from (values
   ('pos_catalog_item_problem(jsonb)'),
   ('import_catalog_base(jsonb)'),
   ('import_market_prices(jsonb)'),
+  ('pos_open_access_permissions()'),
+  ('pos_open_access_on()'),
+  ('set_open_access(boolean)'),
+  ('pos_pin_problem(text)'),
   ('pos_market_price_problem(jsonb)'),
   ('save_catalog_base_item(jsonb)'),
   ('pos_lookup_problem(jsonb)'),

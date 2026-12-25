@@ -17,7 +17,7 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d0', false);
 set role authenticated;
 select save_team_member('00000000-0000-0000-0000-0000000000f1', 'Vero', 'vendedor', null, true);
-select set_user_pin('00000000-0000-0000-0000-0000000000d0', '2468');
+select set_user_pin('00000000-0000-0000-0000-0000000000d0', '246800');
 select save_products('[{"barcode": "T25-A", "name": "Producto T25", "price_cents": 400, "unit": "und", "stock": 10}]');
 select register_sale(jsonb_build_array(jsonb_build_object('product_id', (select id from products where barcode = 'T25-A'), 'quantity', 1)),
                      '[{"method": "efectivo", "amount_cents": 400}]');
@@ -30,28 +30,28 @@ grant select on t25_sales to authenticated;
 -- ── PIN del ingreso: se revisa en la base, con bloqueo ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
 set role authenticated;
-select t.eq((select result from check_my_pin('1357')), 'sin_pin', 'sin PIN todavía');
-select set_user_pin('00000000-0000-0000-0000-0000000000f1', '1357');
-select t.eq((select result || ':' || attempts_left from check_my_pin('1111')), 'errado:4', 'PIN errado: quedan 4');
+select t.eq((select result from check_my_pin('135700')), 'sin_pin', 'sin PIN todavía');
+select set_user_pin('00000000-0000-0000-0000-0000000000f1', '135700');
+select t.eq((select result || ':' || attempts_left from check_my_pin('111100')), 'errado:4', 'PIN errado: quedan 4');
 select t.eq((select result || ':' || attempts_left from check_my_pin('12')), 'errado:3', 'formato malo también cuenta');
-select t.eq((select result from check_my_pin('1357')), 'ok', 'PIN correcto');
+select t.eq((select result from check_my_pin('135700')), 'ok', 'PIN correcto');
 select t.eq((select result || ':' || attempts_left from check_my_pin('0001')), 'errado:4', 'el correcto reinicia la cuenta');
 select check_my_pin('0002'), check_my_pin('0003'), check_my_pin('0004');
 select t.eq((select result || ':' || wait_seconds from check_my_pin('0005')), 'bloqueado:60', 'al quinto, 1 minuto');
-select t.eq((select result from check_my_pin('1357')), 'bloqueado', 'bloqueado ni mira el correcto');
+select t.eq((select result from check_my_pin('135700')), 'bloqueado', 'bloqueado ni mira el correcto');
 reset role;
 update user_pins set locked_until = now() - interval '1 second' where user_id = '00000000-0000-0000-0000-0000000000f1';
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
 set role authenticated;
-select t.eq((select result from check_my_pin('1357')), 'ok', 'pasado el bloqueo, entra');
+select t.eq((select result from check_my_pin('135700')), 'ok', 'pasado el bloqueo, entra');
 select t.fails($$select * from user_pins$$, 'permission denied');
 
 -- ── Autorizar con el PIN de otro: permiso de un solo uso ──
 -- Sin autorización, Vero no anula (pide el PIN de administrador de antes).
 select t.fails(format('select void_sale(%L, %L)', (select id from t25_sales order by number limit 1), 'prueba sin permiso'), 'requiere el PIN de administrador');
-select t.eq((select ok::text || ':' || coalesce(error, '') from authorize_action('00000000-0000-0000-0000-0000000000d0', 'anular_devolver', '9999')),
+select t.eq((select ok::text || ':' || coalesce(error, '') from authorize_action('00000000-0000-0000-0000-0000000000d0', 'anular_devolver', '999900')),
             'false:PIN de Dueña incorrecto. Quedan 4 intentos.', 'PIN de la dueña errado');
-select t.eq((select authorized_by from authorize_action('00000000-0000-0000-0000-0000000000d0', 'anular_devolver', '2468')),
+select t.eq((select authorized_by from authorize_action('00000000-0000-0000-0000-0000000000d0', 'anular_devolver', '246800')),
             'Dueña (pidió Vero)', 'la dueña autoriza con su PIN');
 reset role;
 select t.eq((select count(*) from action_grants where requested_by = '00000000-0000-0000-0000-0000000000f1' and used_at is null), 1::bigint, 'queda un permiso de un uso');
@@ -76,7 +76,7 @@ select t.fails(format('select void_sale(%L, %L)', (select id from t25_sales orde
 
 -- ── Registrar un código nuevo desde la caja ──
 select t.fails($$select quick_register_product('{"barcode": "T25-Q", "name": "Rápido", "price_cents": 250, "stock": 3}')$$, 'pide la autorización');
-select authorize_action('00000000-0000-0000-0000-0000000000d0', 'productos', '2468');
+select authorize_action('00000000-0000-0000-0000-0000000000d0', 'productos', '246800');
 select t.fails($$select quick_register_product('{"barcode": "T25-A", "name": "Repetido", "price_cents": 250}')$$, 'ya es de "Producto T25"');
 select t.fails($$select quick_register_product('{"barcode": "T25-Q", "name": "Rápido", "price_cents": 0}')$$, 'Precio inválido');
 select quick_register_product('{"barcode": "T25-Q", "name": "Rápido T25", "price_cents": 250, "stock": 3, "category": "Snacks"}');
@@ -116,7 +116,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2
 set role authenticated;
 select t.eq((select (claim_business_owner())->>'invited'), 'true', 'tomó la invitación');
 select t.eq((select (claim_business_owner())->>'active'), 'false', 'pero sigue desactivada');
-select t.fails($$select set_user_pin('00000000-0000-0000-0000-0000000000f2', '1234')$$, 'sin perfil');
+select t.fails($$select set_user_pin('00000000-0000-0000-0000-0000000000f2', '123400')$$, 'sin perfil');
 reset role;
 select t.eq((select display_name || ':' || role::text || ':' || active || ':' || (permissions ? 'descuentos')
              from profiles where id = '00000000-0000-0000-0000-0000000000f2'), 'Nueva Persona:vendedor:false:true', 'perfil con lo invitado');

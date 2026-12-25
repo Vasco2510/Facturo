@@ -6,7 +6,7 @@
  * de usuarios llega con Supabase (Auth + RLS).
  */
 import type { KeyValueStore } from './cartStorage';
-import { hashPin, isValidPinFormat } from './pin';
+import { hashPin, isLoginPinFormat } from './pin';
 import type { User } from './users';
 
 /** Sesión de la pestaña: se guarda en `sessionStorage` y se pierde al cerrar la pestaña. */
@@ -148,7 +148,7 @@ export async function tryLogin(user: User, pin: string, store: KeyValueStore, no
   const before = readAttempts(store, user.id);
   const locked = lockRemainingMs(before, now);
   if (locked > 0) return { kind: 'locked', ms: locked };
-  if (isValidPinFormat(pin) && (await hashPin(pin)) === user.pinHash) {
+  if (isLoginPinFormat(pin) && (await hashPin(pin)) === user.pinHash) {
     writeAttempts(store, user.id, NO_ATTEMPTS);
     return { kind: 'ok' };
   }

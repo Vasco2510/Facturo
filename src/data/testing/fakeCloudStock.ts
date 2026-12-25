@@ -6,6 +6,7 @@
  * que el backend local (pruebas de contrato).
  */
 import { bulkPricePlan, type BulkPriceInput } from '../../domain/bulkPrice';
+import { pinProblem } from '../../domain/pin';
 import { categoryCountNote, categoryCountPlan } from '../../domain/categoryCount';
 import { localDayKey } from '../../domain/closing';
 import { receiptNote } from '../../domain/inventory';
@@ -432,8 +433,8 @@ export class FakeStock {
       if (problem) reject('No puedes cambiar el PIN de ese usuario');
     }
     const pin = String(a.p_pin ?? '');
-    if (!/^\d{4,6}$/.test(pin)) reject('El PIN debe tener de 4 a 6 dígitos');
-    if (pin === '0000') reject('Elige un PIN distinto de 0000');
+    const pinBad = pinProblem(pin); // mismas reglas que pos_pin_problem (0038)
+    if (pinBad) reject(pinBad);
     Object.assign(this.members.get(id)!, { pin, failures: 0, lockedUntil: null });
     this.log('equipo', id === actor.id ? `${actor.name} cambió su PIN` : `Cambió el PIN de ${target.name}`);
     return null;

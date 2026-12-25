@@ -39,7 +39,7 @@ import { categoryCountNote, categoryCountPlan, categoryCountProblem, type Catego
 import { deactivateProblem, userChangeProblem, type PermissionId } from '../domain/permissions';
 import { authorize, authorizedByText } from '../domain/authorize';
 import { tryLogin, type LoginResult } from '../domain/login';
-import { hashPin, isValidPinFormat } from '../domain/pin';
+import { hashPin, pinProblem } from '../domain/pin';
 import { MIGRATED_OWNER_ID, buildUser, normalizeUser, userChangeText, userNameProblem, usersFromLegacy, type User, type UserInput } from '../domain/users';
 import { addAppearanceVersion, appearanceDataOf, appearanceSaveNote, formatVersionDate, normalizeAppearanceVersions, type AppearanceSaveOptions, type AppearanceVersion } from '../domain/appearanceVersions';
 import {
@@ -1521,7 +1521,8 @@ export class LocalRepository implements PosRepository {
    * editar a ese usuario (mismas reglas que al guardarlo).
    */
   async setUserPin(userId: string, pin: string, actorId: string) {
-    if (!isValidPinFormat(pin)) throw new PosError('PIN inválido: de 4 a 6 dígitos');
+    const pinBad = pinProblem(pin);
+    if (pinBad) throw new PosError(pinBad);
     const pinHash = await hashPin(pin);
     const s = this.load();
     const actor = this.actor(s, actorId);

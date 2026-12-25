@@ -34,7 +34,7 @@ import { receiptProblem } from '../domain/inventory';
 import type { LoginResult } from '../domain/login';
 import type { SupplierPayment } from '../domain/payables';
 import type { PermissionId } from '../domain/permissions';
-import { isValidPinFormat } from '../domain/pin';
+import { pinProblem } from '../domain/pin';
 import { cleanPurchaseDoc, normalizePurchasePhoto, purchaseDocProblem, voidPurchaseProblem, type PurchaseDoc, type PurchaseDocInput } from '../domain/purchaseDocs';
 import { supplierReturnProblem, type SupplierReturnInput } from '../domain/supplierReturns';
 import { userNameProblem, type User, type UserInput } from '../domain/users';
@@ -90,6 +90,17 @@ export class SupabaseRepository implements PosRepository {
 
   private async rpc(fn: string, args?: Record<string, unknown>): Promise<unknown> {
     return must(await (await this.getDb()).rpc(fn, args));
+  }
+
+  /** Acceso abierto (bloque 245, migración 0038): ¿las cuentas nuevas entran solas como vendedor? Solo nube. */
+  async getOpenAccess(): Promise<boolean> {
+    const [row] = await this.select('settings', { limit: 1 });
+    return row?.open_access === true;
+  }
+
+  /** Lo prende o apaga (solo el dueño: `set_open_access`). Devuelve cómo quedó. */
+  async setOpenAccess(on: boolean): Promise<boolean> {
+    return (await this.rpc('set_open_access', { p_on: on })) === true;
   }
 
   /**
@@ -933,7 +944,8 @@ export class SupabaseRepository implements PosRepository {
 
   async setUserPin(userId: string, pin: string, _actorId: string): Promise<void> {
     if (inviteIdOf(userId)) throw new PosError('Una invitación no tiene PIN: la persona lo pone al entrar la primera vez');
-    if (!isValidPinFormat(pin)) throw new PosError('PIN inválido: de 4 a 6 dígitos');
+    const pinBad = pinProblem(pin);
+    if (pinBad) throw new PosError(pinBad);
     await this.rpc('set_user_pin', { p_user_id: userId, p_pin: pin });
   }
 

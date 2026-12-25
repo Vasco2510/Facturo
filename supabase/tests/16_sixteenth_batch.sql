@@ -124,11 +124,12 @@ select t.eq(pos_authorize(null, 'Anular una venta'), false, 'el admin anula sin 
 -- ── PIN de cada usuario y autorizar en la caja de otro ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
 set role authenticated;
-select t.fails($$select set_user_pin(auth.uid(), '12')$$, 'de 4 a 6 dígitos');
-select t.fails($$select set_user_pin(auth.uid(), '1234567')$$, 'de 4 a 6 dígitos');
-select t.fails($$select set_user_pin(auth.uid(), '0000')$$, 'distinto de 0000');
-select t.fails($$select set_user_pin('00000000-0000-0000-0000-00000000000a', '1357')$$, 'No puedes cambiar el PIN');
-select set_user_pin(auth.uid(), '1234');
+select t.fails($$select set_user_pin(auth.uid(), '12')$$, '6 dígitos (solo números)');
+select t.fails($$select set_user_pin(auth.uid(), '1234567')$$, '6 dígitos (solo números)');
+select t.fails($$select set_user_pin(auth.uid(), '1234')$$, '6 dígitos (solo números)');
+select t.fails($$select set_user_pin(auth.uid(), '777777')$$, 'mismo número seis veces');
+select t.fails($$select set_user_pin('00000000-0000-0000-0000-00000000000a', '135700')$$, 'No puedes cambiar el PIN');
+select set_user_pin(auth.uid(), '123400');
 select t.eq((select ok::text || ':' || authorized_by from authorize_action(auth.uid(), 'vender', null)), 'true:Ana', 'se autoriza a sí misma sin PIN');
 select t.eq((select error from authorize_action(auth.uid(), 'ver_reportes', null)), 'Ana no tiene permiso para ver reportes', 'sin el permiso');
 select t.eq((select error from authorize_action(null, 'descuentos', '1')), 'Elige quién autoriza', 'falta quién');
@@ -137,30 +138,30 @@ select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d0', false);
 set role authenticated;
-select set_user_pin(auth.uid(), '2468');
-select set_user_pin('00000000-0000-0000-0000-0000000000d3', '1111');
+select set_user_pin(auth.uid(), '246800');
+select set_user_pin('00000000-0000-0000-0000-0000000000d3', '111100');
 reset role;
 select t.eq((select count(*) from activity_log where kind = 'equipo' and detail in ('Dueña cambió su PIN', 'Cambió el PIN de Beto')), 2::bigint, 'bitácora de los PIN');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d3', false);
 set role authenticated;
-select t.eq((select ok::text || ':' || authorized_by from authorize_action('00000000-0000-0000-0000-0000000000d0', 'respaldo', '2468')),
+select t.eq((select ok::text || ':' || authorized_by from authorize_action('00000000-0000-0000-0000-0000000000d0', 'respaldo', '246800')),
             'true:Dueña (pidió Beto)', 'autoriza la dueña con su PIN');
-select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '9999')),
+select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '999900')),
             'PIN de Ana incorrecto. Quedan 4 intentos.', 'PIN errado');
-select authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '9999') from generate_series(1, 2);
-select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '9999')),
+select authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '999900') from generate_series(1, 2);
+select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '999900')),
             'PIN de Ana incorrecto. Quedan 1 intento.', 'el último intento');
-select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '9999')),
+select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '999900')),
             'Demasiados PIN errados. Espera 60 segundos para volver a intentar.', 'al quinto se bloquea');
-select t.eq((select error like 'Demasiados PIN errados. Espera%' from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '1234')),
+select t.eq((select error like 'Demasiados PIN errados. Espera%' from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '123400')),
             true, 'bloqueada aunque el PIN esté bien');
-select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'ver_finanzas', '1234')),
+select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'ver_finanzas', '123400')),
             'Ana no tiene permiso para ver finanzas', 'Ana no autoriza lo que no tiene');
 reset role;
 update user_pins set locked_until = now() - interval '1 second' where user_id = '00000000-0000-0000-0000-0000000000d1';
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d3', false);
 set role authenticated;
-select t.eq((select ok from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '1234')), true, 'pasado el minuto vuelve a autorizar');
+select t.eq((select ok from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '123400')), true, 'pasado el minuto vuelve a autorizar');
 reset role;
 
 -- ── Desactivar ──
@@ -171,7 +172,7 @@ select t.eq((select count(*) from activity_log where kind = 'equipo' and detail 
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d3', false);
 set role authenticated;
-select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '1234')),
+select t.eq((select error from authorize_action('00000000-0000-0000-0000-0000000000d1', 'descuentos', '123400')),
             'Ese usuario no existe o está desactivado', 'una desactivada no autoriza');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);

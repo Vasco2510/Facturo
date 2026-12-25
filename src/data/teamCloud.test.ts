@@ -29,18 +29,18 @@ describe('SupabaseRepository: equipo y PIN en la nube', () => {
     const users = await repo.listUsers();
     expect(users.map((u) => [u.id, u.name, u.role, u.pinHash])).toEqual([['u-duena', 'Dueña', 'owner', null], ['u-beto', 'Beto', 'vendedor', null]]);
     expect(users[0].email).toBe('duena@tienda.test');
-    expect(await repo.checkPin('u-duena', '2468')).toEqual({ kind: 'needs-pin' });
-    await rejects(repo.setUserPin('u-duena', '12', 'u-duena'), 'PIN inválido');
-    await repo.setUserPin('u-duena', '2468', 'u-duena');
+    expect(await repo.checkPin('u-duena', '246800')).toEqual({ kind: 'needs-pin' });
+    await rejects(repo.setUserPin('u-duena', '12', 'u-duena'), '6 dígitos');
+    await repo.setUserPin('u-duena', '246800', 'u-duena');
     expect((await repo.listUsers())[0].pinHash).toBe(CLOUD_PIN_MARK);
-    expect(JSON.stringify(await db.rpc('team_members'))).not.toContain('2468');
-    expect(await repo.checkPin('u-duena', '1111')).toEqual({ kind: 'wrong', left: 4 });
-    expect(await repo.checkPin('u-duena', '2468')).toEqual({ kind: 'ok' });
+    expect(JSON.stringify(await db.rpc('team_members'))).not.toContain('246800');
+    expect(await repo.checkPin('u-duena', '111100')).toEqual({ kind: 'wrong', left: 4 });
+    expect(await repo.checkPin('u-duena', '246800')).toEqual({ kind: 'ok' });
     for (let i = 0; i < 4; i++) expect((await repo.checkPin('u-duena', '0001')).kind).toBe('wrong');
     expect(await repo.checkPin('u-duena', '0001')).toEqual({ kind: 'locked', ms: LOCK_MS });
-    expect((await repo.checkPin('u-duena', '2468')).kind).toBe('locked');
+    expect((await repo.checkPin('u-duena', '246800')).kind).toBe('locked');
     // Solo la persona de la sesión: no se revisa el PIN de otro desde aquí.
-    await rejects(repo.checkPin('u-beto', '1234'), 'solo entra la persona de la cuenta');
+    await rejects(repo.checkPin('u-beto', '123400'), 'solo entra la persona de la cuenta');
     // Un vendedor no ve correos ajenos.
     db.userId = 'u-beto';
     expect((await repo.listUsers()).find((u) => u.id === 'u-duena')?.email).toBeUndefined();
@@ -58,7 +58,7 @@ describe('SupabaseRepository: equipo y PIN en la nube', () => {
     expect(inv.id.startsWith('invitacion:')).toBe(true);
     await rejects(repo.saveUser({ name: 'Otra', role: 'vendedor', email: 'nueva@tienda.pe' }, 'u-duena'), 'invitación pendiente');
     await rejects(repo.saveUser({ name: 'Jefa', role: 'owner', email: 'jefa@tienda.pe' }, 'u-duena'), 'se invita como administrador');
-    await rejects(repo.setUserPin(inv.id, '1234', 'u-duena'), 'Una invitación no tiene PIN');
+    await rejects(repo.setUserPin(inv.id, '123400', 'u-duena'), 'Una invitación no tiene PIN');
     const renamed = await repo.saveUser({ id: inv.id, name: 'Nueva Persona', role: 'vendedor', permissions: ['vender'] }, 'u-duena');
     expect(renamed).toMatchObject({ id: inv.id, name: 'Nueva Persona', email: 'nueva@tienda.pe', permissions: ['vender'] });
     const tmp = await repo.saveUser({ name: 'Temporal', role: 'vendedor', email: 'tmp@tienda.pe' }, 'u-duena');
@@ -82,15 +82,15 @@ describe('SupabaseRepository: equipo y PIN en la nube', () => {
 
   it('autorizar con el PIN de otro deja un permiso de un solo uso (registrar un código en la caja)', async () => {
     const { db, repo } = cloud();
-    await repo.setUserPin('u-duena', '2468', 'u-duena');
+    await repo.setUserPin('u-duena', '246800', 'u-duena');
     // La dueña se autoriza sola, sin PIN.
     expect(await repo.authorizeStep({ currentId: 'u-duena', authorizerId: 'u-duena', permission: 'productos', pin: '' })).toMatchObject({ ok: true, by: 'Dueña' });
     db.userId = 'u-beto';
     const input = { barcode: 'Q-1', name: 'Rápido', priceCents: 250, stock: 3, unit: 'und' as const, active: true };
     await rejects(repo.saveProduct(input, 'Beto', { authorized: true }), 'pide la autorización');
     expect(await repo.authorizeStep({ currentId: 'u-beto', authorizerId: 'u-beto', permission: 'productos', pin: '' })).toEqual({ ok: false, error: 'Beto no tiene permiso para ver y editar productos' });
-    expect(await repo.authorizeStep({ currentId: 'u-beto', authorizerId: 'u-duena', permission: 'productos', pin: '1111' })).toEqual({ ok: false, error: 'PIN de Dueña incorrecto. Quedan 4 intentos.' });
-    const ok = await repo.authorizeStep({ currentId: 'u-beto', authorizerId: 'u-duena', permission: 'productos', pin: '2468' });
+    expect(await repo.authorizeStep({ currentId: 'u-beto', authorizerId: 'u-duena', permission: 'productos', pin: '111100' })).toEqual({ ok: false, error: 'PIN de Dueña incorrecto. Quedan 4 intentos.' });
+    const ok = await repo.authorizeStep({ currentId: 'u-beto', authorizerId: 'u-duena', permission: 'productos', pin: '246800' });
     expect(ok).toMatchObject({ ok: true, by: 'Dueña (pidió Beto)', user: { id: 'u-duena' } });
     const p = await repo.saveProduct(input, 'Beto', { authorized: true });
     expect(p).toMatchObject({ barcode: 'Q-1', stock: 3 });
@@ -106,15 +106,15 @@ describe('LocalRepository: PIN y autorización', () => {
     const attempts = new MemoryStore();
     const r = new LocalRepository(new MemoryStore(), { now: () => new Date('2026-12-17T15:00:00Z'), attempts });
     const owner = (await r.listUsers())[0];
-    expect(await r.checkPin(owner.id, '2468')).toEqual({ kind: 'needs-pin' });
-    await r.setUserPin(owner.id, '2468', owner.id);
-    expect((await r.listUsers())[0].pinHash).toBe(await hashPin('2468'));
-    expect(await r.checkPin(owner.id, '1111')).toEqual({ kind: 'wrong', left: 4 });
-    expect(await r.checkPin(owner.id, '2468')).toEqual({ kind: 'ok' });
+    expect(await r.checkPin(owner.id, '246800')).toEqual({ kind: 'needs-pin' });
+    await r.setUserPin(owner.id, '246800', owner.id);
+    expect((await r.listUsers())[0].pinHash).toBe(await hashPin('246800'));
+    expect(await r.checkPin(owner.id, '111100')).toEqual({ kind: 'wrong', left: 4 });
+    expect(await r.checkPin(owner.id, '246800')).toEqual({ kind: 'ok' });
     const ana = await r.saveUser({ name: 'Ana', role: 'vendedor' }, owner.id);
     expect(await r.authorizeStep({ currentId: ana.id, authorizerId: owner.id, permission: 'descuentos', pin: '0000' })).toEqual({ ok: false, error: 'PIN de Dueño incorrecto. Quedan 4 intentos.' });
-    expect(await r.authorizeStep({ currentId: ana.id, authorizerId: owner.id, permission: 'descuentos', pin: '2468' })).toMatchObject({ ok: true, by: 'Dueño (pidió Ana)' });
+    expect(await r.authorizeStep({ currentId: ana.id, authorizerId: owner.id, permission: 'descuentos', pin: '246800' })).toMatchObject({ ok: true, by: 'Dueño (pidió Ana)' });
     expect(await r.authorizeStep({ currentId: owner.id, authorizerId: owner.id, permission: 'descuentos', pin: '' })).toMatchObject({ ok: true, by: 'Dueño' });
-    await rejects(r.checkPin('nadie', '1234'), 'no existe');
+    await rejects(r.checkPin('nadie', '123400'), 'no existe');
   });
 });

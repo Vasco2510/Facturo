@@ -17,6 +17,8 @@ export interface CloudAccount {
   /** El primero en entrar quedó como dueño: se avisa una vez, en el menú. */
   becameOwner?: boolean;
   onSignOut: () => void;
+  /** «¿Olvidaste tu PIN?» (bloque 246): revisa la contraseña de la cuenta; devuelve el problema o null. */
+  verifyPassword?: (password: string) => Promise<string | null>;
 }
 
 /** Texto del botón de salida de la sesión con PIN: en la nube solo hay una persona por cuenta, así que «Bloquear». */

@@ -201,7 +201,7 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
         <header>{brand}</header>
         <UpdateBanner />
         <main>
-          <LoginView users={allowed(users)} onLogin={login} />
+          <LoginView users={allowed(users)} onLogin={login} recovery={account?.verifyPassword ? { verifyPassword: account.verifyPassword } : undefined} />
         </main>
       </div>
     );

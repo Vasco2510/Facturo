@@ -3,6 +3,23 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 15:41 UTC — Bloque 246: PIN de 6 dígitos, «Ver PIN» y «¿Olvidaste tu PIN?»
+- PIN nuevo de 6 números: `domain/pin.ts` (`PIN_LENGTH`, `PIN_HINT`, `pinInput`, `pinProblem` = `pos_pin_problem`, `isLoginPinFormat` acepta los de 4–5 de antes para entrar, `needsPinUpgrade` obliga a crear uno de 6 al entrar con uno corto). Repos local/nube y la nube falsa usan la misma regla; base: `set_user_pin` con `pos_pin_problem` (0038).
+- `components/PinField.tsx`: `PinField` (solo números, máx. 6, teclado numérico, dice «6 dígitos numéricos») y `ShowSecret` («Ver PIN» / «Ver contraseña», apagada hasta que la persona la marca). En ingreso, crear/cambiar PIN, Equipo › Usuarios y la contraseña de la nube.
+- «¿Olvidaste tu PIN?»: en la nube con la contraseña de la cuenta (`verifyCloudPassword`, `CloudAccount.verifyPassword`) y crea uno nuevo; en local, quien tenga «gestionar el equipo» autoriza con su PIN (`authorizeStep`) y queda como quien lo cambió; si no hay nadie, explica qué hacer.
+- Pruebas: pin.test, teamCloud/users/team/smoke con PIN de 6, SQL 16/20/25/27 con PIN de 6, `e2e/pin.e2e.ts` (4 proyectos: no deja letras, rechaza 4 dígitos, «Ver PIN» apagado, olvido) y lista/sesión siguen pasando; e2e usa `123456`.
+- 1481 pruebas en 183 archivos; tsc, build y lint (0 errores) OK.
+
+## 2026-12-25 15:41 UTC — Bloque 245: Acceso abierto temporal y entrar sin confirmar el correo
+- Pedido de V45C0: no tiene el celular del dueño y nadie podía entrar (Auth pedía confirmar el correo y las cuentas nuevas nacían desactivadas).
+- Migración `0038_acceso_abierto_y_pin6.sql` (aplicada al proyecto real con respaldo previo `.cache/respaldos/2026-12-25_153729_antes-0038`, `--revisar` SIN FALTANTES): `settings.open_access` (nace prendido), `open_access_reviewed` (los 3 perfiles de hoy quedaron revisados), `pos_open_access_permissions()` (vender, consultar_precios, ver_historial, productos, cambiar_precios), `set_open_access(bool)` solo dueño con nota en la bitácora, `claim_business_owner` activa una cuenta nueva una sola vez (nunca una desactivada a propósito ni una invitación).
+- Supabase Auth: `mailer_autoconfirm` prendido por la API de administración (gratis, se revierte igual).
+- La cuenta «escobar.perez.optimal» (creada hoy, desactivada, del propio V45C0) se sacó de los revisados para que entre por el acceso abierto al iniciar sesión.
+- Prueba real: alta de una cuenta `zz-prueba-acceso-…` → sesión al instante y `claim` = vendedor activo con acceso abierto; luego borrada con su nota.
+- App: `domain/openAccess.ts` (mismos permisos que la base, probado contra el SQL), `admin/OpenAccessCard.tsx` en Equipo › Configuración (solo dueño, solo nube), `openAccess` en `data/index.ts`, `SupabaseRepository.getOpenAccess/setOpenAccess`. Texto de «Crear mi cuenta» actualizado.
+- SQL: `tests/38_acceso_abierto_y_pin6.sql` (permisos, solo dueño, alta, no reactiva, revisados, invitación, apagado); las pruebas 01–37 corren con el acceso apagado como antes. TODAS LAS PRUEBAS SQL PASARON.
+- Riesgo anotado: con el enlace cualquiera puede crear cuenta y vender/cambiar precios; apagarlo apenas el equipo tenga sus cuentas.
+
 ## 2026-12-25 15:26 UTC — Bloque 201: Primitivas shadcn/ui
 - `components.json` (new-york, Tailwind v4 con `src/tailwind.css`, alias `@/`) y, con la CLI `shadcn add`, en `src/components/ui/`: Button, Input, Label, Textarea, Select, Checkbox, Switch, Card, Badge, Dialog, Sheet, Tabs, Tooltip, Table, Skeleton y Sonner (íconos lucide).
 - Arreglos sobre lo generado: la CLI importó `cn` desde un paquete npm llamado «cn» (desinstalado; ahora `@/lib/utils`) y agregó `next-themes` (desinstalado: el modo lo decide Facturo); textos «Cerrar», «Cerrar aviso», «Avisos»; fondo del velo `--glass-scrim` en vez de negro fijo; destructivo con `text-destructive-foreground` (calculado ≥ 4.5:1) en vez de blanco fijo; Sonner con `--sh-*`.

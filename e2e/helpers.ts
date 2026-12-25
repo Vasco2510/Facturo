@@ -1,7 +1,7 @@
 // Ayudas compartidas de las pruebas en navegador (bloque 197).
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
-export const PIN = '1234';
+export const PIN = '123456'; // bloque 246: 6 dígitos
 
 /** Abre la app en un equipo nuevo (sin datos) y entra como el dueño creando su PIN. */
 export async function enterAsOwner(page: Page): Promise<void> {

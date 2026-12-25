@@ -221,6 +221,22 @@ export async function signUpToCloud(client: CloudClient, email: string, password
   return loadProfile(client, res.data.session);
 }
 
+/**
+ * «¿Olvidaste tu PIN?» en la nube (bloque 246): la contraseña de la cuenta prueba que es la misma persona. Devuelve el
+ * problema en español o null si es correcta. La sesión sigue siendo la de esa cuenta.
+ */
+export async function verifyCloudPassword(client: CloudClient, email: string, password: string, online = true): Promise<string | null> {
+  if (!password) return 'Escribe la contraseña de tu cuenta.';
+  if (!online) return OFFLINE_TEXT;
+  try {
+    const res = await client.auth.signInWithPassword({ email: email.trim(), password });
+    if (res.error || !res.data.session) return res.error ? cloudErrorText(res.error) : 'No se pudo revisar la contraseña.';
+    return null;
+  } catch (e) {
+    return cloudErrorText({ message: String(e) });
+  }
+}
+
 export async function signOutOfCloud(client: CloudClient): Promise<CloudState> {
   await safeSignOut(client);
   return { status: 'fuera' };

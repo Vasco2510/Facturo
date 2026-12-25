@@ -6,6 +6,7 @@ import { useSettings } from '../../settings/SettingsContext';
 import { useSession } from '../../session/SessionContext';
 import { ScaleEditor } from './ScaleEditor';
 import { AssistantSettings } from './AssistantSettings';
+import { OpenAccessCard } from './OpenAccessCard';
 import { ScanSoundSettings } from './ScanSoundSettings';
 import { RememberSessionSettings } from './RememberSessionSettings';
 import { LOOKUP_NOTICE } from '../../domain/productLookup';
@@ -100,6 +101,7 @@ export function SettingsView() {
     <ScanSoundSettings />
     <RememberSessionSettings />
     <AssistantSettings />
+    <OpenAccessCard />
     </>
   );
 }

@@ -159,7 +159,7 @@ export interface PosRepository {
   /** Crea o edita (nombre, rol, permisos, activo). El PIN no cambia aquí. */
   saveUser(input: UserInput, actorId: string): Promise<User>;
   /**
-   * Pone o cambia el PIN (bloque 176: llega el PIN, de 4 a 6 dígitos; el backend local guarda su hash SHA-256 y la
+   * Pone o cambia el PIN (bloque 176: llega el PIN, 6 dígitos desde el bloque 246; el backend local guarda su hash SHA-256 y la
    * nube un bcrypt dentro de la base). Cada uno puede poner el suyo.
    */
   setUserPin(userId: string, pin: string, actorId: string): Promise<void>;

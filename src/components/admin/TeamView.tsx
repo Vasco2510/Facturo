@@ -17,6 +17,7 @@ import {
 } from '../../domain/team';
 import type { User } from '../../domain/users';
 import { Ico } from '../Ico';
+import { PinField, ShowSecret } from '../PinField';
 
 const ROLE_HELP: Record<Role, string> = {
   owner: 'Tiene todos los permisos, siempre. Es el único que crea o cambia administradores.',
@@ -164,6 +165,7 @@ export function TeamForm({
   const [pin, setPin] = useState('');
   const [email, setEmail] = useState(before?.email ?? '');
   const [pinConfirm, setPinConfirm] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -248,13 +250,14 @@ export function TeamForm({
         <legend>{isNew ? 'PIN inicial (opcional)' : 'Cambiar el PIN (opcional)'}</legend>
         <small className="muted">
           {isNew
-            ? 'De 4 a 6 dígitos. Si lo dejas vacío, la persona crea su PIN la primera vez que entra.'
+            ? '6 dígitos numéricos. Si lo dejas vacío, la persona crea su PIN la primera vez que entra.'
             : 'Déjalo vacío para no cambiarlo. Útil si la persona olvidó su PIN.'}
         </small>
         <div className="row">
-          <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} aria-label="PIN" />
-          <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} placeholder="Repite el PIN" value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value)} aria-label="Repite el PIN" />
+          <PinField label="PIN" value={pin} onChange={setPin} show={showPin} isNew />
+          <PinField label="Repite el PIN" value={pinConfirm} onChange={setPinConfirm} show={showPin} isNew />
         </div>
+        <ShowSecret checked={showPin} onChange={setShowPin} />
       </fieldset>
       )}
 

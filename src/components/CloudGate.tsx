@@ -6,10 +6,12 @@ import {
   signUpToCloud,
   startCloud,
   stateOnAuthEvent,
+  verifyCloudPassword,
   type CloudClient,
   type CloudProfile,
   type CloudState,
 } from '../data/cloudAuth';
+import { ShowSecret } from './PinField';
 
 /**
  * Puerta de la nube (bloque 173, solo con VITE_BACKEND=supabase): correo y contraseña de Supabase Auth ANTES del
@@ -118,7 +120,12 @@ export function CloudGate({
 
   // Bloque 233: sin barra arriba. El correo y «Salir de la nube» viven en el menú de la app (Mi cuenta).
   const { profile } = state;
-  const account: CloudAccount = { email: state.email, becameOwner: profile.becameOwner, onSignOut: () => void signOut() };
+  const account: CloudAccount = {
+    email: state.email,
+    becameOwner: profile.becameOwner,
+    onSignOut: () => void signOut(),
+    verifyPassword: (password) => verifyCloudPassword(client, state.email, password, online()),
+  };
   return <>{typeof children === 'function' ? children(profile, account) : children}</>;
 }
 
@@ -149,6 +156,7 @@ export function CloudLoginForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [creating, setCreating] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <form
@@ -168,7 +176,7 @@ export function CloudLoginForm({
       <h2>{creating ? 'Crear mi cuenta' : 'Entrar a la nube'}</h2>
       <p className="muted">
         {creating
-          ? 'Quien crea la cuenta en un negocio vacío queda como dueño. Si el dueño te invitó, créala con ese correo: entrarás cuando te active en Equipo.'
+          ? 'Quien crea la cuenta en un negocio vacío queda como dueño. Si el dueño te invitó, créala con ese correo. Con el acceso abierto del negocio prendido entras al instante como vendedor; si no, cuando el equipo te active.'
           : 'Con el correo y la contraseña de tu cuenta. Después escribes tu PIN como siempre.'}
       </p>
       <label>
@@ -177,8 +185,9 @@ export function CloudLoginForm({
       </label>
       <label>
         Contraseña
-        <input type="password" autoComplete={creating ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input type={showPassword ? 'text' : 'password'} autoComplete={creating ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
+      <ShowSecret checked={showPassword} onChange={setShowPassword} label="Ver contraseña" />
       {state.message && (
         <p className={state.tone === 'aviso' ? 'ok' : 'error'} role="alert">
           {state.message}

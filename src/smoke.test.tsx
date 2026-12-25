@@ -325,9 +325,9 @@ describe('pantallas (render en servidor)', () => {
     const { DiscountForm } = await import('./components/DiscountForm');
     const owner = users[0];
     const ana = await repo.saveUser({ name: 'Ana', role: 'vendedor' }, owner.id);
-    await repo.setUserPin(ana.id, '3333', ana.id);
+    await repo.setUserPin(ana.id, '333300', ana.id);
     const mia = await repo.saveUser({ name: 'Mía', role: 'admin', permissions: ['vender', 'ver_historial', 'descuentos', 'anular_devolver', 'productos', 'ver_reportes'] }, owner.id);
-    await repo.setUserPin(mia.id, '2222', mia.id);
+    await repo.setUserPin(mia.id, '222200', mia.id);
     let team = await repo.listUsers();
     const asUser = (id: string) => {
       writeSession(globalThis.sessionStorage, { userId: id, at: '2026-12-16T15:00:00Z' });
