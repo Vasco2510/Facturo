@@ -3,6 +3,20 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 14:56 UTC — Bloque 234: «Más opciones» en cada pantalla
+- `components/MoreOptions.tsx`: botón «Más opciones» (ícono de tres puntos, `aria-expanded`/`aria-controls`) con un
+  panel que se cierra con Escape (el foco vuelve al botón), con «atrás» (`useBackClose`, no sale de la pantalla), al
+  tocar fuera o al elegir una opción; el foco entra a la primera opción. El panel está siempre en el HTML con `hidden`
+  (lo ve la prueba de humo). Clase `up` para abrir hacia arriba.
+- Caja: a la vista Cobrar (principal) y Cancelar venta; «Descuento a la venta», «Poner en espera» y la ayuda de atajos
+  pasan a «Más opciones». «Cancelar venta» confirma con `ConfirmDialog` («¿Cancelar la venta de 3 productos (S/ 12.50)?»)
+  en vez del `confirm()` del navegador.
+- Vitrina › Productos: «Lista de precios», «Exportar catálogo» e «Importar productos» en «Más opciones»; los cambios
+  masivos ya estaban plegados en «Precios y revisión», que ahora enlaza a «Precios y ofertas».
+- e2e nuevo en `lista.e2e.ts` (abre, foco, Escape, atrás, Cancelar con confirmación, Poner en espera desde el panel).
+  `npm run e2e`: 25 pasan, sin hallazgos de axe nuevos (una corrida tuvo una falla suelta que no se repitió).
+  1457 pruebas en 180 archivos; tsc y build bien. El componente queda listo para el resto de pantallas.
+
 ## 2026-12-25 14:44 UTC — Bloque 244: Sección «Precios y ofertas»
 - Vitrina › **Precios y ofertas** (sección `estrategia`, permiso `cambiar_precios`; `components/admin/PricingStudio.tsx`):
   - Costos de factura: foto (IA con visión vía `readInvoiceWithAi`, solo con la nube) o texto pegado → una tarjeta por

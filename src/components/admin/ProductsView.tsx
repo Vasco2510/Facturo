@@ -39,6 +39,7 @@ import type { FormDictationPatch } from '../../domain/dictationGuide';
 import type { ModuleSection } from '../../domain/access';
 import { EMPTY_PROFILE_TEXT, parseProfileText, productLabel, profileToText, type ProfileText } from '../../domain/productProfile';
 import { Ico } from '../Ico';
+import { MoreOptions } from '../MoreOptions';
 
 interface Form {
   id: string;
@@ -303,6 +304,14 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
       )}
       <div className="card tools-card">
         <h3>Precios y revisión</h3>
+        {onGo && allowed.includes('estrategia') && (
+          <p className="muted">
+            Para costos desde la factura, precio razonable y ofertas:{' '}
+            <button type="button" className="link" onClick={() => onGo('estrategia')}>
+              abrir Precios y ofertas
+            </button>
+          </p>
+        )}
       {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <SuggestedPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
       {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
@@ -435,26 +444,34 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
             <option key={k} value={k}>{SHOWCASE_STATUS_LABEL[k]}</option>
           ))}
         </select>
-        <button
-          type="button"
-          title="Imprime o guarda en PDF los precios de los productos activos, de la categoría elegida o de todas"
-          onClick={() => {
-            const sections = priceList(products, { category: category.trim() || undefined });
-            if (!priceListCount(sections)) return alert('No hay productos activos en esa categoría.');
-            const title = priceListTitle(category.trim(), localDayKey(new Date().toISOString()));
-            printElement(<PriceListSheet sections={sections} title={title} businessName={settings.businessName || 'Mi Tienda'} />, { pageCss: 'size: A4; margin: 12mm;' });
-          }}
-        >
-          <Ico name="imprimir" /> Lista de precios
-        </button>
-        <button
-          type="button"
-          disabled={!products.length}
-          title="Baja todos los productos (también los inactivos) en un CSV que abre Excel; las primeras columnas son las de la importación"
-          onClick={() => downloadText(catalogFileName(localDayKey(new Date().toISOString())), catalogToCsv(products, suppliers))}
-        >
-          Exportar catálogo
-        </button>
+        {/* Bloque 234: imprimir, exportar e importar van en «Más opciones». */}
+        <MoreOptions>
+          <button
+            type="button"
+            title="Imprime o guarda en PDF los precios de los productos activos, de la categoría elegida o de todas"
+            onClick={() => {
+              const sections = priceList(products, { category: category.trim() || undefined });
+              if (!priceListCount(sections)) return alert('No hay productos activos en esa categoría.');
+              const title = priceListTitle(category.trim(), localDayKey(new Date().toISOString()));
+              printElement(<PriceListSheet sections={sections} title={title} businessName={settings.businessName || 'Mi Tienda'} />, { pageCss: 'size: A4; margin: 12mm;' });
+            }}
+          >
+            <Ico name="imprimir" /> Lista de precios
+          </button>
+          <button
+            type="button"
+            disabled={!products.length}
+            title="Baja todos los productos (también los inactivos) en un CSV que abre Excel; las primeras columnas son las de la importación"
+            onClick={() => downloadText(catalogFileName(localDayKey(new Date().toISOString())), catalogToCsv(products, suppliers))}
+          >
+            <Ico name="descargar" /> Exportar catálogo
+          </button>
+          {onGo && allowed.includes('importar') && (
+            <button type="button" onClick={() => onGo('importar')}>
+              Importar productos
+            </button>
+          )}
+        </MoreOptions>
       </div>
       {lowMargin.size > 0 && (
         <p className="backup-reminder">

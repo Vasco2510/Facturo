@@ -99,7 +99,8 @@ describe('pantallas (render en servidor)', () => {
     expect(html).toContain('Cobrar');
     expect(html).toContain("fecha"); // el descuento de línea guardado se muestra
     expect(html).toContain('fue por pan'); // venta en espera guardada
-    expect(html).toContain('Poner en espera');
+    expect(html).toContain('Poner en espera'); // bloque 234: dentro de «Más opciones»
+    expect(html).toContain('Más opciones');
     const wrap = (el: ReturnType<typeof createElement>) => renderToString(createElement(SettingsProvider, null, el));
     expect(wrap(createElement(HistoryView))).toBeTruthy();
     expect(wrap(createElement(ClosingView))).toContain('Cierre');

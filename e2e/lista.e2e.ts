@@ -98,3 +98,38 @@ test('«atrás» vuelve dentro de Facturo; en Inicio pide tocar otra vez para sa
   await expect(page.getByLabel('Código de barras')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('«Más opciones» de la Caja: abre, se cierra con Escape y con atrás, y Poner en espera funciona', async ({ page }, info) => {
+  test.skip(info.project.name.endsWith('oscuro'), 'no depende del color');
+  const errors = collectPageErrors(page);
+  await enterAsOwner(page);
+  await goTo(page, 'Caja');
+  const scan = page.getByLabel('Código de barras');
+  await scan.fill(internalEAN13(2)); // Azúcar rubia 1 kg
+  await scan.press('Enter');
+  const more = page.getByRole('button', { name: 'Más opciones' });
+  const panel = page.getByRole('group', { name: 'Más opciones' });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button').first()).toBeFocused(); // el foco entra a la primera opción
+  await page.screenshot({ path: `.cache/capturas/${info.project.name}/1d-caja-mas-opciones.png`, animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(more).toBeFocused();
+  // «Atrás» del celular cierra el panel y no sale de la Caja.
+  await more.click();
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await expect(scan).toBeVisible();
+  // Cancelar venta pide confirmación con el total.
+  await page.getByRole('button', { name: 'Cancelar venta' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('¿Cancelar la venta de 1 producto');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'No' }).click();
+  await more.click();
+  await page.evaluate(() => { window.prompt = () => 'señora de rojo'; }); // la nota opcional (el ayudante descarta los diálogos)
+  await panel.getByRole('button', { name: 'Poner en espera' }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByText(/En espera \(1\)/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

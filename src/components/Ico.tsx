@@ -10,6 +10,7 @@ import {
   ClipboardPaste,
   Cloud,
   Download,
+  Ellipsis,
   Gift,
   House,
   KeyRound,
@@ -59,6 +60,7 @@ const ICONS = {
   usuario: UserRound,
   papelera: Trash2,
   atras: ArrowLeft,
+  mas: Ellipsis,
 } satisfies Record<string, LucideIcon>;
 
 export type IcoName = keyof typeof ICONS;

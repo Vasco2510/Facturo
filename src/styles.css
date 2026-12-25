@@ -1018,3 +1018,11 @@ button.discard { display: inline-flex; align-items: center; gap: 0.25rem; margin
   .module > nav.tabs.small { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; padding-bottom: 0.25rem; }
   .module > nav.tabs.small button { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
 }
+
+/* Bloque 234: «Más opciones». */
+.more-options { position: relative; display: inline-block; }
+.more-toggle { display: inline-flex; align-items: center; gap: 0.35rem; }
+.more-panel { position: absolute; z-index: 30; right: 0; bottom: auto; top: calc(100% + 0.35rem); min-width: 14rem; max-width: min(22rem, 92vw); display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem; background: var(--surface-1); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-1); }
+.more-panel > button, .more-panel > label, .more-panel > a { width: 100%; justify-content: flex-start; text-align: left; }
+.more-options.up .more-panel { top: auto; bottom: calc(100% + 0.35rem); }
+.more-panel[hidden] { display: none; }

@@ -809,7 +809,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     secciones escrito en docs/UX.md antes de tocar pantallas. Terminado: smoke + e2e de pantallas sin hallazgos nuevos
     de axe, capturas revisadas y la franja en una línea en celular.
 
-234. [todo] **«Más opciones» en cada pantalla.** Siguiendo el mapa de docs/UX.md (bloque 233): en cada pantalla queda a
+234. [hecho 2026-12-25] **«Más opciones» en cada pantalla.** Siguiendo el mapa de docs/UX.md (bloque 233): en cada pantalla queda a
     la vista la acción principal y 3–4 secundarias; lo complejo o poco usado (p. ej. en la Caja: Poner en espera,
     Descuento a la venta, atajos; en Productos: importar/exportar, cambios masivos) pasa a un desplegable «Más opciones».
     Terminado: smoke + e2e de pantallas sin hallazgos nuevos, capturas revisadas pantalla por pantalla.

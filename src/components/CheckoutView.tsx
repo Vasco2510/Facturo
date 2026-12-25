@@ -43,6 +43,7 @@ import { cashBarSummary } from '../domain/touchCash';
 import { useSession } from '../session/SessionContext';
 import { Ico } from './Ico';
 import { ConfirmDialog } from './ConfirmDialog';
+import { MoreOptions } from './MoreOptions';
 import { canDecrease, lineTitle, removeQuestion, repeatedScan } from '../domain/cartRules';
 import { haptic } from '../domain/haptics';
 import { useBackClose } from '../session/backStack';
@@ -58,6 +59,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const [repeat, setRepeat] = useState<string | null>(null);
   // Bloque 240: códigos ya leídos en esta venta (un código se escanea una sola vez) y la línea por quitar (papelera).
   const seenCodes = useRef(new Set<string>());
+  const [clearing, setClearing] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   // «Sin código» (bloque 151): granel por peso, monto o porción.
@@ -749,17 +751,25 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           />
         )}
         <div className="row end">
-          {mayDiscount && (
-            <button type="button" disabled={!lines.length} onClick={() => setDiscounting('sale')}>
-              {saleDiscount ? 'Editar descuento' : 'Descuento a la venta'}
-            </button>
-          )}
-          <button type="button" disabled={!lines.length} onClick={() => confirm('¿Vaciar el carrito?') && dispatch({ type: 'clear' })}>
+          <button type="button" disabled={!lines.length} onClick={() => setClearing(true)}>
             Cancelar venta
           </button>
-          <button type="button" disabled={!lines.length} onClick={holdCurrent}>
-            Poner en espera
-          </button>
+          {/* Bloque 234: lo menos usado va en «Más opciones»; a la vista, Cobrar y Cancelar. */}
+          <MoreOptions className="up">
+            {mayDiscount && (
+              <button type="button" disabled={!lines.length} onClick={() => setDiscounting('sale')}>
+                {saleDiscount ? 'Editar descuento a la venta' : 'Descuento a la venta'}
+              </button>
+            )}
+            <button type="button" disabled={!lines.length} onClick={holdCurrent}>
+              Poner en espera
+            </button>
+            <p className="shortcuts muted">
+              {SHORTCUT_HELP.map((h) => (
+                <span key={h.keys}><kbd>{h.keys}</kbd> {h.label}</span>
+              ))}
+            </p>
+          </MoreOptions>
           {mayCharge ? (
             <button type="button" className="primary big totals-pay" disabled={!lines.length} onClick={() => setPaying(true)}>
               Cobrar {formatPEN(totals.totalCents)}
@@ -768,11 +778,19 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             <small className="muted">Solo consultas precios: no tienes permiso para vender.</small>
           )}
         </div>
-        <p className="shortcuts muted">
-          {SHORTCUT_HELP.map((h) => (
-            <span key={h.keys}><kbd>{h.keys}</kbd> {h.label}</span>
-          ))}
-        </p>
+        {clearing && (
+          <ConfirmDialog
+            question={`¿Cancelar la venta de ${lines.length} producto${lines.length === 1 ? '' : 's'} (${formatPEN(totals.totalCents)})?`}
+            confirmLabel="Cancelar venta"
+            danger
+            onConfirm={() => {
+              dispatch({ type: 'clear' });
+              setClearing(false);
+              inputRef.current?.focus();
+            }}
+            onCancel={() => setClearing(false)}
+          />
+        )}
       </footer>
 
       {/* Celular (bloque 119): Cobrar fijo abajo con cantidad y total, y Buscar a un toque. En pantallas anchas no se ve (styles.css). */}
