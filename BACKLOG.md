@@ -848,6 +848,17 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    atrás del celular dentro de la app (en Inicio, dos veces para salir). Terminado: `cartRules`, `backNav`, `scanFlash`
    tests y `e2e/lista.e2e.ts`.
 
+241. [necesita a V45C0: fotos de facturas reales en .cache/facturas/ (las deja el 2026-12-26) y SUPABASE_ACCESS_TOKEN con valor en .env.local] **Costos unitarios desde la foto de la factura.**
+   Pedido de V45C0 el 2026-12-25. Decisiones: (1) lector = IA con visión por `ai-proxy`: Groq (Llama 4 con visión, plan
+   gratis) primero y Gemini Flash gratis de respaldo; nada de pago. (2) Alcance = **solo calcular costos**: la foto da la
+   lista de productos con su costo unitario y permite actualizar el costo de cada producto; **nunca toca el stock**.
+   (3) Calibrar con 3–5 facturas reales de distintos proveedores (solo en `.cache/facturas/`, nunca al repo).
+   Cálculo: costo unitario (con IGV) = monto de la línea ÷ (cantidad × unidades por paquete); unidades por paquete del
+   texto («x12», «PQ 12», «DISPLAY 24») o de `Product.caseUnits`; cuidar valor unitario sin IGV vs con IGV, descuentos y
+   bonificaciones (unidades gratis bajan el costo). Reusar `domain/invoiceText.ts` (`InvoicePhotoReader`,
+   `matchInvoiceLine`), la foto de Comprobantes y `costUpdateOffers`/`costChangeText`. Terminado: pruebas con las
+   facturas reales (respuestas de la IA guardadas, sin red), prueba de humo y un recorrido real con una foto.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 
@@ -1035,5 +1046,5 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     con aviso de que sin conexión vuelve a la fuente del sistema y de que Google recibe la IP del equipo.
     Alternativa sin terceros: guardar los archivos de la fuente en `public/fonts/` (revisar su licencia).
 
-139. [necesita a V45C0: elegir OCR en el celular (Tesseract.js) o IA con visión y su clave] **Leer la foto de la
+139. [hecho 2026-12-25: decidido, pasa al bloque 241 — IA con visión, Groq primero y Gemini de respaldo] **Leer la foto de la
     boleta.** Conectar el lector elegido a la interfaz del bloque 126 para llenar la plantilla desde la foto.
