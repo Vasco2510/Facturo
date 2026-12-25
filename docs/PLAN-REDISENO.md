@@ -34,6 +34,7 @@ Los bloques están en [BACKLOG.md](../BACKLOG.md) › «Etapas U a Y» y van **a
 |---|---|---|
 | V1 Referencias | 203 | `docs/REFERENCIAS.md` (Mobbin y alternativas gratuitas, patrones de POS y back office) y `docs/LIBROS.md` (libro → regla → dónde se aplica). |
 | V2 Auditoría | 204 | `docs/AUDITORIA-UI.md`: cada pantalla calificada en los 7 criterios con su captura, hallazgos priorizados. |
+| V2b Arreglos transversales | 248 | Lo que la auditoría encontró en muchas pantallas a la vez (radios y casillas, desbordes en el celular, aviso repetido); va antes del 205. |
 | V3 Tokens | 205 | Escala tipográfica, de espacios (múltiplos de 4), radios, elevación y **estados** (normal, hover, activo, foco, deshabilitado, cargando, error, éxito, vacío). `docs/DISENO.md`. |
 | V4 Identidad | 206 | Marca de Facturo: logotipo, paleta, fuente autoalojada (funciona sin internet), íconos lucide. |
 
