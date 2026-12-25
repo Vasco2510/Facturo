@@ -22,7 +22,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
   V45C0 guarda `GROQ_API_KEY` y las demás como secretos de Supabase y despliega `ai-proxy`). C2 = pitido grabado,
   sesión recordada, cantidad rápida en la cámara, pantalla Escanear, Inicio en vino y azul marino (tema de fábrica nuevo),
   cadena de IA gratuita (Groq → Gemini → OpenRouter → Claude al final; probada en real con Groq), recolector de precios
-  (`npm run precios:mercado`) y Vitrina › Mercado. **Migración 0037 escrita, sin aplicar** (`bash scripts/db-apply.sh`).
+  (`npm run precios:mercado`) y Vitrina › Mercado. Migración 0037 **aplicada** el 2026-12-25 (respaldo `.cache/respaldos/2026-12-25_035539_antes-0037`).
   Lo siguiente en el BACKLOG: el bloque 199 (Etapa U). Pruebas: 1289 con `npm test`; SQL 37 archivos.
 - **Plan vigente (2026-12-21):** Etapas U a Y, bloques 196–219 (herramientas, sistema de diseño, rediseño pantalla por
   pantalla, CI, playbook y portafolio), antes del Almacén. El porqué y el orden: [`docs/PLAN-REDISENO.md`](PLAN-REDISENO.md).

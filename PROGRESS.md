@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 03:56 UTC — Operación: migración 0037 aplicada y revisión de Cloudflare
+
+- Con los permisos nuevos (todo menos pagar): `bash scripts/db-apply.sh` aplicó `0037_precios_mercado.sql` al proyecto real
+  tras respaldar 33 tablas / 6281 filas (`.cache/respaldos/2026-12-25_035539_antes-0037`); `--revisar`: SIN FALTANTES.
+- Conector `cloudflare-builds`: los builds de `desarrollo` se publican solos y todos terminan bien (239 incluido: bindings
+  `PRECIOS_DB` y `PRECIOS_LIMIT` activos). En producción: `/api/precios` sin cabeceras → 403; cabeceras de seguridad presentes.
+- Hallazgo: `TAVILY_API_KEY` estaba como variable de texto en el panel → aparecía en el log del build y cada deploy la borra.
+  Hay que cargarla como Secret; el token de Cloudflare aún no tiene «Workers Scripts: Edit» (`wrangler secret put` → sin acceso).
+- `SUPABASE_ACCESS_TOKEN` está vacío en `.env.local`: el bloque 226 (desplegar ai-proxy con Groq) sigue esperando.
+- Sin cambios de código: no se corrieron pruebas.
+
 ## 2026-12-25 02:17 UTC — Bloque 239: Tope de créditos y caché web larga
 Tope de créditos de los buscadores web y caché larga (pedido de V45C0: Tavily «pay as you go» sin pasar nunca de los 1.500 gratis; guardar más tiempo lo ya buscado).
 - `src/domain/webBudget.ts`: `WEB_CAPS` (Tavily 1.400/mes, Brave 900, SerpApi 230, Serper 200/mes y 2.400 en total), ritmo por el mes de Lima (`pacedLimit`: tope × d/D + 10 %; lo no gastado se acumula), `takeCredit`, `monthUsage`, caché web de 7 días (3 si no hubo precios) con `webCacheKey` sin mayúsculas ni tildes.
