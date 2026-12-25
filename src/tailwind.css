@@ -17,6 +17,9 @@
 @source './components/ui';
 @source './lib';
 
+/* `dark:` sigue al modo de Facturo (Vitrina › Apariencia: claro / oscuro / automático), no solo al del equipo. */
+@custom-variant dark (&:where([data-color-mode='oscuro'], [data-color-mode='oscuro'] *));
+
 @theme inline {
   --color-background: var(--sh-background);
   --color-foreground: var(--sh-foreground);
@@ -47,4 +50,14 @@
   --radius-lg: var(--radius-card);
   --radius-xl: var(--radius-dialog, var(--radius-card));
   --font-sans: var(--font);
+}
+
+/* Primitivas shadcn (bloque 201): sin animaciones ni transiciones si el equipo pide menos movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot],
+  [data-slot] *,
+  [data-sonner-toaster] * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 15:26 UTC — Bloque 201: Primitivas shadcn/ui
+- `components.json` (new-york, Tailwind v4 con `src/tailwind.css`, alias `@/`) y, con la CLI `shadcn add`, en `src/components/ui/`: Button, Input, Label, Textarea, Select, Checkbox, Switch, Card, Badge, Dialog, Sheet, Tabs, Tooltip, Table, Skeleton y Sonner (íconos lucide).
+- Arreglos sobre lo generado: la CLI importó `cn` desde un paquete npm llamado «cn» (desinstalado; ahora `@/lib/utils`) y agregó `next-themes` (desinstalado: el modo lo decide Facturo); textos «Cerrar», «Cerrar aviso», «Avisos»; fondo del velo `--glass-scrim` en vez de negro fijo; destructivo con `text-destructive-foreground` (calculado ≥ 4.5:1) en vez de blanco fijo; Sonner con `--sh-*`.
+- `dark:` sigue al modo de Facturo: `@custom-variant dark` sobre `[data-color-mode='oscuro']`, que pone `applyTheme`. `prefers-reduced-motion` apaga animaciones y transiciones de `[data-slot]` y de los avisos.
+- Paquetes (MIT salvo cva Apache-2.0): `radix-ui` 1.9, `sonner` 2, `class-variance-authority`. Hoy 0 KB en la app: solo los usa la muestra.
+- Muestra `components/ui/UiShowcase.tsx` + página de desarrollo `ui-muestra.html` (fuera del build). Prueba de humo SSR `components/ui/ui.test.tsx` (cada `data-slot`, textos en español, sin inglés ni colores fijos en lo generado) y `e2e/primitivas.e2e.ts`: axe sin hallazgos en los 4 proyectos con lista, ayuda, diálogo, panel y aviso abiertos (solo se perdona `aria-hidden-focus` con la lista de Radix abierta: el foco queda atrapado en la lista).
+- Pendiente para el bloque 202: los estilos globales de `styles.css` (`button`, `input`) aún se mezclan con las primitivas.
+- 1478 pruebas en 182 archivos; tsc, build y lint (0 errores) OK.
+
 ## 2026-12-25 15:15 UTC — Bloque 200: Tailwind v4 conectado al tema
 - Tailwind v4 (`tailwindcss` + `@tailwindcss/vite` 4.3.5, dev) en `src/tailwind.css`, importado antes de `styles.css`: solo tema + utilidades en capas, **sin preflight** y con `source(none)` + `@source` solo para `src/components/ui` y `src/lib` (escanear todo src convertía nombres de siempre como `table`, `hidden`, `border`, `ring` o `sticky` en utilidades).
 - Puente de tokens `domain/shadcnBridge.ts`: `shadcnColors(theme)` → background, foreground, card, popover, primary, secondary, muted, accent, destructive, success, warning (cada uno con su texto), border, input, ring; salen de las mismas mezclas que `themeToCssVars`/`themeSurfaceVars`. `applyTheme` los pone como `--sh-*` (con prefijo porque `--accent`, `--muted` y `--radius-lg` ya significan otra cosa) y `@theme inline` los conecta (`bg-primary` → `var(--sh-primary)`); radios desde `--radius`/`--radius-card`/`--radius-dialog`.

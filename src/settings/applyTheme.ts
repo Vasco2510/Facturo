@@ -13,6 +13,7 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   for (const [k, v] of Object.entries(shadcnCssVars(theme))) root.style.setProperty(k, v); // bloque 200: tokens shadcn
   // Para que los controles del navegador (casillas, listas, barras) también vayan en claro u oscuro.
   root.style.setProperty('color-scheme', isDarkTheme(theme) ? 'dark' : 'light');
+  root.dataset.colorMode = isDarkTheme(theme) ? 'oscuro' : 'claro'; // bloque 201: variante `dark:` de Tailwind
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary);
 }
 

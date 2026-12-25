@@ -895,7 +895,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     (`--background`, `--primary`, `--ring`, `--radius`…) salen de las que ya pone `applyTheme`/`applyStyle`, así el tema del
     dueño sigue mandando. Terminado: prueba del puente para cada tema de `THEME_PRESETS` (claro y oscuro, contraste ≥ 4.5:1),
     capturas sin cambios visibles.
-201. [todo] **Primitivas shadcn/ui.** `components.json` y, con la CLI de shadcn, en `src/components/ui/`: Button, Input, Label,
+201. [hecho 2026-12-25] **Primitivas shadcn/ui.** `components.json` y, con la CLI de shadcn, en `src/components/ui/`: Button, Input, Label,
     Textarea, Select, Checkbox, Switch, Card, Badge, Dialog, Sheet, Tabs, Tooltip, Table, Skeleton, Sonner (avisos) e íconos
     lucide. Textos en español y respetando `prefers-reduced-motion`. Terminado: prueba de humo SSR de cada primitiva y axe sin errores.
 202. [todo] **Componentes de Facturo y su catálogo.** Sobre las primitivas: PageHeader, Section, Field (etiqueta + ayuda + error),
