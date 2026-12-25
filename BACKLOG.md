@@ -864,7 +864,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    guardados, precio actual para no dar saltos, rotación y días de stock), con piso de margen mínimo, tope de cambio por
    vez y terminaciones de la tienda; cada sugerencia trae al menos 3 líneas de justificación y una confianza. Módulo
    puro `domain/priceAdvisor.ts`. Terminado: pruebas de la fórmula, el piso, el tope y los textos.
-243. [todo] **Planificación de ofertas.** Con los costos y las ventas: productos con mucho stock o poca rotación →
+243. [hecho 2026-12-25] **Planificación de ofertas.** Con los costos y las ventas: productos con mucho stock o poca rotación →
    propuestas de precio por mayor («lleva 3 a S/ X c/u»), N×M si el margen alcanza y combos con productos que se
    venden juntos (o de rotación alta); nunca por debajo del margen mínimo, con el efecto esperado (unidades, días de
    stock que se liberan, margen que queda) y su justificación. Módulo puro `domain/offerPlanner.ts`; aplicar = crear la

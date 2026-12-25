@@ -3,6 +3,19 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 14:21 UTC — Bloque 243: Planificación de ofertas
+- `src/domain/offerPlanner.ts` (puro): candidatos = activos con stock y precio que rotan lento (stock ≥ 60 días), sin
+  ventas en 30 días, pasan su `maxStock` o, si son perecibles, cuyo stock dura más que su vida útil; orden por plata
+  parada × lentitud. Por cada uno, propuestas que dejan ≥ 8 % de margen sobre el precio efectivo y ≤ 25 % de descuento:
+  combo con el producto que más se lleva junto en el mismo ticket (o el más vendido que rote bien; el descuento sale del
+  margen del lento, ≤ 15 % del combo), por mayor «lleva N a S/ X c/u» (N = `caseUnits` 2–12, si no 3), «2 por S/ X» y
+  N×M (3×2 o 4×3) solo si el margen alcanza; promociones por 14 días; nada si ya tiene una promoción vigente. Sin espacio
+  de margen → bloqueado con explicación (negociar el costo). Efecto estimado con elasticidad 2 + 10 % de visibilidad
+  (und/día y días de stock antes y después; sin ventas, «revisa en 7 días»). Cada propuesta trae ≥ 3 líneas de
+  justificación y lo que se aplica (`OfferApply`: escalón por mayor, `PromotionInput` o combo) pasa `cleanTiers` y
+  `promotionProblem`. Sin datos nuevos ni SQL.
+- 9 pruebas nuevas; 1451 en 180 archivos; tsc y build bien.
+
 ## 2026-12-25 14:19 UTC — Bloque 242: Precio de venta razonable con justificación
 - `src/domain/rotation.ts` (puro, compartido con el 243): ventas de los últimos 30 días sin anuladas, devoluciones
   restadas, combos contados en sus partes → unidades/día, días de stock y velocidad (rápida < 7 días, lenta > 60,
