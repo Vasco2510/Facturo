@@ -52,6 +52,51 @@
   --radius-lg: var(--radius-card);
   --radius-xl: var(--radius-dialog, var(--radius-card));
   --font-sans: var(--font);
+
+  /* Bloque 205 (domain/designTokens.ts, TYPE_SCALE): la letra sigue al tamaño del dueño (--font-size) y nunca baja de
+     12 px; con 16 px es la escala de siempre de Tailwind. La prueba de designTokens compara estas líneas. */
+  --text-xs: max(12px, calc(var(--font-size, 16px) * 0.75));
+  --text-xs--line-height: 1.4;
+  --text-sm: max(12px, calc(var(--font-size, 16px) * 0.875));
+  --text-sm--line-height: 1.45;
+  --text-base: max(12px, calc(var(--font-size, 16px) * 1));
+  --text-base--line-height: 1.5;
+  --text-lg: max(12px, calc(var(--font-size, 16px) * 1.125));
+  --text-lg--line-height: 1.45;
+  --text-xl: max(12px, calc(var(--font-size, 16px) * 1.25));
+  --text-xl--line-height: 1.4;
+  --text-2xl: max(12px, calc(var(--font-size, 16px) * 1.5));
+  --text-2xl--line-height: 1.3;
+  --text-3xl: max(12px, calc(var(--font-size, 16px) * 1.875));
+  --text-3xl--line-height: 1.2;
+  /* Colores de estado (stateCssVars, los pone applyTheme): bg-st-error, text-st-error-text, border-st-foco-border… */
+  --color-st-hover-bg: var(--st-hover-bg);
+  --color-st-hover-text: var(--st-hover-text);
+  --color-st-hover-border: var(--st-hover-border);
+  --color-st-activo-bg: var(--st-activo-bg);
+  --color-st-activo-text: var(--st-activo-text);
+  --color-st-activo-border: var(--st-activo-border);
+  --color-st-foco-bg: var(--st-foco-bg);
+  --color-st-foco-text: var(--st-foco-text);
+  --color-st-foco-border: var(--st-foco-border);
+  --color-st-deshabilitado-bg: var(--st-deshabilitado-bg);
+  --color-st-deshabilitado-text: var(--st-deshabilitado-text);
+  --color-st-deshabilitado-border: var(--st-deshabilitado-border);
+  --color-st-cargando-bg: var(--st-cargando-bg);
+  --color-st-cargando-text: var(--st-cargando-text);
+  --color-st-cargando-border: var(--st-cargando-border);
+  --color-st-error-bg: var(--st-error-bg);
+  --color-st-error-text: var(--st-error-text);
+  --color-st-error-border: var(--st-error-border);
+  --color-st-exito-bg: var(--st-exito-bg);
+  --color-st-exito-text: var(--st-exito-text);
+  --color-st-exito-border: var(--st-exito-border);
+  --color-st-aviso-bg: var(--st-aviso-bg);
+  --color-st-aviso-text: var(--st-aviso-text);
+  --color-st-aviso-border: var(--st-aviso-border);
+  --color-st-vacio-bg: var(--st-vacio-bg);
+  --color-st-vacio-text: var(--st-vacio-text);
+  --color-st-vacio-border: var(--st-vacio-border);
 }
 
 /* Primitivas shadcn (bloque 201): sin animaciones ni transiciones si el equipo pide menos movimiento. */

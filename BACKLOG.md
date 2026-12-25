@@ -933,7 +933,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     T4: el aviso «N productos tienen datos por completar» solo en Inicio y Vitrina (con «Ocultar hoy»). T11: la cabecera no
     repite el nombre cuando es igual al rol. Terminado: e2e de desborde en los 4 proyectos, capturas antes/después de
     Promociones, Plantilla y Reportes, y sus filas de la auditoría recalificadas.
-205. [todo] **Tokens del sistema de diseño.** Escala tipográfica (con la fuente del dueño), espacios en múltiplos de 4,
+205. [hecho 2026-12-25] **Tokens del sistema de diseño.** Escala tipográfica (con la fuente del dueño), espacios en múltiplos de 4,
     radios, elevación y tokens de estado (hover, activo, foco, deshabilitado, cargando, error, éxito, vacío), en
     `domain/designTokens.ts` y en Tailwind. `docs/DISENO.md` con ejemplos. Terminado: pruebas de los tokens (contraste de
     cada estado ≥ 3:1 en bordes y ≥ 4.5:1 en texto, para cada tema).

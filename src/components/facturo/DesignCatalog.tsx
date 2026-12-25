@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ConfirmDialog, DataTable, EmptyState, Field, MoneyInput, PageHeader, Section, StatCard, StatusBadge, type Column } from './index';
 import { formatPEN } from '../../domain/money';
+import { STATE_HELP, STATE_NAMES, type StateName } from '../../domain/designTokens';
 
 /** Catálogo de los componentes de Facturo con cada estado (bloque 202). Solo desarrollo: `diseno.html`. */
 
@@ -14,6 +15,20 @@ const ROWS: Row[] = [
   { id: '3', name: 'Leche Gloria 400 g', stock: 0, price: 450, status: 'agotado' },
   { id: '4', name: 'Fideos Don Vittorio 500 g', stock: 12, price: 380, status: 'inactivo' },
 ];
+// Clases escritas completas para que Tailwind las encuentre (no se arman con plantillas).
+const STATE_CLASS: Record<StateName, string> = {
+  hover: 'bg-st-hover-bg text-st-hover-text border-st-hover-border',
+  activo: 'bg-st-activo-bg text-st-activo-text border-st-activo-border',
+  foco: 'bg-st-foco-bg text-st-foco-text border-st-foco-border',
+  deshabilitado: 'bg-st-deshabilitado-bg text-st-deshabilitado-text border-st-deshabilitado-border border-dashed',
+  cargando: 'bg-st-cargando-bg text-st-cargando-text border-st-cargando-border',
+  error: 'bg-st-error-bg text-st-error-text border-st-error-border',
+  exito: 'bg-st-exito-bg text-st-exito-text border-st-exito-border',
+  aviso: 'bg-st-aviso-bg text-st-aviso-text border-st-aviso-border',
+  vacio: 'bg-st-vacio-bg text-st-vacio-text border-st-vacio-border border-dashed',
+};
+const STATE_LABEL: Record<StateName, string> = { hover: 'Encima', activo: 'Activo', foco: 'Foco', deshabilitado: 'Deshabilitado', cargando: 'Cargando', error: 'Error', exito: 'Éxito', aviso: 'Aviso', vacio: 'Vacío' };
+
 const COLUMNS: Column<Row>[] = [
   { key: 'name', header: 'Producto', cell: (r) => r.name, sortValue: (r) => r.name },
   { key: 'stock', header: 'Stock', cell: (r) => r.stock, sortValue: (r) => r.stock, align: 'right' },
@@ -43,6 +58,29 @@ export function DesignCatalog() {
           <StatCard label="Ventas de hoy" value={formatPEN(48750)} hint="32 tickets" />
           <StatCard label="Margen" value="24 %" tone="ok" hint="Meta 22 %" />
           <StatCard label="Por cobrar" value={formatPEN(12000)} tone="error" hint="3 clientes vencidos" />
+        </div>
+      </Section>
+
+      <Section title="Tokens de estado" description="Cada estado en el tema elegido: texto ≥ 4.5:1 y borde ≥ 3:1 (docs/DISENO.md).">
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {STATE_NAMES.map((n) => (
+            <li key={n} data-state={n} className={`flex flex-col gap-1 rounded-lg border-2 p-3 ${STATE_CLASS[n]}`}>
+              <span className="text-sm font-semibold">{STATE_LABEL[n]}</span>
+              <span className="text-xs">{STATE_HELP[n]}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Escala de letra">
+        <div className="flex flex-col gap-1 text-foreground">
+          <span className="text-xs">xs · Ayuda y notas</span>
+          <span className="text-sm">sm · Etiquetas y tablas</span>
+          <span className="text-base">base · Texto de trabajo</span>
+          <span className="text-lg">lg · Título de tarjeta</span>
+          <span className="text-xl">xl · Título de sección</span>
+          <span className="text-2xl font-bold">2xl · Título de pantalla y cifras</span>
+          <span className="text-3xl font-bold tabular-nums">3xl · Total de la Caja</span>
         </div>
       </Section>
 

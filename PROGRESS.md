@@ -3,6 +3,19 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 16:49 UTC — Bloque 205: Tokens del sistema de diseño
+- `domain/designTokens.ts`:
+  - `TYPE_SCALE` (xs…3xl, factor sobre `--font-size` del dueño, nunca < 12 px; con 16 px = la escala de siempre de Tailwind, así que nada cambió de tamaño);
+  - `SPACE_PX` (múltiplos de 4 = unidad de Tailwind) con su uso;
+  - `RADII` (nombres sobre las variables del estilo de esquinas);
+  - `ELEVATION` (0 plano … 3 diálogo);
+  - estados `stateColors(theme)` para hover, activo, foco, deshabilitado, cargando, error, éxito, aviso y vacío: fondo, texto y borde, con `ensureContrast`, que respeta el color del dueño si ya alcanza y si no lo acerca al texto lo justo.
+- Tailwind: `@theme inline` de `tailwind.css` con `--text-*` (fórmula y altura de línea) y `--color-st-<estado>-bg|text|border`. `applyTheme` pone `stateCssVars`. Una prueba compara tailwind.css con el código.
+- Pruebas `designTokens.test.ts` (34): en cada tema de `THEME_PRESETS`, claro y oscuro, texto ≥ 4.5:1 sobre su fondo y borde ≥ 3:1 contra tarjeta y página en cada estado; error, éxito y aviso legibles también sueltos en la tarjeta; un tema del dueño con colores ilegibles se corrige; escala creciente y ≥ 12 px en 14/16/18 px; espacios múltiplos de 4.
+- Catálogo `diseno.html`: secciones «Tokens de estado» y «Escala de letra» (axe sin hallazgos en los 4 proyectos).
+- `docs/DISENO.md`: tabla de dónde sale cada token, uso de cada paso de letra y espacio, estados con sus clases, ejemplos (error de campo, aviso, botón deshabilitado que dice por qué, estructura de pantalla) y cómo agregar un token.
+- `npm test`: 1532 pruebas en 186 archivos, todas pasan; tsc y build OK; lint 0 errores, 82 avisos; e2e diseno + primitivas 8/8.
+
 ## 2026-12-25 16:42 UTC — Bloque 248: Arreglos transversales de la auditoría
 - Arreglos transversales de `docs/AUDITORIA-UI.md` (bloque nuevo, antes del 205):
   - **T1** radio y casilla: tenían `width: 100%` y el relleno de los campos (gigantes, centrados, el texto debajo). Ahora 24 px (mínimo táctil de WCAG 2.5.8; con 18 px axe marcaba `target-size` en Plantilla), sin borde ni fondo propios, `accent-color` del tema, y la etiqueta que los contiene en fila con el alto táctil (`label:has(> input[type=radio|checkbox])`).
