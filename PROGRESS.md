@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 16:17 UTC — Bloque 203: Referencias y libros
+- `docs/REFERENCIAS.md`: galerías de pantallas (Mobbin, de pago y con cuenta de V45C0 → `[necesita a V45C0: pago]`; alternativas: Page Flows, Refero gratis limitado, The Component Gallery gratis, Dribbble/Behance solo como ánimo), POS y back office (Square: cuadrícula de mosaicos y atajos arriba; Shopify POS/Polaris: pocos componentes con estilo por contexto; Loyverse: favoritos en el celular, offline, CSV; Toast: una mano, atajos elegidos por el dueño) y sistemas abiertos (shadcn blocks, GOV.UK para formularios, Material 3, NN/g), cada uno con qué se toma y en qué bloque de la Etapa W (207–213). Advertencia: cifras de fabricantes y comparativas de competidores no se citan como prueba.
+- `docs/LIBROS.md`: Refactoring UI, Don't Make Me Think, Laws of UX (O'Reilly, 2.ª ed. 2024), Designing Interfaces (O'Reilly, 3.ª ed.), Inclusive Components y Form Design Patterns (Smashing), Atomic Design, The Pragmatic Programmer, Accelerate → regla concreta → dónde se aplica en Facturo (archivo o bloque). Norman, Nielsen y Shneiderman siguen en UX.md, que ahora enlaza los dos documentos.
+- Investigación en línea con WebSearch (fuentes enlazadas en cada tabla). Solo documentación: sin código, SQL ni paquetes.
+- `npm test`: 1496 pruebas en 185 archivos, todas pasan (sin cambios de código: build no aplica).
+
 ## 2026-12-25 16:13 UTC — Bloque 202: Componentes de Facturo y su catálogo
 - **Componentes de Facturo** en `src/components/facturo/` (sobre las primitivas shadcn): PageHeader, Section (h2 enlazado con `aria-labelledby`), Field (etiqueta + control como función + error + ayuda, `aria-describedby` con el error primero), MoneyInput (se escribe libre «12,5», guarda céntimos con `parsePEN`, ordena a «12.50» al salir, avisa vacío/inválido/fuera de rango), EmptyState, StatCard, StatusBadge (tono + TEXTO, nunca solo color), ConfirmDialog (Radix Dialog; «Volver» primero y con el foco; `danger` = rojo; reemplazará a `components/ConfirmDialog.tsx` en la Etapa W) y DataTable (cabeceras que ordenan con `aria-sort`, vacío, caption).
 - Lógica pura en `domain/uiKit.ts` (+ 7 pruebas): `fieldIds`, `readMoney`, `moneyText`, `typingMoney`, `sortRows`/`nextSort`/`ariaSort`, `STATUS`/`statusOf`.

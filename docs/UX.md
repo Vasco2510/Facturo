@@ -11,6 +11,11 @@ Fuentes, las tres más citadas en la disciplina:
   y *Usability Engineering* (Academic Press, 1993).
 - **Ben Shneiderman** y otros, *Designing the User Interface* (Pearson, 6.ª ed., 2016): las «8 reglas de oro».
 
+Para ir más allá de estas tres: `docs/LIBROS.md` (Refactoring UI, Krug, Laws of UX, Designing Interfaces, Inclusive
+Components, Atomic Design, Form Design Patterns, The Pragmatic Programmer, Accelerate → regla → dónde se aplica) y
+`docs/REFERENCIAS.md` (galerías de pantallas, Square, Shopify POS, Loyverse, Toast, shadcn blocks, GOV.UK: qué se
+toma de cada uno).
+
 Quién usa Facturo: dueña o dueño de una bodega y su personal, con el celular en una mano, apuro, poca paciencia con la
 tecnología, a veces sin internet. Si una regla choca con eso, gana la persona apurada con una mano.
 

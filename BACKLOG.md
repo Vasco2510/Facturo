@@ -919,7 +919,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Terminado: pruebas de la lógica (MoneyInput, Field) y capturas del catálogo.
 
 #### Etapa V — Sistema de diseño (los 7 criterios)
-203. [todo] **Referencias y libros.** Investigar en línea: Mobbin (de pago: necesita cuenta de V45C0) y alternativas libres,
+203. [hecho 2026-12-25] **Referencias y libros.** Investigar en línea: Mobbin (de pago: necesita cuenta de V45C0) y alternativas libres,
     patrones de POS y back office (Square, Shopify POS, Toast, Loyverse), shadcn blocks. `docs/REFERENCIAS.md` con enlaces
     y qué se toma de cada uno. `docs/LIBROS.md`: libros de editoriales reconocidas (Refactoring UI, Don't Make Me Think, The
     Design of Everyday Things, Laws of UX — O'Reilly, Designing Interfaces — O'Reilly, Inclusive Components, Atomic Design,
