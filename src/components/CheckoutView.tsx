@@ -1,5 +1,5 @@
 import { productLabel } from '../domain/productProfile';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { bulkConflict, cartReducer, lineTotal, linesOverStock } from '../domain/cart';
 import { lastCountedLine } from '../domain/quickQty';
 import { addScanLog, type ScanLogItem } from '../domain/scanScreen';
@@ -47,6 +47,9 @@ import { MoreOptions } from './MoreOptions';
 import { canDecrease, lineTitle, removeQuestion, repeatedScan } from '../domain/cartRules';
 import { haptic } from '../domain/haptics';
 import { useBackClose } from '../session/backStack';
+
+// Bloque 249: la boleta (con el codificador de QR) se descarga recién al primer cobro; el service worker ya la guarda.
+const BoletaView = lazy(() => import('./BoletaView'));
 
 export function CheckoutView({ cashier }: { cashier: string }) {
   // El carrito en curso se guarda en el navegador: si se recarga la página a media venta, vuelve.
@@ -119,6 +122,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   }, []);
   const [paying, setPaying] = useState(false);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
+  const [boletaOpen, setBoletaOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Descuento a toda la venta: vive solo mientras dura la venta (no se guarda al recargar).
   const [saleDiscount, setSaleDiscount] = useState<DiscountInput | null>(null);
@@ -561,8 +565,25 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             {lastSale.payments.some((p) => p.changeCents) ? ` · Vuelto ${formatPEN(lastSale.payments.reduce((a, p) => a + (p.changeCents ?? 0), 0))}` : ''}
             {lastSale.customer ? ` · ${lastSale.customer.docType} ${lastSale.customer.docNumber}` : ''}
           </span>
-          <button type="button" onClick={() => printTicket(lastSale, settings)}><Ico name="imprimir" /> Imprimir ticket</button>
+          <span className="row">
+            <button type="button" onClick={() => setBoletaOpen(true)}><Ico name="recibo" /> Boleta</button>
+            <button type="button" onClick={() => printTicket(lastSale, settings)}><Ico name="imprimir" /> Imprimir ticket</button>
+          </span>
         </div>
+      )}
+
+      {lastSale && boletaOpen && (
+        <Suspense fallback={null}>
+          <BoletaView
+            sale={lastSale}
+            settings={settings}
+            onClose={(scanned) => {
+              setBoletaOpen(false);
+              inputRef.current?.focus();
+              if (scanned) void handleCode(scanned);
+            }}
+          />
+        </Suspense>
       )}
 
       {held.length > 0 && (
@@ -837,6 +858,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             setSaleDiscount(null);
             setPaying(false);
             setLastSale(sale);
+            setBoletaOpen(true);
             setMessage(null);
             dispatch({ type: 'clear' });
             inputRef.current?.focus();

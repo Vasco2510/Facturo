@@ -3,6 +3,27 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 17:25 UTC — Bloque 249: Boleta de venta electrónica con QR
+- Pedido de V45C0: al confirmar la venta sale la boleta mínima con QR de SUNAT, JPG o PDF, del alto de la pantalla, y un QR para que el cliente se la lleve. RUC de prueba.
+- `domain/boleta.ts`:
+  - `boletaFromSale` (RUC de prueba de SUNAT 20000000001, serie B001, correlativo = número de la venta, KGM si la cantidad tiene decimales);
+  - `sunatQrText` (RUC|03|serie|número|IGV|total|fecha|tipo doc|número|);
+  - `amountInWords` («SON: … CON 94/100 SOLES», con «veintiún mil»);
+  - `boletaPaper`: las mismas filas para la pantalla, el JPG y la impresora.
+- `domain/boletaLink.ts`: la boleta va comprimida (deflate del navegador) en el #fragmento del enlace. Sin servidor ni costo, y el DNI no pasa por ningún servidor. `boletaFromWire` es estricto: revisa tipos, largos y que los montos cuadren.
+- `domain/qr.ts`: QR con el codificador de zxing que ya estaba (sin paquete nuevo). Las pruebas lo dibujan y lo vuelven a leer con el lector de zxing.
+- Pantallas:
+  - `components/BoletaView.tsx`: a pantalla completa (100 dvh), papel + «Para el cliente», con Imagen JPG (compartir o descargar), Imprimir y Listo. Si el lector USB manda un código con la boleta abierta, se cierra y el código entra a la caja.
+  - `components/BoletaPublic.tsx`: la abre `main.tsx` cuando el enlace trae `#boleta=`, sin ingresar a la app; tiene Guardar imagen y Guardar PDF.
+  - `print/boletaImage.ts`: JPG en canvas (~150 KB) con marca de agua.
+- Mientras no se envíe a SUNAT, sello «PRUEBA · SIN VALOR LEGAL» y marca de agua: no se puede pasar por un comprobante real. Siguen el 251 (envío al beta de SUNAT, gratis) y el 252 (valor legal: certificado u OSE, con costo, decide V45C0).
+- Quedó pendiente, como bloque 250, la calibración de la factura → costo con las 13 fotos (hallazgos anotados ahí). No se tocó código de ese tema.
+- Pruebas:
+  - `npm test`: 1561 pasan.
+  - `npm run build`: OK (BoletaView 2.8 kB, aparte).
+  - lint: 0 errores, 82 avisos (igual que antes).
+  - e2e completo: 41 pasan; `e2e/boleta.e2e.ts` en los 4 proyectos, con axe sin hallazgos.
+
 ## 2026-12-25 16:49 UTC — Bloque 205: Tokens del sistema de diseño
 - `domain/designTokens.ts`:
   - `TYPE_SCALE` (xs…3xl, factor sobre `--font-size` del dueño, nunca < 12 px; con 16 px = la escala de siempre de Tailwind, así que nada cambió de tamaño);

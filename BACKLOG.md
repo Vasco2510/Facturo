@@ -937,6 +937,30 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     radios, elevación y tokens de estado (hover, activo, foco, deshabilitado, cargando, error, éxito, vacío), en
     `domain/designTokens.ts` y en Tailwind. `docs/DISENO.md` con ejemplos. Terminado: pruebas de los tokens (contraste de
     cada estado ≥ 3:1 en bordes y ≥ 4.5:1 en texto, para cada tema).
+249. [hecho 2026-12-25] **Boleta de venta electrónica con QR al confirmar la venta.** Pedido de V45C0 el 2026-12-25: al confirmar la
+    venta sale la boleta, mínima, con el QR de SUNAT, en JPG o PDF, del alto de la pantalla, y un QR para que el cliente se
+    la lleve. RUC de prueba de SUNAT (20000000001), serie B001, correlativo = número de la venta. Sello «PRUEBA · SIN VALOR
+    LEGAL» y marca de agua mientras no se envíe a SUNAT. El QR del cliente lleva la boleta comprimida en el #fragmento del
+    enlace: sin servidor, sin costo, el DNI no pasa por ningún servidor. Terminado: pruebas de dominio (QR que se vuelve a
+    leer con zxing, monto en letras, enlace de ida y vuelta, enlaces tocados rechazados), humo, e2e en los 4 proyectos con
+    axe sin hallazgos.
+250. [todo] **Calibrar la factura → costo unitario con las 13 fotos reales** (`.cache/facturas/`, nunca al repo: traen nombre, DNI y
+    dirección del dueño). Lo que mostraron las fotos (2026-12-25): cantidad «cajas-unidades» («1-», «-6», «2-3»: Bebidas)
+    y «cajas.unidades» («0.15» con CAX30: Cynkat; «0.016»: CMS); unidad NIU/UND = 1 aunque la descripción diga X12/X48
+    (Gloria, Jandy); líneas de bonificación a S/ 0.00 («BONIF.», «B.», 100 %, promo) que bajan el costo del mismo
+    producto; precio unitario con IGV e importe sin IGV en la misma línea (Bimbo) y al revés (Cynkat); ISC dentro del
+    valor final (Gloria); percepción que no es costo (Bebidas, Cynkat); «500MLX12» y «CAX30» sin detectar; docenas en
+    fracción («0.25 DOC» = 3: librería); pollo por kilo con unidades y kilos (Rico). Lector: Groq gratis no alcanza
+    (límite de 1000 tokens de salida por minuto: «Request too large»); pedir JSON compacto (líneas como listas), max_tokens
+    por proveedor, «Request too large» no es «cuota», y recomendar a V45C0 una clave gratis de Gemini (AI Studio).
+    Terminado: pruebas con fixtures anónimos de cada patrón y la corrida real comparada con lo transcrito a mano.
+251. [todo] **Enviar la boleta al ambiente de pruebas (beta) de SUNAT.** XML UBL 2.1 de la boleta, firma XML con un certificado de
+    prueba propio, zip y `sendBill` al servicio beta (gratis, usuario de pruebas de SUNAT), CDR guardado con la venta, el
+    resumen (hash) de la firma en el QR. En el Worker o en una función de Supabase, nunca la clave del certificado en el
+    navegador ni en el repo. Terminado: pruebas del XML contra el esquema y una boleta aceptada por el beta.
+252. [necesita a V45C0: pago — certificado digital u OSE/PSE, ambos con costo] **Boletas con valor legal.** Con el RUC real del
+    negocio: certificado digital propio (SEE del contribuyente) o un OSE/PSE, alta en SUNAT de la emisión electrónica, quitar
+    el sello de prueba (`BOLETA_CONFIG.test = false`), serie propia. Decidir proveedor y pagarlo es de V45C0.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
@@ -1070,7 +1094,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 29. [necesita a V45C0: decidir] **Pruebas de interfaz.** Instalar Testing Library + jsdom y probar el flujo
     escanear → cobrar → venta registrada.
 
-30. [necesita a V45C0: decidir proveedor] **Boleta/factura electrónica SUNAT.** Elegir un OSE/PSE con API y
+30. [reemplazado por los bloques 249, 251 y 252] **Boleta/factura electrónica SUNAT.** Elegir un OSE/PSE con API y
     enviar el comprobante al registrar la venta.
 
 31. [necesita a V45C0: decidir hosting] **Publicar la app** (por ejemplo Vercel o Netlify) para usarla en la

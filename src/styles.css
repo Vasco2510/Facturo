@@ -186,6 +186,19 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .ticket-name { text-align: center; font-weight: 700; font-size: 14px; }
 .ticket-logo { display: block; margin: 0 auto 4px; max-width: 40mm; max-height: 20mm; }
 .ticket-row { display: flex; justify-content: space-between; gap: 6px; }
+/* Bloque 249: papel de la boleta electrónica, en blanco y negro fijos como el ticket (el resto, al final del archivo). */
+.boleta-paper { position: relative; overflow: hidden; width: 72mm; max-width: 100%; box-sizing: border-box; padding: 10px; background: #fff; color: #000; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.35; box-shadow: var(--shadow-1, none); flex: none; }
+.boleta-paper hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
+.boleta-paper .center { text-align: center; }
+.boleta-paper .strong { font-weight: 700; }
+.boleta-paper .big { font-size: 16px; }
+.boleta-paper .small { font-size: 12px; }
+.boleta-pair { display: flex; justify-content: space-between; gap: 6px; }
+.boleta-text { overflow-wrap: anywhere; }
+.boleta-stamp { border: 2px solid #b00020; color: #b00020; font-weight: 700; text-align: center; padding: 4px; margin-bottom: 6px; }
+.boleta-paper.is-test::before { content: 'PRUEBA'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: 700; color: rgba(176, 0, 32, 0.1); transform: rotate(-35deg); pointer-events: none; }
+.boleta-qr { display: block; width: 38mm; height: 38mm; margin: 6px auto; }
+.print-root .boleta-paper { box-shadow: none; width: 72mm; }
 @media print {
   @page { size: 80mm auto; margin: 4mm; }
   body > *:not(.print-root) { display: none !important; }
@@ -1047,3 +1060,30 @@ label:has(> input[type='radio']:not([data-slot])), label:has(> input[type='check
 .tabs.small { flex-wrap: wrap; }
 /* T3: los nombres de columna en <code> no ensanchan la página. */
 code { overflow-wrap: anywhere; }
+
+/* Bloque 249: boleta de venta electrónica. Pantalla completa (100 dvh) con el papel y el QR para el cliente. El papel y
+   los QR van en blanco y negro fijos, como el ticket: un lector de QR y una impresora térmica los necesitan así. */
+.boleta-scrim { position: fixed; inset: 0; z-index: 45; display: flex; background: var(--glass-scrim); }
+.boleta-panel { width: 100%; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+.boleta-heading { font-size: 1rem; margin: 0.6rem 1rem 0.4rem; }
+.boleta-body { flex: 1; min-height: 0; display: flex; gap: 1rem; padding: 0 1rem; }
+.boleta-scroll { flex: 1 1 auto; min-width: 0; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 0.25rem 0 1rem; }
+.boleta-client { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; text-align: center; min-width: 0; }
+.boleta-client h3 { margin: 0; font-size: 1.1rem; }
+.boleta-client p { margin: 0; max-width: 32ch; }
+.boleta-client-qr { width: min(86vw, 58dvh); height: auto; border-radius: var(--radius, 8px); }
+.boleta-warn { color: var(--st-aviso-text, var(--text)); background: var(--st-aviso-bg, transparent); border: 1px solid var(--st-aviso-border, var(--border)); border-radius: var(--radius, 8px); padding: 0.4rem 0.6rem; }
+.show-cliente .boleta-scroll { display: none; }
+.show-cliente .boleta-client { display: flex; flex: 1; }
+.boleta-notice { margin: 0.25rem 1rem 0; }
+.boleta-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px)); background: var(--surface-1, var(--card)); border-top: 1px solid var(--border-soft, var(--border)); }
+.boleta-actions button { flex: 1 1 40%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+@media (min-width: 900px) {
+  .boleta-client, .show-cliente .boleta-client { display: flex; flex: 0 0 min(42vw, 460px); }
+  .show-cliente .boleta-scroll { display: flex; }
+  .boleta-toggle { display: none !important; }
+  .boleta-client-qr { width: min(100%, 60dvh); }
+  .boleta-actions button { flex: 1 1 0; }
+}
+.boleta-public { max-width: 480px; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.boleta-public .boleta-actions { width: 100%; background: transparent; border: 0; padding: 0; }

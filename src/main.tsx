@@ -1,9 +1,10 @@
-import { StrictMode, type ReactNode } from 'react';
+import { lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CloudApp } from './components/CloudApp';
 import { CloudGate } from './components/CloudGate';
 import { backend, cloudClient, initData, repo } from './data';
+import { BOLETA_HASH } from './domain/boletaLink';
 import type { CloudClient } from './data/cloudAuth';
 import { SettingsProvider } from './settings/SettingsContext';
 import { startOfflineSupport } from './pwa/register';
@@ -20,7 +21,20 @@ startOfflineSupport();
 // Bloque 220: el pitido grabado se decodifica de entrada para que la primera lectura ya suene con él.
 void preloadScanSound();
 
-void initData().then(async () => {
+// Bloque 249: el enlace del QR «llévate tu boleta» abre solo la boleta (viene en el #fragmento), sin ingresar a la app
+// ni abrir sus datos: es lo que ve el cliente en su celular.
+const BoletaPublic = lazy(() => import('./components/BoletaPublic'));
+if (window.location.hash.startsWith(BOLETA_HASH)) {
+  // Otro enlace en la misma pestaña (solo cambia el #): se vuelve a leer desde cero.
+  window.addEventListener('hashchange', () => window.location.reload());
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Suspense fallback={null}>
+        <BoletaPublic hash={window.location.hash} />
+      </Suspense>
+    </StrictMode>,
+  );
+} else void initData().then(async () => {
   let content: ReactNode;
   if (backend.kind === 'error') {
     content = <CloudGate client={null} configError={backend.message}>{null}</CloudGate>;

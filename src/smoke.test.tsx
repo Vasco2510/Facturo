@@ -597,4 +597,20 @@ describe('puerta de la nube (render en servidor)', () => {
     expect(cloudLogin).toContain('Dueña');
     expect(cloudLogin).not.toContain('Beto');
   });
+  it('bloque 249: la boleta con su QR de SUNAT y el QR para el cliente, y la página pública del enlace', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { default: BoletaView } = await import('./components/BoletaView');
+    const { default: BoletaPublic } = await import('./components/BoletaPublic');
+    const { DEFAULT_SETTINGS } = await import('./domain/settings');
+    const sale = {
+      id: 's1', number: 12, createdAt: '2026-12-25T10:00:00', cashier: 'Dueño', customer: null,
+      lines: [{ productId: 'p1', barcode: '1', name: 'Agua 625 ml', unitPriceCents: 150, quantity: 2, lineTotalCents: 300 }],
+      subtotalCents: 254, taxCents: 46, totalCents: 300, payments: [{ method: 'efectivo' as const, amountCents: 300 }], status: 'completed' as const,
+    };
+    const html = renderToString(createElement(BoletaView, { sale, settings: DEFAULT_SETTINGS, onClose: () => {} }));
+    for (const t of ['Boleta B001-00000012', 'BOLETA DE VENTA ELECTRÓNICA', 'PRUEBA · SIN VALOR LEGAL', 'QR SUNAT', 'Para el cliente', 'Imagen JPG', 'Listo']) expect(html).toContain(t);
+    expect(html).toContain('<svg');
+    expect(renderToString(createElement(BoletaPublic, { hash: '#boleta=xx' }))).toContain('Abriendo la boleta');
+  });
 });
