@@ -954,7 +954,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     (límite de 1000 tokens de salida por minuto: «Request too large»); pedir JSON compacto (líneas como listas), max_tokens
     por proveedor, «Request too large» no es «cuota», y recomendar a V45C0 una clave gratis de Gemini (AI Studio).
     Terminado: pruebas con fixtures anónimos de cada patrón y la corrida real comparada con lo transcrito a mano.
-251. [todo] **Enviar la boleta al ambiente de pruebas (beta) de SUNAT.** XML UBL 2.1 de la boleta, firma XML con un certificado de
+251. [en curso desde 2026-12-25 18:04 UTC] **Enviar la boleta al ambiente de pruebas (beta) de SUNAT.** XML UBL 2.1 de la boleta, firma XML con un certificado de
     prueba propio, zip y `sendBill` al servicio beta (gratis, usuario de pruebas de SUNAT), CDR guardado con la venta, el
     resumen (hash) de la firma en el QR. En el Worker o en una función de Supabase, nunca la clave del certificado en el
     navegador ni en el repo. Terminado: pruebas del XML contra el esquema y una boleta aceptada por el beta.

@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 18:10 UTC — Bloque 251 (fase 1 de 3): XML UBL 2.1 de la boleta
+- `domain/ublBoleta.ts`:
+  - `boletaUbl(boleta)` arma el XML 2.1 del comprobante 03 sin firmar, con `ext:ExtensionContent` vacío para la firma;
+  - el importe de cada línea se parte en base + IGV (`ublLines`), y el descuento global va con el código 02 del catálogo 53;
+  - `xmlText` escapa todo texto y quita los caracteres de control;
+  - `ublFileName` da el nombre RUC-03-SERIE-NÚMERO;
+  - `ublProblems` revisa que las bases cuadren con la op. gravada, con la tolerancia de S/ 1.00.
+- Supuestos que se confirman en el beta: cliente sin documento = tipo «-» y número «-», y todo gravado (código 10).
+- Siguen la fase 2 (firma XMLDSig con un certificado de prueba propio, en el servidor) y la 3 (zip + `sendBill` al beta de SUNAT, guardar el CDR).
+- Pruebas: 5 nuevas (XML bien formado, escape, sumas, descuento, cliente con DNI).
+
 ## 2026-12-25 18:01 UTC — Bloque 250: Calibrar la factura → costo unitario con fotos reales
 - Las 13 fotos reales de facturas (`.cache/facturas/`, privadas: nunca al repo) se transcribieron a mano; `costos-esperados.json` tiene las unidades y el costo esperado de 28 líneas. La prueba `src/tooling/invoiceCalibration.test.ts` compara lo leído por la IA con lo transcrito y solo corre en esta PC (en otra se salta).
 - `domain/invoiceCosts.ts`, con un fixture anónimo en las pruebas por cada patrón:
