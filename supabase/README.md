@@ -116,7 +116,8 @@ carga del catálogo— pasa por tres protecciones:
 2. **Las migraciones solo agregan:** `src/data/migrationSafety.test.ts` (parte de `npm test`) falla si una migración
    trae, fuera de las funciones, `drop table`, `drop column`, `drop schema`, `truncate`, `delete`, `update` o un cambio
    de tipo de columna. Se reescribe para que agregue (columna nueva con valor por defecto, copiar sin borrar lo viejo).
-   Solo si de verdad hace falta y el dueño lo aprobó: la línea anterior a la sentencia lleva
+   Solo si de verdad hace falta (desde el 2026-12-25 el agente puede decidirlo, con respaldo previo y el motivo en
+   PROGRESS): la línea anterior a la sentencia lleva
    `-- aprobado-borra-datos: <motivo y bloque>`.
 3. **Restaurar:** `bash scripts/db-restore.sh .cache/respaldos/<carpeta> --confirmo-reemplazar` reemplaza los datos
    por los del respaldo en UNA transacción (si falla, no cambia nada), después de respaldar el estado actual
@@ -138,7 +139,7 @@ diarios fuera de la PC: **Supabase Pro** (respaldo diario automático, 7 días) 
 - El trigger `on_auth_user_created` en `auth.users`, los buckets y las políticas de `storage.objects` usan solo lo que
   Supabase ya trae.
 
-## Después de aplicar (con V45C0)
+## Después de aplicar
 1. Crear el primer usuario en Auth y, en el editor SQL: `update profiles set role = 'owner' where id = '<id>';`
 2. Con ese dueño, `select set_user_pin(auth.uid(), '<pin>');` (y, mientras la caja use el PIN de antes, `select set_admin_pin('<pin>');`).
 3. Los demás usuarios (bloque 176): en la app, Equipo › Usuarios › «+ Invitar usuario» (correo, nombre, rol y permisos).

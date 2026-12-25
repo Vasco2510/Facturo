@@ -22,5 +22,6 @@ Desde el 2026-12-21 (autorizado por V45C0) un bloque **puede instalar paquetes**
 - Nada de `--force` ni `--legacy-peer-deps` sin anotar el motivo.
 - Herramientas que descargan binarios (por ejemplo los navegadores de Playwright) guardan todo fuera del repo.
 
-## Sigue prohibido sin V45C0
-Crear cuentas, poner claves en el repo (es público), pagar servicios, publicar la app y aprobar migraciones que borren datos.
+## Lo único prohibido (V45C0, 2026-12-25)
+**Pagar servicios**: nada que cueste dinero (método de pago, subir de plan, pasar de una cuota gratis, extras de pago).
+Todo lo demás se puede (ver CLAUDE.md › Permissions). Como protección sigue sin ir ninguna clave al repo, que es público.

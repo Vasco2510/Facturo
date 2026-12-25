@@ -14,12 +14,15 @@ primero disponible.
 6. Marca `[hecho AAAA-MM-DD]`, agrega una entrada arriba en `PROGRESS.md` y actualiza README/ROADMAP si cambió
    algo que el usuario ve.
 7. **Git:** trabaja en la rama `desarrollo`. Al terminar, un commit `Bloque N: título` con todo el bloque
-   (incluidos BACKLOG y PROGRESS) y `git push origin desarrollo`. Nunca a `main`, nunca `--force`, nunca merge:
-   el dueño revisa y une el PR `desarrollo → main`.
+   (incluidos BACKLOG y PROGRESS) y `git push origin desarrollo`. Desde el 2026-12-25 se puede unir el PR
+   `desarrollo → main` cuando pasan las pruebas y el build; evita `--force`.
 8. **Paquetes npm:** se pueden instalar si cumplen `docs/PAQUETES.md` (licencia permitida, motivo en PROGRESS, lockfile
-   en el commit). Si un bloque necesita una cuenta, una clave, un pago o una decisión del dueño: no lo hagas; márcalo
-   `[necesita a V45C0: motivo]`, anótalo en `PROGRESS.md`, haz commit y pasa al siguiente.
-9. No crear cuentas ni publicar la app. Un bloque por agente: al terminarlo, detente (el scheduler lanza el siguiente).
+   en el commit).
+9. **Permisos (V45C0, 2026-12-25): todo está permitido menos pagar servicios.** Se puede publicar la app, cargar
+   secretos desde `.env.local`, aplicar migraciones al proyecto real (con respaldo), usar planes y cuentas gratis.
+   Si un paso cuesta dinero, o necesita de verdad una decisión o la presencia del dueño: márcalo
+   `[necesita a V45C0: motivo]`, anótalo en `PROGRESS.md`, haz commit y pasa al siguiente. Ninguna clave en el repo
+   (es público). Un bloque por agente: al terminarlo, detente (el scheduler lanza el siguiente).
 
 Estados posibles: `[todo]` · `[en curso desde AAAA-MM-DD HH:MM UTC]` · `[hecho AAAA-MM-DD]` · `[necesita a V45C0: …]`
 
@@ -766,7 +769,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Supabase (`GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`); `backend.test.ts` falla si
     alguna aparece en `src/`. Terminado: pruebas de la cadena con fetch falso (Groq ok; Groq 429 → siguiente; todo cae →
     Claude; sin Claude → reglas), del orden y de la pausa; prueba real local con la clave de Groq de `.env.local`.
-226. [necesita a V45C0: guardar las claves como secretos de Supabase y desplegar ai-proxy] **Encender la IA del dictado.**
+226. [necesita a V45C0: solo un access token de Supabase en .env.local (SUPABASE_ACCESS_TOKEN); con él el agente carga los secretos y despliega ai-proxy] **Encender la IA del dictado.**
     La clave de Groq ya está en `.env.local` como `GROQ_API_KEY` (probada el 2026-12-23: 11 modelos, Whisper incluido).
     Falta: `supabase secrets set GROQ_API_KEY=…` (y si quiere, cuentas gratis de Gemini y OpenRouter; Anthropic al
     final), `supabase functions deploy ai-proxy` y probar un dictado real. Terminado: un producto dictado de verdad con
@@ -910,7 +913,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     PROGRESS, scheduler, reglas de datos y migraciones, checklist de diseño) y la lista para poner Facturo en un negocio
     nuevo (datos, marca, equipo, catálogo, capacitación). Terminado: el playbook, enlazado desde README.
 218. [todo] **Portafolio.** Caso de estudio (problema, decisiones, arquitectura, antes/después con capturas automáticas) y
-    modo demo con datos de ejemplo. Publicarlo necesita a V45C0. Terminado: `docs/portafolio/` y la demo local.
+    modo demo con datos de ejemplo. Se puede publicar (plan gratis). Terminado: `docs/portafolio/` y la demo local.
 219. [todo] **Investigación: turno de noche.** Cómo avanzar bloques de noche sin quedarse sin tokens: tamaño de bloque,
     modelos por tipo de tarea, contexto mínimo por agente, tareas programadas en la nube, presupuesto y corte seguro.
     Solo documento (`docs/TURNO-NOCHE.md`), sin implementar. Terminado: el documento con una propuesta y su costo estimado.

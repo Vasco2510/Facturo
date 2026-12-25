@@ -38,7 +38,7 @@ bash scripts/db-restore.sh <carpeta> --confirmo-reemplazar   # one transaction; 
 **The owner's data must never be lost:** `db-apply.sh` backs up before applying migrations or loading the catalog (and
 stops if the backup fails); migrations may only ADD — `src/data/migrationSafety.test.ts` fails on top-level drop
 table/column/schema, truncate, delete, update or column type changes unless the previous line says
-`-- aprobado-borra-datos: <motivo>` (only with V45C0's approval). Details: `supabase/README.md` › «Los datos del dueño». A new migration must also add
+`-- aprobado-borra-datos: <motivo>` (allowed since 2026-12-25 when the change needs it: backup first, reason in the line and in PROGRESS). Details: `supabase/README.md` › «Los datos del dueño». A new migration must also add
 its objects to the lists in `scripts/db-check.sql` (run_local.sh runs it strict and fails otherwise).
 `npm test` and `npm run build` must both pass before a change is considered done.
 
@@ -49,13 +49,21 @@ Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. 
 - Every block has a "Terminado:" criterion, usually tests in `src/**/*.test.ts`.
 - Add a new entry at the **top** of `PROGRESS.md` (date/time UTC, block, what was done, test count, tsc/build status).
 - Git: GitHub repo `Vasco2510/Facturo` (public). Work on branch `desarrollo`, one commit per block
-  (`Bloque N: título`), then `git push origin desarrollo`. Never commit to `main`, never force-push, never merge — the owner
-  merges the PR `desarrollo → main`.
+  (`Bloque N: título`), then `git push origin desarrollo`. Since 2026-12-25 the PR `desarrollo → main` may be merged
+  (`gh pr merge`) once `npm test`, `npm run build` (and SQL tests if `supabase/` changed) pass; avoid force-push.
 - Blocks are run by a scheduler (one background agent per block, checked every 10 min): do exactly one block, then stop.
 - npm packages MAY be installed (approved by V45C0 on 2026-12-21) when they follow `docs/PAQUETES.md`: allowed license
   (checked over the whole `package-lock.json` by `src/tooling/depsPolicy.test.ts`), reason in PROGRESS, dev tools as
-  devDependencies, lockfile in the same commit. Still never: create accounts, add keys, pay for services or publish the
-  app. Blocks needing that are marked `[necesita a V45C0: motivo]` and skipped. Pushing to `desarrollo` is part of every block.
+  devDependencies, lockfile in the same commit. Pushing to `desarrollo` is part of every block.
+- **Permissions (V45C0, 2026-12-25): everything is allowed except paying for services.** Allowed without asking: deploy
+  (`wrangler deploy`, Supabase functions), set Worker/Supabase secrets from `.env.local`, apply migrations to the real
+  project (`db-apply.sh`, which backs up first), merge the PR, install packages, use free tiers/free accounts, create API
+  tokens with minimal scopes. **Forbidden: anything that costs money** — adding a payment method, upgrading a plan, going
+  past a free quota (keep caps such as `WEB_CAPS` below each free tier), paid add-ons. If a step would cost, stop and
+  mark the block `[necesita a V45C0: pago — motivo]`. Kept as protections (they guard the owner, not limit the agent):
+  no key or secret in the repo (it is public: a leaked key gets abused and billed), never print secrets, back up before
+  touching real data, tests + build before «done». Blocks that only need a real decision or the owner in person
+  (choosing a provider, testing on their phone) stay `[necesita a V45C0: motivo]`.
 - Current plan (Stages U–Y, blocks 196–219, before the Almacén): `docs/PLAN-REDISENO.md` — tools (Playwright, axe,
   ESLint, Tailwind v4 + shadcn/ui wired to the owner's theme vars), design system, screen-by-screen redesign, CI,
   playbook and portfolio.
