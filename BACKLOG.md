@@ -887,7 +887,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     venta en el historial. `npm run e2e`. Terminado: `npm run e2e` pasa y deja las capturas.
 198. [hecho 2026-12-22] **Accesibilidad automática.** `@axe-core/playwright` en cada pantalla recorrida; los errores de hoy quedan en una
     línea base (`e2e/axe-base.json`) y la prueba falla con cualquier error **nuevo**. Terminado: e2e en verde y la base anotada en PROGRESS.
-199. [todo] **Lint.** ESLint (configuración plana) con typescript-eslint, react-hooks y jsx-a11y; si typescript-eslint no
+199. [hecho 2026-12-25] **Lint.** ESLint (configuración plana) con typescript-eslint, react-hooks y jsx-a11y; si typescript-eslint no
     soporta TypeScript 7, usar el analizador sin tipos y anotarlo. Lo que falla hoy queda como advertencia con número;
     lo nuevo es error. `npm run lint`. Terminado: `npm run lint` sin errores.
 200. [todo] **Tailwind v4 conectado al tema.** `tailwindcss` + `@tailwindcss/vite` **sin preflight** (los estilos actuales no

@@ -21,6 +21,7 @@ npm test                    # vitest run (all tests, node environment)
 npx vitest run src/domain/csv.test.ts      # one file
 npx vitest run -t "texto del it"           # by test name
 npm run typecheck           # tsc
+npm run lint                # ESLint 9 (block 199): Babel parser without types (typescript-eslint has no TS 7 support), react-hooks + jsx-a11y; today's debt = warnings with counts in eslint.config.js, new rules are errors
 npm run e2e                 # Playwright (block 197): real Chromium, local backend; walks every screen (pc/celular × claro/oscuro), screenshots → .cache/capturas/
 npm run deps:check          # license policy over package-lock (docs/PAQUETES.md) + npm audit
 npm run build               # tsc + vite build (also emits dist/sw.js)

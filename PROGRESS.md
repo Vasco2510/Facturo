@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 15:02 UTC — Bloque 199: Lint
+- `eslint.config.js` (configuración plana): ESLint 9 + `@eslint/js` recomendado, `react-hooks` y `jsx-a11y` recomendados en `.tsx`, `globals`.
+- typescript-eslint **no** soporta TypeScript 7 (pide < 6.1 y TS 7 no trae la API de JavaScript) → analizador `@babel/eslint-parser` sin tipos; `tsc` sigue con tipos y variables sin usar (no-unused-vars/no-undef apagadas). Anotado en `docs/PAQUETES.md`.
+- Deuda de hoy como advertencia con su número en el archivo (82 en total: react-hooks 43, jsx-a11y 34, no-unsafe-finally 4 en `scripts/supabase-smoke.ts`); el resto es error. Espacio duro de `formatPEN` y regex de control permitidos a propósito.
+- `npm run lint` → 0 errores. Paquetes (dev, MIT): eslint 9.39.5, @eslint/js 9, @babel/eslint-parser, @babel/core, eslint-plugin-react-hooks 7.1.1, eslint-plugin-jsx-a11y 6.10.2, globals 17; `npm audit` 0 avisos. Motivo: revisar hooks y accesibilidad antes del rediseño (Etapa U).
+- 1457 pruebas en 180 archivos; tsc y build OK.
+
 ## 2026-12-25 14:56 UTC — Bloque 234: «Más opciones» en cada pantalla
 - `components/MoreOptions.tsx`: botón «Más opciones» (ícono de tres puntos, `aria-expanded`/`aria-controls`) con un
   panel que se cierra con Escape (el foco vuelve al botón), con «atrás» (`useBackClose`, no sale de la pantalla), al
