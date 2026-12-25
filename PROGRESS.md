@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 00:33 UTC — Bloque 237: Cadena de buscadores web
+Cadena de buscadores web para el precio de mercado (pedido de V45C0: «tengamos las otras como un sistema de fallback… a prueba de casos complicados»).
+- `src/domain/webSearch.ts`: proveedores Tavily → Serper → Brave → SerpApi (petición y lectura de cada respuesta a `WebItem`), `usableKey` (rechaza vacías, cortas o de ejemplo), `outcomeOf` (ok / cupo 429-402 / clave 401-403 / caído / raro) y pausas por proveedor (1 h, 6 h, 60 s, 5 min).
+- `worker/webKeys.ts`: los nombres de las variables viven solo aquí (no en `src/`); el Worker y el middleware de Vite leen las claves con `webKeysFromEnv`.
+- `livePrices.ts`: `pricesFromWebItems` (https, un precio por sitio, sin las tiendas directas, mismo producto, S/ o PEN, no por kg/L); `searchWeb` recorre la cadena con presupuesto de 4,5 s y máx. 2,5 s por proveedor, pausa al que falla, para tras dos respuestas sin precios; `dropWebOutliers`; `LiveAnswer.webVia`.
+- `.env.example`, `backend.test.ts` (las 4 claves nunca en `src/` ni con VITE_), RETOMAR §2.3, CLAUDE.md.
+- Prueba real con la clave de Brave de V45C0 vía el middleware: `web: true`, `webVia: Brave`, precios web + Tottus.
+Tests: 1328 pasan (173 archivos). tsc limpio, build OK.
+
 ## 2026-12-24 23:58 UTC — Bloque 236: «Completar ficha» y movimiento suave
 - Cuadro de precios de mercado: nuevo botón verde «Completar ficha» (pequeño, delgado, en negrita; token fijo `--go` #15803d, texto con 5:1 de contraste). Solo aparece si quien está en la Caja puede registrar productos. Abre el alta rápida precargada y baja suave hasta ella; si se estaba en la cámara, la cierra.
 - `domain/fichaFill.ts` (con pruebas):

@@ -65,9 +65,11 @@ público). Claves:
 Archivos estáticos y, desde el bloque 232, un Worker pequeño (`worker/index.ts`) que solo atiende `/api/precios`
 (precios de mercado en vivo; no usa claves ni variables). `wrangler.jsonc` publica `./dist` con el nombre `facturo`
 (debe ser igual al nombre del proyecto en Cloudflare); `run_worker_first` hace que solo `/api/*` pase por el Worker.
-Búsqueda web de precios (bloque 235, opcional): crear la cuenta gratis de Brave Search API y poner la clave con
-`npx wrangler secret put BRAVE_SEARCH_API_KEY` (o en el panel: Worker › Settings › Variables and Secrets, tipo Secret).
-Sin ella la app consulta solo las tiendas (Plaza Vea, Metro, Wong, Tottus, Makro). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
+Búsqueda web de precios (bloques 235 y 237, opcional): cadena Tavily → Serper → Brave → SerpApi; se usan las que
+tengan clave, en ese orden, y la que agota su cupo o falla queda en pausa (cupo 1 h, clave mala 6 h, caída 1 min).
+Secretos del Worker (panel: Worker › Settings › Variables and Secrets, tipo Secret, o `npx wrangler secret put …`):
+`TAVILY_API_KEY`, `SERPER_API_KEY`, `BRAVE_SEARCH_API_KEY`, `SERPAPI_API_KEY`. En la PC, las mismas en `.env.local`.
+Sin ninguna la app consulta solo las tiendas (Plaza Vea, Metro, Wong, Tottus, Makro). En Workers & Pages › Create application, conectar `Vasco2510/Facturo`: comando de
 compilación `npm run build`, publicación `npx wrangler deploy`, rama `desarrollo` hasta que se fusione el PR. Las
 variables van como **variables de compilación** (Build variables), no las del Worker en ejecución, porque Vite las
 incrusta al compilar: `NODE_VERSION=22`, `VITE_BACKEND=supabase`, URL y clave publishable; nunca `SUPABASE_DB_URL`.

@@ -7,9 +7,9 @@ import {
   liveSummaryText,
   lookupLivePrices,
   parseVtexByName,
-  parseWebSearch,
+  dropWebOutliers,
+  pricesFromWebItems,
   solesIn,
-  webSearchUrl,
   variantClash,
   readLiveAnswer,
   readLiveQuery,
@@ -166,48 +166,103 @@ describe('consulta en vivo: lo que recibe la app', () => {
   });
 });
 
-describe('consulta en vivo: la web (bloque 235)', () => {
-  const brave = (results: { title: string; url: string; description?: string; extra_snippets?: string[] }[]) => ({ web: { results } });
+describe('consulta en vivo: la web (bloques 235 y 237)', () => {
+  const braveJson = (results: { title: string; url: string; description?: string; extra_snippets?: string[] }[]) => ({ web: { results } });
+  const item = (title: string, url: string, ...text: string[]) => ({ title, url, text });
+  const Q = 'Chocolate Sublime 30 g';
 
-  it('arma «… precio» y lee precios en soles', () => {
-    expect(webSearchUrl('Chocolate Sublime 30 g')).toContain('q=Chocolate+Sublime+30+g+precio');
+  it('lee precios en soles, no por kilo ni por litro', () => {
     expect(solesIn('Oferta S/ 2.30 c/u')).toBe(230);
     expect(solesIn('S/.2,30')).toBe(230);
     expect(solesIn('S/ 12')).toBe(1200);
+    expect(solesIn('PEN 4.50')).toBe(450);
     expect(solesIn('USD 2.30')).toBeNull();
+    expect(solesIn('S/ 12.90 x kg')).toBeNull();
+    expect(solesIn('S/ 3.50/L · S/ 1.75 la botella')).toBe(175);
   });
 
   it('un sitio por dominio, con precio, del mismo producto y sin repetir las tiendas directas', () => {
-    const json = brave([
-      { title: 'Chocolate Sublime Clásico 30 g - Vivanda', url: 'https://www.vivanda.com.pe/sublime/p', description: 'Precio S/ 2.50' },
-      { title: 'Chocolate Sublime 30g', url: 'https://www.vivanda.com.pe/otro', description: 'S/ 2.40' },
-      { title: 'Chocolate Sublime 30 g | Plaza Vea', url: 'https://www.plazavea.com.pe/x/p', description: 'S/ 2.10' },
-      { title: 'Chocolate Sublime Almendras 30 g', url: 'https://bodega.pe/a', description: 'S/ 3.00' },
-      { title: 'Chocolate Sublime 72 g', url: 'https://bodega.pe/b', description: 'S/ 5.00' },
-      { title: 'Chocolate Sublime 30 g', url: 'https://sinprecio.pe/c', description: 'Rico chocolate' },
-      { title: 'Chocolate Sublime 30 g', url: 'https://otra.pe/d', extra_snippets: ['Ahora a S/ 2.20'] },
-      { title: 'Chocolate Sublime 30 g', url: 'http://inseguro.pe/e', description: 'S/ 1.00' },
-    ]);
-    const got = parseWebSearch(json, 'Chocolate Sublime 30 g');
-    expect(got.map((r) => [r.label, r.priceCents, r.match])).toEqual([['vivanda.com.pe', 250, 'web'], ['otra.pe', 220, 'web']]);
+    const got = pricesFromWebItems([
+      item('Chocolate Sublime Clásico 30 g - Vivanda', 'https://www.vivanda.com.pe/sublime/p', 'Precio S/ 2.50'),
+      item('Chocolate Sublime 30g', 'https://www.vivanda.com.pe/otro', 'S/ 2.40'),
+      item('Chocolate Sublime 30 g | Plaza Vea', 'https://www.plazavea.com.pe/x/p', 'S/ 2.10'),
+      item('Chocolate Sublime 30 g', 'https://www.makro.plazavea.com.pe/x/p', 'S/ 2.00'),
+      item('Chocolate Sublime Almendras 30 g', 'https://bodega.pe/a', 'S/ 3.00'),
+      item('Chocolate Sublime 72 g', 'https://bodega.pe/b', 'S/ 5.00'),
+      item('Chocolate Sublime 30 g', 'https://sinprecio.pe/c', 'Rico chocolate'),
+      item('Chocolate <b>Sublime</b> 30 g', 'https://otra.pe/d', 'Ahora a S/ 2.20'),
+      item('Chocolate Sublime 30 g', 'http://inseguro.pe/e', 'S/ 1.00'),
+      item('Chocolate Sublime 30 g', 'javascript:alert(1)', 'S/ 1.00'),
+    ], Q);
+    expect(got.map((r) => [r.label, r.priceCents, r.name])).toEqual([['vivanda.com.pe', 250, 'Chocolate Sublime Clásico 30 g - Vivanda'], ['otra.pe', 220, 'Chocolate Sublime 30 g']]);
   });
 
-  it('con clave se busca en la web a la vez que en las tiendas; sin clave, no', async () => {
-    const webJson = brave([{ title: 'Chocolate Sublime 30 g', url: 'https://vivanda.com.pe/x', description: 'S/ 2.50' }]);
-    const { fetch, calls } = fakeFetch({ 'api.search.brave.com': webJson });
-    const withKey = await lookupLivePrices({ ean: EAN, q: 'Chocolate Sublime 30 g' }, { fetch, now: () => NOW, robots: new Map(), webKey: 'clave' });
-    expect(withKey.web).toBe(true);
-    expect(withKey.results.map((r) => r.label)).toEqual(['vivanda.com.pe']);
-    expect(calls.filter((c) => c.url.includes('brave'))).toHaveLength(1);
-    const noKey = await lookupLivePrices({ ean: EAN, q: 'Chocolate Sublime 30 g' }, { fetch, now: () => NOW, robots: new Map() });
-    expect(noKey.web).toBe(false);
-    expect(calls.filter((c) => c.url.includes('brave'))).toHaveLength(1);
+  it('precios raros de la web no mueven el promedio', () => {
+    const shop = (p: number) => ({ source: 'plazavea', label: 'Plaza Vea', name: 'x', priceCents: p, regularCents: p, offer: false, url: '', match: 'codigo' as const });
+    const web = (p: number, host: string) => ({ ...shop(p), source: host, label: host, match: 'web' as const });
+    expect(dropWebOutliers([shop(210), web(230, 'a.pe'), web(2400, 'pack.pe'), web(50, 'viejo.pe')]).map((r) => r.source)).toEqual(['plazavea', 'a.pe']);
+    expect(dropWebOutliers([web(230, 'a.pe'), web(240, 'b.pe'), web(2500, 'c.pe')]).map((r) => r.source)).toEqual(['a.pe', 'b.pe']);
+    expect(dropWebOutliers([web(230, 'a.pe'), web(2500, 'c.pe')])).toHaveLength(2); // con 2 no se sabe cuál es el raro
   });
 
-  it('cupo agotado o clave mala: «la web» no respondió, lo demás sigue', async () => {
-    const { fetch: base } = fakeFetch({});
-    const fetch: LiveDeps['fetch'] = (url, init) => (url.includes('brave') ? Promise.resolve({ status: 429, text: async () => '' }) : base(url, init));
-    const a = await lookupLivePrices({ ean: EAN, q: 'Chocolate Sublime 30 g' }, { fetch, now: () => NOW, robots: new Map(), webKey: 'clave' });
-    expect(a.failed).toEqual(['la web']);
+  it('sin clave no se busca en la web', async () => {
+    const { fetch, calls } = fakeFetch({});
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, { fetch, now: () => NOW, robots: new Map() });
+    expect(a.web).toBe(false);
+    expect(calls.some((c) => /tavily|serper|brave|serpapi/.test(c.url))).toBe(false);
+  });
+
+  it('la cadena: el primero con clave responde; el resto no se gasta', async () => {
+    const { fetch, calls } = fakeFetch({ 'api.tavily.com': { results: [{ title: Q, url: 'https://vivanda.com.pe/x', content: 'S/ 2.50' }] } });
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, { fetch, now: () => NOW, robots: new Map(), webKeys: { tavily: 't', brave: 'b' } });
+    expect(a.web).toBe(true);
+    expect(a.webVia).toBe('Tavily');
+    expect(a.results.map((r) => r.label)).toEqual(['vivanda.com.pe']);
+    expect(calls.some((c) => c.url.includes('brave'))).toBe(false);
+  });
+
+  it('cupo agotado o clave mala: pausa y pasa al siguiente; la próxima consulta ya no lo intenta', async () => {
+    const { fetch: base, calls } = fakeFetch({ 'google.serper.dev': { organic: [{ title: Q, link: 'https://bodega.pe/x', snippet: 'S/ 2.40' }] } });
+    const fetch: LiveDeps['fetch'] = (url, init) => (url.includes('tavily') ? Promise.resolve({ status: 429, text: async () => '' }) : base(url, init));
+    const webPauses = new Map();
+    const deps = { fetch, now: () => NOW, robots: new Map(), webKeys: { tavily: 't', serper: 's' }, webPauses };
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, deps);
+    expect(a.webVia).toBe('Serper');
+    expect(a.results.map((r) => r.priceCents)).toEqual([240]);
+    expect(webPauses.get('tavily')).toBeGreaterThan(NOW);
+    const tavilyCalls = calls.filter((c) => c.url.includes('tavily')).length;
+    await lookupLivePrices({ ean: EAN, q: 'Inca Kola 500 ml' }, deps);
+    expect(calls.filter((c) => c.url.includes('tavily')).length).toBe(tavilyCalls);
+  });
+
+  it('todos fallan: «la web» no respondió y las tiendas siguen', async () => {
+    const { fetch: base } = fakeFetch({ 'www.plazavea.com.pe/api/catalog_system/pub/products/search?fq=alternateIds_Ean': [vtexItem('Chocolate SUBLIME 30g', EAN, 2.1)] });
+    const fetch: LiveDeps['fetch'] = (url, init) =>
+      url.includes('tavily') ? Promise.resolve({ status: 401, text: async () => '' }) : url.includes('brave') ? Promise.reject(new Error('sin red')) : base(url, init);
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, { fetch, now: () => NOW, robots: new Map(), webKeys: { tavily: 't', brave: 'b' } });
+    expect(a.failed).toContain('la web');
+    expect(a.results.map((r) => r.source)).toEqual(['plazavea']);
+  });
+
+  it('respuesta rara (no es JSON o cambió la forma): se trata como falla y se pasa al siguiente', async () => {
+    const { fetch: base } = fakeFetch({ 'api.search.brave.com': braveJson([{ title: Q, url: 'https://otra.pe/d', description: 'S/ 2.20' }]) });
+    const fetch: LiveDeps['fetch'] = (url, init) => (url.includes('tavily') ? Promise.resolve({ status: 200, text: async () => '<html>' }) : base(url, init));
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, { fetch, now: () => NOW, robots: new Map(), webKeys: { tavily: 't', brave: 'b' } });
+    expect(a.webVia).toBe('Brave');
+  });
+
+  it('un buscador colgado no se come el tiempo de los demás', async () => {
+    const { fetch } = fakeFetch({ 'serpapi.com': { organic_results: [{ title: Q, link: 'https://otra.pe/d', snippet: 'S/ 2.20' }] } }, { slow: ['tavily'] });
+    const t0 = Date.now();
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, { fetch, timeoutMs: 400, robots: new Map(), webKeys: { tavily: 't', serpapi: 'p' } });
+    expect(Date.now() - t0).toBeLessThan(3_000);
+    expect(a.webVia).toBe('SerpApi');
+  });
+
+  it('sin precios en uno, prueba uno más y para (no gasta el cupo de todos)', async () => {
+    const { fetch, calls } = fakeFetch({ 'api.tavily.com': { results: [] }, 'google.serper.dev': { organic: [] }, 'api.search.brave.com': braveJson([]) });
+    const a = await lookupLivePrices({ ean: EAN, q: Q }, { fetch, now: () => NOW, robots: new Map(), webKeys: { tavily: 't', serper: 's', brave: 'b' } });
+    expect(a.failed).not.toContain('la web');
+    expect(calls.some((c) => c.url.includes('brave'))).toBe(false);
   });
 });

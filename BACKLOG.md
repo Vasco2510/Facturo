@@ -821,6 +821,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     nombre, presentación y el precio promedio; la ficha no se guarda sin nombre, precio y presentación; al cambiar de
     sección la pantalla entra suave desde abajo o desde arriba. Terminado: pruebas, smoke y prueba real.
 
+237. [hecho 2026-12-25] **Cadena de buscadores web.** Pedido de V45C0 el 2026-12-24: la búsqueda «… precio» no depende de un solo
+   servicio. Tavily → Serper → Brave → SerpApi, cada uno solo si su clave existe (secreto del Worker / .env.local); si uno
+   se queda sin cupo, rechaza la clave, se cae o responde raro, se pausa y se pasa al siguiente sin gastar todo el tiempo.
+   Precios web absurdos frente a las tiendas se descartan. Terminado: `webSearch.test.ts` y `livePrices.test.ts` cubren
+   cadena, pausas, proveedor colgado, respuesta vacía y valores atípicos; prueba real con Brave.
+
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->
 

@@ -3,7 +3,8 @@
  * consulta en vivo, todo a la vez:
  * - las tiendas con catálogo público (`LIVE_STORES`): Plaza Vea, Metro, Wong y Makro (VTEX: por código y, si no
  *   aparece, por «nombre + presentación») y Tottus (por nombre);
- * - y, si hay clave de un buscador (`webKey`, Brave Search), la web en general con «nombre + presentación + precio»:
+ * - y, si hay clave de algún buscador (`webKeys`: cadena Tavily → Serper → Brave → SerpApi, webSearch.ts), la web
+ *   en general con «nombre + presentación + precio»:
  *   cualquier sitio que muestre el precio en soles (bodegas en línea, farmacias, otros supermercados…).
  *
  * Las tiendas no aceptan llamadas del navegador (CORS), así que esto corre en el servidor: el Worker de Cloudflare
@@ -31,6 +32,7 @@ import {
   type MarketStoreId,
 } from './marketPrices';
 import type { Cents } from './types';
+import { activeProviders, outcomeOf, pauseProvider, type WebItem, type WebKeys, type WebPauses } from './webSearch';
 
 /** Tiempo máximo por fuente (todas sus consultas juntas). */
 export const LIVE_TIMEOUT_MS = 4_000;
@@ -144,39 +146,36 @@ export function parseVtexByName(json: unknown, store: string, q: string, barcode
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Búsqueda web (Brave Search API)
-
-export const WEB_SEARCH_URL = 'https://api.search.brave.com/res/v1/web/search';
-
-/** «Chocolate Sublime 30 g precio»: la forma de búsqueda que mejor trae precios. */
-export function webSearchUrl(q: string): string {
-  return `${WEB_SEARCH_URL}?${new URLSearchParams({ q: `${q} precio`, count: '10', search_lang: 'es', safesearch: 'strict' })}`;
-}
+// Búsqueda web (bloque 237: cadena de buscadores en webSearch.ts)
 
 /** Dominios que ya se consultan directo (no se repiten desde la web). */
 const DIRECT_HOSTS = LIVE_STORES.map((s) => new URL(s.base).hostname.replace(/^www\./, ''));
 
-/** «S/ 2.30», «S/.2,30», «S/ 12.90» → céntimos; el primero que aparezca. */
+/**
+ * «S/ 2.30», «S/.2,30», «S/ 12.90», «PEN 2.30» → céntimos; el primero que aparezca. No cuenta precios por kilo o por
+ * litro («S/ 12.90 x kg», «S/ 3.50/L»): no son el precio del paquete.
+ */
 export function solesIn(text: string): Cents | null {
-  const m = text.match(/S\/\.?\s?(\d{1,4}(?:[.,]\d{1,2})?)(?!\d)/);
-  if (!m) return null;
-  const n = Number(m[1].replace(',', '.'));
-  return Number.isFinite(n) && n > 0 && n < 100_000 ? Math.round(n * 100) : null;
+  const re = /(?:S\/\.?|PEN)\s?(\d{1,4}(?:[.,]\d{1,2})?)(?![\d.,])(\s*(?:x|\/|por)\s*(?:kg|kilo|lt|litro|l|100\s?g)\b)?/gi;
+  for (const m of text.matchAll(re)) {
+    if (m[2]) continue;
+    const n = Number(m[1].replace(',', '.'));
+    if (Number.isFinite(n) && n > 0 && n < 100_000) return Math.round(n * 100);
+  }
+  return null;
 }
 
 const strip = (s: unknown): string => (typeof s === 'string' ? s.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"') : '');
 
 /**
- * Lee la respuesta del buscador: los sitios (uno por dominio, sin las tiendas que ya se consultan) cuyo título se
- * parece al producto y que muestran un precio en soles en el título o el resumen.
+ * De los resultados de cualquier buscador: los sitios (uno por dominio, sin las tiendas que ya se consultan) cuyo
+ * título se parece al producto y que muestran un precio en soles en el título o los textos.
  */
-export function parseWebSearch(json: unknown, q: string): LivePrice[] {
-  const results = (json as { web?: { results?: unknown } } | null)?.web?.results;
-  if (!Array.isArray(results)) return [];
+export function pricesFromWebItems(items: readonly WebItem[], q: string): LivePrice[] {
   const out: LivePrice[] = [];
   const seen = new Set<string>();
-  for (const r of results as { title?: unknown; url?: unknown; description?: unknown; extra_snippets?: unknown }[]) {
-    if (typeof r?.url !== 'string' || !/^https:\/\//.test(r.url)) continue;
+  for (const r of items) {
+    if (!/^https:\/\/[^\s]+$/.test(r.url) || r.url.length > 500) continue;
     let host: string;
     try {
       host = new URL(r.url).hostname.replace(/^www\./, '');
@@ -184,17 +183,39 @@ export function parseWebSearch(json: unknown, q: string): LivePrice[] {
       continue;
     }
     if (seen.has(host) || DIRECT_HOSTS.some((d) => host === d || host.endsWith(`.${d}`))) continue;
-    const title = strip(r.title);
+    const title = strip(r.title).trim();
     const score = sameProduct(q, title, 0.5);
     if (score === null) continue;
-    const snippets = [title, strip(r.description), ...(Array.isArray(r.extra_snippets) ? r.extra_snippets.map(strip) : [])];
-    const price = snippets.map(solesIn).find((p): p is Cents => p !== null);
+    const price = [title, ...r.text.map(strip)].map(solesIn).find((p): p is Cents => p !== null);
     if (!price) continue;
     seen.add(host);
-    out.push({ source: host, label: host, name: title.slice(0, 160), priceCents: price, regularCents: price, offer: false, url: r.url.slice(0, 500), match: 'web', score });
+    out.push({ source: host, label: host, name: title.slice(0, 160), priceCents: price, regularCents: price, offer: false, url: r.url, match: 'web', score });
     if (out.length >= MAX_WEB_RESULTS) break;
   }
   return out;
+}
+
+/**
+ * Quita precios de la web que no cuadran: lejos de lo que dicen las tiendas (menos del 40 % o más de 2.5 veces su
+ * mediana) o, sin tiendas, lejos de los demás sitios. Así un «pack x 12» o un precio viejo no mueve el promedio.
+ */
+export function dropWebOutliers(results: readonly LivePrice[]): LivePrice[] {
+  const median = (xs: number[]) => {
+    const s = [...xs].sort((a, b) => a - b);
+    return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+  };
+  const stores = results.filter((r) => r.match !== 'web').map((r) => r.priceCents);
+  const web = results.filter((r) => r.match === 'web');
+  let lo = 0;
+  let hi = Infinity;
+  if (stores.length) {
+    const m = median(stores);
+    [lo, hi] = [m * 0.4, m * 2.5];
+  } else if (web.length >= 3) {
+    const m = median(web.map((r) => r.priceCents));
+    [lo, hi] = [m * 0.5, m * 2];
+  }
+  return results.filter((r) => r.match !== 'web' || (r.priceCents >= lo && r.priceCents <= hi));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -210,34 +231,42 @@ export interface LiveAnswer {
   notFound: string[];
   /** Etiquetas de las que no respondieron a tiempo o fallaron. */
   failed: string[];
-  /** ¿Se buscó también en la web? (false = no hay clave del buscador o no había nombre). */
+  /** ¿Se buscó también en la web? (false = no hay clave de ningún buscador o no había nombre). */
   web: boolean;
+  /** Qué buscador respondió (Tavily, Serper, Brave, SerpApi), si alguno. */
+  webVia?: string;
 }
 
 type Robots = { status: number; text: string } | null;
 
 export interface LiveDeps {
-  fetch: (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ status: number; text(): Promise<string> }>;
+  fetch: (url: string, init: { method?: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<{ status: number; text(): Promise<string> }>;
   now?: () => number;
   timeoutMs?: number;
   /** robots.txt ya leídos (se comparte entre consultas del mismo servidor). */
   robots?: Map<string, { at: number; value: Robots }>;
   stores?: readonly LiveStore[];
-  /** Clave de Brave Search (secreto del servidor). Sin ella no se busca en la web. */
-  webKey?: string;
+  /** Claves de los buscadores web (secretos del servidor). Sin ninguna, no se busca en la web. */
+  webKeys?: WebKeys;
+  /** Pausas de los buscadores (se comparten entre consultas del mismo servidor). */
+  webPauses?: WebPauses;
 }
+
+/** Tiempo total para la web (los buscadores se prueban uno tras otro) y tope de cada uno. */
+export const LIVE_WEB_BUDGET_MS = 4_500;
+export const WEB_PROVIDER_TIMEOUT_MS = 2_500;
 
 const HEADERS = { 'user-agent': MARKET_AGENT, accept: 'application/json, text/plain;q=0.8' };
 
 /** GET con el tiempo que le queda a la fuente; null = no respondió (red, tiempo o 5xx). */
-async function get(deps: LiveDeps, url: string, deadline: number, headers: Record<string, string> = HEADERS): Promise<{ status: number; text: string } | null> {
+async function get(deps: LiveDeps, url: string, deadline: number, req: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<{ status: number; text: string } | null> {
   const now = deps.now ?? Date.now;
   const left = deadline - now();
   if (left <= 0) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), left);
   try {
-    const res = await deps.fetch(url, { headers, signal: ctrl.signal });
+    const res = await deps.fetch(url, { method: req.method ?? 'GET', headers: req.headers ?? HEADERS, ...(req.body ? { body: req.body } : {}), signal: ctrl.signal });
     const text = await res.text();
     return res.status >= 500 ? null : { status: res.status, text };
   } catch {
@@ -301,22 +330,45 @@ async function searchStore(store: LiveStore, query: LiveQuery, deps: LiveDeps, a
   return failed ? 'fallo' : 'no';
 }
 
-/** La web: los sitios encontrados, «nada» o «no respondió». */
-async function searchWeb(query: LiveQuery, deps: LiveDeps): Promise<LivePrice[] | 'fallo'> {
-  const deadline = (deps.now ?? Date.now)() + (deps.timeoutMs ?? LIVE_TIMEOUT_MS);
-  const r = await get(deps, webSearchUrl(query.q), deadline, { accept: 'application/json', 'x-subscription-token': deps.webKey ?? '' });
-  if (!r || r.status === 429 || r.status === 401 || r.status === 403) return 'fallo';
-  return r.status >= 200 && r.status < 300 ? parseWebSearch(parseJson(r.text), query.q) : 'fallo';
+/**
+ * La web por la cadena de buscadores: se prueba el primero que tenga clave y no esté en pausa; si falla (cupo, clave,
+ * caído, respuesta rara) queda en pausa y se pasa al siguiente. Si responde pero sin precios, se prueba uno más (otro
+ * índice puede tenerlo) y se para: no se gasta el cupo de todos en un producto que la web no tiene.
+ */
+async function searchWeb(query: LiveQuery, deps: LiveDeps): Promise<{ prices: LivePrice[]; via?: string } | 'fallo'> {
+  const now = deps.now ?? Date.now;
+  const pauses = deps.webPauses ?? new Map();
+  const budget = deps.timeoutMs ? Math.max(deps.timeoutMs, 1) : LIVE_WEB_BUDGET_MS;
+  const deadline = now() + budget;
+  // Cada buscador tiene a lo más algo más de la mitad del tiempo: si uno se cuelga, el siguiente alcanza a responder.
+  const perProvider = Math.min(WEB_PROVIDER_TIMEOUT_MS, Math.round(budget * 0.55));
+  let answered = 0;
+  for (const p of activeProviders(deps.webKeys ?? {}, pauses, now())) {
+    if (now() >= deadline || answered >= 2) break;
+    const req = p.request(query.q, deps.webKeys?.[p.id] ?? '');
+    const r = await get(deps, req.url, Math.min(deadline, now() + perProvider), req);
+    const outcome = outcomeOf(r?.status ?? null);
+    const items = outcome === 'ok' && r ? p.items(parseJson(r.text)) : null;
+    if (outcome !== 'ok' || !items) {
+      pauseProvider(pauses, p.id, outcome === 'ok' ? 'raro' : outcome, now());
+      continue;
+    }
+    pauseProvider(pauses, p.id, 'ok', now());
+    answered++;
+    const prices = pricesFromWebItems(items, query.q);
+    if (prices.length) return { prices, via: p.label };
+  }
+  return answered ? { prices: [] } : 'fallo';
 }
 
 /** Consulta todas las fuentes a la vez. Nunca lanza. */
 export async function lookupLivePrices(query: LiveQuery, deps: LiveDeps): Promise<LiveAnswer> {
   const at = new Date((deps.now ?? Date.now)()).toISOString();
   const stores = deps.stores ?? LIVE_STORES;
-  const web = Boolean(deps.webKey && query.q);
+  const web = Boolean(query.q && Object.values(deps.webKeys ?? {}).some(Boolean));
   const [got, fromWeb] = await Promise.all([
     Promise.all(stores.map((s) => searchStore(s, query, deps, at).catch(() => 'fallo' as const))),
-    web ? searchWeb(query, deps).catch(() => 'fallo' as const) : Promise.resolve([] as LivePrice[]),
+    web ? searchWeb(query, deps).catch(() => 'fallo' as const) : Promise.resolve({ prices: [] } as { prices: LivePrice[]; via?: string }),
   ]);
   const answer: LiveAnswer = { ean: query.ean, query: query.q, at, results: [], notFound: [], failed: [], web };
   got.forEach((g, i) => {
@@ -325,8 +377,11 @@ export async function lookupLivePrices(query: LiveQuery, deps: LiveDeps): Promis
     else answer.results.push(g);
   });
   if (fromWeb === 'fallo') answer.failed.push('la web');
-  else answer.results.push(...fromWeb);
-  answer.results.sort((a, b) => a.priceCents - b.priceCents);
+  else {
+    answer.results.push(...fromWeb.prices);
+    if (fromWeb.via) answer.webVia = fromWeb.via;
+  }
+  answer.results = dropWebOutliers(answer.results).sort((a, b) => a.priceCents - b.priceCents);
   return answer;
 }
 
@@ -343,7 +398,7 @@ const json = (body: unknown, status = 200): Response =>
 export function createLiveHandler(deps: LiveDeps): (request: Request) => Promise<Response> {
   const cache = new Map<string, { at: number; answer: LiveAnswer }>();
   const robots = deps.robots ?? new Map();
-  const full = { ...deps, robots };
+  const full = { ...deps, robots, webPauses: deps.webPauses ?? new Map() };
   return async (request) => {
     if (request.method !== 'GET') return json({ error: 'Solo GET.' }, 405);
     const query = readLiveQuery(new URL(request.url).searchParams);
@@ -391,7 +446,8 @@ export function readLiveAnswer(v: unknown): LiveAnswer | null {
   const o = v as Record<string, unknown>;
   if (typeof o.ean !== 'string' || !Array.isArray(o.results) || typeof o.at !== 'string') return null;
   const results = o.results.map(cleanLivePrice).filter((p): p is LivePrice => p !== null).sort((a, b) => a.priceCents - b.priceCents);
-  return { ean: o.ean, query: typeof o.query === 'string' ? o.query : '', at: o.at, results, notFound: labels(o.notFound), failed: labels(o.failed), web: o.web === true };
+  const via = typeof o.webVia === 'string' && o.webVia.length <= 40 ? { webVia: o.webVia } : {};
+  return { ean: o.ean, query: typeof o.query === 'string' ? o.query : '', at: o.at, results, notFound: labels(o.notFound), failed: labels(o.failed), web: o.web === true, ...via };
 }
 
 /** «Tottus S/ 2.10 · Plaza Vea S/ 2.30 (oferta)». */

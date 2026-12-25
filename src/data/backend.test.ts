@@ -50,7 +50,7 @@ describe('resolveBackend', () => {
 
 // La cadena de la base y las claves de IA (bloque 225: Groq, Anthropic) son solo para la PC o los secretos de Supabase:
 // jamás en el código de la app, que se descarga en el navegador.
-const SERVER_ONLY = ['SUPABASE_DB_URL', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'CLOUDFLARE_API_TOKEN', 'BRAVE_SEARCH_API_KEY'];
+const SERVER_ONLY = ['SUPABASE_DB_URL', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'CLOUDFLARE_API_TOKEN', 'BRAVE_SEARCH_API_KEY', 'TAVILY_API_KEY', 'SERPER_API_KEY', 'SERPAPI_API_KEY'];
 describe('secretos fuera de src/', () => {
   it('ningún archivo de la app los lee ni hay una variable VITE_ con clave de IA', async () => {
     const nodeFs = 'node:fs';
@@ -63,7 +63,7 @@ describe('secretos fuera de src/', () => {
       .flatMap((f) => {
         const text = fs.readFileSync(new URL(f, root), 'utf8');
         const hits = SERVER_ONLY.filter((name) => text.includes(name));
-        if (/VITE_\w*(GROQ|ANTHROPIC|GEMINI|OPENROUTER|CLOUDFLARE)/.test(text)) hits.push('VITE_ con clave de IA');
+        if (/VITE_\w*(GROQ|ANTHROPIC|GEMINI|OPENROUTER|CLOUDFLARE|BRAVE|TAVILY|SERPER|SERPAPI)/.test(text)) hits.push('VITE_ con clave de IA');
         return hits.map((h) => `${f}: ${h}`);
       });
     expect(offenders).toEqual([]);
