@@ -27,7 +27,8 @@ test('de la factura al costo unitario, al precio sugerido y a una oferta', async
   await page.getByRole('radio', { name: 'Todos' }).click();
   const advice = page.locator('.advice').filter({ hasText: 'Agua mineral 625 ml' });
   await expect(advice).toBeVisible();
-  await expect(advice.locator('ol.why > li')).toHaveCount(4);
+  await expect(advice.locator('ol.why > li')).toHaveCount(5); // costo, mercado, rotación, rol (bloque 247) y resultado
+  await expect(advice).toContainText('Rol: ');
   await expect(advice).toContainText('Costo unitario S/ 1.00');
   await page.screenshot({ path: `.cache/capturas/${info.project.name}/vitrina-precios-sugerido.png`, fullPage: true, animations: 'disabled' });
 

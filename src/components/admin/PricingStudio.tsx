@@ -16,7 +16,7 @@ import { parseInvoiceText } from '../../domain/invoiceText';
 import type { MarketPrice } from '../../domain/marketPrices';
 import { formatPEN } from '../../domain/money';
 import { OFFERS_STORAGE_KEY, OFFER_KIND_LABEL, normalizeOffers, planOffers, type OfferConfig, type OfferProposal } from '../../domain/offerPlanner';
-import { ACTION_LABEL, ADVISOR_STORAGE_KEY, adviceLogText, advisePrices, normalizeAdvisor, type AdviceFilter, type AdvisorConfig, type PriceAdvice } from '../../domain/priceAdvisor';
+import { ACTION_LABEL, ADVISOR_STORAGE_KEY, ROLE_LABEL, adviceLogText, advisePrices, normalizeAdvisor, type AdviceFilter, type AdvisorConfig, type PriceAdvice } from '../../domain/priceAdvisor';
 import { nextInternalCode } from '../../domain/productRegister';
 import { productLabel } from '../../domain/productProfile';
 import { isPromotionOn, type Promotion } from '../../domain/promotions';
@@ -453,6 +453,7 @@ function AdvicePanel(props: {
                     </label>
                     <span className="badge">{ACTION_LABEL[a.action]}</span>
                     <span className="badge">Confianza {a.confidence}</span>
+                    <span className="badge">{ROLE_LABEL[a.role]} · revisar cada {a.reviewDays} días</span>
                   </div>
                   <p className="advice-price">
                     {a.currentCents > 0 ? formatPEN(a.currentCents) : 'sin precio'} → <strong>{formatPEN(a.suggestedCents)}</strong>

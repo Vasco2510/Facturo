@@ -883,7 +883,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     acto; casilla «Ver PIN» / «Ver contraseña» apagada hasta que la persona la marque; «¿Olvidaste tu PIN?»: en la nube
     con la contraseña de la cuenta, en local con el PIN de quien gestiona el equipo. Base: `set_user_pin` con
     `pos_pin_problem` (0038). Terminado: pruebas de dominio, SQL y `e2e/pin.e2e.ts`.
-247. [todo] **Estrategia de precios de las cadenas → asesor de precios.** Pedido de V45C0 el 2026-12-25: investigar cómo
+247. [hecho 2026-12-25] **Estrategia de precios de las cadenas → asesor de precios.** Pedido de V45C0 el 2026-12-25: investigar cómo
     fijan y actualizan precios los supermercados y grandes cadenas (estrategias, frecuencia, roles por categoría, precios
     psicológicos, KVI…) y escribir en `docs/ESTRATEGIA-PRECIOS.md` qué conviene imitar en una bodega y qué no; luego
     ajustar `domain/priceAdvisor.ts` (pesos, roles por categoría, frecuencia de revisión) con pruebas.

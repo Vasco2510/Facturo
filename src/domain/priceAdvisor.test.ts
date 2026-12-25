@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ADVISOR, adviceLogText, advisePrices, adviseProduct, advisorProblem, marketRef, type AdviseInput } from './priceAdvisor';
+import { DEFAULT_ADVISOR, ROLE_REVIEW_DAYS, adviceLogText, itemRole, topSellerThreshold, advisePrices, adviseProduct, advisorProblem, marketRef, type AdviseInput } from './priceAdvisor';
 import type { MarketPrice } from './marketPrices';
 import { basketPairs, pairKey, rotationText, rotations, unitsByProduct, windowSales } from './rotation';
 import { DEFAULT_PRICING } from './suggestedPrice';
@@ -83,6 +83,8 @@ const base = (over: Partial<AdviseInput> = {}): AdviseInput => ({
   market: [],
   rotations: new Map(),
   now: NOW,
+  // Las pruebas de antes del bloque 247 miden la mezcla sola: sin el extra de conveniencia.
+  config: { ...DEFAULT_ADVISOR, convenienceBonusPct: 0 },
   ...over,
 });
 
@@ -228,5 +230,57 @@ describe('configuración guardada en el equipo', () => {
     expect(normalizeOffers(undefined)).toEqual(DO);
     expect(normalizeOffers({ keepMarginPct: 12, promoDays: 7 })).toMatchObject({ keepMarginPct: 12, promoDays: 7 });
     expect(normalizeOffers({ maxDiscountPct: 90 })).toEqual(DO);
+  });
+});
+
+describe('roles por producto (bloque 247: lo que hacen las cadenas)', () => {
+  const cfg = DEFAULT_ADVISOR;
+  // Diez productos vendidos; el 1 es el que más se vende (clave si tiene mercado).
+  const ps = Array.from({ length: 10 }, (_, i) => prod(String(i + 1), { stock: 40 }));
+  const sales = [sale(ps.map((p, i) => [p.id, i === 0 ? 30 : i === 1 ? 10 : 1] as [string, number]), daysAgo(1))];
+  const rot = rotations(ps, sales, NOW);
+  const top = topSellerThreshold(rot, cfg.kviTopShare);
+
+  it('clave = de los más vendidos y comparable; conveniencia = nadie lo compara y no es top; base = el resto', () => {
+    const market = marketRef(ps[0].barcode, [mp('plazavea', ps[0].barcode, 280), mp('metro', ps[0].barcode, 300)], NOW, 30);
+    expect(itemRole(rot.get('1')!, market, top)).toBe('clave');
+    expect(itemRole(rot.get('1')!, null, top)).toBe('base');
+    expect(itemRole(rot.get('5')!, market, top)).toBe('base');
+    expect(itemRole(rot.get('5')!, null, top)).toBe('conveniencia');
+    expect(itemRole(null, null, top)).toBe('conveniencia');
+    expect(topSellerThreshold(new Map(), 0.2)).toBe(Infinity);
+  });
+
+  it('clave: se pega al mercado (recargo 1 %, tope +3 %) y se revisa cada semana', () => {
+    const p = { ...ps[0], costCents: 200, priceCents: 330 };
+    const market = [mp('plazavea', p.barcode, 290), mp('metro', p.barcode, 310)];
+    const a = adviseProduct(p, ps, { pricing: DEFAULT_PRICING, minMarginPct: 10, market, rotations: rot, now: NOW })!;
+    expect(a.role).toBe('clave');
+    expect(a.reviewDays).toBe(ROLE_REVIEW_DAYS.clave);
+    // Mediana 300 → tope 309 → terminación .10/.50/.90 hacia arriba = 3.10.
+    expect(a.suggestedCents).toBeLessThanOrEqual(310);
+    expect(a.why[1]).toContain('+1 %');
+    expect(a.why.some((w) => w.startsWith('Rol: clave'))).toBe(true);
+  });
+
+  it('conveniencia: +5 puntos sobre el margen de la categoría', () => {
+    const p = prod('99', { priceCents: 0 });
+    const a = adviseProduct(p, [p], { pricing: DEFAULT_PRICING, minMarginPct: 10, market: [], rotations: new Map(), now: NOW })!;
+    expect(a.role).toBe('conveniencia');
+    expect(a.targetPct).toBe(DEFAULT_PRICING.defaultPct + 5);
+    expect(a.why[0]).toContain('+ 5 por conveniencia');
+  });
+
+  it('una etiqueta cambiada hace menos de 14 días no se vuelve a mover, salvo pérdida', () => {
+    const p = prod('1', { priceCents: 400, costCents: 200 });
+    const input = { pricing: DEFAULT_PRICING, minMarginPct: 10, market: [], rotations: new Map(), now: NOW, lastPriceChangeAt: new Map([['1', daysAgo(3)]]) };
+    const a = adviseProduct(p, [p], input)!;
+    expect(a.action).toBe('mantener');
+    expect(a.suggestedCents).toBe(400);
+    expect(a.why.join(' ')).toContain('cambió hace 3 días');
+    const loss = prod('1', { priceCents: 150, costCents: 200 });
+    expect(adviseProduct(loss, [loss], input)!.action).toBe('subir');
+    const old = adviseProduct(p, [p], { ...input, lastPriceChangeAt: new Map([['1', daysAgo(20)]]) })!;
+    expect(old.action).not.toBe('mantener');
   });
 });

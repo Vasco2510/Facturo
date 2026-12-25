@@ -18,6 +18,15 @@ import type { Cents, Product } from './types';
  * mediana del mercado (salvo que el piso lo exija) y no más de `maxStepPct` de cambio por vez frente al precio actual
  * (salvo para salir de una pérdida). Al final se redondea a las terminaciones de la tienda. Si falta una referencia,
  * su peso se reparte entre las otras. Cada sugerencia trae su justificación (≥ 3 líneas) y una confianza.
+ *
+ * Bloque 247 (docs/ESTRATEGIA-PRECIOS.md, lo que hacen las cadenas): cada producto tiene un ROL.
+ *  - «clave» (KVI): se vende mucho y el cliente lo compara (hay precio de supermercado). Se pega al mercado: pesa más
+ *    el mercado, el recargo de bodega es chico y el tope sobre la mediana es corto. Se revisa cada semana.
+ *  - «conveniencia»: nadie lo compara (sin precio de mercado) y no es de los que más se venden. Aguanta un margen
+ *    un poco mayor (`convenienceBonusPct` sobre el margen objetivo). Se revisa cada mes.
+ *  - «base»: el resto, como antes. Se revisa cada dos semanas.
+ * Y como las cadenas, que cambian el precio regular pocas veces al año: si el precio cambió hace menos de
+ * `minDaysBetweenChanges` días, se mantiene salvo que haya pérdida (piso) o subió el costo.
  */
 
 export interface AdvisorWeights {
@@ -43,6 +52,14 @@ export interface AdvisorConfig {
   marketMaxAgeDays: number;
   /** Cambios menores que esto se dejan como están: %. */
   keepBelowPct: number;
+  /** Bloque 247 — productos clave: recargo y tope sobre la mediana del mercado (%), y qué parte de los más vendidos cuenta. */
+  kviPremiumPct: number;
+  kviMaxAbovePct: number;
+  kviTopShare: number;
+  /** Bloque 247 — conveniencia (nadie lo compara): puntos extra sobre el margen objetivo de la categoría. */
+  convenienceBonusPct: number;
+  /** Bloque 247 — no mover una etiqueta que cambió hace menos de estos días (salvo pérdida o costo que subió). */
+  minDaysBetweenChanges: number;
 }
 
 export const DEFAULT_ADVISOR: AdvisorConfig = {
@@ -55,7 +72,39 @@ export const DEFAULT_ADVISOR: AdvisorConfig = {
   fallbackMinMarginPct: 10,
   marketMaxAgeDays: 30,
   keepBelowPct: 2,
+  kviPremiumPct: 1,
+  kviMaxAbovePct: 3,
+  kviTopShare: 0.2,
+  convenienceBonusPct: 5,
+  minDaysBetweenChanges: 14,
 };
+
+/** Rol del producto en la estrategia de precios (bloque 247). */
+export type ItemRole = 'clave' | 'base' | 'conveniencia';
+
+export const ROLE_LABEL: Record<ItemRole, string> = { clave: 'Clave', base: 'Base', conveniencia: 'Conveniencia' };
+
+/** Cada cuánto conviene revisar el precio de cada rol (días). */
+export const ROLE_REVIEW_DAYS: Record<ItemRole, number> = { clave: 7, base: 14, conveniencia: 30 };
+
+/**
+ * Los que más se venden (unidades por día) dentro de la parte `share` de los productos que se vendieron: el umbral
+ * de unidades/día desde el que un producto es «de los más vendidos». Infinity si no hubo ventas.
+ */
+export function topSellerThreshold(rotations: Map<string, Rotation>, share: number): number {
+  const rates = [...rotations.values()].map((r) => r.perDay).filter((x) => x > 0).sort((a, b) => b - a);
+  if (rates.length === 0) return Infinity;
+  const k = Math.max(1, Math.ceil(rates.length * share));
+  return rates[k - 1];
+}
+
+/** Clave = se compara (hay mercado) y es de los más vendidos o rota rápido; conveniencia = sin mercado y no top. */
+export function itemRole(rotation: Rotation | null, market: MarketRef | null, topThreshold: number): ItemRole {
+  const top = !!rotation && rotation.perDay > 0 && (rotation.speed === 'rapida' || rotation.perDay >= topThreshold);
+  if (market && top) return 'clave';
+  if (!market && !top) return 'conveniencia';
+  return 'base';
+}
 
 export type AdviceAction = 'subir' | 'bajar' | 'mantener' | 'poner';
 export type AdviceConfidence = 'alta' | 'media' | 'baja';
@@ -93,6 +142,9 @@ export interface PriceAdvice {
   confidence: AdviceConfidence;
   /** Precio base antes de límites y redondeo (para la tabla de detalle). */
   rawCents: Cents;
+  /** Bloque 247: rol del producto y cada cuántos días revisar su precio. */
+  role: ItemRole;
+  reviewDays: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -145,6 +197,10 @@ export interface AdviseInput {
   rotations: Map<string, Rotation>;
   now: Date;
   config?: AdvisorConfig;
+  /** Bloque 247: cuándo cambió por última vez el precio de cada producto (ISO). Sin dato, no se frena. */
+  lastPriceChangeAt?: Map<string, string>;
+  /** Umbral de «más vendidos» ya calculado (advisePrices lo calcula una vez). */
+  topThreshold?: number;
 }
 
 /** La sugerencia para un producto, o null si no tiene costo (sin costo no hay precio razonable que calcular). */
@@ -153,20 +209,26 @@ export function adviseProduct(p: Product, products: Product[], input: AdviseInpu
   const cost = productCost(p, products);
   if (cost == null || !(cost > 0)) return null;
   const category = p.category?.trim() || NO_CATEGORY;
-  const tPct = targetPct(p.category, input.pricing);
+  const market = marketRef(p.barcode, input.market, input.now, cfg.marketMaxAgeDays);
+  const rotation = input.rotations.get(p.id) ?? null;
+  const role = itemRole(rotation, market, input.topThreshold ?? topSellerThreshold(input.rotations, cfg.kviTopShare));
+  const baseTarget = targetPct(p.category, input.pricing);
+  const tPct = role === 'conveniencia' ? baseTarget + cfg.convenienceBonusPct : baseTarget;
+  const premiumPct = role === 'clave' ? cfg.kviPremiumPct : cfg.marketPremiumPct;
+  const capPct = role === 'clave' ? cfg.kviMaxAbovePct : cfg.maxAboveMarketPct;
+  // Clave: el mercado pesa el doble (el cliente se sabe ese precio).
+  const wMarket = role === 'clave' ? cfg.weights.market * 2 : cfg.weights.market;
   const minPct = input.minMarginPct ?? cfg.fallbackMinMarginPct;
   const floor = Math.max(cost + 1, priceForMargin(cost, minPct));
   const costAnchor = Math.ceil((cost * (1000 + Math.round(tPct * 10))) / 1000);
-  const market = marketRef(p.barcode, input.market, input.now, cfg.marketMaxAgeDays);
-  const marketAnchor = market ? Math.round(market.medianCents * (1 + cfg.marketPremiumPct / 100)) : null;
+  const marketAnchor = market ? Math.round(market.medianCents * (1 + premiumPct / 100)) : null;
   const current = p.priceCents > 0 ? p.priceCents : null;
-  const rotation = input.rotations.get(p.id) ?? null;
 
   let wSum = cfg.weights.cost;
   let acc = cfg.weights.cost * costAnchor;
-  if (marketAnchor != null && cfg.weights.market > 0) {
-    wSum += cfg.weights.market;
-    acc += cfg.weights.market * marketAnchor;
+  if (marketAnchor != null && wMarket > 0) {
+    wSum += wMarket;
+    acc += wMarket * marketAnchor;
   }
   if (current != null && cfg.weights.current > 0) {
     wSum += cfg.weights.current;
@@ -178,10 +240,10 @@ export function adviseProduct(p: Product, products: Product[], input: AdviseInpu
   const limits: string[] = [];
   let price = raw;
   if (market) {
-    const cap = Math.round(market.medianCents * (1 + cfg.maxAboveMarketPct / 100));
+    const cap = Math.round(market.medianCents * (1 + capPct / 100));
     if (price > cap) {
       price = cap;
-      limits.push(`tope de mercado (+${cfg.maxAboveMarketPct} % sobre la mediana)`);
+      limits.push(`tope de mercado (+${capPct} % sobre la mediana)`);
     }
   }
   if (current != null && current >= floor) {
@@ -210,17 +272,28 @@ export function adviseProduct(p: Product, products: Product[], input: AdviseInpu
       action = 'mantener';
     } else action = suggested > current ? 'subir' : suggested < current ? 'bajar' : 'mantener';
   }
+  // Bloque 247: una etiqueta recién cambiada no se vuelve a mover, salvo para salir de una pérdida.
+  let recentDays: number | null = null;
+  const lastAt = input.lastPriceChangeAt?.get(p.id);
+  if (lastAt && current != null && action !== 'mantener' && current >= floor) {
+    const days = Math.floor((input.now.getTime() - Date.parse(lastAt)) / DAY_MS);
+    if (days >= 0 && days < cfg.minDaysBetweenChanges) {
+      recentDays = days;
+      suggested = current;
+      action = 'mantener';
+    }
+  }
   const changePct = current == null ? null : pct1(((suggested - current) / current) * 100);
   const marginAfter = marginPct(suggested, cost);
 
   // Justificación.
   const why: string[] = [];
-  why.push(`Costo unitario ${formatPEN(cost)}; con el margen objetivo de ${category} (${tPct} % sobre el costo) daría ${formatPEN(costAnchor)}.`);
+  why.push(`Costo unitario ${formatPEN(cost)}; con el margen objetivo de ${category} (${tPct} % sobre el costo${role === 'conveniencia' ? `, ${baseTarget} % + ${cfg.convenienceBonusPct} por conveniencia` : ''}) daría ${formatPEN(costAnchor)}.`);
   if (market) {
     const range = market.minCents === market.maxCents ? formatPEN(market.medianCents) : `${formatPEN(market.minCents)} a ${formatPEN(market.maxCents)}`;
     why.push(
       `Mercado: mediana ${formatPEN(market.medianCents)} en ${market.count} tienda${market.count === 1 ? '' : 's'} (${market.stores.join(', ')}; ${range}); ` +
-        `una bodega puede ir ${cfg.marketPremiumPct >= 0 ? '+' : ''}${cfg.marketPremiumPct} % → ${formatPEN(marketAnchor!)}.`,
+        `una bodega puede ir ${premiumPct >= 0 ? '+' : ''}${premiumPct} % → ${formatPEN(marketAnchor!)}.`,
     );
   } else why.push('Sin precios de mercado recientes para este código: pesa más el costo (consúltalo en Vitrina › Mercado o en Caja).');
   if (rotation) {
@@ -229,9 +302,16 @@ export function adviseProduct(p: Product, products: Product[], input: AdviseInpu
       adj < 0 ? `rota lento: se baja ${Math.abs(adj)} % para que se mueva.` : adj > 0 ? `rota rápido: aguanta ${adj} % más.` : rotation.speed === 'sin-ventas' ? 'sin stock que mover: no se ajusta.' : 'rotación normal: sin ajuste.';
     why.push(`Rotación: ${rt}; ${tail}`);
   } else why.push('Rotación: sin datos de ventas.');
+  const roleWhy: Record<ItemRole, string> = {
+    clave: `Rol: clave (se vende mucho y el cliente lo compara con el supermercado): se pega al mercado, máximo +${capPct} %; revisar cada semana.`,
+    base: `Rol: base: mezcla costo y mercado; revisar cada ${ROLE_REVIEW_DAYS.base} días.`,
+    conveniencia: 'Rol: conveniencia (nadie lo compara y no es de los que más se venden): aguanta un poco más de margen; revisar cada mes.',
+  };
+  why.push(roleWhy[role]);
+  if (recentDays != null) why.push(`El precio cambió hace ${recentDays} día${recentDays === 1 ? '' : 's'}: se espera a la próxima revisión (cada ${cfg.minDaysBetweenChanges} días) para no mover la etiqueta seguido.`);
   const vs = current == null ? 'sin precio hasta hoy' : action === 'mantener' ? `se mantiene ${formatPEN(current)}` : `${changePct! > 0 ? '+' : ''}${changePct} % frente a ${formatPEN(current)}`;
   why.push(`Resultado ${formatPEN(suggested)}: margen ${marginAfter} % sobre el precio (mínimo ${minPct} %), ${vs}${limits.length ? `; actuó el ${limits.join(' y el ')}` : ''}.`);
-  if (market && floor > Math.round(market.medianCents * (1 + cfg.maxAboveMarketPct / 100))) {
+  if (market && floor > Math.round(market.medianCents * (1 + capPct / 100))) {
     why.push(`Ojo: con este costo no se puede competir (el piso ${formatPEN(floor)} pasa al mercado): negocia el costo con el proveedor.`);
   }
 
@@ -256,6 +336,8 @@ export function adviseProduct(p: Product, products: Product[], input: AdviseInpu
     limits,
     confidence,
     rawCents: raw,
+    role,
+    reviewDays: ROLE_REVIEW_DAYS[role],
   };
 }
 
@@ -272,9 +354,10 @@ export function advisePrices(products: Product[], input: AdviseInput, filter: Ad
   const rows: PriceAdvice[] = [];
   const noCost: AdvicePlan['noCost'] = [];
   const summary = { total: 0, subir: 0, bajar: 0, mantener: 0, poner: 0, perdida: 0 };
+  const topThreshold = input.topThreshold ?? topSellerThreshold(input.rotations, (input.config ?? DEFAULT_ADVISOR).kviTopShare);
   for (const p of products) {
     if (!p.active && p.priceCents > 0) continue;
-    const a = adviseProduct(p, products, input);
+    const a = adviseProduct(p, products, { ...input, topThreshold });
     if (!a) {
       if (p.active) noCost.push({ productId: p.id, name: productLabel(p) });
       continue;
@@ -326,6 +409,11 @@ export function normalizeAdvisor(raw: unknown): AdvisorConfig {
     fallbackMinMarginPct: numIn(r.fallbackMinMarginPct, 0, 60, d.fallbackMinMarginPct),
     marketMaxAgeDays: numIn(r.marketMaxAgeDays, 1, 365, d.marketMaxAgeDays),
     keepBelowPct: numIn(r.keepBelowPct, 0, 10, d.keepBelowPct),
+    kviPremiumPct: numIn(r.kviPremiumPct, -20, 30, d.kviPremiumPct),
+    kviMaxAbovePct: numIn(r.kviMaxAbovePct, 0, 50, d.kviMaxAbovePct),
+    kviTopShare: numIn(r.kviTopShare, 0.05, 1, d.kviTopShare),
+    convenienceBonusPct: numIn(r.convenienceBonusPct, 0, 30, d.convenienceBonusPct),
+    minDaysBetweenChanges: numIn(r.minDaysBetweenChanges, 0, 90, d.minDaysBetweenChanges),
   };
   return advisorProblem(cfg) ? { ...d, weights: { ...d.weights } } : cfg;
 }

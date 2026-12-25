@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 15:47 UTC — Bloque 247: Estrategia de precios de las cadenas → asesor de precios
+- Investigación (McKinsey, Umbrex, Impact Analytics, estudios con datos de caja del Banco de Inglaterra / Klenow-Malin / Campbell, Gestión-Nielsen y Fundes para Perú, literatura de precios terminados en 9) en `docs/ESTRATEGIA-PRECIOS.md`: roles por producto (KVI), índice frente a la competencia, precio regular estable con ofertas cortas, revisión al subir el costo, terminaciones; tabla de qué imitar y qué no en una bodega.
+- `domain/priceAdvisor.ts`: rol por producto `itemRole` (clave = con mercado y entre el 20 % más vendido o rota rápido; conveniencia = sin mercado y no top; base = el resto) con `topSellerThreshold`; clave: mercado con doble peso, recargo 1 %, tope +3 %; conveniencia: +5 puntos de margen; `ROLE_REVIEW_DAYS` 7/14/30; `lastPriceChangeAt` frena una etiqueta cambiada hace < 14 días salvo pérdida (la pantalla aún no pasa esas fechas). Nueva línea «Rol: …» en la justificación y su insignia en la tarjeta. `normalizeAdvisor` lee los campos nuevos.
+- Pruebas: 4 nuevas de roles/ritmo; las de antes miden la mezcla sin el extra de conveniencia; `e2e/precios.e2e.ts` espera 5 líneas.
+- 1485 pruebas en 183 archivos; tsc, build y lint (0 errores) OK.
+
 ## 2026-12-25 15:41 UTC — Bloque 246: PIN de 6 dígitos, «Ver PIN» y «¿Olvidaste tu PIN?»
 - PIN nuevo de 6 números: `domain/pin.ts` (`PIN_LENGTH`, `PIN_HINT`, `pinInput`, `pinProblem` = `pos_pin_problem`, `isLoginPinFormat` acepta los de 4–5 de antes para entrar, `needsPinUpgrade` obliga a crear uno de 6 al entrar con uno corto). Repos local/nube y la nube falsa usan la misma regla; base: `set_user_pin` con `pos_pin_problem` (0038).
 - `components/PinField.tsx`: `PinField` (solo números, máx. 6, teclado numérico, dice «6 dígitos numéricos») y `ShowSecret` («Ver PIN» / «Ver contraseña», apagada hasta que la persona la marca). En ingreso, crear/cambiar PIN, Equipo › Usuarios y la contraseña de la nube.
