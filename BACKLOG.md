@@ -848,9 +848,9 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    atrás del celular dentro de la app (en Inicio, dos veces para salir). Terminado: `cartRules`, `backNav`, `scanFlash`
    tests y `e2e/lista.e2e.ts`.
 
-241. [necesita a V45C0: fotos de facturas reales en .cache/facturas/ (las deja el 2026-12-26) y SUPABASE_ACCESS_TOKEN con valor en .env.local] **Costos unitarios desde la foto de la factura.**
-   Pedido de V45C0 el 2026-12-25. Decisiones: (1) lector = IA con visión por `ai-proxy`: Groq (Llama 4 con visión, plan
-   gratis) primero y Gemini Flash gratis de respaldo; nada de pago. (2) Alcance = **solo calcular costos**: la foto da la
+241. [hecho 2026-12-25] **Costos unitarios desde la foto de la factura.**
+   Pedido de V45C0 el 2026-12-25. Decisiones: (1) lector = IA con visión por `ai-proxy`: Groq (Llama 4 ya no está:
+   `qwen/qwen3.8-27b` lee imágenes, plan gratis) primero y Gemini Flash gratis de respaldo; nada de pago. (2) Alcance = **solo calcular costos**: la foto da la
    lista de productos con su costo unitario y permite actualizar el costo de cada producto; **nunca toca el stock**.
    (3) Calibrar con 3–5 facturas reales de distintos proveedores (solo en `.cache/facturas/`, nunca al repo).
    Cálculo: costo unitario (con IGV) = monto de la línea ÷ (cantidad × unidades por paquete); unidades por paquete del
@@ -858,6 +858,20 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    bonificaciones (unidades gratis bajan el costo). Reusar `domain/invoiceText.ts` (`InvoicePhotoReader`,
    `matchInvoiceLine`), la foto de Comprobantes y `costUpdateOffers`/`costChangeText`. Terminado: pruebas con las
    facturas reales (respuestas de la IA guardadas, sin red), prueba de humo y un recorrido real con una foto.
+
+242. [todo] **Precio de venta razonable con justificación.** Pedido de V45C0 el 2026-12-25: por cada producto, un precio
+   competitivo calculado con una fórmula de pesos (costo unitario + margen objetivo de la categoría, precios de mercado
+   guardados, precio actual para no dar saltos, rotación y días de stock), con piso de margen mínimo, tope de cambio por
+   vez y terminaciones de la tienda; cada sugerencia trae al menos 3 líneas de justificación y una confianza. Módulo
+   puro `domain/priceAdvisor.ts`. Terminado: pruebas de la fórmula, el piso, el tope y los textos.
+243. [todo] **Planificación de ofertas.** Con los costos y las ventas: productos con mucho stock o poca rotación →
+   propuestas de precio por mayor («lleva 3 a S/ X c/u»), N×M si el margen alcanza y combos con productos que se
+   venden juntos (o de rotación alta); nunca por debajo del margen mínimo, con el efecto esperado (unidades, días de
+   stock que se liberan, margen que queda) y su justificación. Módulo puro `domain/offerPlanner.ts`; aplicar = crear la
+   promoción o el combo con los métodos que ya existen. Terminado: pruebas.
+244. [todo] **Sección «Precios y ofertas».** Pantalla dedicada en Vitrina (permiso `cambiar_precios`) con tres partes:
+   Costos desde factura (foto o texto), Precio sugerido (tabla con justificación, aplicar uno por uno o varios) y Plan
+   de ofertas (aplicar como promoción/combo). Prueba de humo, e2e y documentación.
 
 ### Etapas U a Y — Rediseño, herramientas y proceso replicable (pedido de V45C0 el 2026-12-21; van antes del Almacén)
 <!-- Plan completo y su porqué: docs/PLAN-REDISENO.md. Desde aquí se pueden instalar paquetes según docs/PAQUETES.md. -->

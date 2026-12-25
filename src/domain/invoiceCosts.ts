@@ -1,0 +1,459 @@
+import { matchInvoiceLine, type Confidence, type ParsedInvoice } from './invoiceText';
+import { IGV_RATE, formatPEN } from './money';
+import type { CostOffer } from './purchaseDocs';
+import { productLabel } from './productProfile';
+import type { Cents, Product } from './types';
+
+/**
+ * Costos unitarios desde la factura (bloque 241). La foto la lee la IA con visión (`ai-proxy`, tarea «factura») o la
+ * persona pega el texto; las dos llegan aquí como `InvoiceRead`. De cada línea sale el costo de UNA unidad de venta:
+ *
+ *   costo unitario (con IGV) = monto neto de la línea (con IGV) ÷ ((cantidad + bonificación) × unidades por paquete)
+ *
+ * Las unidades por paquete salen de la descripción («X12», «PQ 6», «DISPLAY 24», «12X500ML», «DOCENA»), de lo que dijo
+ * la IA o de la ficha del producto (`caseUnits`); las bonificaciones (unidades gratis) bajan el costo. Solo calcula:
+ * nunca mueve stock. Todo en céntimos; el costo exacto se guarda con fracción para mostrarlo con 4 decimales.
+ */
+
+export interface InvoiceReadLine {
+  code?: string;
+  description: string;
+  /** Cantidad facturada, en la unidad de la factura (paquetes, cajas, unidades o kg). */
+  quantity: number;
+  /** Unidad de la factura tal como viene: «PQ», «CJ», «UND», «NIU», «KG»… */
+  unitLabel?: string;
+  /** Unidades por paquete si la IA las dijo. */
+  packUnits?: number;
+  /** Valor unitario de la factura, en céntimos con fracción. */
+  unitValueCents?: number;
+  /** Importe de la línea (ya con el descuento), en céntimos. */
+  amountCents?: Cents;
+  discountCents?: Cents;
+  /** Paquetes gratis (bonificación), en la misma unidad que la cantidad. */
+  freeQty?: number;
+}
+
+export interface InvoiceRead {
+  supplierName?: string;
+  supplierRuc?: string;
+  number?: string;
+  issuedOn?: string;
+  /** Si los valores unitarios e importes de las líneas ya incluyen IGV; null = no se sabe (se deduce). */
+  pricesIncludeIgv: boolean | null;
+  subtotalCents?: Cents;
+  igvCents?: Cents;
+  totalCents?: Cents;
+  lines: InvoiceReadLine[];
+  /** Quién leyó: «IA (groq qwen/qwen3.8-27b)», «Texto pegado»… */
+  via: string;
+}
+
+export const MAX_INVOICE_LINES = 120;
+export const MAX_PACK_UNITS = 1000;
+/** Diferencia aceptada entre cantidad × valor unitario − descuento y el importe (redondeos de la factura). */
+export const LINE_TOLERANCE = 0.02;
+/** Cambio de costo que merece una revisión (casi siempre son las unidades por paquete). */
+export const BIG_CHANGE_PCT = 30;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lectura: respuesta de la IA → InvoiceRead
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Número de la IA: acepta 12, «12», «1,234.50», «S/ 3.50»; null si no es un número finito ≥ 0. */
+export function aiNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+  if (typeof v !== 'string') return null;
+  let t = v.replace(/s\/\.?|soles|\s/gi, '');
+  if (!t) return null;
+  // «1.234,50» (coma decimal) → «1234.50»; «1,234.50» → «1234.50»; «3,50» → «3.50».
+  if (/,\d{1,2}$/.test(t) && !/\.\d{1,4}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else t = t.replace(/,/g, '');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+const aiText = (v: unknown, max = 160): string | undefined => {
+  if (typeof v !== 'string') return undefined;
+  const t = v.replace(/\s+/g, ' ').trim();
+  return t && t.toLowerCase() !== 'null' ? t.slice(0, max) : undefined;
+};
+
+const solesToCents = (n: number | null): number | undefined => (n == null ? undefined : Math.round(n * 10000) / 100);
+const solesToWholeCents = (n: number | null): Cents | undefined => (n == null ? undefined : Math.round(n * 100));
+
+function aiDate(v: unknown): string | undefined {
+  const t = aiText(v, 20);
+  if (!t) return undefined;
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  if (m) return t;
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(t);
+  if (!m) return undefined;
+  const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+  return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+
+/**
+ * La factura que devolvió la IA (claves en español del esquema de `ai-proxy`) → `InvoiceRead`; null si no trae líneas
+ * usables. Las líneas sin descripción o sin cantidad se descartan; los montos van en soles y aquí pasan a céntimos.
+ */
+export function invoiceFromAi(v: unknown, via: string): InvoiceRead | null {
+  if (!isObj(v) || !Array.isArray(v.lineas)) return null;
+  const lines: InvoiceReadLine[] = [];
+  for (const raw of v.lineas.slice(0, MAX_INVOICE_LINES)) {
+    if (!isObj(raw)) continue;
+    const description = aiText(raw.descripcion);
+    const quantity = aiNumber(raw.cantidad);
+    if (!description || quantity == null || quantity <= 0) continue;
+    const pack = aiNumber(raw.unidades_por_paquete);
+    // La bonificación a veces llega como texto («1 PQ»): vale el número del inicio.
+    const free = aiNumber(raw.bonificacion) ?? aiNumber(typeof raw.bonificacion === 'string' ? (/^\s*(\d+(?:[.,]\d+)?)/.exec(raw.bonificacion)?.[1] ?? '') : null);
+    const line: InvoiceReadLine = { description, quantity };
+    const code = aiText(raw.codigo, 40);
+    if (code) line.code = code.replace(/\s+/g, '');
+    const unitLabel = aiText(raw.unidad, 20);
+    if (unitLabel) line.unitLabel = unitLabel.toUpperCase();
+    if (pack != null && Number.isInteger(pack) && pack >= 1 && pack <= MAX_PACK_UNITS) line.packUnits = pack;
+    const uv = solesToCents(aiNumber(raw.valor_unitario));
+    if (uv != null) line.unitValueCents = uv;
+    const amount = solesToWholeCents(aiNumber(raw.importe));
+    if (amount != null) line.amountCents = amount;
+    const disc = solesToWholeCents(aiNumber(raw.descuento));
+    if (disc) line.discountCents = disc;
+    if (free != null && free > 0) line.freeQty = free;
+    lines.push(line);
+  }
+  if (!lines.length) return null;
+  const inc = v.precios_incluyen_igv;
+  const read: InvoiceRead = { pricesIncludeIgv: typeof inc === 'boolean' ? inc : null, lines, via };
+  const name = aiText(v.proveedor, 120);
+  if (name) read.supplierName = name;
+  const ruc = aiText(v.ruc, 20)?.replace(/\D/g, '');
+  if (ruc && /^\d{11}$/.test(ruc)) read.supplierRuc = ruc;
+  const number = aiText(v.numero, 30);
+  if (number) read.number = number;
+  const day = aiDate(v.fecha);
+  if (day) read.issuedOn = day;
+  const sub = solesToWholeCents(aiNumber(v.subtotal));
+  if (sub) read.subtotalCents = sub;
+  const igv = solesToWholeCents(aiNumber(v.igv));
+  if (igv != null) read.igvCents = igv;
+  const total = solesToWholeCents(aiNumber(v.total));
+  if (total) read.totalCents = total;
+  return read;
+}
+
+/** El texto pegado (lector de reglas `parseInvoiceText`) → `InvoiceRead`, para cuando no hay IA. */
+export function invoiceFromParsed(p: ParsedInvoice): InvoiceRead {
+  const read: InvoiceRead = {
+    pricesIncludeIgv: p.linesIncludeIgv && p.linesIncludeIgv.confidence !== 'baja' ? p.linesIncludeIgv.value : null,
+    lines: p.lines.map((l) => {
+      const line: InvoiceReadLine = { description: l.description, quantity: l.quantity };
+      if (l.code) line.code = l.code;
+      if (l.unitCostCents != null) line.unitValueCents = l.unitCostCents;
+      if (l.amountCents != null) line.amountCents = l.amountCents;
+      return line;
+    }),
+    via: 'Texto pegado',
+  };
+  if (p.supplierName) read.supplierName = p.supplierName.value;
+  if (p.supplierRuc) read.supplierRuc = p.supplierRuc.value;
+  if (p.number) read.number = p.number.value;
+  if (p.issuedOn) read.issuedOn = p.issuedOn.value;
+  if (p.baseCents) read.subtotalCents = p.baseCents.value;
+  if (p.igvCents) read.igvCents = p.igvCents.value;
+  if (p.totalCents) read.totalCents = p.totalCents.value;
+  return read;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Unidades por paquete
+
+const MEASURE = '(?:ML|CC|G|GR|GRS|KG|KGS|L|LT|LTS|LITROS?|OZ|M|MT|CM|MM|W)';
+const PACK_WORDS = '(?:PQT?|PAQ(?:UETE)?|CJ|CAJA|DISPLAY|DISP|DSP|FARDO|FD|BLISTER|BLS|BL|TIRA|PACK|BOLSA|BOL|SACO|TIRA|PAQUETE|SIX)';
+
+export type PackSource = 'texto' | 'ia' | 'ficha' | 'unidad';
+
+/** Unidades por paquete escritas en la descripción o la unidad de la factura; null si no dice. */
+export function packUnitsFromText(text: string): number | null {
+  const t = ` ${text.toUpperCase().replace(/[“”"]/g, ' ')} `;
+  const ok = (n: number) => (Number.isInteger(n) && n >= 2 && n <= MAX_PACK_UNITS ? n : null);
+  let m: RegExpExecArray | null;
+  // «12X500ML», «6 X 1 L»: el número de adelante es el paquete.
+  if ((m = new RegExp(`(?:^|[^\\d.,])(\\d{1,3})\\s*[X*]\\s*\\d+(?:[.,]\\d+)?\\s*${MEASURE}\\b`).exec(t))) {
+    const n = ok(Number(m[1]));
+    if (n) return n;
+  }
+  // «PQ X 6», «CJ12», «DISPLAY 24», «BOLSA DE 50».
+  if ((m = new RegExp(`\\b${PACK_WORDS}\\.?\\s*(?:X|DE|\\*)?\\s*(\\d{1,4})\\b(?!\\s*(?:[.,]\\d)|\\s*${MEASURE}\\b)`).exec(t))) {
+    const n = ok(Number(m[1]));
+    if (n) return n;
+  }
+  // «500ML X12», «X 6 UND», «*24»: «x» seguido de un número que no es una medida.
+  if ((m = new RegExp(`(?:\\b|\\d|\\s)[X*]\\s*(\\d{1,4})\\b(?!\\s*(?:[.,]\\d)|\\s*${MEASURE}\\b)`).exec(t))) {
+    const n = ok(Number(m[1]));
+    if (n) return n;
+  }
+  // «12 UND», «24 UNIDADES».
+  if ((m = /\b(\d{1,4})\s*(?:UND|UNDS|UNID|UNIDADES|UNDS?)\b/.exec(t))) {
+    const n = ok(Number(m[1]));
+    if (n) return n;
+  }
+  if (/\bSIX\s*-?\s*PACK\b/.test(t)) return 6;
+  if (/\b(?:DOCENA|DOC|DCN)\b/.test(t)) return 12;
+  if (/\bCIENTO\b/.test(t)) return 100;
+  return null;
+}
+
+/** Paquetes gratis escritos en la descripción: «(BONIF 1 PQ)», «BONIFICACION 2». */
+export function freeQtyFromText(text: string): number | null {
+  const m = /\bBONIF(?:ICACI[OÓ]N|ICADO|\.)?\s*:?\s*(\d{1,3})\b/i.exec(text);
+  return m ? Number(m[1]) : null;
+}
+
+/** La unidad de la factura habla de una sola unidad (UND, NIU, UNIDAD) o de peso. */
+const singleUnitLabel = (label: string | undefined) => !!label && /^(?:UND|UNID|UNIDAD|NIU|U|UN|PZA|PIEZA)\.?$/i.test(label.trim());
+const weightLabel = (label: string | undefined) => !!label && /^(?:KG|KGM|KILO|KILOS|KGS)\.?$/i.test(label.trim());
+
+export interface PackChoice {
+  units: number;
+  source: PackSource;
+  warning?: string;
+}
+
+/** Cuántas unidades de venta trae cada unidad facturada de esta línea. */
+export function packUnitsOf(line: InvoiceReadLine, product: Product | undefined): PackChoice {
+  if (product?.unit === 'kg' || weightLabel(line.unitLabel)) return { units: 1, source: 'unidad' };
+  const fromText = packUnitsFromText(`${line.unitLabel ?? ''} ${line.description}`);
+  const ai = line.packUnits && line.packUnits >= 1 ? line.packUnits : null;
+  if (fromText) {
+    const choice: PackChoice = { units: fromText, source: 'texto' };
+    if (ai && ai !== fromText) choice.warning = `La IA dijo ${ai} por paquete y la descripción dice ${fromText}: se usa ${fromText}`;
+    else if (singleUnitLabel(line.unitLabel)) choice.warning = `La factura dice ${line.unitLabel} pero la descripción indica ${fromText} por paquete: revisa`;
+    return choice;
+  }
+  if (ai && ai > 1) return { units: ai, source: 'ia' };
+  if (!singleUnitLabel(line.unitLabel) && product?.caseUnits && product.caseUnits > 1) {
+    return { units: product.caseUnits, source: 'ficha', warning: `Unidades por paquete tomadas de la ficha (${product.caseUnits})` };
+  }
+  return { units: 1, source: 'unidad' };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// IGV de la factura
+
+export type IgvSource = 'factura' | 'cuadra-base' | 'cuadra-total' | 'supuesto';
+
+export interface IgvDecision {
+  includesIgv: boolean;
+  source: IgvSource;
+  text: string;
+}
+
+const near = (a: number, b: number) => b > 0 && Math.abs(a - b) <= Math.max(3, b * 0.01);
+
+const lineNet = (l: InvoiceReadLine): number | null =>
+  l.amountCents != null ? l.amountCents : l.unitValueCents != null ? l.quantity * l.unitValueCents - (l.discountCents ?? 0) : null;
+
+/**
+ * Si los montos de las líneas vienen con IGV. Lo que diga la factura (la IA) manda; si no, se ve con qué cuadra la suma
+ * de las líneas (la base = sin IGV, el total = con IGV); si no se puede, una factura con IGV aparte se toma sin IGV
+ * (el «valor unitario» de SUNAT) y lo demás con IGV.
+ */
+export function igvDecision(inv: InvoiceRead): IgvDecision {
+  if (inv.pricesIncludeIgv != null) {
+    return { includesIgv: inv.pricesIncludeIgv, source: 'factura', text: inv.pricesIncludeIgv ? 'La factura muestra los precios con IGV' : 'La factura muestra los valores sin IGV' };
+  }
+  const nets = inv.lines.map(lineNet);
+  const sum = nets.every((n) => n != null) ? (nets as number[]).reduce((a, b) => a + b, 0) : null;
+  if (sum != null && inv.subtotalCents && near(sum, inv.subtotalCents) && !(inv.totalCents && near(sum, inv.totalCents))) {
+    return { includesIgv: false, source: 'cuadra-base', text: 'Las líneas suman la base imponible: van sin IGV y se les suma el 18 %' };
+  }
+  if (sum != null && inv.totalCents && near(sum, inv.totalCents)) {
+    return { includesIgv: true, source: 'cuadra-total', text: 'Las líneas suman el total: ya incluyen IGV' };
+  }
+  if ((inv.igvCents ?? 0) > 0) return { includesIgv: false, source: 'supuesto', text: 'Factura con IGV aparte: se toman los valores sin IGV (revisa)' };
+  return { includesIgv: true, source: 'supuesto', text: 'Sin IGV aparte: se toman los precios como finales (revisa)' };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Costos por línea
+
+export interface UnitCostLine {
+  index: number;
+  description: string;
+  productId?: string;
+  productName?: string;
+  match: Confidence | null;
+  quantity: number;
+  unitLabel?: string;
+  pack: PackChoice;
+  freeQty: number;
+  /** Unidades de venta que entran: (cantidad + bonificación) × unidades por paquete. */
+  totalUnits: number;
+  /** Monto neto de la línea como viene en la factura (con o sin IGV), en céntimos. */
+  netCents: number | null;
+  /** Monto neto con IGV (el costo del producto va con IGV). */
+  withIgvCents: number | null;
+  /** Costo de una unidad con IGV, con fracción (para mostrar con 4 decimales). */
+  unitCostExact: number | null;
+  /** El mismo, redondeado al céntimo: es el que se guarda en el producto. */
+  unitCostCents: Cents | null;
+  currentCostCents: Cents | null;
+  /** Cambio frente al costo actual, en %. */
+  changePct: number | null;
+  warnings: string[];
+  confidence: Confidence;
+}
+
+export interface UnitCostResult {
+  lines: UnitCostLine[];
+  igv: IgvDecision;
+  /** Avisos de toda la factura (no cuadra la suma, líneas sin producto…). */
+  warnings: string[];
+  matched: number;
+}
+
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Respaldo de `matchInvoiceLine` para la foto: la IA a veces junta palabras («GLORIAAZUL»). Busca cada palabra del
+ * nombre (de 3 letras o más, o con número) dentro de la descripción sin espacios; solo si un único producto las tiene
+ * todas. Confianza baja: la persona lo confirma.
+ */
+export function looseMatch(description: string, products: Product[]): Product | null {
+  const compact = fold(description).replace(/[^a-z0-9ñ]/g, '');
+  if (compact.length < 4) return null;
+  let best: Product | null = null;
+  let bestLen = 0;
+  let tie = false;
+  for (const p of products) {
+    const words = fold(p.name).split(/[^a-z0-9ñ]+/).filter((w) => w.length >= 3 || /\d/.test(w));
+    if (words.length < 2 || !words.every((w) => compact.includes(w))) continue;
+    const len = words.join('').length;
+    if (len > bestLen) {
+      best = p;
+      bestLen = len;
+      tie = false;
+    } else if (len === bestLen) tie = true;
+  }
+  return tie ? null : best;
+}
+
+const lower = (a: Confidence, b: Confidence): Confidence => (a === 'baja' || b === 'baja' ? 'baja' : a === 'media' || b === 'media' ? 'media' : 'alta');
+
+/** Afecto al IGV: un producto exonerado o inafecto no paga IGV en la compra. */
+const paysIgv = (p: Product | undefined) => !p?.igv || p.igv === 'gravado';
+
+export function unitCosts(inv: InvoiceRead, products: Product[]): UnitCostResult {
+  const igv = igvDecision(inv);
+  // Las líneas se buscan también entre los productos inactivos (los de la plantilla esperan su costo).
+  const searchable = products.map((p) => (p.active ? p : { ...p, active: true }));
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const lines: UnitCostLine[] = inv.lines.map((l, index) => {
+    const warnings: string[] = [];
+    const strict = matchInvoiceLine({ code: l.code, description: l.description }, searchable);
+    const loose = strict ? null : looseMatch(l.description, products);
+    const found = strict ?? (loose ? { product: loose, confidence: 'baja' as Confidence } : null);
+    const product = found ? byId.get(found.product.id) : undefined;
+    const pack = packUnitsOf(l, product);
+    if (pack.warning) warnings.push(pack.warning);
+    const freeQty = l.freeQty ?? freeQtyFromText(l.description) ?? 0;
+    const totalUnits = (l.quantity + freeQty) * pack.units;
+    const net = lineNet(l);
+    if (l.amountCents != null && l.unitValueCents != null) {
+      const expected = l.quantity * l.unitValueCents - (l.discountCents ?? 0);
+      if (Math.abs(expected - l.amountCents) > Math.max(2, l.amountCents * LINE_TOLERANCE)) {
+        warnings.push(`El importe ${formatPEN(l.amountCents)} no cuadra con ${l.quantity} × ${formatPEN(Math.round(l.unitValueCents))}${l.discountCents ? ` − ${formatPEN(l.discountCents)}` : ''}: se usa el importe`);
+      }
+    }
+    if (net == null) warnings.push('La línea no trae importe ni valor unitario');
+    const withIgv = net == null ? null : igv.includesIgv || !paysIgv(product) ? net : net * (1 + IGV_RATE);
+    const exact = withIgv == null || totalUnits <= 0 ? null : withIgv / totalUnits;
+    const unitCostCents = exact == null ? null : Math.round(exact);
+    const current = product?.costCents ?? null;
+    const changePct = unitCostCents != null && current ? Math.round(((unitCostCents - current) / current) * 1000) / 10 : null;
+    if (changePct != null && Math.abs(changePct) >= BIG_CHANGE_PCT) {
+      warnings.push(`El costo cambia ${changePct > 0 ? '+' : ''}${changePct} % frente al actual (${formatPEN(current!)}): revisa las unidades por paquete`);
+    }
+    if (freeQty > 0) warnings.push(`Incluye ${freeQty} de bonificación: baja el costo unitario`);
+    let confidence: Confidence = found ? found.confidence : 'baja';
+    if (pack.source === 'ficha' || pack.warning) confidence = lower(confidence, 'media');
+    if (net == null || (changePct != null && Math.abs(changePct) >= BIG_CHANGE_PCT)) confidence = 'baja';
+    return {
+      index,
+      description: l.description,
+      ...(product ? { productId: product.id, productName: productLabel(product) } : {}),
+      match: found?.confidence ?? null,
+      quantity: l.quantity,
+      ...(l.unitLabel ? { unitLabel: l.unitLabel } : {}),
+      pack,
+      freeQty,
+      totalUnits,
+      netCents: net,
+      withIgvCents: withIgv == null ? null : Math.round(withIgv * 100) / 100,
+      unitCostExact: exact == null ? null : Math.round(exact * 100) / 100,
+      unitCostCents,
+      currentCostCents: current,
+      changePct,
+      warnings,
+      confidence,
+    };
+  });
+  const warnings: string[] = [];
+  const nets = lines.map((l) => l.netCents);
+  if (nets.every((n) => n != null)) {
+    const sum = Math.round((nets as number[]).reduce((a, b) => a + b, 0));
+    const target = igv.includesIgv ? inv.totalCents : inv.subtotalCents;
+    if (target && !near(sum, target)) warnings.push(`Las líneas suman ${formatPEN(sum)} y la factura dice ${formatPEN(target)}: puede faltar una línea o un descuento`);
+  }
+  const unmatched = lines.filter((l) => !l.productId).length;
+  if (unmatched) warnings.push(`${unmatched} línea${unmatched === 1 ? '' : 's'} sin producto del catálogo: elige el producto o regístralo`);
+  return { lines, igv, warnings, matched: lines.length - unmatched };
+}
+
+/** Cambia el producto de una línea (la persona lo eligió) y la vuelve a calcular. */
+export function withLineProduct(inv: InvoiceRead, products: Product[], index: number, productId: string): UnitCostResult {
+  const r = unitCosts(inv, products);
+  const p = products.find((x) => x.id === productId);
+  if (!p || !r.lines[index]) return r;
+  // Se fuerza el producto pasando su código: es la coincidencia más fuerte de `matchInvoiceLine`.
+  const lines = inv.lines.map((l, i) => (i === index ? { ...l, code: p.barcode } : l));
+  return unitCosts({ ...inv, lines }, products);
+}
+
+/**
+ * Costos que se ofrecen guardar, uno por producto. Si un producto viene en varias líneas (la pagada y la bonificada),
+ * se junta todo: lo pagado ÷ todas las unidades. Las líneas sin producto o sin monto no se ofrecen.
+ */
+export function unitCostOffers(result: UnitCostResult, products: Product[]): CostOffer[] {
+  const acc = new Map<string, { cents: number; units: number }>();
+  for (const l of result.lines) {
+    if (!l.productId || l.withIgvCents == null || l.totalUnits <= 0) continue;
+    const a = acc.get(l.productId) ?? { cents: 0, units: 0 };
+    a.cents += l.withIgvCents;
+    a.units += l.totalUnits;
+    acc.set(l.productId, a);
+  }
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const out: CostOffer[] = [];
+  for (const [productId, a] of acc) {
+    const p = byId.get(productId);
+    if (!p || a.cents <= 0) continue;
+    const newCents = Math.round(a.cents / a.units);
+    const currentCents = p.costCents ?? null;
+    out.push({ productId, name: productLabel(p), currentCents, newCents, changed: currentCents !== newCents });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/** Una línea para la tabla: «2 PQ × 12 + 0 bonif. = 24 und · S/ 50.01 con IGV → S/ 2.0836 c/u». */
+export function unitCostExplain(l: UnitCostLine): string {
+  const units = `${l.quantity}${l.unitLabel ? ` ${l.unitLabel}` : ''}${l.freeQty ? ` + ${l.freeQty} bonif.` : ''}${l.pack.units > 1 ? ` × ${l.pack.units}` : ''} = ${Math.round(l.totalUnits * 1000) / 1000} und`;
+  if (l.withIgvCents == null || l.unitCostExact == null) return units;
+  return `${units} · ${formatPEN(Math.round(l.withIgvCents))} con IGV → S/ ${(l.unitCostExact / 100).toFixed(4)} c/u`;
+}
+
+/** Texto plano (CSV o para copiar) de la lista de costos unitarios. */
+export const PACK_SOURCE_LABEL: Record<PackSource, string> = { texto: 'de la descripción', ia: 'según la IA', ficha: 'de la ficha', unidad: 'unidad suelta' };

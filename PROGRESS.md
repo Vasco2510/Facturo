@@ -3,6 +3,25 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 14:15 UTC — Bloque 241: Costos unitarios desde la foto de la factura
+- `src/domain/invoiceCosts.ts` (puro): de la factura leída (`InvoiceRead`, por IA o por texto pegado) sale el costo de
+  UNA unidad de venta por línea: monto neto con IGV ÷ ((cantidad + bonificación) × unidades por paquete). Unidades por
+  paquete de la descripción («X12», «PQ 6», «12X500ML», «DISPLAY 24», «DOCENA»), de la IA o de `caseUnits` de la ficha;
+  kg siempre 1. IGV: lo que diga la factura, si no con qué cuadra la suma (base o total), si no un supuesto con aviso;
+  productos exonerados/inafectos no suman IGV. Avisos: importe que no cuadra, suma ≠ factura, cambio ≥ 30 % frente al
+  costo actual (casi siempre las unidades por paquete), líneas sin producto. `looseMatch` une palabras pegadas por la
+  IA («GLORIAAZUL»). `unitCostOffers` junta por producto (línea pagada + bonificada). Nunca toca el stock.
+- `ai-proxy`: tarea «factura» con imagen (`parseVisionRequest`, ≤ ~2 MB, JPG/PNG/WebP), cadena `visionChain`: Groq
+  `qwen/qwen3.8-27b` (Llama 4 con visión ya no existe en Groq; qwen lee imágenes, probado) → Gemini Flash → Claude,
+  `INVOICE_PROMPT`, `checkInvoice`, `runVisionChain`; la consulta cuenta para el tope mensual y se devuelve si nadie lee.
+  App: `readInvoiceWithAi` en `data/aiClient.ts`.
+- Operación: `GROQ_API_KEY` cargada como secreto de Supabase y `ai-proxy` desplegada (versión 1, ACTIVE; cierra lo que
+  faltaba del bloque 226). Sin sesión responde 401. `.env.local` tenía una línea suelta y `GROQ_API_KEY =` con espacio:
+  corregido sin tocar el valor.
+- Pruebas: respuesta REAL de la IA a una factura de prueba sintética (guardada, sin red) + respuesta ideal, 42 casos en
+  `invoiceCosts.test.ts`; 9 de visión en `aiProxyLogic.test.ts`. Faltan las facturas reales de V45C0 para calibrar.
+- 1424 pruebas en 178 archivos; tsc y build bien. La pantalla va en el bloque 244.
+
 ## 2026-12-25 04:10 UTC — Bloque 240: Lista de la venta, vibración y «atrás»
 Lista de la venta, vibración y «atrás» (pedido de V45C0 «Control de edge cases o flujos» + «Desechar»).
 - `domain/cartRules.ts`: `repeatedScan` (un código una vez por venta; a granel otra pesada sí, la misma etiqueta no), `canDecrease` (−1 desde 2), `shortName` (por palabras enteras), `lineTitle` (código solo sin nombre), `removeQuestion`. Carrito: acción `bringUp`.

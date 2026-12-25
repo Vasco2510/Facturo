@@ -536,6 +536,168 @@ export async function runSttChain(steps: readonly ChainStep[], input: SttRequest
   return { ok: false, attempts };
 }
 
+// ---- Foto de factura → líneas (bloque 241) ----
+
+export const MAX_IMAGE_CHARS = 3_000_000; // ~2.2 MB de imagen en base64; la app la achica a 1600 px antes de mandarla
+export const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+/** Modelo de Groq con visión (gratis). Llama 4 Scout ya no está; qwen3.8 lee imágenes (probado el 2026-12-25). */
+export const GROQ_VISION_MODELS = ['qwen/qwen3.8-27b'] as const;
+export const MAX_INVOICE_LINES = 120;
+
+export interface VisionRequest {
+  image: string; // base64 sin encabezado
+  mime: string;
+}
+
+export function parseVisionRequest(o: Record<string, unknown>): Checked<VisionRequest> {
+  if (o.task != null && o.task !== 'factura') return fail(400, 'Tarea desconocida');
+  if (typeof o.image !== 'string' || !o.image) return fail(400, 'Falta la imagen');
+  if (o.image.length > MAX_IMAGE_CHARS) return fail(413, 'La foto es demasiado grande (máximo ~2 MB)');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(o.image)) return fail(400, 'La imagen debe ir en base64');
+  const mime = typeof o.mime === 'string' ? o.mime.split(';')[0].trim().toLowerCase() : '';
+  if (!(IMAGE_MIMES as readonly string[]).includes(mime)) return fail(400, 'Formato de imagen no admitido (JPG, PNG o WebP)');
+  return { ok: true, value: { image: o.image, mime } };
+}
+
+/** Groq con visión → Gemini Flash → Claude (cada uno solo si su clave existe). OpenRouter gratis no se usa aquí. */
+export function visionChain(keys: ProviderKeys, claudeModel: string = DEFAULT_MODEL): ChainStep[] {
+  const steps: ChainStep[] = [];
+  if (hasKey(keys.groq)) for (const model of GROQ_VISION_MODELS) steps.push({ id: `groq-vision:${model}`, provider: 'groq', model, url: GROQ_CHAT_URL, format: 'json' });
+  if (hasKey(keys.gemini)) steps.push({ id: `gemini-vision:${GEMINI_TEXT_MODEL}`, provider: 'gemini', model: GEMINI_TEXT_MODEL, url: GEMINI_CHAT_URL, format: 'json' });
+  if (hasKey(keys.anthropic)) steps.push({ id: `anthropic-vision:${claudeModel}`, provider: 'anthropic', model: claudeModel, url: ANTHROPIC_URL, format: 'anthropic' });
+  return steps;
+}
+
+export const INVOICE_PROMPT = [
+  'Eres el asistente de una bodega peruana. Te paso la foto de una factura, boleta o guía de un proveedor.',
+  'Copia lo que está escrito, sin inventar ni calcular nada que no esté en la foto.',
+  'Responde SOLO un objeto JSON con estas claves: proveedor, ruc, numero, fecha (DD/MM/AAAA como esté), precios_incluyen_igv',
+  '(true si los precios de las líneas ya incluyen IGV, false si son «valor unitario» sin IGV, null si no se sabe), subtotal',
+  '(op. gravada / base), igv, total, y lineas: una lista con un objeto por producto con codigo, descripcion (completa, con',
+  'la presentación tal cual: «X12», «PQ 6», «500ML»…), cantidad, unidad (como esté: UND, NIU, PQ, CJ, DISPLAY, KG…),',
+  'unidades_por_paquete (solo si está escrito; si no, null), valor_unitario, importe (el de la línea), descuento y',
+  'bonificacion (paquetes gratis, si los hay). Montos en soles como números (12.5, sin «S/»). Lo que no se ve va en null.',
+].join(' ');
+
+/** Cuerpo del pedido de visión: formato OpenAI (Groq y Gemini) o Anthropic. */
+export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'>, input: VisionRequest): Record<string, unknown> {
+  if (step.format === 'anthropic') {
+    return {
+      model: step.model,
+      max_tokens: 4096,
+      system: INVOICE_PROMPT,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: input.mime, data: input.image } },
+            { type: 'text', text: 'Lee esta factura y responde solo el JSON.' },
+          ],
+        },
+      ],
+    };
+  }
+  return {
+    model: step.model,
+    max_tokens: 4096,
+    temperature: 0,
+    messages: [
+      { role: 'system', content: INVOICE_PROMPT },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Lee esta factura y responde solo el JSON.' },
+          { type: 'image_url', image_url: { url: `data:${input.mime};base64,${input.image}` } },
+        ],
+      },
+    ],
+    response_format: { type: 'json_object' },
+  };
+}
+
+const INVOICE_KEYS = ['proveedor', 'ruc', 'numero', 'fecha', 'precios_incluyen_igv', 'subtotal', 'igv', 'total'] as const;
+const LINE_KEYS = ['codigo', 'descripcion', 'cantidad', 'unidad', 'unidades_por_paquete', 'valor_unitario', 'importe', 'descuento', 'bonificacion'] as const;
+const scalar = (v: unknown) => (v == null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? (typeof v === 'string' ? v.slice(0, 200) : v) : null);
+
+/** Revisa la forma de la factura (el contenido lo limpia la app con `invoiceFromAi`): solo pasan las claves conocidas. */
+export function checkInvoice(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (!Array.isArray(o.lineas)) return null;
+  const lineas = o.lineas
+    .slice(0, MAX_INVOICE_LINES)
+    .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object' && !Array.isArray(l))
+    .map((l) => Object.fromEntries(LINE_KEYS.map((k) => [k, scalar(l[k])])))
+    .filter((l) => isStr(l.descripcion) && l.descripcion.trim() && l.cantidad != null);
+  if (!lineas.length) return null;
+  return { ...Object.fromEntries(INVOICE_KEYS.map((k) => [k, scalar(o[k])])), lineas };
+}
+
+export type VisionAnswer = { ok: true; factura: Record<string, unknown> } | { ok: false; reason: string };
+
+function jsonInText(text: string): unknown {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  return JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text);
+}
+
+export function parseVisionResponse(step: Pick<ChainStep, 'format'>, json: unknown): VisionAnswer {
+  let text: unknown;
+  if (step.format === 'anthropic') {
+    const r = json as { stop_reason?: unknown; content?: { type?: unknown; text?: unknown }[] } | null;
+    if (r?.stop_reason === 'refusal') return { ok: false, reason: 'el modelo no quiso responder' };
+    if (r?.stop_reason === 'max_tokens') return { ok: false, reason: 'respuesta cortada' };
+    text = Array.isArray(r?.content) ? r!.content.filter((c) => c?.type === 'text').map((c) => (isStr(c.text) ? c.text : '')).join('') : null;
+  } else {
+    const c = (json as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null)?.choices?.[0];
+    if (c?.finish_reason === 'length') return { ok: false, reason: 'respuesta cortada' };
+    text = c?.message?.content;
+  }
+  if (!isStr(text) || !text.trim()) return { ok: false, reason: 'respuesta sin texto' };
+  let parsed: unknown;
+  try {
+    parsed = jsonInText(text);
+  } catch {
+    return { ok: false, reason: 'la respuesta no es JSON' };
+  }
+  const factura = checkInvoice(parsed);
+  return factura ? { ok: true, factura } : { ok: false, reason: 'no se leyeron líneas de productos' };
+}
+
+export type VisionResult = { ok: true; factura: Record<string, unknown>; step: ChainStep; attempts: Attempt[] } | { ok: false; attempts: Attempt[] };
+
+export async function runVisionChain(steps: readonly ChainStep[], input: VisionRequest, deps: ChainDeps): Promise<VisionResult> {
+  const attempts: Attempt[] = [];
+  for (const step of steps) {
+    if ((deps.pauses.get(step.id) ?? 0) > deps.now()) continue;
+    try {
+      const res = await deps.fetch(step.url, {
+        method: 'POST',
+        headers: headersFor(step, keyOf(deps.keys, step.provider)),
+        body: JSON.stringify(buildVisionRequest(step, input)),
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 45_000),
+      });
+      if (!res.ok) {
+        const kind = failOfStatus(res.status);
+        const ms = pauseFor(kind, res.headers.get('retry-after'));
+        if (ms > 0) deps.pauses.set(step.id, deps.now() + ms);
+        attempts.push({ id: step.id, fail: kind, reason: `HTTP ${res.status}` });
+        continue;
+      }
+      const a = parseVisionResponse(step, await res.json());
+      if (!a.ok) {
+        attempts.push({ id: step.id, fail: 'invalida', reason: a.reason });
+        continue;
+      }
+      attempts.push({ id: step.id, fail: null });
+      return { ok: true, factura: a.factura, step, attempts };
+    } catch {
+      deps.pauses.set(step.id, deps.now() + PAUSE_MS.caido);
+      attempts.push({ id: step.id, fail: 'caido', reason: 'sin respuesta' });
+    }
+  }
+  return { ok: false, attempts };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // El manejador completo (con todo lo externo inyectado)
 
@@ -621,24 +783,32 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
   const auth = req.authorization ?? '';
   if (!/^Bearer\s+\S+$/i.test(auth)) return reply(401, { error: 'Falta iniciar sesión', code: 'sin_sesion' });
 
-  // Audio (voz → texto) o dictado (texto → ficha).
+  // Audio (voz → texto), foto de factura (imagen → líneas) o dictado (texto → ficha).
   let audio: SttRequest | null = null;
+  let image: VisionRequest | null = null;
   let input: AiRequest | null = null;
   let model = deps.defaultModel || DEFAULT_MODEL;
-  if (req.bodyText.length > MAX_AUDIO_CHARS + 1000) return reply(413, { error: 'El pedido es demasiado grande' });
-  const isAudio = req.bodyText.length > MAX_BODY_CHARS || /^\s*\{\s*"audio"\s*:/.test(req.bodyText);
-  if (isAudio) {
+  if (req.bodyText.length > Math.max(MAX_AUDIO_CHARS, MAX_IMAGE_CHARS) + 1000) return reply(413, { error: 'El pedido es demasiado grande' });
+  const isBig = req.bodyText.length > MAX_BODY_CHARS || /^\s*\{\s*"(?:audio|image|task)"\s*:/.test(req.bodyText);
+  if (isBig) {
     let raw: unknown;
     try {
       raw = JSON.parse(req.bodyText);
     } catch {
       return req.bodyText.length > MAX_BODY_CHARS ? reply(413, { error: 'El pedido es demasiado grande' }) : reply(400, { error: 'El pedido no es JSON válido' });
     }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw)) return reply(413, { error: 'El pedido es demasiado grande' });
-    const st = parseSttRequest(raw as Record<string, unknown>);
-    if (!st.ok) return reply(st.status, { error: st.error });
-    audio = st.value;
-    if (!sttChain(keys).length) return reply(503, { error: 'La voz con IA no está encendida (falta la clave de Groq o Gemini)', code: 'sin_clave' });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw || 'image' in raw)) return reply(413, { error: 'El pedido es demasiado grande' });
+    if ('image' in raw) {
+      const v = parseVisionRequest(raw as Record<string, unknown>);
+      if (!v.ok) return reply(v.status, { error: v.error });
+      image = v.value;
+      if (!visionChain(keys, model).length) return reply(503, { error: 'La lectura de fotos con IA no está encendida (falta la clave de Groq, Gemini o Anthropic)', code: 'sin_clave' });
+    } else {
+      const st = parseSttRequest(raw as Record<string, unknown>);
+      if (!st.ok) return reply(st.status, { error: st.error });
+      audio = st.value;
+      if (!sttChain(keys).length) return reply(503, { error: 'La voz con IA no está encendida (falta la clave de Groq o Gemini)', code: 'sin_clave' });
+    }
   } else {
     const parsed = parseAiRequest(req.bodyText);
     if (!parsed.ok) return reply(parsed.status, { error: parsed.error });
@@ -675,6 +845,15 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
     }
   };
   const chainDeps: ChainDeps = { fetch: deps.fetch, keys, pauses: deps.pauses ?? sharedPauses, now: deps.now ?? Date.now, timeoutMs: deps.timeoutMs };
+
+  if (image) {
+    const r = await runVisionChain(visionChain(keys, model), image, chainDeps);
+    if (!r.ok) {
+      await release();
+      return chainFailure(r.attempts);
+    }
+    return reply(200, { factura: r.factura, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
+  }
 
   if (audio) {
     const r = await runSttChain(sttChain(keys), audio, chainDeps);
