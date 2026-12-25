@@ -6,6 +6,7 @@ import {
   igvDecision,
   invoiceFromAi,
   invoiceFromParsed,
+  invoiceFromReadingFile,
   isFreeLine,
   packUnitsFromText,
   packUnitsOf,
@@ -468,5 +469,16 @@ describe('patrones de facturas reales (bloque 250)', () => {
   it('líneas como lista compacta en la respuesta de la IA', () => {
     const inv = invoiceFromAi({ lineas: [['A1', 'GALLETA SODA FIELD X6', '3', 'PQ', 6, 4.24, 12.71, null, null]] }, 'IA')!;
     expect(inv.lines[0]).toMatchObject({ code: 'A1', description: 'GALLETA SODA FIELD X6', quantity: 3, unitLabel: 'PQ', packUnits: 6, amountCents: 1271 });
+  });
+});
+
+describe('archivo de lectura de Claude (bloque 253)', () => {
+  it('lee el mismo esquema de la IA, solo o dentro de { factura }, y rechaza lo raro', () => {
+    const f = { proveedor: 'X', lineas: [['A', 'GALLETA SODA FIELD X6', '3', 'PQ', 6, 4.24, 12.71, null, null]] };
+    expect(invoiceFromReadingFile(JSON.stringify(f))!.lines[0].quantity).toBe(3);
+    expect(invoiceFromReadingFile('\uFEFF' + JSON.stringify({ factura: f }))!.via).toBe('Claude (lectura en la PC)');
+    expect(invoiceFromReadingFile('no es json')).toBeNull();
+    expect(invoiceFromReadingFile(JSON.stringify({ lineas: [] }))).toBeNull();
+    expect(invoiceFromReadingFile('x'.repeat(300_000))).toBeNull();
   });
 });

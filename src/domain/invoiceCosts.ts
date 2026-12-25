@@ -1,4 +1,5 @@
-import { matchInvoiceLine, type Confidence, type ParsedInvoice } from './invoiceText';
+import { type Confidence, type ParsedInvoice } from './invoiceText';
+import { matchSupplierLine, presentationClash, type MatchLevel, type SupplierCodes } from './productMatch';
 import { BOM, csvRow } from './csv';
 import { IGV_RATE, formatPEN } from './money';
 import type { CostOffer } from './purchaseDocs';
@@ -174,6 +175,24 @@ export function invoiceFromAi(v: unknown, via: string): InvoiceRead | null {
   return read;
 }
 
+/** Tope del archivo de lectura (una factura de 120 líneas ocupa ~20 KB). */
+export const MAX_READING_FILE = 200_000;
+
+/**
+ * El archivo `.json` que deja Claude al leer las fotos en la PC (bloque 253, `/leer-facturas`): el mismo esquema que
+ * devuelve `ai-proxy`, solo o dentro de `{ factura }`. Lo que trae se revisa igual que una respuesta de la IA.
+ */
+export function invoiceFromReadingFile(text: string, via = 'Claude (lectura en la PC)'): InvoiceRead | null {
+  if (text.length > MAX_READING_FILE) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+  return invoiceFromAi(isObj(v) && isObj(v.factura) ? v.factura : v, via);
+}
+
 /** El texto pegado (lector de reglas `parseInvoiceText`) → `InvoiceRead`, para cuando no hay IA. */
 export function invoiceFromParsed(p: ParsedInvoice): InvoiceRead {
   const read: InvoiceRead = {
@@ -324,6 +343,9 @@ export interface UnitCostLine {
   productId?: string;
   productName?: string;
   match: Confidence | null;
+  /** Cómo se unió con el producto (bloque 253) y por qué, para mostrarlo. */
+  matchLevel?: MatchLevel;
+  matchReason?: string;
   quantity: number;
   /** Unidades sueltas además de los paquetes («2-3», «0.15» con cajas de 30). */
   looseUnits: number;
@@ -456,7 +478,7 @@ function lineWithIgv(expected: number, amount: number): number | null {
   return null;
 }
 
-export function unitCosts(original: InvoiceRead, products: Product[]): UnitCostResult {
+export function unitCosts(original: InvoiceRead, products: Product[], opts: { supplierCodes?: SupplierCodes } = {}): UnitCostResult {
   const { inv, swapped } = fixSwappedColumns(original);
   const igv = igvDecision(inv);
   // El IGV de la factura se redondea sobre el total: si base y total cuadran con el 18 %, se usa el factor real
@@ -465,16 +487,16 @@ export function unitCosts(original: InvoiceRead, products: Product[]): UnitCostR
     !igv.includesIgv && inv.subtotalCents && inv.totalCents && Math.abs(inv.totalCents - inv.subtotalCents * (1 + IGV_RATE)) <= Math.max(3, inv.totalCents * 0.002)
       ? inv.totalCents / inv.subtotalCents
       : 1 + IGV_RATE;
-  // Las líneas se buscan también entre los productos inactivos (los de la plantilla esperan su costo).
-  const searchable = products.map((p) => (p.active ? p : { ...p, active: true }));
   const byId = new Map(products.map((p) => [p.id, p]));
   const lines: UnitCostLine[] = inv.lines.map((l, index) => {
     const warnings: string[] = [];
     const free = isFreeLine(l);
     const desc = descriptionForMatch(l.description);
-    const strict = matchInvoiceLine({ code: l.code, description: desc }, searchable);
+    // Bloque 253: código de barras → código del proveedor ya asociado → marca + presentación → nombre; por último las
+    // palabras pegadas, siempre sin unir una presentación o variante distinta.
+    const strict = matchSupplierLine({ code: l.code, description: desc }, products, { supplierRuc: inv.supplierRuc, supplierCodes: opts.supplierCodes });
     const loose = strict ? null : looseMatch(desc, products);
-    const found = strict ?? (loose ? { product: loose, confidence: 'baja' as Confidence } : null);
+    const found = strict ?? (loose && !presentationClash(desc, loose) ? { product: loose, confidence: 'baja' as Confidence, level: 'nombre' as MatchLevel, reason: 'palabras del nombre (pegadas)' } : null);
     const product = found ? byId.get(found.product.id) : undefined;
     const pack = packUnitsOf(l, product);
     if (pack.warning) warnings.push(pack.warning);
@@ -514,6 +536,7 @@ export function unitCosts(original: InvoiceRead, products: Product[]): UnitCostR
       description: l.description,
       ...(product ? { productId: product.id, productName: productLabel(product) } : {}),
       match: found?.confidence ?? null,
+      ...(found ? { matchLevel: found.level, matchReason: found.reason } : {}),
       quantity: l.quantity,
       looseUnits: q.loose,
       free,

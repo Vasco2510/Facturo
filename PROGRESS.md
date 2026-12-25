@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 18:40 UTC — Bloque 253 (parte 1): unir líneas del proveedor con productos + lector con Claude
+- `domain/productMatch.ts`: `matchSupplierLine` une por código de barras, luego por el código del proveedor ya asociado (mapa por parámetro; falta guardarlo), luego por marca + presentación normalizada (`presentationOf`: 500 ML = 0.5 LT = 500ML = 500MLX12), y por último por nombre.
+- `presentationClash` no une nunca una presentación ni una variante distinta, ni un «PERSONAL» que no dice cuánto trae.
+- `unitCosts` usa esa unión, y cada línea muestra cómo y por qué se unió (`matchLevel`, `matchReason`).
+- Lector con esta cuenta de Claude (pedido de V45C0 si el plan gratis no alcanza):
+  - la skill del proyecto `/leer-facturas` (`.claude/skills/leer-facturas/SKILL.md`) lee las fotos en la PC y deja `<foto>.claude.json` con el mismo esquema de ai-proxy;
+  - la app lo abre en Precios y ofertas › Costos con «O abre la lectura que hizo Claude en la PC» (`invoiceFromReadingFile`).
+- V45C0 pidió volver a la boleta propia: esta parte queda aquí, con el bloque 253 en [todo].
+- Pruebas:
+  - `npm test`: 1586 pasan.
+  - `npm run build`: OK.
+
 ## 2026-12-25 18:10 UTC — Bloque 251 (fase 1 de 3): XML UBL 2.1 de la boleta
 - `domain/ublBoleta.ts`:
   - `boletaUbl(boleta)` arma el XML 2.1 del comprobante 03 sin firmar, con `ext:ExtensionContent` vacío para la firma;

@@ -25,7 +25,6 @@ const DOC_SCHEME: Record<DocType, string> = { DNI: '1', CE: '4', RUC: '6', NONE:
 /** Escapa texto para XML (también comillas: sirve para atributos). Quita caracteres de control que XML no admite. */
 export function xmlText(t: string): string {
   return t
-    // eslint-disable-next-line no-control-regex -- justamente se quitan los de control
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

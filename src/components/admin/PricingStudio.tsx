@@ -11,7 +11,7 @@ import { repo } from '../../data';
 import { aiAvailable, readInvoiceWithAi, safeStorage } from '../../data/aiClient';
 import { localDayKey } from '../../domain/closing';
 import { comboUnitCost } from '../../domain/combos';
-import { invoiceFromParsed, unitCostExplain, unitCostOffers, unitCosts, unitCostsCsv, PACK_SOURCE_LABEL, type InvoiceRead } from '../../domain/invoiceCosts';
+import { invoiceFromParsed, invoiceFromReadingFile, unitCostExplain, unitCostOffers, unitCosts, unitCostsCsv, PACK_SOURCE_LABEL, type InvoiceRead } from '../../domain/invoiceCosts';
 import { parseInvoiceText } from '../../domain/invoiceText';
 import type { MarketPrice } from '../../domain/marketPrices';
 import { formatPEN } from '../../domain/money';
@@ -169,6 +169,13 @@ function InvoiceCostsPanel(props: { products: Product[]; user: string; onDone: (
     }
   }
 
+  async function readFile(file: File) {
+    const inv = invoiceFromReadingFile(await file.text());
+    if (!inv) return props.onError('El archivo no es una lectura de factura (.json) o no trae líneas de productos.');
+    setOverrides({});
+    setInvoice(inv);
+  }
+
   function readText() {
     const parsed = parseInvoiceText(text);
     if (!parsed.lines.length) return props.onError('No se encontraron líneas de productos en el texto. Cada línea: cantidad, descripción, valor unitario e importe.');
@@ -211,6 +218,12 @@ function InvoiceCostsPanel(props: { products: Product[]; user: string; onDone: (
             <Ico name="camara" /> Foto de la factura {ai ? '(la lee la IA)' : '(la lectura con IA necesita la nube)'}
           </span>
           <input type="file" accept="image/*" capture="environment" disabled={!ai || !!busy} onChange={(e) => e.target.files?.[0] && void readPhoto(e.target.files[0])} />
+        </label>
+        <label className="field">
+          <span>
+            <Ico name="descargar" /> O abre la lectura que hizo Claude en la PC (archivo .json)
+          </span>
+          <input type="file" accept=".json,application/json" disabled={!!busy} onChange={(e) => e.target.files?.[0] && void readFile(e.target.files[0])} />
         </label>
         <label className="field">
           <span>

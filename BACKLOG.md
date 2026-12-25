@@ -961,6 +961,16 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 252. [necesita a V45C0: pago — certificado digital u OSE/PSE, ambos con costo] **Boletas con valor legal.** Con el RUC real del
     negocio: certificado digital propio (SEE del contribuyente) o un OSE/PSE, alta en SUNAT de la emisión electrónica, quitar
     el sello de prueba (`BOLETA_CONFIG.test = false`), serie propia. Decidir proveedor y pagarlo es de V45C0.
+253. [todo] **Unir las líneas del proveedor con los productos de Facturo, por orden de confianza.** (Parte 1 hecha el 2026-12-25: `domain/productMatch.ts` con los niveles 1, 3 y 4, el 2 recibe el mapa por parámetro, y el lector con esta cuenta de Claude: skill `/leer-facturas` + «abre la lectura (.json)». Falta guardar los códigos del proveedor —migración y SQL— y aprenderlos al confirmar una línea.) Pedido de V45C0 el 2026-12-25
+    («COCA COLA 500 ML.», «COCA COLA PET 0.5 LT.», «GASEOSA COCA COLA 500ML» pueden ser el mismo producto o no). Orden:
+    1) código de barras GTIN/EAN (ya existe: `barcode` y `altBarcodes`); 2) código del proveedor ya asociado (NUEVO: se
+    guarda RUC del proveedor + su código → producto cuando la persona confirma una línea, y la próxima factura lo une
+    solo); 3) marca + producto + presentación con el contenido normalizado (500 ML = 0.5 LT = 500ML; NUEVO: hoy solo se
+    comparan palabras del nombre, sin la marca ni el contenido de la ficha); 4) nombre normalizado y similitud (ya existe:
+    `matchInvoiceLine`, `looseMatch`); 5) IA solo como sugerencia, nunca une sola. Una presentación distinta (PERSONAL vs
+    500 ML, 3 L vs 500 ML) nunca se une por nombre. Cada línea muestra por qué se unió y con qué confianza. Necesita dato
+    nuevo guardado (códigos del proveedor) → migración de datos y SQL. Terminado: pruebas de cada nivel con los casos de
+    arriba y de las 13 facturas reales.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
