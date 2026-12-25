@@ -18,6 +18,7 @@ no hay memoria guardada fuera de él. Actualízalo cuando cambie el rumbo (no en
 5. [`docs/GUIA.md`](GUIA.md) si necesitas saber cómo se usa la app hoy, pantalla por pantalla.
 
 ## 2. Dónde estamos
+- **Al 2026-12-25:** hechos 237–244. Nuevo: **Vitrina › Precios y ofertas** (`admin/PricingStudio.tsx`): costos unitarios desde la factura (foto con IA o texto pegado), precio razonable con justificación y plan de ofertas. `ai-proxy` **desplegada** en Supabase con el secreto `GROQ_API_KEY` (lee fotos con `qwen/qwen3.8-27b`; Llama 4 ya no está en Groq): el bloque 226 quedó hecho de paso. Falta: las fotos de facturas reales de V45C0 en `.cache/facturas/` para calibrar y una prueba con sesión real (la nube aún no tiene `FACTURO_SMOKE_EMAIL`). La CLI de Supabase en modo agente pide `--yes` (permitido por las reglas).
 - **Al 2026-12-23:** hechos 196–198 (licencias, Playwright, axe) y la **Etapa C2 220–229** salvo **226** (encender la IA:
   V45C0 guarda `GROQ_API_KEY` y las demás como secretos de Supabase y despliega `ai-proxy`). C2 = pitido grabado,
   sesión recordada, cantidad rápida en la cámara, pantalla Escanear, Inicio en vino y azul marino (tema de fábrica nuevo),
@@ -183,4 +184,4 @@ anular un comprobante puede dejar stock negativo · el costo del producto no tie
 vendedor ve Historial y Cierre dentro de Cuentas · (176) en la nube solo entra con PIN la persona de la cuenta de Supabase ·
 un usuario nuevo de la nube es una invitación por correo que queda desactivada hasta que el equipo la active · autorizar
 con el PIN de otro deja un permiso de un solo uso de 10 minutos · recepción, merma, conteo, devolución a proveedor y
-precios en lote piden ahora su casilla de permiso en la nube (0028, bloque 178; antes dueño o administrador) · las pruebas `zz-prueba-` solo las borra el dueño · hay que ser la PRIMERA cuenta de la nube (quien se registra antes que el dueño bloquea que el dueño reclame el negocio).
+precios en lote piden ahora su casilla de permiso en la nube (0028, bloque 178; antes dueño o administrador) · las pruebas `zz-prueba-` solo las borra el dueño · hay que ser la PRIMERA cuenta de la nube (quien se registra antes que el dueño bloquea que el dueño reclame el negocio) · (241–244) los pesos del precio sugerido (costo 0.45, mercado 0.40, actual 0.15; +5 % de bodega; ±15 % por vez; −4 %/+3 % por rotación) y las reglas de ofertas (≥ 8 % de margen, ≤ 25 % de descuento, 60 días de stock, 14 días de promoción) son valores de partida: se cambian en la pantalla y se guardan por equipo · en el celular las pestañas de un módulo van en una fila que se desliza · el gris secundario (`--muted`) se oscureció lo justo para 4.5:1 en todos los temas.

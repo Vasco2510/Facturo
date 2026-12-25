@@ -175,6 +175,20 @@ function warnBg(t: Theme): string {
 export const GO_GREEN = '#15803d';
 
 /**
+ * Texto secundario (bloque 244): la mezcla de siempre (45 % hacia la tarjeta) se oscurece/aclara hacia el texto hasta
+ * llegar a 4.6:1 contra la tarjeta, el fondo y la superficie más elevada (axe pedía 4.5:1 y el gris anterior daba 3.6:1).
+ */
+export function mutedText(t: Theme): string {
+  const lift = isDarkTheme(t) ? '#ffffff' : t.text;
+  const backs = [t.surface, t.background, mix(t.surface, lift, isDarkTheme(t) ? 0.09 : 0.05)];
+  for (let k = 0.45; k > 0; k -= 0.01) {
+    const c = mix(t.text, t.surface, k);
+    if (backs.every((b) => contrastRatio(c, b) >= 4.6)) return c;
+  }
+  return t.text;
+}
+
+/**
  * Variables CSS que usa styles.css. Se derivan bordes, texto secundario y fondos suaves para que todo combine;
  * cada `--on-*` es el texto legible sobre ese color.
  */
@@ -194,7 +208,7 @@ export function themeToCssVars(t: Theme): Record<string, string> {
     '--bg': t.background,
     '--card': t.surface,
     '--text': t.text,
-    '--muted': mix(t.text, t.surface, 0.45),
+    '--muted': mutedText(t),
     '--border': mix(t.text, t.surface, 0.8),
     '--border-soft': mix(t.text, t.surface, 0.88),
     // Alertas: `--warn` es el fondo suave (cajas de aviso) y `--warn-strong` el color para texto e insignias.

@@ -212,3 +212,21 @@ describe('advisePrices', () => {
     expect(adviceLogText(1)).toContain('1 producto');
   });
 });
+
+import { normalizeAdvisor } from './priceAdvisor';
+import { DEFAULT_OFFERS as DO, normalizeOffers } from './offerPlanner';
+
+describe('configuración guardada en el equipo', () => {
+  it('asesor: completa y descarta lo inválido', () => {
+    expect(normalizeAdvisor(null)).toEqual(DEFAULT_ADVISOR);
+    const c = normalizeAdvisor({ weights: { cost: 0.6, market: 'x' }, maxStepPct: 500, marketPremiumPct: 8 });
+    expect(c.weights).toEqual({ cost: 0.6, market: DEFAULT_ADVISOR.weights.market, current: DEFAULT_ADVISOR.weights.current });
+    expect(c.maxStepPct).toBe(DEFAULT_ADVISOR.maxStepPct);
+    expect(c.marketPremiumPct).toBe(8);
+  });
+  it('ofertas: completa y descarta lo inválido', () => {
+    expect(normalizeOffers(undefined)).toEqual(DO);
+    expect(normalizeOffers({ keepMarginPct: 12, promoDays: 7 })).toMatchObject({ keepMarginPct: 12, promoDays: 7 });
+    expect(normalizeOffers({ maxDiscountPct: 90 })).toEqual(DO);
+  });
+});

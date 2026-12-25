@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { dataUsage, localRepo, repo } from '../data';
 import { reviewAlert } from '../domain/catalogReview';
 import { OPEN_REVIEW_KEY } from './admin/CatalogReview';
@@ -29,6 +29,7 @@ import { StoreSetupView } from './admin/StoreSetupView';
 import { ProductRegistryView } from './admin/ProductRegistryView';
 import { CatalogBaseView } from './admin/CatalogBaseView';
 import { MarketView } from './admin/MarketView';
+import { PricingStudio } from './admin/PricingStudio';
 import { PortionGuideView } from './admin/PortionGuideView';
 import { ReportsView } from './admin/ReportsView';
 import { SettingsView } from './admin/SettingsView';
@@ -84,10 +85,17 @@ export function ModuleView({
     return () => { live = false; };
   }, [mod.id, canProducts]);
 
+  // En el celular las pestañas van en una fila que se desliza (bloque 244): la elegida se trae a la vista.
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = tabsRef.current?.querySelector<HTMLElement>('button.selected');
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [section]);
+
   return (
     <section className={`module module-${mod.id}`}>
       {mod.sections.length > 1 && (
-        <nav className="tabs small" aria-label={`Pantallas de ${mod.label}`}>
+        <nav ref={tabsRef} className="tabs small" aria-label={`Pantallas de ${mod.label}`}>
           {mod.sections.map((s) => (
             <button key={s.id} className={section === s.id ? 'selected' : ''} onClick={() => onGo(mod.id, s.id)}>
               {s.label}
@@ -125,6 +133,7 @@ export function ModuleView({
       )}
       {section === 'registrar' && <RegisterProductsView user={name} />}
       {section === 'promociones' && <PromotionsView user={name} />}
+      {section === 'estrategia' && <PricingStudio user={name} />}
       {section === 'etiquetas' && <LabelsView />}
       {section === 'porciones' && <PortionGuideView />}
       {section === 'importar' && <ImportView user={name} />}

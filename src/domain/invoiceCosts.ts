@@ -1,4 +1,5 @@
 import { matchInvoiceLine, type Confidence, type ParsedInvoice } from './invoiceText';
+import { BOM, csvRow } from './csv';
 import { IGV_RATE, formatPEN } from './money';
 import type { CostOffer } from './purchaseDocs';
 import { productLabel } from './productProfile';
@@ -348,6 +349,12 @@ const paysIgv = (p: Product | undefined) => !p?.igv || p.igv === 'gravado';
 
 export function unitCosts(inv: InvoiceRead, products: Product[]): UnitCostResult {
   const igv = igvDecision(inv);
+  // El IGV de la factura se redondea sobre el total: si base y total cuadran con el 18 %, se usa el factor real
+  // (total ÷ base) para que los costos sumen lo que de verdad se pagó.
+  const factor =
+    !igv.includesIgv && inv.subtotalCents && inv.totalCents && Math.abs(inv.totalCents - inv.subtotalCents * (1 + IGV_RATE)) <= Math.max(3, inv.totalCents * 0.002)
+      ? inv.totalCents / inv.subtotalCents
+      : 1 + IGV_RATE;
   // Las líneas se buscan también entre los productos inactivos (los de la plantilla esperan su costo).
   const searchable = products.map((p) => (p.active ? p : { ...p, active: true }));
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -369,7 +376,7 @@ export function unitCosts(inv: InvoiceRead, products: Product[]): UnitCostResult
       }
     }
     if (net == null) warnings.push('La línea no trae importe ni valor unitario');
-    const withIgv = net == null ? null : igv.includesIgv || !paysIgv(product) ? net : net * (1 + IGV_RATE);
+    const withIgv = net == null ? null : igv.includesIgv || !paysIgv(product) ? net : net * factor;
     const exact = withIgv == null || totalUnits <= 0 ? null : withIgv / totalUnits;
     const unitCostCents = exact == null ? null : Math.round(exact);
     const current = product?.costCents ?? null;
@@ -455,5 +462,29 @@ export function unitCostExplain(l: UnitCostLine): string {
   return `${units} · ${formatPEN(Math.round(l.withIgvCents))} con IGV → S/ ${(l.unitCostExact / 100).toFixed(4)} c/u`;
 }
 
-/** Texto plano (CSV o para copiar) de la lista de costos unitarios. */
 export const PACK_SOURCE_LABEL: Record<PackSource, string> = { texto: 'de la descripción', ia: 'según la IA', ficha: 'de la ficha', unidad: 'unidad suelta' };
+
+/** CSV de la lista de costos unitarios (para el contador o para revisar en Excel). */
+export function unitCostsCsv(inv: InvoiceRead, result: UnitCostResult): string {
+  const head = ['proveedor', 'numero', 'descripcion', 'producto', 'cantidad', 'unidad', 'unidades_por_paquete', 'bonificacion', 'unidades', 'monto_con_igv', 'costo_unitario', 'costo_actual', 'cambio_pct', 'confianza', 'avisos'];
+  const rows = result.lines.map((l) =>
+    csvRow([
+      inv.supplierName ?? '',
+      inv.number ?? '',
+      l.description,
+      l.productName ?? '',
+      String(l.quantity),
+      l.unitLabel ?? '',
+      String(l.pack.units),
+      String(l.freeQty),
+      String(l.totalUnits),
+      l.withIgvCents == null ? '' : (l.withIgvCents / 100).toFixed(2),
+      l.unitCostExact == null ? '' : (l.unitCostExact / 100).toFixed(4),
+      l.currentCostCents == null ? '' : (l.currentCostCents / 100).toFixed(2),
+      l.changePct == null ? '' : String(l.changePct),
+      l.confidence,
+      l.warnings.join(' | '),
+    ]),
+  );
+  return BOM + [csvRow(head), ...rows].join('\r\n') + '\r\n';
+}

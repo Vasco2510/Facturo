@@ -988,3 +988,33 @@ button.danger { background: var(--err); color: var(--on-err); border-color: var(
 .cart .qty button:disabled { opacity: 0.35; cursor: not-allowed; }
 button.discard { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.5rem; padding: 0.15rem 0.5rem; min-height: 32px; font-size: 0.85em; background: transparent; color: var(--err); border: 1px solid var(--err); border-radius: var(--radius-btn, 8px); box-shadow: none; }
 .stack-camera button.discard { background: var(--err); color: var(--on-err); border-color: var(--err); }
+
+/* Bloque 244: Vitrina › Precios y ofertas. */
+.pricing-studio { display: flex; flex-direction: column; gap: var(--gap); }
+.pricing-panel { display: flex; flex-direction: column; gap: var(--gap); }
+.pricing-panel h3 { margin: 0; font-size: 1.05rem; }
+.pricing-studio .kpis { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pricing-studio .kpi { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius-card); padding: 0.45rem 0.75rem; }
+.pricing-studio .kpi strong { font-size: 1.1rem; margin-right: 0.25rem; }
+.pricing-studio .kpi.bad strong { color: var(--err); }
+.pricing-studio button.selected, .pricing-studio [role='radio'][aria-checked='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.pricing-studio .field.grow { flex: 1 1 14rem; }
+.pricing-studio .check { display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--tap); }
+.pricing-studio .plain-list, .advice-list, .offer-list, .cost-lines, .proposals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.cost-line { border: 1px solid var(--border-soft); border-radius: var(--radius-card); padding: 0.6rem 0.75rem; background: var(--surface-2); display: flex; flex-direction: column; gap: 0.35rem; }
+.cost-line.conf-baja { border-color: var(--warn-strong); }
+.cost-line-head, .advice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.cost-explain { font-variant-numeric: tabular-nums; margin: 0; }
+.pricing-studio .warn-text.small { font-size: 0.9em; padding: 0.3rem 0.5rem; }
+.advice-price { margin: 0; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.advice-price strong { font-size: 1.2rem; }
+.advice.action-subir .advice-price strong { color: var(--accent); }
+.pricing-studio .why { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.2rem; line-height: 1.4; }
+.proposal { border-top: 1px solid var(--border-soft); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; }
+.proposal button { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Bloque 244: en pantallas angostas las pestañas de un módulo van en una sola fila que se desliza (como en las apps),
+   en vez de 3–4 filas que la cabecera fija puede tapar. */
+@media (max-width: 899px) {
+  .module > nav.tabs.small { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; padding-bottom: 0.25rem; }
+  .module > nav.tabs.small button { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+}

@@ -121,6 +121,9 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 228: Vitrina › Mercado (sin lecturas todavía; en local, importar el archivo del recolector).
     const mercado = screen(byId('vitrina'), 'mercado');
     for (const t of ['Comparar con el mercado', 'Importar precios', 'Cargando']) expect(mercado, t).toContain(t);
+    // Bloques 241–244: Vitrina › Precios y ofertas (pestañas y estado inicial).
+    const estrategia = screen(byId('vitrina'), 'estrategia');
+    for (const t of ['Precios y ofertas', 'Costos de factura', 'Precio sugerido', 'Plan de ofertas', 'Cargando']) expect(estrategia, t).toContain(t);
     expect(screen(byId('caja'), 'vender')).toContain('Cobrar');
     expect(screen(byId('caja'), 'vender')).not.toContain('Pantallas de');
     const productsScreen = screen(byId('vitrina'), 'productos');

@@ -33,6 +33,7 @@ export type ModuleSection =
   | 'catalogo'
   | 'registros'
   | 'mercado'
+  | 'estrategia'
   | 'apariencia'
   | 'movimiento'
   | 'historial'
@@ -80,6 +81,7 @@ export const APP_MODULES: readonly ModuleDef[] = [
       // Alta rápida desde el celular: escanear, dictar y guardar (bloque 183). El mismo permiso que crear productos.
       { id: 'registrar', label: 'Registrar', anyOf: ['productos'] },
       { id: 'promociones', label: 'Promociones', anyOf: ['cambiar_precios'] },
+      { id: 'estrategia', label: 'Precios y ofertas', anyOf: ['cambiar_precios'] },
       { id: 'etiquetas', label: 'Etiquetas', anyOf: ['productos', 'cambiar_precios'] },
       // Guía de porciones para el mostrador (bloque 152).
       { id: 'porciones', label: 'Porciones', anyOf: ['productos', 'cambiar_precios'] },

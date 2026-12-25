@@ -347,3 +347,20 @@ export function planOffers(products: Product[], input: PlanOffersInput): OfferPl
 }
 
 export const OFFER_KIND_LABEL: Record<OfferKind, string> = { mayor: 'Por mayor', nforx: 'N por S/', nxm: 'N×M', combo: 'Combo' };
+
+export const OFFERS_STORAGE_KEY = 'pos-app/offer-planner';
+
+export function normalizeOffers(raw: unknown): OfferConfig {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const d = DEFAULT_OFFERS;
+  const num = (k: keyof OfferConfig) => (typeof r[k] === 'number' && Number.isFinite(r[k]) ? (r[k] as number) : d[k]);
+  const cfg: OfferConfig = {
+    keepMarginPct: num('keepMarginPct'),
+    maxDiscountPct: num('maxDiscountPct'),
+    minCoverDays: num('minCoverDays'),
+    elasticity: Math.min(5, Math.max(0, num('elasticity'))),
+    visibilityPct: Math.min(50, Math.max(0, num('visibilityPct'))),
+    promoDays: num('promoDays'),
+  };
+  return offerProblem(cfg) ? { ...d } : cfg;
+}

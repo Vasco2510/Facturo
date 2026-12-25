@@ -3,6 +3,28 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 14:44 UTC — Bloque 244: Sección «Precios y ofertas»
+- Vitrina › **Precios y ofertas** (sección `estrategia`, permiso `cambiar_precios`; `components/admin/PricingStudio.tsx`):
+  - Costos de factura: foto (IA con visión vía `readInvoiceWithAi`, solo con la nube) o texto pegado → una tarjeta por
+    línea con el cálculo a la vista («2 PQ × 12 = 24 und · S/ 50.01 con IGV → S/ 2.0837 c/u»), de dónde salieron las
+    unidades por paquete, avisos y confianza; elegir el producto si no se unió; descargar CSV; guardar los costos
+    elegidos (`saveProduct`, el stock no cambia).
+  - Precio sugerido: resumen (con costo, subir, bajar, sin precio, a pérdida), filtros, búsqueda, «Cómo se calcula y
+    pesos» (editables, guardados por equipo), cada producto con actual → sugerido, margen, confianza y su justificación
+    numerada; aplicar uno o varios (historial de precios); avisa si un precio por mayor dejaría de ser menor.
+  - Plan de ofertas: plata parada en stock, reglas editables, candidatos con sus propuestas y botón para crear la
+    promoción, el precio por mayor o el combo (código interno, costo de sus partes).
+- `invoiceCosts`: el IGV usa el factor real de la factura (total ÷ base) cuando cuadran con el 18 % (el IGV se redondea
+  sobre el total): 25.42 → 30.00 exactos. CSV `unitCostsCsv`. Normalizadores de config por equipo.
+- Mejoras de paso (accesibilidad, salieron de axe): `--muted` ahora sale de `mutedText` (el gris más claro con ≥ 4.6:1
+  sobre tarjeta, fondo y superficie elevada, en todos los temas; antes 3.6:1) y en pantallas < 900 px las pestañas de
+  un módulo van en una sola fila deslizable con la elegida a la vista (Vitrina tiene 13: en 4 filas la cabecera fija
+  tapaba «Apariencia»).
+- Pruebas: humo (pestañas), `access` (sección nueva), tema (`--muted` en todos los temas), e2e `precios.e2e.ts` en los
+  4 proyectos (factura pegada → costo 1.0000 → guardar → justificación de 4 líneas → crear «2 por S/» → ya no la vuelve
+  a proponer). `npm run e2e`: 23 pasan, 21 omitidas, sin hallazgos de axe nuevos. 1457 pruebas en 180 archivos; tsc y
+  build bien.
+
 ## 2026-12-25 14:21 UTC — Bloque 243: Planificación de ofertas
 - `src/domain/offerPlanner.ts` (puro): candidatos = activos con stock y precio que rotan lento (stock ≥ 60 días), sin
   ventas en 30 días, pasan su `maxStock` o, si son perecibles, cuyo stock dura más que su vida útil; orden por plata

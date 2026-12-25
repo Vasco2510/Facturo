@@ -769,7 +769,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Supabase (`GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`); `backend.test.ts` falla si
     alguna aparece en `src/`. Terminado: pruebas de la cadena con fetch falso (Groq ok; Groq 429 → siguiente; todo cae →
     Claude; sin Claude → reglas), del orden y de la pausa; prueba real local con la clave de Groq de `.env.local`.
-226. [necesita a V45C0: solo un access token de Supabase en .env.local (SUPABASE_ACCESS_TOKEN); con él el agente carga los secretos y despliega ai-proxy] **Encender la IA del dictado.**
+226. [hecho 2026-12-25: ai-proxy desplegada con GROQ_API_KEY durante el bloque 241] **Encender la IA del dictado.**
     La clave de Groq ya está en `.env.local` como `GROQ_API_KEY` (probada el 2026-12-23: 11 modelos, Whisper incluido).
     Falta: `supabase secrets set GROQ_API_KEY=…` (y si quiere, cuentas gratis de Gemini y OpenRouter; Anthropic al
     final), `supabase functions deploy ai-proxy` y probar un dictado real. Terminado: un producto dictado de verdad con
@@ -869,7 +869,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
    venden juntos (o de rotación alta); nunca por debajo del margen mínimo, con el efecto esperado (unidades, días de
    stock que se liberan, margen que queda) y su justificación. Módulo puro `domain/offerPlanner.ts`; aplicar = crear la
    promoción o el combo con los métodos que ya existen. Terminado: pruebas.
-244. [todo] **Sección «Precios y ofertas».** Pantalla dedicada en Vitrina (permiso `cambiar_precios`) con tres partes:
+244. [hecho 2026-12-25] **Sección «Precios y ofertas».** Pantalla dedicada en Vitrina (permiso `cambiar_precios`) con tres partes:
    Costos desde factura (foto o texto), Precio sugerido (tabla con justificación, aplicar uno por uno o varios) y Plan
    de ofertas (aplicar como promoción/combo). Prueba de humo, e2e y documentación.
 

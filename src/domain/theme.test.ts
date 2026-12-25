@@ -150,3 +150,18 @@ describe('más colores (bloque 142)', () => {
     expect(normalizeTheme({ primary: '#123' }, DEFAULT_DARK_THEME).error).toBe('#fca5a5');
   });
 });
+
+import { mutedText as mutedOf } from './theme';
+describe('texto secundario legible (bloque 244)', () => {
+  it('--muted llega a 4.5:1 contra tarjeta y fondo en todos los temas, claros y oscuros', () => {
+    for (const p of THEME_PRESETS) {
+      for (const t of [p.light, p.dark]) {
+        const c = mutedOf(t);
+        expect(contrastRatio(c, t.surface), `${p.id}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(c, t.background), `${p.id}`).toBeGreaterThanOrEqual(4.5);
+        // sigue siendo secundario: menos contraste que el texto normal
+        expect(contrastRatio(c, t.surface)).toBeLessThanOrEqual(contrastRatio(t.text, t.surface));
+      }
+    }
+  });
+});

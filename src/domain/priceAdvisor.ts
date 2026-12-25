@@ -305,3 +305,27 @@ export const ACTION_LABEL: Record<AdviceAction, string> = { subir: 'Subir', baja
 export function adviceLogText(n: number): string {
   return `Precio razonable sugerido (costo, mercado y rotación): ${n} producto${n === 1 ? '' : 's'}`;
 }
+
+/** Clave de este equipo para los pesos y límites elegidos en «Precios y ofertas». */
+export const ADVISOR_STORAGE_KEY = 'pos-app/price-advisor';
+
+const numIn = (v: unknown, min: number, max: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : fallback);
+
+/** Lo guardado (o a mano) → config válida; lo que no sirve vuelve al valor por defecto. */
+export function normalizeAdvisor(raw: unknown): AdvisorConfig {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const w = (r.weights && typeof r.weights === 'object' ? r.weights : {}) as Record<string, unknown>;
+  const d = DEFAULT_ADVISOR;
+  const cfg: AdvisorConfig = {
+    weights: { cost: numIn(w.cost, 0.05, 1, d.weights.cost), market: numIn(w.market, 0, 1, d.weights.market), current: numIn(w.current, 0, 1, d.weights.current) },
+    marketPremiumPct: numIn(r.marketPremiumPct, -30, 50, d.marketPremiumPct),
+    maxAboveMarketPct: numIn(r.maxAboveMarketPct, 0, 100, d.maxAboveMarketPct),
+    maxStepPct: numIn(r.maxStepPct, 1, 100, d.maxStepPct),
+    slowAdjPct: numIn(r.slowAdjPct, -20, 0, d.slowAdjPct),
+    fastAdjPct: numIn(r.fastAdjPct, 0, 20, d.fastAdjPct),
+    fallbackMinMarginPct: numIn(r.fallbackMinMarginPct, 0, 60, d.fallbackMinMarginPct),
+    marketMaxAgeDays: numIn(r.marketMaxAgeDays, 1, 365, d.marketMaxAgeDays),
+    keepBelowPct: numIn(r.keepBelowPct, 0, 10, d.keepBelowPct),
+  };
+  return advisorProblem(cfg) ? { ...d, weights: { ...d.weights } } : cfg;
+}

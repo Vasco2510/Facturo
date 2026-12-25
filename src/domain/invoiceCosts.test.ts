@@ -154,10 +154,10 @@ describe('unitCosts con la factura de prueba', () => {
     expect(r.igv.source).toBe('factura');
   });
 
-  it('gaseosa: 42.38 sin IGV × 1.18 ÷ 24 = 2.0837', () => {
+  it('gaseosa: 42.38 sin IGV × (195.01 ÷ 165.26, el IGV real) ÷ 24 = 2.0837', () => {
     const l = r.lines[0];
     expect(l.totalUnits).toBe(24);
-    expect(l.withIgvCents).toBeCloseTo(5000.84, 2);
+    expect(l.withIgvCents).toBeCloseTo((4238 * 19501) / 16526, 1);
     expect(l.unitCostCents).toBe(208);
     expect(unitCostExplain(l)).toContain('2 PQ × 12 = 24 und');
     expect(unitCostExplain(l)).toContain('S/ 2.0837 c/u');
@@ -278,5 +278,34 @@ describe('desde el texto pegado', () => {
     expect(r.lines[0].productId).toBe('1');
     expect(r.lines[0].pack.units).toBe(12);
     expect(r.lines[0].unitCostCents).toBe(208);
+  });
+});
+
+import { unitCostsCsv } from './invoiceCosts';
+
+describe('CSV de costos unitarios', () => {
+  it('una fila por línea, con 4 decimales y BOM', () => {
+    const inv = invoiceFromAi(AI_ANSWER, 'IA')!;
+    const csv = unitCostsCsv(inv, unitCosts(inv, catalog));
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    const lines = csv.trim().split('\r\n');
+    expect(lines).toHaveLength(5);
+    expect(lines[1]).toContain('2.0837');
+    expect(lines[0].split(';')).toContain('costo_unitario');
+  });
+});
+
+describe('IGV redondeado sobre el total', () => {
+  it('usa total ÷ base cuando cuadran: 25.42 → 30.00 exactos', () => {
+    const r = unitCosts(
+      { pricesIncludeIgv: null, subtotalCents: 2542, igvCents: 458, totalCents: 3000, lines: [{ description: 'AGUA SAN LUIS 625ML X15', quantity: 2, amountCents: 2542 }], via: 't' },
+      catalog,
+    );
+    expect(r.lines[0].withIgvCents).toBe(3000);
+    expect(r.lines[0].unitCostExact).toBe(100);
+  });
+  it('si no cuadran, el 18 % de siempre', () => {
+    const r = unitCosts({ pricesIncludeIgv: false, subtotalCents: 2542, totalCents: 3500, lines: [{ description: 'ACEITE PRIMOR 1L', quantity: 1, amountCents: 1000 }], via: 't' }, catalog);
+    expect(r.lines[0].withIgvCents).toBe(1180);
   });
 });
