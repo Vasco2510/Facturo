@@ -226,6 +226,7 @@ import {
   GROQ_CHAT_URL as V_GROQ,
   GEMINI_CHAT_URL as V_GEMINI,
   INVOICE_PROMPT,
+  VISION_MAX_TOKENS,
   buildVisionRequest,
   checkInvoice,
   parseVisionRequest,
@@ -312,6 +313,29 @@ describe('ai-proxy: foto de factura', () => {
     const { f } = visionNet({});
     const out = await handleAiProxy(post(IMG), { keys: { openrouter: 'o' }, supabaseUrl: 'https://p.supabase.co', anonKey: 'k', fetch: f, pauses: new Map() });
     expect(out).toMatchObject({ status: 503, body: { code: 'sin_clave' } });
+  });
+
+  it('bloque 250: líneas como listas compactas, 1000 tokens para Groq y «Request too large» no pausa', async () => {
+    const c = checkInvoice({ total: 12.26, lineas: [['A', 'KRIS 350ML', '0.15', 'CAX30', null, 20.77, 12.26, null, null], ['x']] })!;
+    expect(c.lineas).toEqual([{ codigo: 'A', descripcion: 'KRIS 350ML', cantidad: '0.15', unidad: 'CAX30', unidades_por_paquete: null, valor_unitario: 20.77, importe: 12.26, descuento: null, bonificacion: null }]);
+    expect(INVOICE_PROMPT).toContain('percepción');
+    const groq = buildVisionRequest({ model: 'q', format: 'json', provider: 'groq' }, { image: 'aGVsbG8=', mime: 'image/webp' }) as { max_tokens: number };
+    expect(groq.max_tokens).toBe(VISION_MAX_TOKENS.groq);
+    expect((groq as { reasoning_effort?: string }).reasoning_effort).toBe('none');
+    expect((buildVisionRequest({ model: 'g', format: 'json', provider: 'gemini' }, { image: 'aGVsbG8=', mime: 'image/png' }) as { reasoning_effort?: string }).reasoning_effort).toBeUndefined();
+    expect(VISION_MAX_TOKENS.groq).toBeLessThanOrEqual(1000);
+    const calls: string[] = [];
+    const f = (async (url: string | URL | Request) => {
+      const u = String(url);
+      calls.push(u);
+      if (u.includes('ai_consume_query')) return new Response(JSON.stringify({ allowed: true, used: 1, limit: 300, month: '2026-12' }), { status: 200 });
+      if (u === V_GROQ) return new Response('{"error":{"message":"Request too large for model qwen on tokens per minute (TPM): Limit 1000"}}', { status: 429 });
+      return new Response(JSON.stringify(chatOk(FACTURA)), { status: 200 });
+    }) as typeof fetch;
+    const pauses = new Map<string, number>();
+    const out = await handleAiProxy(post(IMG), { keys: { groq: 'g', gemini: 'm' }, supabaseUrl: 'https://p.supabase.co', anonKey: 'k', fetch: f, pauses });
+    expect(out.body.provider).toBe('gemini');
+    expect(pauses.size).toBe(0); // Groq no queda en pausa: el próximo pedido (más chico) lo vuelve a intentar
   });
 
   it('manejador: la clave nunca va en la respuesta', async () => {

@@ -944,7 +944,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     enlace: sin servidor, sin costo, el DNI no pasa por ningún servidor. Terminado: pruebas de dominio (QR que se vuelve a
     leer con zxing, monto en letras, enlace de ida y vuelta, enlaces tocados rechazados), humo, e2e en los 4 proyectos con
     axe sin hallazgos.
-250. [todo] **Calibrar la factura → costo unitario con las 13 fotos reales** (`.cache/facturas/`, nunca al repo: traen nombre, DNI y
+250. [hecho 2026-12-25] **Calibrar la factura → costo unitario con las 13 fotos reales** (`.cache/facturas/`, nunca al repo: traen nombre, DNI y
     dirección del dueño). Lo que mostraron las fotos (2026-12-25): cantidad «cajas-unidades» («1-», «-6», «2-3»: Bebidas)
     y «cajas.unidades» («0.15» con CAX30: Cynkat; «0.016»: CMS); unidad NIU/UND = 1 aunque la descripción diga X12/X48
     (Gloria, Jandy); líneas de bonificación a S/ 0.00 («BONIF.», «B.», 100 %, promo) que bajan el costo del mismo

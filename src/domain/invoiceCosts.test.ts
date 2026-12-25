@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   aiNumber,
+  descriptionForMatch,
   freeQtyFromText,
   igvDecision,
   invoiceFromAi,
   invoiceFromParsed,
+  isFreeLine,
   packUnitsFromText,
   packUnitsOf,
+  quantityFromText,
+  resolveQuantity,
   unitCostExplain,
   unitCostOffers,
   unitCosts,
@@ -151,7 +155,8 @@ describe('unitCosts con la factura de prueba', () => {
   it('une cada línea con su producto', () => {
     expect(r.lines.map((l) => l.productId)).toEqual(['1', '2', '3', '4']);
     expect(r.matched).toBe(4);
-    expect(r.igv.source).toBe('factura');
+    // Las líneas suman la base: eso decide antes que lo que dijo la IA (que coincide).
+    expect(r.igv).toMatchObject({ includesIgv: false, source: 'cuadra-base' });
   });
 
   it('gaseosa: 42.38 sin IGV × (195.01 ÷ 165.26, el IGV real) ÷ 24 = 2.0837', () => {
@@ -307,5 +312,161 @@ describe('IGV redondeado sobre el total', () => {
   it('si no cuadran, el 18 % de siempre', () => {
     const r = unitCosts({ pricesIncludeIgv: false, subtotalCents: 2542, totalCents: 3500, lines: [{ description: 'ACEITE PRIMOR 1L', quantity: 1, amountCents: 1000 }], via: 't' }, catalog);
     expect(r.lines[0].withIgvCents).toBe(1180);
+  });
+});
+
+/**
+ * Bloque 250: patrones de las 13 fotos reales de facturas de proveedores (transcritas a mano el 2026-12-25; las fotos
+ * no van al repo porque traen datos del dueño). Cada fixture copia la forma de una factura, con montos reales de líneas.
+ */
+describe('patrones de facturas reales (bloque 250)', () => {
+  const real: Product[] = [
+    prod('11', 'Fanta naranja 500 ml', { costCents: 190 }),
+    prod('12', 'Coca Cola 3 L', { costCents: 1000 }),
+    prod('13', 'Kris 350 ml', { costCents: 80 }),
+    prod('14', 'K Real 1000 ml', { costCents: 150 }),
+    prod('15', 'Panetón Gloria bolsa 900 g', { costCents: 2100 }),
+    prod('16', 'Leche Gloria azul 170 g', { costCents: 200 }),
+    prod('17', 'Gansito Marinela', { costCents: 180 }),
+    prod('18', 'Atún Campomar filete 150 g', { costCents: 600 }),
+    prod('19', 'Cinta masking Pegafan 24 mm', { costCents: 150 }),
+  ];
+  const base = { pricesIncludeIgv: null, via: 'prueba' } as const;
+  const lineOf = (r: ReturnType<typeof unitCosts>, name: string) => r.lines.find((l) => l.productName?.startsWith(name))!;
+
+  it('cantidad «cajas-unidades»: «1-», «-6», «2-3»', () => {
+    expect(quantityFromText('1-')).toEqual({ quantity: 1, looseUnits: 0 });
+    expect(quantityFromText('-6')).toEqual({ quantity: 0, looseUnits: 6 });
+    expect(quantityFromText('2-3')).toEqual({ quantity: 2, looseUnits: 3 });
+    expect(quantityFromText('-')).toBeNull();
+    expect(quantityFromText('1.000')).toEqual({ quantity: 1 });
+  });
+
+  it('Bebidas: 6 sueltas de una caja X12 a S/ 23.00 sin IGV → S/ 11.51 de importe', () => {
+    const inv = invoiceFromAi(
+      {
+        subtotal: 11.51 + 64.5, igv: (11.51 + 64.5) * 0.18, total: (11.51 + 64.5) * 1.18, precios_incluyen_igv: true,
+        lineas: [
+          [null, 'FANTA NARANJA PET 500MLX12 RF', '-6', 'CJ', null, 23, 11.51, null, null],
+          [null, 'COCA COLA 3L PET X6', '1-', 'CJ', null, 64.5, 64.5, null, null],
+        ],
+      },
+      'IA',
+    )!;
+    const r = unitCosts(inv, real);
+    expect(r.igv.includesIgv).toBe(false); // la IA dijo «con IGV», pero las líneas suman la base
+    const fanta = lineOf(r, 'Fanta');
+    expect(fanta.pack.units).toBe(12);
+    expect(fanta.totalUnits).toBe(6);
+    expect(fanta.unitCostCents).toBe(Math.round((1151 * 1.18) / 6));
+    expect(fanta.warnings.filter((w) => w.includes('no cuadra'))).toEqual([]);
+    expect(lineOf(r, 'Coca').totalUnits).toBe(6);
+  });
+
+  it('Cynkat: «0.15» de una caja CAX30 a S/ 20.77 = 15 botellas; «B.» a S/ 0.00 es gratis', () => {
+    const inv: InvoiceRead = {
+      ...base,
+      subtotalCents: 1039, totalCents: 1226,
+      lines: [
+        { description: 'KRIS 350ML', quantity: 0.15, quantityText: '0.15', unitLabel: 'CAX30', unitValueCents: 2077, amountCents: 1226 },
+        { description: 'B.K.REAL 1000ML', quantity: 0.01, quantityText: '00.01', unitLabel: 'CAX12', amountCents: 0 },
+      ],
+    };
+    const r = unitCosts(inv, real);
+    const kris = lineOf(r, 'Kris');
+    expect(kris.pack.units).toBe(30);
+    expect([kris.looseUnits, kris.totalUnits]).toEqual([15, 15]);
+    expect(kris.warnings.some((w) => w.includes('0 cajas y 15'))).toBe(true);
+    expect(kris.warnings.filter((w) => w.includes('no cuadra'))).toEqual([]); // valor sin IGV, importe con IGV
+    const gift = lineOf(r, 'K Real');
+    expect(gift.free).toBe(true);
+    expect(gift.unitCostCents).toBeNull();
+    expect(unitCostOffers(r, real).find((o) => o.productId === '14')).toBeUndefined(); // solo gratis: no hay costo
+  });
+
+  it('«0.25 DOC» de librería es un cuarto de docena (3), no 25 sueltas', () => {
+    expect(resolveQuantity({ description: 'x', quantity: 0.25, quantityText: '0.25', unitLabel: 'DOC', amountCents: 560 }, 12, false)).toEqual({ packs: 0.25, loose: 0 });
+    const r = unitCosts({ ...base, totalCents: 560, lines: [{ description: 'CINTA MASKING PEGAFAN 24MM X20YRDS', quantity: 0.25, quantityText: '0.25', unitLabel: 'DOC', amountCents: 560 }] }, real);
+    expect(r.lines[0].totalUnits).toBe(3);
+    expect(r.lines[0].unitCostCents).toBe(187);
+  });
+
+  it('CMS: «0.016» sin precio unitario = 16 latas; la bonificación al 100 % se suma al mismo producto', () => {
+    const inv: InvoiceRead = {
+      ...base,
+      subtotalCents: 8650, igvCents: 1557, totalCents: 10207,
+      lines: [
+        { description: 'CAMP FILETE ATUN OIL TUNA 150GR', quantity: 0.016, quantityText: '0.016', amountCents: 8650 },
+        { description: 'BONIF FILETE ATUN OIL TUNA 150GR (100.00 %)', quantity: 0.002, quantityText: '0.002', amountCents: 0 },
+      ],
+    };
+    const r = unitCosts(inv, [prod('18', 'Atún filete oil tuna 150 g', { costCents: 600 })]);
+    expect(r.lines.map((l) => [l.totalUnits, l.free])).toEqual([[16, false], [2, true]]);
+    expect(isFreeLine(inv.lines[1])).toBe(true);
+    expect(descriptionForMatch(inv.lines[1].description)).toBe('FILETE ATUN OIL TUNA 150GR');
+    const offer = unitCostOffers(r, [prod('18', 'Atún filete oil tuna 150 g', { costCents: 600 })])[0];
+    expect(offer.newCents).toBe(Math.round((8650 * 1.18) / 18)); // lo pagado ÷ 16 + 2 gratis
+  });
+
+  it('Gloria: NIU = 1 aunque diga «BOLSAX900GRX6UND» o «X48»; precio con IGV e ISC en el valor final', () => {
+    const inv: InvoiceRead = {
+      ...base,
+      totalCents: 12958 + 597,
+      lines: [
+        { description: 'PANETON GLORIA BOLSAX900GRX6UND', quantity: 6, unitLabel: 'NIU', unitValueCents: 2159.67, amountCents: 12958 },
+        { description: 'LECHE GLORIA AZUL 170GRX48', quantity: 3, unitLabel: 'NIU', unitValueCents: 199, amountCents: 597 },
+      ],
+    };
+    const r = unitCosts(inv, real);
+    expect(r.igv.includesIgv).toBe(true);
+    expect(r.lines.map((l) => [l.pack.units, l.unitCostCents])).toEqual([[1, 2160], [1, 199]]);
+    expect(r.lines.every((l) => l.warnings.length === 0)).toBe(true);
+  });
+
+  it('Bimbo: precio unitario con IGV e importe sin IGV en la misma línea: sin aviso, costo con IGV', () => {
+    const r = unitCosts({ ...base, subtotalCents: 354, totalCents: 418, igvCents: 64, lines: [{ description: 'GANSITO MARINELA 1P', quantity: 2, unitLabel: 'UND', unitValueCents: 209, amountCents: 354 }] }, real);
+    expect(r.igv.source).toBe('cuadra-base');
+    expect(r.lines[0].warnings).toEqual([]);
+    expect(r.lines[0].unitCostCents).toBe(209);
+  });
+
+  it('Bimbo sin totales: el 18 % entre precio e importe dice qué trae IGV, línea por línea', () => {
+    const r = unitCosts({ ...base, lines: [{ description: 'GANSITO MARINELA 1P', quantity: 2, unitLabel: 'NIU', unitValueCents: 209, amountCents: 354 }] }, real);
+    expect(r.igv.source).toBe('supuesto');
+    expect(r.lines[0].unitCostCents).toBe(209);
+  });
+
+  it('nota de pedido: la IA puso el total de la línea como valor unitario → se corrige con el total', () => {
+    const r = unitCosts(
+      {
+        ...base,
+        totalCents: 1760,
+        lines: [
+          { description: 'CINTA MASKING PEGAFAN 24MM X20YRDS', quantity: 0.25, unitLabel: 'DOC', unitValueCents: 560, amountCents: 140 },
+          { description: 'GLOBO DE AGUA ECONOMICO', quantity: 1, unitLabel: 'DOC', unitValueCents: 1200, amountCents: 1200 },
+        ],
+      },
+      real,
+    );
+    expect(r.lines.map((l) => [l.totalUnits, l.unitCostCents])).toEqual([[3, 187], [12, 100]]);
+    expect(r.warnings.some((w) => w.includes('se tomaron como el importe'))).toBe(true);
+  });
+
+  it('«UNI», «X UND», «NIU - UND» y «X KG» son unidad y peso', () => {
+    expect(packUnitsOf({ description: 'ROYAL FLAN 4X12X80G', quantity: 2, unitLabel: 'UNI' }, undefined).units).toBe(1);
+    expect(packUnitsOf({ description: 'JAMONADA X200GR', quantity: 5, unitLabel: 'X UND' }, undefined).units).toBe(1);
+    expect(packUnitsOf({ description: 'YOGURT PQTX24', quantity: 5, unitLabel: 'NIU - UND' }, undefined).units).toBe(1);
+    expect(packUnitsOf({ description: 'POLLO X 6', quantity: 10.24, unitLabel: 'X KG' }, undefined).units).toBe(1);
+  });
+
+  it('empaques nuevos: «500MLX12», «CAX30», «1LX6»', () => {
+    expect(packUnitsFromText('FANTA NARANJA PET 500MLX12 RF')).toBe(12);
+    expect(packUnitsFromText('CAX30')).toBe(30);
+    expect(packUnitsFromText('AGUA 1LX6')).toBe(6);
+  });
+
+  it('líneas como lista compacta en la respuesta de la IA', () => {
+    const inv = invoiceFromAi({ lineas: [['A1', 'GALLETA SODA FIELD X6', '3', 'PQ', 6, 4.24, 12.71, null, null]] }, 'IA')!;
+    expect(inv.lines[0]).toMatchObject({ code: 'A1', description: 'GALLETA SODA FIELD X6', quantity: 3, unitLabel: 'PQ', packUnits: 6, amountCents: 1271 });
   });
 });

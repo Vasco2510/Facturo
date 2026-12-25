@@ -3,6 +3,29 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 18:01 UTC — Bloque 250: Calibrar la factura → costo unitario con fotos reales
+- Las 13 fotos reales de facturas (`.cache/facturas/`, privadas: nunca al repo) se transcribieron a mano; `costos-esperados.json` tiene las unidades y el costo esperado de 28 líneas. La prueba `src/tooling/invoiceCalibration.test.ts` compara lo leído por la IA con lo transcrito y solo corre en esta PC (en otra se salta).
+- `domain/invoiceCosts.ts`, con un fixture anónimo en las pruebas por cada patrón:
+  - cantidad «cajas-unidades» («1-», «-6», «2-3»: `quantityFromText`) y «cajas.unidades» («0.15» con CAX30, «0.016»: `resolveQuantity`; el precio decide entre esa lectura y un decimal real como «0.25 DOC» = 3);
+  - NIU/UND/UNI/«X UND»/«NIU - UND» = 1 aunque la descripción diga X48; «X KG» = peso;
+  - empaques «500MLX12», «CAX30», «1LX6»;
+  - líneas gratis («BONIF.», «B.», «(100 %)», importe 0): `isFreeLine`; sus unidades bajan el costo del mismo producto;
+  - IGV por línea cuando precio e importe se diferencian en el 18 % (Bimbo, Cynkat);
+  - las sumas deciden el IGV antes que lo que diga la IA;
+  - columnas cruzadas por la IA: `fixSwappedColumns`.
+- `ai-proxy`:
+  - prompt con las líneas como listas y el JSON sin espacios, igv sin percepción, importe = valor final;
+  - `checkInvoice` acepta listas;
+  - `VISION_MAX_TOKENS` (Groq 1000);
+  - «Request too large» no pausa el paso;
+  - Groq con `reasoning_effort: "none"` (razonando, qwen se come los 1000 tokens de salida).
+- Medición con Groq gratis (qwen3.8-27b): 15/25 líneas bien con razonamiento, 12/25 sin él (la diferencia es la librería, donde la segunda lectura perdió tres importes). Bebidas (15 líneas) falla a veces con «Failed to generate JSON» de las dos maneras. Los errores que quedan son de lectura (Laive tomó números de otro papel; Jandy, Gloria 3 y CMS con columnas o líneas perdidas), no del cálculo. Recomendación a V45C0: una clave gratis de Gemini (AI Studio) como lector principal, y volver a medir con esta misma prueba.
+- Pruebas:
+  - `npm test`: 1575 pasan.
+  - `npm run build`: OK.
+  - lint: 0 errores, 82 avisos.
+- Falta desplegar `ai-proxy` (`supabase functions deploy ai-proxy --yes`) para que la app use el prompt nuevo.
+
 ## 2026-12-25 17:25 UTC — Bloque 249: Boleta de venta electrónica con QR
 - Pedido de V45C0: al confirmar la venta sale la boleta mínima con QR de SUNAT, JPG o PDF, del alto de la pantalla, y un QR para que el cliente se la lleve. RUC de prueba.
 - `domain/boleta.ts`:

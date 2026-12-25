@@ -568,23 +568,31 @@ export function visionChain(keys: ProviderKeys, claudeModel: string = DEFAULT_MO
   return steps;
 }
 
+/**
+ * Bloque 250: probado con 13 facturas reales. Las líneas van como listas (no objetos) y el JSON sin espacios: así una
+ * factura de 15 líneas cabe en los 1000 tokens de salida por minuto del plan gratis de Groq.
+ */
 export const INVOICE_PROMPT = [
-  'Eres el asistente de una bodega peruana. Te paso la foto de una factura, boleta o guía de un proveedor.',
-  'Copia lo que está escrito, sin inventar ni calcular nada que no esté en la foto.',
-  'Responde SOLO un objeto JSON con estas claves: proveedor, ruc, numero, fecha (DD/MM/AAAA como esté), precios_incluyen_igv',
-  '(true si los precios de las líneas ya incluyen IGV, false si son «valor unitario» sin IGV, null si no se sabe), subtotal',
-  '(op. gravada / base), igv, total, y lineas: una lista con un objeto por producto con codigo, descripcion (completa, con',
-  'la presentación tal cual: «X12», «PQ 6», «500ML»…), cantidad, unidad (como esté: UND, NIU, PQ, CJ, DISPLAY, KG…),',
-  'unidades_por_paquete (solo si está escrito; si no, null), valor_unitario, importe (el de la línea), descuento y',
-  'bonificacion (paquetes gratis, si los hay). Montos en soles como números (12.5, sin «S/»). Lo que no se ve va en null.',
+  'Eres el asistente de una bodega peruana. Te paso la foto de una factura, boleta o nota de un proveedor.',
+  'Copia lo que está escrito, sin inventar ni calcular. Responde SOLO JSON en una línea, sin espacios ni saltos, con:',
+  'proveedor, ruc (11 dígitos del emisor), numero, fecha, precios_incluyen_igv (true/false/null), subtotal (op. gravada),',
+  'igv (el I.G.V., nunca la percepción), total (importe total SIN la percepción) y lineas: una lista con UNA LISTA por',
+  'producto: [codigo, descripcion, cantidad, unidad, unidades_por_paquete, valor_unitario, importe, descuento, bonificacion].',
+  'descripcion completa tal cual («500MLX12», «CAJX32UN»). cantidad COMO TEXTO tal cual («1-», «-6», «2-3», «0.15», «1.000»).',
+  'unidad como esté (NIU, UND, CJ, CAX30, PCK, DOC, KG). Si la línea trae unidades y kilos y el precio es por kilo, cantidad',
+  '= kilos y unidad KG. importe = el último valor de la línea (el final, con ISC si lo hay). Una línea gratis (BONIF., B.,',
+  '100 %) va con importe 0. Montos como números (12.5). Lo que no está escrito va en null.',
 ].join(' ');
 
+/** Tokens de salida por proveedor: el plan gratis de Groq rechaza de entrada un pedido de más de 1000 («Request too large»). */
+export const VISION_MAX_TOKENS: Record<ProviderId, number> = { groq: 1000, gemini: 4096, openrouter: 4096, anthropic: 4096 };
+
 /** Cuerpo del pedido de visión: formato OpenAI (Groq y Gemini) o Anthropic. */
-export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'>, input: VisionRequest): Record<string, unknown> {
+export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, input: VisionRequest): Record<string, unknown> {
   if (step.format === 'anthropic') {
     return {
       model: step.model,
-      max_tokens: 4096,
+      max_tokens: VISION_MAX_TOKENS.anthropic,
       system: INVOICE_PROMPT,
       messages: [
         {
@@ -599,7 +607,7 @@ export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'>, in
   }
   return {
     model: step.model,
-    max_tokens: 4096,
+    max_tokens: step.provider ? VISION_MAX_TOKENS[step.provider] : 4096,
     temperature: 0,
     messages: [
       { role: 'system', content: INVOICE_PROMPT },
@@ -612,6 +620,9 @@ export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'>, in
       },
     ],
     response_format: { type: 'json_object' },
+    // qwen en Groq «piensa» antes de responder y se come los 1000 tokens del plan gratis: con razonamiento apagado
+    // una factura de 15 líneas sale en ~630 tokens (probado el 2026-12-25 con fotos reales).
+    ...(step.provider === 'groq' ? { reasoning_effort: 'none' } : {}),
   };
 }
 
@@ -626,6 +637,8 @@ export function checkInvoice(v: unknown): Record<string, unknown> | null {
   if (!Array.isArray(o.lineas)) return null;
   const lineas = o.lineas
     .slice(0, MAX_INVOICE_LINES)
+    // Cada línea puede venir como lista compacta (orden de LINE_KEYS) o como objeto.
+    .map((l) => (Array.isArray(l) ? Object.fromEntries(LINE_KEYS.map((k, i) => [k, l[i]])) : l))
     .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object' && !Array.isArray(l))
     .map((l) => Object.fromEntries(LINE_KEYS.map((k) => [k, scalar(l[k])])))
     .filter((l) => isStr(l.descripcion) && l.descripcion.trim() && l.cantidad != null);
@@ -677,6 +690,12 @@ export async function runVisionChain(steps: readonly ChainStep[], input: VisionR
         signal: AbortSignal.timeout(deps.timeoutMs ?? 45_000),
       });
       if (!res.ok) {
+        // «Request too large»: el pedido no entra en el plan (tokens por minuto); esperar no lo arregla, no se pausa.
+        const body = res.status === 429 || res.status === 413 ? await res.text().catch(() => '') : '';
+        if (/request too large/i.test(body)) {
+          attempts.push({ id: step.id, fail: 'invalida', reason: 'pedido muy grande para el plan gratis' });
+          continue;
+        }
         const kind = failOfStatus(res.status);
         const ms = pauseFor(kind, res.headers.get('retry-after'));
         if (ms > 0) deps.pauses.set(step.id, deps.now() + ms);
