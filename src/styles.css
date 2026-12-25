@@ -38,16 +38,17 @@
 * { box-sizing: border-box; }
 h1, h2, h3, .brand strong { font-family: var(--font-heading, var(--font)); font-weight: var(--heading-weight, 700); }
 body { margin: 0; }
-button, input, select { font: inherit; padding: var(--pad-y) var(--pad-x); border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); color: var(--text); }
-button { cursor: pointer; min-height: var(--tap); border-radius: var(--radius-btn); }
+/* Bloque 202: las primitivas shadcn (`data-slot`) traen su propio estilo; :where no sube la especificidad. */
+button:where(:not([data-slot])), input:where(:not([data-slot])), select:where(:not([data-slot])) { font: inherit; padding: var(--pad-y) var(--pad-x); border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); color: var(--text); }
+button:where(:not([data-slot])) { cursor: pointer; min-height: var(--tap); border-radius: var(--radius-btn); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
 button.big { font-size: 1.2rem; font-weight: 600; }
 button.link { border: none; background: none; }
 button.selected { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-input, select { width: 100%; }
+input:where(:not([data-slot])), select:where(:not([data-slot])) { width: 100%; }
 .app { max-width: 960px; margin: 0 auto; padding: 0.5rem; }
-header { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); margin-bottom: 0.5rem; background: var(--header); color: var(--on-header); padding: 0.4rem 0.6rem; border-radius: var(--radius-card); }
+header:where(:not([data-slot])) { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); margin-bottom: 0.5rem; background: var(--header); color: var(--on-header); padding: 0.4rem 0.6rem; border-radius: var(--radius-card); }
 .tabs { display: flex; gap: 0.25rem; }
 .tabs.small { margin-bottom: 0.5rem; }
 .row { display: flex; gap: var(--gap); align-items: center; justify-content: space-between; }
@@ -106,8 +107,8 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 fieldset { border: 1px solid var(--border-soft); border-radius: 8px; margin: 0 0 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .methods, .quick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .change { font-size: 1.3rem; font-weight: 700; color: var(--ok); margin: 0; }
-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; background: var(--card); }
-th, td { text-align: left; padding: 0.45rem; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+table:where(:not([data-slot])) { width: 100%; border-collapse: collapse; margin-top: 0.5rem; background: var(--card); }
+th:where(:not([data-slot])), td:where(:not([data-slot])) { text-align: left; padding: 0.45rem; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
 td.actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .product-form { display: flex; flex-direction: column; gap: 0.5rem; background: var(--card); padding: 0.75rem; border-radius: 10px; margin-bottom: 0.75rem; }
 .product-form h2 { margin: 0; font-size: 1.1rem; }
@@ -133,7 +134,7 @@ tr.inactive td { opacity: 0.6; }
 .badge { background: var(--border-soft); border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
 ul.plain { list-style: none; margin: 0; padding: 0; }
 .card.inset { background: var(--bg); }
-header { flex-wrap: wrap; }
+header:where(:not([data-slot])) { flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; min-width: 0; }
 .brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 label.field { display: flex; flex-direction: column; gap: 0.2rem; }

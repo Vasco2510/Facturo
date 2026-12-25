@@ -15,6 +15,8 @@
  * Al pasar una pantalla a Tailwind (Etapa V) se agrega su carpeta o archivo aquí.
  */
 @source './components/ui';
+@source './components/facturo';
+@source './diseno.tsx';
 @source './lib';
 
 /* `dark:` sigue al modo de Facturo (Vitrina › Apariencia: claro / oscuro / automático), no solo al del equipo. */
@@ -60,4 +62,29 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/*
+ * Bloque 202: como no hay preflight y las reglas de siempre de styles.css ya no tocan los `[data-slot]`, un botón o
+ * campo de las primitivas que no pone fondo quedaba con el gris del navegador (#6b6b6b en oscuro). Este mínimo
+ * reinicio, en la capa `base`, lo deja transparente y con la letra del tema; cualquier utilidad (`bg-primary`…) gana.
+ * Solo toca `[data-slot]` y lo que va dentro: las pantallas de siempre no cambian.
+ */
+@layer base {
+  [data-slot]:where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--sh-border);
+    margin: 0;
+  }
+  [data-slot]:where(button) { cursor: pointer; }
+  [data-slot]:where(button:disabled) { cursor: not-allowed; }
+  [data-slot]:where(table) { border-collapse: collapse; }
+  /* Sin preflight el borde de `border`, `border-b`… salía con el color de la letra: dentro de las primitivas es el del tema. */
+  [data-slot], [data-slot] * { border-color: var(--sh-border); }
+  /* Y sin los márgenes del navegador en títulos y párrafos: el espacio lo ponen los `gap-*` de cada componente. */
+  [data-slot]:where(h1, h2, h3, h4, p, figure), [data-slot] :where(h1, h2, h3, h4, p, figure) { margin: 0; }
 }

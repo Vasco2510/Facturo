@@ -913,7 +913,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 201. [hecho 2026-12-25] **Primitivas shadcn/ui.** `components.json` y, con la CLI de shadcn, en `src/components/ui/`: Button, Input, Label,
     Textarea, Select, Checkbox, Switch, Card, Badge, Dialog, Sheet, Tabs, Tooltip, Table, Skeleton, Sonner (avisos) e íconos
     lucide. Textos en español y respetando `prefers-reduced-motion`. Terminado: prueba de humo SSR de cada primitiva y axe sin errores.
-202. [todo] **Componentes de Facturo y su catálogo.** Sobre las primitivas: PageHeader, Section, Field (etiqueta + ayuda + error),
+202. [hecho 2026-12-25] **Componentes de Facturo y su catálogo.** Sobre las primitivas: PageHeader, Section, Field (etiqueta + ayuda + error),
     MoneyInput (céntimos con `parsePEN`), EmptyState, StatCard, ConfirmDialog, DataTable sencilla, StatusBadge. Catálogo
     visual (Storybook si es compatible con Vite 8; si no, una pantalla `/diseno` solo en desarrollo) con cada estado.
     Terminado: pruebas de la lógica (MoneyInput, Field) y capturas del catálogo.
