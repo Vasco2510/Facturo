@@ -1,0 +1,75 @@
+/**
+ * Íconos de la app (bloque 230): de línea, de un solo color, sin emojis. Toman el color del texto (`currentColor`), así
+ * nunca se pierden contra el fondo (claro u oscuro) y siguen el contraste ya revisado del tema. Van dentro de la app
+ * (lucide-react, ISC), no de una CDN: la caja funciona sin internet. Siempre decorativos (`aria-hidden`): el botón
+ * lleva su texto o su `aria-label`.
+ */
+import {
+  ArrowLeft,
+  Camera,
+  ClipboardPaste,
+  Cloud,
+  Download,
+  Ellipsis,
+  Gift,
+  House,
+  KeyRound,
+  Lock,
+  LogOut,
+  Menu,
+  Settings,
+  X,
+  Mic,
+  Package,
+  Printer,
+  QrCode,
+  Receipt,
+  Scale,
+  ScanSearch,
+  Search,
+  Sparkles,
+  Square,
+  Tag,
+  Trash2,
+  TriangleAlert,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
+
+const ICONS = {
+  alerta: TriangleAlert,
+  camara: Camera,
+  descargar: Download,
+  granel: Scale,
+  nube: Cloud,
+  regalo: Gift,
+  inicio: House,
+  llave: KeyRound,
+  candado: Lock,
+  salir: LogOut,
+  menu: Menu,
+  ajustes: Settings,
+  cerrar: X,
+  pegar: ClipboardPaste,
+  microfono: Mic,
+  paquete: Package,
+  imprimir: Printer,
+  qr: QrCode,
+  recibo: Receipt,
+  leer: ScanSearch,
+  buscar: Search,
+  ia: Sparkles,
+  parar: Square,
+  etiqueta: Tag,
+  usuario: UserRound,
+  papelera: Trash2,
+  atras: ArrowLeft,
+  mas: Ellipsis,
+} satisfies Record<string, LucideIcon>;
+
+export type IcoName = keyof typeof ICONS;
+
+export function Ico({ name, size }: { name: IcoName; size?: number }) {
+  const C = ICONS[name];
+  return <C className="ico" aria-hidden focusable={false} strokeWidth={1.9} {...(size ? { size } : {})} />;
+}

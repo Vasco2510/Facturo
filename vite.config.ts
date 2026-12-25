@@ -1,8 +1,14 @@
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
+import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
+import { guardPrices, windowLimiter } from './src/domain/apiGuard';
+import { createLiveHandler } from './src/domain/livePrices';
+import { memoryWebStore } from './src/domain/webBudget';
+import type { WebKeys } from './src/domain/webSearch';
+import { webKeysFromEnv } from './worker/webKeys';
 
 /** Genera dist/sw.js con la lista de archivos del build (ver src/pwa/serviceWorker.ts). */
 function offlineServiceWorker(): Plugin {
@@ -14,14 +20,55 @@ function offlineServiceWorker(): Plugin {
       base = c.base;
     },
     generateBundle(_opts, bundle) {
-      const files = precacheList([...Object.keys(bundle), 'index.html', 'manifest.webmanifest', 'icon.svg'], base);
+      const files = precacheList([...Object.keys(bundle), ...PUBLIC_PRECACHE], base);
       this.emitFile({ type: 'asset', fileName: SW_FILE, source: serviceWorkerSource(files, base) });
     },
   };
 }
 
+/**
+ * `/api/precios` en desarrollo y en `vite preview` (bloque 232): el mismo manejador que el Worker de Cloudflare, para
+ * que la consulta de precios de mercado funcione igual en la PC y en el celular. Las claves de los buscadores web se leen
+ * de `.env.local` (TAVILY_API_KEY, SERPER_API_KEY, BRAVE_SEARCH_API_KEY, SERPAPI_API_KEY; sin prefijo VITE_: nunca llegan
+ * al navegador).
+ */
+function livePricesApi(webKeys: WebKeys): Plugin {
+  // Igual que el Worker (bloque 238): solo desde la app y con límite por IP; sin caché compartida en desarrollo.
+  // Bloque 239: en la PC el tope de créditos y la caché web viven en memoria (se reinician con el servidor).
+  const web = memoryWebStore();
+  const live = createLiveHandler({ fetch: (url, init) => fetch(url, init), webKeys, webBudget: web.budget, webCache: web.cache });
+  const handle = guardPrices(live, { limiter: windowLimiter() });
+  type Req = { url?: string; method?: string; headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } };
+  type Res = { statusCode: number; setHeader(k: string, v: string): void; end(body: string): void };
+  const middleware = (req: Req, res: Res, next: () => void) => {
+    if (!req.url?.startsWith('/api/precios')) return next();
+    void (async () => {
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers ?? {})) if (typeof v === 'string') headers.set(k, v);
+      headers.set('cf-connecting-ip', req.socket?.remoteAddress ?? 'local');
+      const host = headers.get('host') ?? 'localhost';
+      const r = await handle(new Request(new URL(req.url ?? '/', `http://${host}`), { method: req.method ?? 'GET', headers }));
+      res.statusCode = r.status;
+      r.headers.forEach((v, k) => res.setHeader(k, v));
+      res.end(await r.text());
+    })().catch(() => {
+      res.statusCode = 500;
+      res.end('{"error":"Falló la consulta de precios."}');
+    });
+  };
+  return {
+    name: 'facturo-precios',
+    configureServer: (server) => void server.middlewares.use((req, res, next) => middleware(req as unknown as Req, res as unknown as Res, next)),
+    configurePreviewServer: (server) => void server.middlewares.use((req, res, next) => middleware(req as unknown as Req, res as unknown as Res, next)),
+  };
+}
+
 // `npm run dev:phone` sirve por HTTPS en la red local: la cámara del celular solo funciona con HTTPS.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), offlineServiceWorker(), ...(mode === 'phone' ? [basicSsl()] : [])],
-  test: { environment: 'node' },
+  // Alias `@/` → `src/` (bloque 200, convención de shadcn/ui); `/src/` es la raíz del proyecto para Vite y Vitest.
+  resolve: { alias: [{ find: /^@\//, replacement: '/src/' }] },
+  plugins: [react(), tailwindcss(), offlineServiceWorker(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), ...(mode === 'phone' ? [basicSsl()] : [])],
+  // Las pruebas nunca hablan con la nube real aunque `.env.local` diga VITE_BACKEND=supabase: usan siempre el backend
+  // local (los de la nube se prueban con bases falsas; el proyecto real solo con `npm run smoke:supabase`).
+  test: { environment: 'node', env: { VITE_BACKEND: 'local' } },
 }));

@@ -8,6 +8,7 @@ import { downloadText } from '../../export/download';
 import { repo } from '../../data';
 import { printCreditReceipt } from '../../print/printCreditReceipt';
 import { useSettings } from '../../settings/SettingsContext';
+import { Ico } from '../Ico';
 
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 const keyOf = (a: { docType: string; docNumber: string }) => `${a.docType}:${a.docNumber}`;
@@ -155,7 +156,7 @@ function AccountDetail({ account, user, onChange }: { account: CreditAccount; us
       </form>
       {msg && <p className={msg.kind}>{msg.text}</p>}
       {last && (
-        <button type="button" onClick={() => printCreditReceipt(last.p, account, last.after, settings)}>🖨 Imprimir comprobante del abono</button>
+        <button type="button" onClick={() => printCreditReceipt(last.p, account, last.after, settings)}><Ico name="imprimir" /> Imprimir comprobante del abono</button>
       )}
       <table>
         <thead>

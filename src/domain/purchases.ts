@@ -1,3 +1,4 @@
+import { labelOrId } from './productProfile';
 import { localDayKey } from './closing';
 import { amount, BOM, csvRow } from './csv';
 import type { Cents, Product, StockMovement } from './types';
@@ -60,7 +61,7 @@ export function purchasesReport(movements: StockMovement[], products: Product[],
       const g = groups.get(key) ?? { key, at: m.createdAt, supplier: r.supplier, document: r.document ?? '', user: m.user, lines: [], costCents: 0, withoutCost: 0, returned: true as const };
       const quantity = -m.quantity;
       const costCents = r.unitCostCents == null ? null : Math.round(r.unitCostCents * quantity);
-      g.lines.push({ productId: m.productId, name: byId.get(m.productId)?.name ?? m.productId, quantity, costCents });
+      g.lines.push({ productId: m.productId, name: labelOrId(byId.get(m.productId), m.productId), quantity, costCents });
       if (costCents == null) g.withoutCost++;
       else g.costCents += costCents;
       groups.set(key, g);
@@ -72,7 +73,7 @@ export function purchasesReport(movements: StockMovement[], products: Product[],
     const g = groups.get(info.group) ?? { key: info.group, at: m.createdAt, supplier: info.supplier || NO_SUPPLIER, document: info.document, user: m.user, lines: [], costCents: 0, withoutCost: 0 };
     if (m.createdAt < g.at) g.at = m.createdAt;
     const costCents = p?.costCents == null ? null : Math.round(p.costCents * m.quantity);
-    g.lines.push({ productId: m.productId, name: p?.name ?? m.productId, quantity: m.quantity, costCents });
+    g.lines.push({ productId: m.productId, name: labelOrId(p, m.productId), quantity: m.quantity, costCents });
     if (costCents == null) g.withoutCost++;
     else g.costCents += costCents;
     groups.set(info.group, g);

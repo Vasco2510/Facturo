@@ -1,0 +1,11 @@
+# Cabeceras de seguridad de la app publicada en Cloudflare (bloque 238). Cloudflare las aplica a los archivos estáticos.
+# La CSP solo prohíbe lo peligroso (que otra web meta la app en un marco, plugins, <base> o formularios ajenos): no
+# limita imágenes, fuentes ni la nube, para no romper Open Food Facts, Google Fonts ni Supabase.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin

@@ -84,13 +84,15 @@ export function wholesaleDiscount(tier: WholesaleTier, cents: Cents, unit: strin
  * se usa el que más le conviene al cliente. La caja la usa para mostrar el total; el repositorio la vuelve
  * a calcular al registrar, con los datos del catálogo.
  */
-export function withPromotions<L extends { productId: string; unitPriceCents: Cents; quantity: number; unit?: string; discount?: DiscountInput; wholesale?: WholesaleTier[] }>(
+export function withPromotions<L extends { productId: string; unitPriceCents: Cents; quantity: number; unit?: string; discount?: DiscountInput; wholesale?: WholesaleTier[]; bulk?: { form: string } }>(
   lines: L[],
   promos: Promotion[],
   day: string,
 ): L[] {
   return lines.map((l) => {
     if (l.discount) return l;
+    // A granel por monto o porción el precio ya está dicho: no hay promoción ni precio por mayor (bloque 151).
+    if (l.bulk && l.bulk.form !== 'weight') return l;
     const best = l.unit === 'kg' || promos.length === 0 ? null : bestPromotion(promos, l.productId, l.quantity, l.unitPriceCents, day);
     const w = wholesaleCents(l.wholesale, l.quantity, l.unitPriceCents);
     if (w > 0 && w > (best?.cents ?? 0)) return { ...l, discount: wholesaleDiscount(tierFor(l.wholesale, l.quantity)!, w, l.unit) };

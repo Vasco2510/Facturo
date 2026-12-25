@@ -24,7 +24,7 @@ reset role;
 -- ── Combos ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails(format($$select set_combo(%L, '[]')$$, (select id from cmenu)), 'Solo un administrador');
+select t.fails(format($$select set_combo(%L, '[]')$$, (select id from cmenu)), 'No tienes permiso para armar combos');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 set role authenticated;
@@ -96,7 +96,7 @@ reset role;
 -- ── Devolución a proveedor ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails(format($$select return_to_supplier('Distribuidora Sol', %L, 'vencido')$$, jsonb_build_array(jsonb_build_object('product_id', (select id from cgas), 'quantity', 1))), 'Solo un administrador');
+select t.fails(format($$select return_to_supplier('Distribuidora Sol', %L, 'vencido')$$, jsonb_build_array(jsonb_build_object('product_id', (select id from cgas), 'quantity', 1))), 'No tienes permiso para registrar devoluciones a proveedor');
 select t.eq((select count(*) from supplier_returns), 0::bigint, 'el cajero no ve las devoluciones');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);

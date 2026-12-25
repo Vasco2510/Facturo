@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { localDayKey } from './closing';
 import { amount, BOM, csvRow } from './csv';
 import { NO_CATEGORY } from './reports';
@@ -73,7 +74,7 @@ export function inventoryToCsv(v: InventoryValuation, dayOf: (iso: string) => st
   const out = [csvRow(INVENTORY_HEADER)];
   for (const r of v.rows) {
     const p = r.product;
-    out.push(csvRow([p.barcode, p.name, r.category, p.unit, p.stock, p.costCents == null ? '' : amount(p.costCents), r.valueAtCostCents == null ? '' : amount(r.valueAtCostCents), amount(p.priceCents), amount(r.valueAtPriceCents), r.lastSoldAt ? dayOf(r.lastSoldAt) : '']));
+    out.push(csvRow([p.barcode, productLabel(p), r.category, p.unit, p.stock, p.costCents == null ? '' : amount(p.costCents), r.valueAtCostCents == null ? '' : amount(r.valueAtCostCents), amount(p.priceCents), amount(r.valueAtPriceCents), r.lastSoldAt ? dayOf(r.lastSoldAt) : '']));
   }
   return BOM + out.join('\r\n') + '\r\n';
 }
@@ -92,7 +93,7 @@ export function idleToCsv(v: InventoryValuation, today: string, dayOf: (iso: str
   for (const r of v.idle) {
     const p = r.product;
     const days = daysWithoutSale(r.lastSoldAt, today, dayOf);
-    out.push(csvRow([p.barcode, p.name, r.category, p.unit, p.stock, r.valueAtCostCents == null ? '' : amount(r.valueAtCostCents), amount(r.valueAtPriceCents), r.lastSoldAt ? dayOf(r.lastSoldAt) : 'nunca', days ?? '']));
+    out.push(csvRow([p.barcode, productLabel(p), r.category, p.unit, p.stock, r.valueAtCostCents == null ? '' : amount(r.valueAtCostCents), amount(r.valueAtPriceCents), r.lastSoldAt ? dayOf(r.lastSoldAt) : 'nunca', days ?? '']));
   }
   return BOM + out.join('\r\n') + '\r\n';
 }

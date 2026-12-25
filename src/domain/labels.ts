@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { toEAN13 } from './ean13';
 import { formatPEN } from './money';
 import type { PriceChange, Product } from './types';
@@ -14,7 +15,7 @@ export interface ShelfLabel {
 export function shelfLabel(p: Product): ShelfLabel {
   return {
     productId: p.id,
-    name: p.name,
+    name: productLabel(p),
     price: formatPEN(p.priceCents),
     unit: p.unit === 'kg' ? 'el kg' : 'c/u',
     ean13: toEAN13(p.barcode),

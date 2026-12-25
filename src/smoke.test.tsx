@@ -11,12 +11,18 @@ function fakeBrowser() {
   };
   const g = globalThis as Record<string, unknown>;
   g.localStorage = storage;
+  const session = new Map<string, string>();
+  g.sessionStorage = {
+    getItem: (k: string) => session.get(k) ?? null,
+    setItem: (k: string, v: string) => void session.set(k, v),
+    removeItem: (k: string) => void session.delete(k),
+  };
   g.window = { localStorage: storage, matchMedia: () => ({ matches: false }), addEventListener: () => {}, removeEventListener: () => {} };
   return storage;
 }
 
 describe('pantallas (render en servidor)', () => {
-  it('la caja, el historial, el cierre y el admin se dibujan', async () => {
+  it('la caja, el historial, el cierre y cada módulo se dibujan', async () => {
     const storage = fakeBrowser();
     storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: 'p1', barcode: '2000000000015', name: 'Arroz', unitPriceCents: 480, quantity: 2, stock: 40, discount: { kind: 'percent', value: 10, reason: 'fecha' } }] }));
     storage.setItem('pos-app/held-sales', JSON.stringify({ v: 1, held: [{ id: 'h1', at: '2026-12-16T15:00:00Z', cashier: 'Caja 1', note: 'fue por pan', lines: [{ productId: 'p2', barcode: '2000000000022', name: 'Azúcar', unitPriceCents: 420, quantity: 1, stock: 10 }] }] }));
@@ -26,7 +32,9 @@ describe('pantallas (render en servidor)', () => {
     const { SettingsProvider } = await import('./settings/SettingsContext');
     const { HistoryView } = await import('./components/HistoryView');
     const { ClosingView } = await import('./components/ClosingView');
-    const { AdminView } = await import('./components/admin/AdminView');
+    const { ModuleView } = await import('./components/ModuleView');
+    const { visibleModules, resolveNav } = await import('./domain/access');
+    const { ImportProducts } = await import('./components/admin/ImportProducts');
     const { ReportsView } = await import('./components/admin/ReportsView');
     const { LabelsView } = await import('./components/admin/LabelsView');
     const { CustomersView } = await import('./components/admin/CustomersView');
@@ -40,6 +48,7 @@ describe('pantallas (render en servidor)', () => {
     const { CreditView } = await import('./components/admin/CreditView');
     const { WasteReport } = await import('./components/admin/WasteReport');
     const { ShiftPanel } = await import('./components/ShiftPanel');
+    const { CheckoutView } = await import('./components/CheckoutView');
     const { LabelsSheet } = await import('./print/LabelsSheet');
     const { shelfLabel } = await import('./domain/labels');
     const { BackupView } = await import('./components/admin/BackupView');
@@ -48,17 +57,230 @@ describe('pantallas (render en servidor)', () => {
     const { initData } = await import('./data');
     // Sin IndexedDB (como aquí) la app sigue con localStorage.
     expect((await initData()).kind).toBe('localStorage');
-    const html = renderToString(createElement(SettingsProvider, null, createElement(App)));
+    const { repo } = await import('./data');
+    const { writeSession } = await import('./domain/login');
+    const { LoginView } = await import('./components/LoginView');
+    const { TeamView, TeamForm } = await import('./components/admin/TeamView');
+    const { newDraft } = await import('./domain/team');
+    const users = await repo.listUsers();
+    // Sin sesión en la pestaña se dibuja la pantalla de ingreso con el Dueño (instalación nueva: sin PIN).
+    const login = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
+    expect(login).toContain('¿Quién entra?');
+    expect(login).toContain('Dueño');
+    expect(login).toContain('sin PIN');
+    expect(login).not.toContain('Cobrar');
+    expect(renderToString(createElement(LoginView, { users: [], onLogin: () => {} }))).toContain('No hay usuarios activos');
+    // Con sesión del Dueño entra a Inicio (bloque 224): accesos rápidos y los dos botones grandes.
+    writeSession(globalThis.sessionStorage, { userId: users[0].id, at: '2026-12-16T15:00:00Z' });
+    const { startRemembered, withNav, writeRemembered } = await import('./domain/rememberedSession');
+    // Recordada en Caja: al abrir, vuelve a donde estaba.
+    const inCaja = (id: string) => writeRemembered(globalThis.localStorage, withNav(startRemembered(id, new Date()), 'caja', 'vender', new Date()));
+    globalThis.localStorage.removeItem('pos-app/remembered-session');
+    const inicio = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users }))).replace(/<!-- -->/g, '');
+    for (const t of ['aria-label="Inicio"', 'Accesos rápidos', 'Consultar precio', 'Movimiento del día', 'Ver todo', '>Escanear<', 'Cambiar el segundo botón']) expect(inicio).toContain(t);
+    expect(inicio).not.toContain('Cobrar');
+    inCaja(users[0].id);
+    const html = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
+    // Bloque 233: la franja es una línea («Nombre – Rol» y el menú); Mi PIN y Cambiar de usuario están en el menú.
+    // Bloque 248: si el nombre es el rol, sale una sola vez.
+    expect(html.replace(/<!-- -->/g, '')).toContain('<span class="topbar-who">Dueño</span>');
+    expect(html).toContain('aria-label="Menú"');
+    expect(html).not.toContain('Mi PIN');
+    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`>${label}</button>`);
+    const { AppMenu } = await import('./components/AppMenu');
+    const noop0 = () => {};
+    const menuProps = { user: { name: 'Rosa', role: 'vendedor' as const }, modules: visibleModules(users[0]), current: 'caja' as const, canConfigure: true, onlyOnePerson: false, onHome: noop0, onModule: noop0, onConfigure: noop0, onPin: noop0, onLock: noop0, onClose: noop0 };
+    const menu = renderToString(createElement(AppMenu, menuProps)).replace(/<!-- -->/g, '');
+    for (const t of ['Rosa – Vendedor', 'Ir a', 'Inicio', 'Caja', 'Mi cuenta', 'Mi PIN', 'Configuración', 'Cambiar de usuario', 'Cerrar el menú']) expect(menu, t).toContain(t);
+    expect(menu).not.toContain('Salir de la nube');
+    const cloudMenu = renderToString(createElement(AppMenu, { ...menuProps, onlyOnePerson: true, account: { email: 'duena@tienda.pe', becameOwner: true, onSignOut: noop0 } })).replace(/<!-- -->/g, '');
+    for (const t of ['duena@tienda.pe', 'Quedaste como dueño del negocio', 'Bloquear', 'Salir de la nube']) expect(cloudMenu, t).toContain(t);
+    expect(html).not.toContain('Admin');
     expect(html).toContain('Arroz');
     expect(html).toContain('Cobrar');
     expect(html).toContain("fecha"); // el descuento de línea guardado se muestra
     expect(html).toContain('fue por pan'); // venta en espera guardada
-    expect(html).toContain('Poner en espera');
+    expect(html).toContain('Poner en espera'); // bloque 234: dentro de «Más opciones»
+    expect(html).toContain('Más opciones');
     const wrap = (el: ReturnType<typeof createElement>) => renderToString(createElement(SettingsProvider, null, el));
     expect(wrap(createElement(HistoryView))).toBeTruthy();
     expect(wrap(createElement(ClosingView))).toContain('Cierre');
-    expect(wrap(createElement(AdminView, { user: 'Admin', onExit: () => {} }))).toBeTruthy();
-    expect(wrap(createElement(ReportsView))).toContain('Para el contador');
+    // Bloque 110: cada pantalla de cada módulo se dibuja para el dueño, con las pestañas de su módulo.
+    const owner0 = users[0];
+    const modules = visibleModules(owner0);
+    expect(modules.map((m) => m.id)).toEqual(['caja', 'vitrina', 'cuentas', 'finanzas', 'equipo']);
+    const screen = (mod: (typeof modules)[number], section: (typeof modules)[number]['sections'][number]['id'], u = owner0) =>
+      wrap(createElement(ModuleView, { module: mod, section, onGo: () => {}, user: u }));
+    for (const m of modules) {
+      for (const s of m.sections) {
+        const out = screen(m, s.id);
+        expect(out, `${m.label} › ${s.label}`).toBeTruthy();
+        // Con más de una pantalla, el módulo muestra sus pestañas.
+        if (m.sections.length > 1) for (const other of m.sections) expect(out).toContain(`>${other.label}</button>`);
+      }
+    }
+    const byId = (id: string) => modules.find((m) => m.id === id)!;
+    // Bloque 228: Vitrina › Mercado (sin lecturas todavía; en local, importar el archivo del recolector).
+    const mercado = screen(byId('vitrina'), 'mercado');
+    for (const t of ['Comparar con el mercado', 'Importar precios', 'Cargando']) expect(mercado, t).toContain(t);
+    // Bloques 241–244: Vitrina › Precios y ofertas (pestañas y estado inicial).
+    const estrategia = screen(byId('vitrina'), 'estrategia');
+    for (const t of ['Precios y ofertas', 'Costos de factura', 'Precio sugerido', 'Plan de ofertas', 'Cargando']) expect(estrategia, t).toContain(t);
+    expect(screen(byId('caja'), 'vender')).toContain('Cobrar');
+    expect(screen(byId('caja'), 'vender')).not.toContain('Pantallas de');
+    const productsScreen = screen(byId('vitrina'), 'productos');
+    expect(productsScreen).toContain('Nuevo producto');
+    // Bloque 190: cómo registrar productos (abierta con pocos productos) y las herramientas de precios agrupadas.
+    for (const text of ['¿Cómo registrar productos?', 'Escanear y dictar', 'Ir a Registrar', 'Precios y revisión', 'id="product-form"']) expect(productsScreen).toContain(text);
+    expect(screen(byId('vitrina'), 'importar')).toContain('Cargando');
+    // Bloque 183: Vitrina › Registrar, el paso a paso con y sin reconocimiento de voz.
+    const reg = screen(byId('vitrina'), 'registrar');
+    for (const text of ['1. Escanea el código', 'Sin código', 'Cerrar cámara', 'Código de barras', 'Todavía no registraste', 'Se guarda en este equipo']) expect(reg, text).toContain(text);
+    const { RegisterProductsView } = await import('./components/admin/RegisterProductsView');
+    const reg0 = await import('./domain/productRegister');
+    const dictStep = reg0.setTranscript(reg0.withoutCode(reg0.initialRegisterState(), []), 'gaseosa inca kola de 500 ml a 3.50');
+    const withVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: true }));
+    for (const text of ['2. Dicta cómo es', '</svg> Dictar', 'Llenar la ficha', 'Escribir a mano', 'gaseosa inca kola de 500 ml a 3.50', '2000000000015']) expect(withVoice, text).toContain(text);
+    expect(withVoice).not.toContain('no reconoce voz');
+    // Bloque 192: la guía de qué decir, marcada en vivo con lo ya dictado (marca y contenido sí; el precio también).
+    const plainVoice = withVoice.replace(/<!-- -->/g, '');
+    for (const text of ['Qué decir', 'Marca', ': Inca Kola', ': 500 ml', 'Cuántos tienes', '«tengo 24»', 'Ya está lo necesario']) expect(plainVoice, text).toContain(text);
+    // …y «Dictar» en el formulario de Productos, con su panel.
+    expect(productsScreen).toContain('</svg> Dictar');
+    // Bloque 194: revisión del catálogo por peso, con qué hacer y quién lo registró.
+    const { CatalogReview } = await import('./components/admin/CatalogReview');
+    const reviewed = wrap(createElement(CatalogReview, { open: true, onPick: () => {}, products: [
+      { id: 'r1', barcode: '7750182000123', name: 'Sin precio', priceCents: 0, stock: 0, minStock: 0, unit: 'und' as const, active: true, audit: { createdBy: 'Ana' } },
+      { id: 'r2', barcode: '7751271001342', name: 'Sin proveedor', priceCents: 100, costCents: 50, category: 'X', stock: 0, minStock: 0, unit: 'und' as const, active: true },
+    ] })).replace(/<!-- -->/g, '');
+    for (const text of ['Impide vender (1)', 'No se puede cobrar', 'lo registró Ana', 'Recomendado', 'Por completar según quién los registró: Ana 1']) expect(reviewed, text).toContain(text);
+    // Bloque 193: Vitrina › Registros (quién registró cada producto y cuándo).
+    const registry = screen(byId('vitrina'), 'registros');
+    expect(registry).toMatch(/Cargando|Registros de productos/);
+    const { DictationPanel } = await import('./components/admin/DictationPanel');
+    const panel = wrap(createElement(DictationPanel, { categories: [], suppliers: [], speech: true, onFill: () => {}, onClose: () => {} })).replace(/<!-- -->/g, '');
+    for (const text of ['Qué decir', 'Falta decir: qué es y precio de venta', '</svg> Hablar', 'Llenar el formulario', 'Asistente: Sin IA']) expect(panel, text).toContain(text);
+    expect(panel).not.toContain('Vencimiento');
+    const noVoice = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: dictStep, speech: false }));
+    for (const text of ['no reconoce voz', 'micrófono del teclado', 'Llenar la ficha', '<textarea']) expect(noVoice, text).toContain(text);
+    expect(noVoice).not.toContain('</svg> Dictar');
+    // Detección real: con webkitSpeechRecognition en window aparece el botón del micrófono.
+    const { speechSupported } = await import('./speech/recognition');
+    expect(speechSupported()).toBe(false);
+    expect(speechSupported({ webkitSpeechRecognition: class {} as never })).toBe(true);
+    const filled = reg0.applyDictation(dictStep, { categories: ['Bebidas'], suppliers: [], today: '2026-12-18' });
+    const review = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: { ...filled, saved: [{ id: 'x', name: 'Pan', isNew: true }] }, speech: false, inCloud: true }));
+    for (const text of ['3. Revisa y guarda', 'Guardar y siguiente', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', 'Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
+    // Bloque 184: el asistente por defecto es «Sin IA» y su elección vive en Equipo › Configuración › Asistente.
+    expect(withVoice.replace(/<!-- -->/g, '')).toContain('Asistente: Sin IA');
+    const settingsScreen = screen(byId('equipo'), 'configuracion');
+    for (const text of ['Asistente', 'Sin IA (reglas del dictado)', 'IA en la nube (gratis primero; Claude al final)', 'nunca clientes ni ventas', 'necesita la nube']) expect(settingsScreen, text).toContain(text);
+    // Bloque 191: el pitido de caja se apaga o prueba en este equipo.
+    for (const text of ['Sonido al escanear', 'Caja de supermercado', 'Probar: código leído']) expect(settingsScreen, text).toContain(text);
+    // Bloque 221: cuánto se recuerda la sesión en este equipo.
+    for (const text of ['Mantener la sesión en este equipo', '12 horas sin usarla', 'No recordar (cerrar al salir)']) expect(settingsScreen, text).toContain(text);
+    expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
+    // Bloque 122: el inicio de Cuentas es el Movimiento del día.
+    expect(byId('cuentas').sections[0].id).toBe('movimiento');
+    const dayView = screen(byId('cuentas'), 'movimiento');
+    for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
+    expect(screen(byId('cuentas'), 'inventario')).toContain('Proveedores');
+    expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
+    // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
+    expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
+    // Bloque 127: Cuentas › Por pagar, con totales, saldo por proveedor y el formulario del pago.
+    const payables = screen(byId('cuentas'), 'porpagar');
+    for (const text of ['Cuentas por pagar', 'Por pagar', 'Vencido', 'Vence en 7 días', 'Saldo por proveedor', 'Comprobantes a crédito']) expect(payables, text).toContain(text);
+    const { SupplierPaymentForm } = await import('./components/PayablesView');
+    const payDoc = { id: 'd1', type: 'factura', supplierRuc: '', supplierName: 'Distribuidora SAC', number: 'F001-7', issuedOn: '2026-12-01', condition: 'credito', dueOn: '2026-12-20', baseCents: 10000, igvCents: 1800, totalCents: 11800, linesIncludeIgv: false, lines: [], hasPhoto: false, status: 'aplicado', createdAt: '', createdBy: '', updatedAt: '' } as const;
+    const payForm = wrap(createElement(SupplierPaymentForm, { p: { doc: { ...payDoc, lines: [] }, paidCents: 3000, balanceCents: 8800, daysLeft: 3, status: 'por_vencer', payments: [] }, user: 'Dueño', onPaid: () => {} }));
+    for (const text of ['88.00', 'Transferencia', 'Efectivo', 'N° de operación', 'Registrar pago']) expect(payForm, text).toContain(text);
+    // Bloque 126: el editor tiene «Pegar texto», y «Leer la foto» solo si hay un lector de fotos (bloque 139) y foto.
+    const { PurchaseDocEditor, InvoiceReadSummary, PurchaseDocsList } = await import('./components/PurchaseDocsView');
+    // Bloque 128: la lista con buscador, filtros, totales del período y el CSV para el contador.
+    const docsList = wrap(createElement(PurchaseDocsList, { docs: [{ ...payDoc, lines: [] }, { ...payDoc, id: 'd2', number: 'F001-8', status: 'borrador', lines: [] }], onOpen: () => {}, onReview: () => {} }));
+    for (const text of ['Buscar', 'Desde', 'Estado', 'Este mes', 'Exportar CSV (contador)', 'F001-7', 'Borradores por aplicar', 'Base', 'IGV', '118.00']) expect(docsList, text).toContain(text);
+    expect(wrap(createElement(PurchaseDocsList, { docs: [], onOpen: () => {}, onReview: () => {} }))).toContain('Todavía no hay comprobantes');
+    const { emptyPurchaseForm } = await import('./domain/purchaseDraft');
+    const editorProps = { user: 'Dueño', initial: emptyPurchaseForm('2026-12-17'), onClose: () => {} };
+    const editor = wrap(createElement(PurchaseDocEditor, { ...editorProps, initialPhoto: null }));
+    expect(editor).toContain('Pegar texto');
+    expect(editor).not.toContain('Leer la foto');
+    const reader = { id: 'x', label: 'OCR de prueba', readText: async () => '' };
+    expect(wrap(createElement(PurchaseDocEditor, { ...editorProps, initialPhoto: 'data:image/jpeg;base64,AAA', photoReader: reader }))).toContain('Leer la foto');
+    const summary = wrap(createElement(InvoiceReadSummary, {
+      filled: [{ field: 'number', label: 'Serie-número', value: 'F001-12345', confidence: 'alta' }, { field: 'supplierName', label: 'Razón social', value: 'BODEGA EL VECINO', confidence: 'baja' }],
+      unmatched: [{ text: '24 GALLETA 0.85 20.34', description: 'GALLETA SODA', quantity: 24, amountCents: 2034, confidence: 'alta' }],
+      warnings: ['Las líneas leídas no suman la base ni el total: puede faltar alguna línea.'],
+      onClose: () => {},
+    }));
+    for (const text of ['F001-12345', 'Confianza alta', 'Revisar', 'GALLETA SODA', 'puede faltar']) expect(summary, text).toContain(text);
+    expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
+    expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
+    expect(screen(byId('equipo'), 'configuracion')).toContain('Vitrina › Apariencia');
+    expect(screen(byId('equipo'), 'configuracion')).not.toContain('Restaurar colores');
+    // Bloque 140: Vitrina › Apariencia por secciones, con vista previa de Caja, ticket y tarjeta, y sus tres botones.
+    const look = screen(byId('vitrina'), 'apariencia');
+    for (const text of ['Marca', 'Colores', 'Letras', 'Estilo', 'Textos', 'Ícono', 'Nombre del negocio', 'Subir logo', 'Vista previa', 'Ticket N° 000012', 'Tarjeta de producto', 'Cobrar', 'Guardar', 'Descartar cambios', 'Restaurar todo']) {
+      expect(look, text).toContain(text);
+    }
+    const { AppearanceView } = await import('./components/admin/AppearanceEditor');
+    const sections = { colores: 'Color principal', letras: 'Tamaño de letra', estilo: 'Botones de la Caja', textos: 'Saludo de la Caja', icono: 'ícono de la pestaña' } as const;
+    for (const [id, text] of Object.entries(sections)) {
+      expect(wrap(createElement(AppearanceView, { initialSection: id as keyof typeof sections })), id).toContain(text);
+    }
+    // Bloque 145: el ícono de la app en 192 y 512 px, con la inicial si no hay logo.
+    const icon = wrap(createElement(AppearanceView, { initialSection: 'icono' }));
+    for (const text of ['192 × 192 px', '512 × 512 px', 'Agregar a la pantalla de inicio', 'sin internet']) expect(icon, text).toContain(text);
+    expect(icon).not.toContain('Pronto');
+    // Bloque 146: versiones de la apariencia y archivo .json.
+    for (const text of ['Versiones y archivo', 'Exportar apariencia (.json)', 'Importar apariencia (.json)', 'Cada «Guardar» deja una versión']) expect(look, text).toContain(text);
+    // Bloque 141: temas listos y modo claro / oscuro / automático.
+    const colors = wrap(createElement(AppearanceView, { initialSection: 'colores' }));
+    for (const text of ['Temas listos', 'Vino y azul marino', 'Verde fresco', 'Azul océano', 'Grafito', 'Claro', 'Oscuro', 'Automático', 'Colores oscuros']) {
+      expect(colors, text).toContain(text);
+    }
+    // Bloque 142: colores de cabecera, botones y avisos; estilo con esquinas, densidad y botones de la Caja.
+    for (const text of ['Cabecera', 'Botones principales', 'Alertas', 'Errores', 'se elige solo']) expect(colors, text).toContain(text);
+    const style = wrap(createElement(AppearanceView, { initialSection: 'estilo' }));
+    for (const text of ['Esquinas', 'Rectas', 'Redondas', 'Densidad', 'Compacta', 'Amplia', 'Enormes', 'Estilo de fábrica', '--radius-btn', '--cash-btn-height']) {
+      expect(style, text).toContain(text);
+    }
+    // Bloque 143: letras por parte (texto, títulos, grosor y total de la Caja) y la vista previa las usa.
+    const letters = wrap(createElement(AppearanceView, { initialSection: 'letras' }));
+    for (const text of ['Letra del texto', 'Letra de los títulos', 'Grosor de los títulos', 'Extra negrita', 'Tamaño del total en la Caja', 'Enorme', 'Letras de fábrica', '--font-heading', '--heading-weight', '--total-size', 'Venta actual']) {
+      expect(letters, text).toContain(text);
+    }
+    expect(letters).not.toContain('Una letra para títulos y otra para el texto');
+    // Bloque 144: textos editables y la vista previa muestra los módulos y el saludo.
+    const textsView = wrap(createElement(AppearanceView, { initialSection: 'textos' }));
+    for (const text of ['Nombre en la cabecera', 'Saludo de la Caja', 'Encabezado del ticket', 'Agradecimiento del ticket', 'Redes o WhatsApp', 'Pie del ticket', 'Nombres de los módulos', 'Finanzas', 'Textos por defecto', 'Carrito vacío']) {
+      expect(textsView, text).toContain(text);
+    }
+    expect(textsView).not.toContain('Pronto.</strong> Saludo');
+    expect(screen(byId('equipo'), 'respaldo')).toContain('localStorage');
+    expect(screen(byId('equipo'), 'usuarios')).toContain('Cargando');
+    // Equipo: lista de usuarios y formulario con casillas agrupadas por módulo y su explicación.
+    expect(wrap(createElement(TeamView, { actorId: users[0].id }))).toContain('Cargando');
+    const teamList = wrap(createElement(TeamView, { actorId: users[0].id, initialUsers: users }));
+    expect(teamList).toContain('Nuevo usuario');
+    expect(teamList).toContain('Todos los permisos');
+    expect(wrap(createElement(TeamView, { actorId: 'nadie', initialUsers: users }))).toContain('No tienes permiso');
+    // En la nube (bloque 176): invitar con correo, la invitación pendiente y quien espera que lo activen.
+    const cloudTeam = [...users,
+      { id: 'invitacion:1', name: 'Nueva', role: 'vendedor' as const, permissions: [], pinHash: null, active: false, createdAt: '2026-12-17T00:00:00Z', email: 'nueva@tienda.pe', invited: true },
+      { id: 'u-9', name: 'Registrado', role: 'vendedor' as const, permissions: [], pinHash: null, active: false, createdAt: '2026-12-17T00:00:00Z', email: 'reg@tienda.pe' }];
+    const cloudList = wrap(createElement(TeamView, { actorId: users[0].id, initialUsers: cloudTeam, cloud: true }));
+    for (const text of ['Invitar usuario', 'Invitación pendiente', 'nueva@tienda.pe', 'Quitar invitación', 'Editar invitación', 'Desactivado o por activar', 'Ver / reactivar']) expect(cloudList, text).toContain(text);
+    const inviteForm = wrap(createElement(TeamForm, { actor: users[0], users, initial: newDraft(users[0]), cloud: true, onCancel: () => {}, onSaved: () => {} }));
+    for (const text of ['Invitar usuario', 'type="email"', 'Guardar invitación']) expect(inviteForm, text).toContain(text);
+    expect(inviteForm).not.toContain('PIN inicial');
+    const teamForm = wrap(createElement(TeamForm, { actor: users[0], users, initial: newDraft(users[0]), onCancel: () => {}, onSaved: () => {} }));
+    for (const text of ['Nuevo usuario', 'PIN inicial', 'Volver a los permisos del rol', 'Vitrina', 'Gestionar el equipo', 'Escanear productos, cobrar']) {
+      expect(teamForm).toContain(text);
+    }
+    expect(wrap(createElement(ReportsView))).toContain('Devoluciones');
+    expect(wrap(createElement(ReportsView))).not.toContain('Para el contador');
     expect(wrap(createElement(AccountingReport))).toContain('Exportar CSV');
     expect(wrap(createElement(SuppliersView, { user: 'Admin' }))).toContain('Cargando');
     expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Proveedores');
@@ -68,8 +290,26 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(ExpiryView))).toContain('Avisar con');
     expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Mermas');
     expect(wrap(createElement(WasteReport, { refresh: 0 }))).toContain('Cargando');
+    const { BulkShrinkReport } = await import('./components/admin/BulkShrinkReport');
+    expect(wrap(createElement(BulkShrinkReport, { refresh: 0 }))).toContain('Cargando');
     expect(wrap(createElement(ShiftPanel, { user: 'Caja 1', sales: [] }))).toContain('Turno de caja');
     expect(wrap(createElement(LabelsView))).toContain('Imprimir etiquetas');
+    // Bloque 155: elegir de la plantilla de bodega.
+    const { PantryTemplateView } = await import('./components/admin/PantryTemplateView');
+    expect(wrap(createElement(PantryTemplateView, { user: 'Dueño' }))).toContain('Cargando');
+    // Bloque 158: asistente «Cargar mi tienda».
+    const { StoreSetupView } = await import('./components/admin/StoreSetupView');
+    expect(wrap(createElement(StoreSetupView, { user: 'Dueño', allowed: ['plantilla'] }))).toContain('Cargar mi tienda');
+    // Bloque 189: catálogo base (con el backend local avisa que vive en la nube).
+    const { CatalogBaseView } = await import('./components/admin/CatalogBaseView');
+    expect(wrap(createElement(CatalogBaseView, { user: 'Dueño' }))).toContain('vive en la nube');
+    // Bloque 152: guía de porciones (sin productos a granel aún, avisa cómo crearlos).
+    const { PortionGuideView } = await import('./components/admin/PortionGuideView');
+    expect(wrap(createElement(PortionGuideView))).toContain('Guía de porciones');
+    const { PortionGuideSheet } = await import('./print/PortionGuideSheet');
+    const { productGuide } = await import('./domain/portionGuide');
+    const hoja = wrap(createElement(PortionGuideSheet, { guides: [productGuide({ id: 'q', barcode: 'Q', name: 'Queso', priceCents: 1200, unit: 'kg', stock: 1, minStock: 0, active: true })!], businessName: 'Bodega' })).replace(/<!-- -->/g, '');
+    for (const text of ['portion-card', 'Queso', 'el kg', '83 g', 'Bodega']) expect(hoja).toContain(text);
     expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Buscar cliente');
     expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Fiado');
     expect(wrap(createElement(CreditView, { user: 'Admin' }))).toContain('Nadie debe nada');
@@ -80,5 +320,297 @@ describe('pantallas (render en servidor)', () => {
     const sheet = renderToString(createElement(LabelsSheet, { labels: [shelfLabel({ id: 'x', barcode: '7750182002363', name: 'Leche', priceCents: 450, stock: 1, unit: 'und', active: true, minStock: 0 })], businessName: 'Tienda' }));
     expect(sheet).toContain('Leche');
     expect(sheet).toContain('<svg');
+
+    // Bloque 109: permisos en toda la app, con un vendedor y un administrador.
+    const { SessionProvider } = await import('./session/SessionContext');
+    const { DiscountForm } = await import('./components/DiscountForm');
+    const owner = users[0];
+    const ana = await repo.saveUser({ name: 'Ana', role: 'vendedor' }, owner.id);
+    await repo.setUserPin(ana.id, '333300', ana.id);
+    const mia = await repo.saveUser({ name: 'Mía', role: 'admin', permissions: ['vender', 'ver_historial', 'descuentos', 'anular_devolver', 'productos', 'ver_reportes'] }, owner.id);
+    await repo.setUserPin(mia.id, '222200', mia.id);
+    let team = await repo.listUsers();
+    const asUser = (id: string) => {
+      writeSession(globalThis.sessionStorage, { userId: id, at: '2026-12-16T15:00:00Z' });
+      inCaja(id);
+      return wrap(createElement(App, { initialUsers: team }));
+    };
+    // Vendedor: Caja, Historial y su turno; sin Admin. El dueño aún no tiene PIN, pero Mía sí:
+    // ella puede autorizar descuentos, así que el botón se ve.
+    const vendor = asUser(ana.id);
+    expect(vendor).toContain('Cobrar');
+    // Su historial y su turno están en Cuentas (bloque 110).
+    expect(vendor).toContain('>Cuentas</button>');
+    for (const label of ['Vitrina', 'Finanzas', 'Equipo']) expect(vendor).not.toContain(`>${label}</button>`);
+    expect(vendor).toContain('Descuento a la venta');
+    // Si nadie más que el vendedor tiene PIN, nadie puede autorizar: el botón no aparece.
+    const alone = team.filter((u) => u.id === ana.id || u.id === owner.id);
+    const vendorAlone = renderToString(createElement(SettingsProvider, null, createElement(SessionProvider, { value: { user: team.find((u) => u.id === ana.id)!, users: alone } }, createElement(CheckoutView, { cashier: 'Ana' }))));
+    expect(vendorAlone).toContain('Cobrar');
+    expect(vendorAlone).not.toContain('Descuento a la venta');
+    // Bloque 118: el vendedor tiene «consultar precios»: ve el botón Consultar. La ficha se dibuja con foto, por mayor, promo y stock.
+    expect(vendorAlone).toContain('Consultar');
+    // Bloque 119: en el celular, Cobrar fijo abajo con cantidad y total, Buscar a un toque y carrito compacto.
+    for (const text of ['class="cash-bar"', 'cash-bar-pay', 'Buscar producto por nombre', 'has-cash-bar', 'line-remove', 'totals-pay']) expect(vendorAlone).toContain(text);
+    expect(vendorAlone).toMatch(/\d+ productos? · S\//);
+    const { CheckoutDialog } = await import('./components/CheckoutDialog');
+    const cobro = wrap(createElement(CheckoutDialog, { totalCents: 1250, onCancel: () => {}, onConfirm: async () => {} }));
+    for (const text of ['dialog dialog-full', 'dialog-actions', 'Confirmar venta']) expect(cobro).toContain(text);
+    const { PriceCardView } = await import('./components/CheckoutView');
+    const { priceCard } = await import('./domain/priceCheck');
+    const fichaProduct = { id: 'f1', barcode: '7750000000999', name: 'Gaseosa 500 ml', priceCents: 300, unit: 'und' as const, stock: 2, minStock: 5, active: true, wholesale: [{ minQty: 12, priceCents: 280 }] };
+    const ficha = renderToString(createElement(PriceCardView, { card: priceCard(fichaProduct, { day: '2026-12-16', photo: 'data:image/jpeg;base64,AAAA', promotions: [{ id: 'pr', productId: 'f1', kind: 'nxm', n: 3, m: 2, active: true, createdBy: 'Admin', createdAt: '2026-12-01T00:00:00Z' }] }), onAdd: () => {}, onClose: () => {} }));
+    for (const text of ['Gaseosa 500 ml', 'data:image/jpeg;base64,AAAA', 'Por mayor: ', 'desde 12 a', 'Lleva 3, paga 2', 'mínimo 5: reponer', 'Agregar al carrito']) expect(ficha).toContain(text);
+    // Cámara con productos apilados (bloque 120): contador y total en vivo, deshacer y la pregunta por el código repetido.
+    const { StackCamera } = await import('./components/StackCamera');
+    const noop = () => {};
+    const camProps = { summary: '3 productos · S/ 12.50', stack: [{ productId: 'p1', name: 'Arroz', quantity: 1 }, { productId: 'p2', name: 'Azúcar', quantity: 2 }], message: { text: 'Azúcar — S/ 4.20', kind: 'ok' as const }, repeat: null, onCode: noop, onRepeat: noop, onConfirmRepeat: noop, onDismissRepeat: noop, onUndo: noop, onClose: noop, onPay: noop };
+    const cam = renderToString(createElement(StackCamera, camProps));
+    for (const text of ['stack-camera', '3 productos · S/ 12.50', '2 lecturas', 'Azúcar — S/ 4.20', 'Deshacer el último', 'Cobrar', 'Listo', '<video']) expect(cam).toContain(text);
+    const camRepeat = renderToString(createElement(StackCamera, { ...camProps, repeat: '7750000000999', stack: [], onPay: undefined }));
+    for (const text of ['¿Lleva otro igual?', 'Sumar otro', 'Apunta a un código']) expect(camRepeat).toContain(text);
+    expect(camRepeat).not.toContain('>Cobrar<');
+    // Bloque 222: cantidad del último leído con ▲ ▼ dentro de la cámara (no mientras pregunta por el repetido).
+    const arroz = { productId: 'p1', barcode: '2000000000015', name: 'Arroz extra 1 kg', unitPriceCents: 480, quantity: 3, stock: 40 };
+    const camQty = renderToString(createElement(StackCamera, { ...camProps, lastLine: arroz, onSetQty: noop })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    for (const text of ['Último leído', 'Arroz extra 1 kg', 'Sumar uno de Arroz extra 1 kg', 'Restar uno de Arroz extra 1 kg', '>3<', 'S/ 14.40', '>Más<']) expect(camQty, text).toContain(text);
+    expect(renderToString(createElement(StackCamera, { ...camProps, repeat: '1', lastLine: arroz, onSetQty: noop }))).not.toContain('Último leído');
+    // Bloque 232: precio en otras tiendas de un código no registrado (buscando, con precios, sin nada, sin red).
+    const { LivePrices } = await import('./components/LivePrices');
+    const liveBase = { code: '7750885012345', lookup: { label: () => '', lookup: async () => ({ status: 'not_found' as const }) }, online: false, fetchPrices: async () => null };
+    const liveHit = { source: 'tottus', label: 'Tottus', name: 'Chocolate Sublime 30 g', priceCents: 230, regularCents: 230, offer: false, url: 'https://www.tottus.com.pe/x', match: 'nombre' as const };
+    const liveWeb = { source: 'vivanda.com.pe', label: 'vivanda.com.pe', name: 'Chocolate Sublime 30 g - Vivanda', priceCents: 250, regularCents: 250, offer: false, url: 'https://www.vivanda.com.pe/x', match: 'web' as const };
+    const liveAnswer = { ean: '7750885012345', query: 'Chocolate Sublime 30 g', at: '2026-12-24T15:00:00.000Z', web: true, results: [{ ...liveHit, source: 'plazavea', label: 'Plaza Vea', priceCents: 210, regularCents: 210, match: 'codigo' as const }, liveHit, liveWeb], notFound: ['Metro'], failed: ['Wong'] };
+    const live = (initial: unknown) => renderToString(createElement(LivePrices, { ...liveBase, initial } as never)).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    expect(live({ status: 'buscando', title: 'Chocolate Sublime 30 g' })).toContain('Buscando precios en supermercados y tiendas');
+    const liveOk = live({ status: 'listo', title: 'Chocolate Sublime 30 g', answer: liveAnswer });
+    for (const text of ['Chocolate Sublime 30 g', 'Plaza Vea', 'S/ 2.10', 'Tottus', 'S/ 2.30', 'vivanda.com.pe', 'S/ 2.50', 'promedio S/ 2.30', 'No respondieron: Wong', 'pueden no estar al día', 'noopener']) expect(liveOk, text).toContain(text);
+    expect(live({ status: 'listo', title: 'X', answer: { ...liveAnswer, results: [], failed: [] } })).toContain('No lo encontramos en las tiendas ni en la web');
+    expect(live({ status: 'sin-red', title: 'X' })).toContain('sin conexión');
+    // Bloque 236: «Completar ficha» en el cuadro (solo si se puede registrar) y el alta rápida precargada.
+    const withButton = renderToString(createElement(LivePrices, { ...liveBase, onComplete: () => {}, initial: { status: 'listo', title: 'Chocolate Sublime 30 g', answer: liveAnswer } } as never));
+    expect(withButton).toContain('Completar ficha');
+    expect(liveOk).not.toContain('Completar ficha');
+    const { QuickRegister } = await import('./components/QuickRegister');
+    const quick = wrap(createElement(QuickRegister, { barcode: '7750885012345', prefill: { name: 'Chocolate Sublime', content: '30 g', priceCents: 227, pricesUsed: 3 }, onSaved: () => {}, onCancel: () => {} })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    for (const t of ['Ficha completada con lo encontrado', 'S/ 2.27', 'promedio de 3 precios', 'Presentación', 'value="30 g"', 'value="2.27"', 'value="Chocolate Sublime"']) expect(quick, t).toContain(t);
+    const quickEmpty = wrap(createElement(QuickRegister, { barcode: '7750885012345', onSaved: () => {}, onCancel: () => {} })).replace(/<!-- -->/g, '');
+    expect(quickEmpty).toContain('Falta: nombre, precio de venta y presentación.');
+    expect(renderToString(createElement(LivePrices, { ...liveBase, code: '2000000000015' } as never))).toBe('');
+    // Bloque 223: pantalla Escanear: franja de cámara, Vender/Consultar y la lista de lo leído (con «Registrar» si falta).
+    const log = [
+      { key: '2', code: '7750000000999', status: 'no-registrado' as const, at: 2 },
+      { key: '1', code: '2000000000015', status: 'registrado' as const, name: 'Arroz extra 1 kg', priceCents: 480, quantity: 1, at: 1 },
+    ];
+    const scanScreen = renderToString(createElement(StackCamera, { ...camProps, log, mode: 'vender', onMode: noop, onRegister: noop })).replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    for (const text of ['camera-strip', 'Vender', 'Consultar precio', 'Lo leído', 'Código 7750000000999', 'no registrado', '>Registrar<', 'Arroz extra 1 kg', 'S/ 4.80', 'agregado', '2 leídos · 1 sin registrar']) expect(scanScreen, text).toContain(text);
+    // Bloque 151: «Sin código». El botón está en la Caja; la cuadrícula, las formas de venta y el teclado se dibujan.
+    expect(vendorAlone).toContain('Sin código');
+    const { BulkGrid, BulkEntry } = await import('./components/BulkCash');
+    // El servidor separa los textos con comentarios y el formato de moneda usa un espacio duro: se aplana para comparar.
+    const flat = (html: string) => html.replace(/<!-- -->/g, '').replace(/\u00a0/g, ' ');
+    const apioG = { id: 'g1', barcode: '2000000000151', name: 'Apio', category: 'Verduras', priceCents: 600, unit: 'kg' as const, stock: 4, minStock: 0, active: true, bulk: { byWeight: true, byAmount: true, stockControl: 'approx' as const, minAmountCents: 20, portions: [{ id: 'p1', name: 'Atado chico', priceCents: 50, grams: 150, pieces: 3 }] } };
+    const quesoG = { id: 'g2', barcode: '2000000000152', name: 'Queso fresco', priceCents: 1200, unit: 'kg' as const, stock: 2, minStock: 0, active: true };
+    const galletaG = { id: 'g3', barcode: '7750000000151', name: 'Galleta', priceCents: 100, unit: 'und' as const, stock: 9, minStock: 0, active: true };
+    const grid = flat(wrap(createElement(BulkGrid, { products: [galletaG, quesoG, apioG], recentIds: ['g2'], onPick: () => {}, onClose: () => {} })));
+    for (const text of ['bulk-grid', 'bulk-tile', 'Apio', 'Queso fresco', 'S/ 12.00 / kg', 'product-thumb']) expect(grid).toContain(text);
+    expect(grid).not.toContain('Galleta');
+    expect(grid.indexOf('Queso fresco')).toBeLessThan(grid.indexOf('Apio')); // el usado hace poco, primero
+    const entry = (product: typeof apioG | typeof quesoG, initial: { choice?: { form: 'weight' } | { form: 'amount' } | { form: 'portion'; portionId: string }; typed?: string }, lastKey?: string) =>
+      flat(wrap(createElement(BulkEntry, { product, lastKey, initial, onBack: () => {}, onAdd: () => {} })));
+    const porMonto = entry(apioG, { choice: { form: 'amount' }, typed: '1' });
+    for (const text of ['Por peso', 'Por monto', 'Atado chico', 'bulk-keypad', 'Montos rápidos', 'Cobrar', 'de Apio = ', '167 g', 'Agregar al carrito']) expect(porMonto).toContain(text);
+    const porcion = entry(apioG, { choice: { form: 'portion', portionId: 'p1' }, typed: '2' });
+    expect(porcion).toContain('2 × Atado chico ≈ 6 unidades');
+    expect(porcion).toContain('Stock aproximado');
+    expect(porcion).not.toContain('Montos rápidos');
+    const porPeso = entry(quesoG, { typed: '0.5' });
+    for (const text of ['500 g de Queso fresco', 'Cobrar', 'bulk-form selected']) expect(porPeso).toContain(text);
+    expect(porPeso).not.toContain('Por monto'); // el queso solo se vende por peso
+    // La última forma usada sale primero entre las opciones.
+    const ultima = entry(apioG, {}, 'portion:p1');
+    expect(ultima.indexOf('Atado chico')).toBeLessThan(ultima.indexOf('Por peso'));
+    // Una línea a granel en el carrito dice qué entregar.
+    const cartPrev = storage.getItem('pos-app/cart');
+    storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: 'g2', barcode: '2000000000152', name: 'Queso fresco', unitPriceCents: 1200, quantity: 0.167, stock: 2, unit: 'kg', bulk: { form: 'amount', amountCents: 200, text: 'S/ 2.00 de Queso fresco = 167 g' } }] }));
+    expect(flat(wrap(createElement(CheckoutView, { cashier: 'Caja 1' })))).toContain('Entregar: S/ 2.00 de Queso fresco = 167 g');
+    if (cartPrev === null) storage.removeItem('pos-app/cart');
+    else storage.setItem('pos-app/cart', cartPrev);
+    // El formulario de Vitrina › Productos tiene las formas de venta a granel (solo con la unidad «A granel»).
+    const { BulkEditor } = await import('./components/admin/BulkEditor');
+    const { bulkDraftFrom } = await import('./domain/bulkDraft');
+    const bulkEditor = flat(wrap(createElement(BulkEditor, { draft: bulkDraftFrom(apioG), onChange: () => {} })));
+    for (const text of ['Formas de venta a granel', 'Por peso', 'Por monto', 'Porciones fijas (1/8)', 'Atado chico', 'Monto mínimo por venta', 'Control de stock del granel', 'Sin control']) expect(bulkEditor).toContain(text);
+    // Bloque 121: fotos en la Caja. Un producto con foto se ve en miniatura en el carrito; sin foto, un ícono de paquete.
+    // La foto se lee de a una y queda en memoria (en el servidor no corren los efectos: la dejamos leída antes).
+    const { productPhotos } = await import('./data');
+    const { ProductThumb } = await import('./components/ProductThumb');
+    const conFoto = await repo.saveProduct({ barcode: '7750000000121', name: 'Galleta con foto', priceCents: 150, unit: 'und', active: true }, 'Admin');
+    const FOTO = 'data:image/jpeg;base64,/9j/AAAA';
+    await repo.setProductPhoto(conFoto.id, FOTO, 'Admin');
+    expect(productPhotos.peek(conFoto.id)).toBeUndefined(); // nada se lee hasta que se pide
+    expect(await productPhotos.load(conFoto.id)).toBe(FOTO);
+    const cartBefore = storage.getItem('pos-app/cart');
+    storage.setItem('pos-app/cart', JSON.stringify({ v: 1, lines: [{ productId: conFoto.id, barcode: conFoto.barcode, name: conFoto.name, unitPriceCents: 150, quantity: 3, stock: 0 }] }));
+    const cajaConFoto = wrap(createElement(CheckoutView, { cashier: 'Caja 1' }));
+    for (const text of ['product-thumb', FOTO, 'alt="Foto de Galleta con foto"', 'name-text']) expect(cajaConFoto).toContain(text);
+    if (cartBefore === null) storage.removeItem('pos-app/cart');
+    else storage.setItem('pos-app/cart', cartBefore);
+    expect(renderToString(createElement(ProductThumb, { productId: conFoto.id, name: 'Galleta', size: 'sm' }))).toContain('product-thumb-sm');
+    const sinFoto = renderToString(createElement(ProductThumb, { productId: 'sin-foto', name: 'Pan' }));
+    expect(sinFoto).toContain('product-thumb-empty');
+    expect(sinFoto).not.toContain('<img');
+    const anaUser = team.find((u) => u.id === ana.id)!;
+    const asAna = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: anaUser, users: team } }, el));
+    // Historial sin exportar (no ve reportes); Cierre solo con su turno.
+    expect(asAna(createElement(HistoryView))).not.toContain('Descargar ventas');
+    expect(wrap(createElement(HistoryView))).toContain('Descargar ventas');
+    const turn = asAna(createElement(ClosingView, { cashier: 'Ana', showDay: false }));
+    expect(turn).toContain('Turno de caja');
+    expect(turn).not.toContain('Por medio de pago');
+    // El descuento lo autoriza otro usuario con su PIN: se elige entre quienes tienen el permiso.
+    const discount = asAna(createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} }));
+    expect(discount).toContain('Autoriza (dar descuentos)');
+    expect(discount).toContain('Mía');
+    expect(discount).toContain('PIN de Mía');
+    expect(discount).not.toContain('PIN de administrador');
+
+    // Administrador sin configuración, respaldo ni equipo: entra a Admin y ve solo lo suyo.
+    team = await repo.listUsers();
+    const admin = asUser(mia.id);
+    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(admin).toContain(`>${label}</button>`);
+    const miaUser = team.find((u) => u.id === mia.id)!;
+    const miaMods = visibleModules(miaUser);
+    expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+    });
+    const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
+    const vitrina = resolveNav(miaUser, 'vitrina')!;
+    const vitrinaView = asMia(createElement(ModuleView, { module: vitrina.module, section: vitrina.section, onGo: () => {}, user: miaUser }));
+    expect(vitrinaView).toContain('>Etiquetas</button>');
+    for (const text of ['Promociones', 'Importar']) expect(vitrinaView).not.toContain(`>${text}</button>`);
+    // Pide Equipo › Respaldo sin permiso: queda en lo que sí tiene de Equipo (Actividad).
+    const equipo = resolveNav(miaUser, 'equipo', 'respaldo')!;
+    expect(equipo.section).toBe('actividad');
+    const equipoView = asMia(createElement(ModuleView, { module: equipo.module, section: equipo.section, onGo: () => {}, user: miaUser }));
+    expect(equipoView).toContain('Exportar CSV');
+    for (const text of ['Configuración', 'Respaldo', 'Usuarios']) expect(equipoView).not.toContain(`>${text}</button>`);
+    // En Productos edita, pero sin «cambiar precios» ni «importar en lote».
+    const { ProductsView } = await import('./components/admin/ProductsView');
+    const products = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(ProductsView, { user: 'Mía' })));
+    expect(products).toContain('Nuevo producto');
+    expect(products).not.toContain('Cambiar precios en lote');
+    const full = wrap(createElement(ProductsView, { user: 'Dueño' }));
+    expect(full).toContain('Cambiar precios en lote');
+    expect(full).toContain('Precio sugerido desde el costo');
+    expect(full).toContain('Margen por categoría');
+    expect(products).not.toContain('Precio sugerido desde el costo');
+    // Foto del producto (bloque 112): subir o tomar con la cámara.
+    expect(full).toContain('Subir foto');
+    expect(full).toContain('Tomar foto');
+    expect(full).toContain('capture="environment"');
+    // Vitrina en tarjetas (bloque 113): filtro por estado y tarjeta con foto, avisos y edición rápida según permisos.
+    expect(full).toContain('Por reponer');
+    const { ProductCard } = await import('./components/admin/ProductCard');
+    const leche = { id: 'pc1', barcode: '7750000000011', name: 'Leche', category: 'Lácteos', priceCents: 450, stock: 0, minStock: 2, unit: 'und' as const, active: true };
+    const card = (access: { edit: boolean; prices: boolean; stock: boolean; importBatch: boolean; receive: boolean }, photo: string | null) =>
+      wrap(createElement(ProductCard, { access, p: leche, products: [leche], photo, minMarginPct: null, history: null, onQuickSave: async () => null, onEdit: () => {}, onHistory: () => {}, onToggle: () => {}, onReceive: () => {}, onAdjust: () => {} }));
+    const ownerCard = card({ edit: true, prices: true, stock: true, importBatch: true, receive: true }, 'data:image/jpeg;base64,AAAA');
+    for (const text of ['Leche', 'S/', 'Agotado', 'Edición rápida', 'Ficha', 'Ajuste', 'alt="Foto de Leche"']) expect(ownerCard).toContain(text);
+    const viewOnly = card({ edit: false, prices: false, stock: false, importBatch: false, receive: false }, null);
+    expect(viewOnly).toContain('Historial');
+    for (const text of ['Edición rápida', 'Ficha', 'Ajuste']) expect(viewOnly).not.toContain(text);
+    // Importar ya no está en Productos: es Vitrina › Importar.
+    expect(full).not.toContain('Importar productos desde Excel');
+    const importHtml = wrap(createElement(ImportProducts, { products: [], user: 'Dueño', onDone: () => {} }));
+    expect(importHtml).toContain('Importar productos desde Excel');
+    for (const text of ['Es lo que hay (ajuste)', 'Llegó (ingreso)', 'Una celda vacía no cambia nada', 'Elegir archivo (.xlsx o .csv)', 'Descargar plantilla (Excel)', 'Descargar plantilla (CSV)', '¿Qué va en cada columna?', 'accept=".xlsx,.csv']) expect(importHtml).toContain(text);
+    // Con el permiso, ella misma autoriza el descuento sin volver a escribir su PIN.
+    const own = wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, createElement(DiscountForm, { title: 'Descuento', baseCents: 1000, onApply: () => {}, onCancel: () => {} })));
+    expect(own).toContain('autorizas tú');
+  }, 20_000); // dibuja todas las pantallas: con todas las pruebas en paralelo en Windows pasa los 5 s por defecto
+});
+
+// Bloque 177: Respaldo › Subir mis datos a la nube, en cada estado.
+describe('subir los datos a la nube (render en servidor)', () => {
+  it('sin nube, sin ser el dueño y con todo listo para subir', async () => {
+    fakeBrowser();
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { CloudUploadView } = await import('./components/admin/CloudUploadView');
+    const { SEED_PRODUCTS } = await import('./data/seed');
+    const { migrateState } = await import('./data/localRepository');
+    const state = migrateState({ version: 1, products: SEED_PRODUCTS.map((p, i) => ({ ...p, id: `p${i}` })), customers: [], sales: [], movements: [], nextSaleNumber: 1 });
+    const port = { importRows: async () => ({ uploaded: 0, skipped: 0, mapped: {}, errors: [] }), saveSettings: async () => {}, setQuickKeys: async () => {}, productPhoto: async () => 'skipped' as const, purchasePhoto: async () => 'skipped' as const };
+    const view = (props: Record<string, unknown>) => renderToString(createElement(CloudUploadView, { port, isOwner: true, localSource: () => state, ...props } as never));
+    expect(view({ port: null })).toContain('no está conectada a la nube');
+    expect(view({ isOwner: false })).toContain('Solo el dueño puede subir');
+    const ready = view({});
+    for (const text of ['Subir mis datos a la nube', 'Subir a la nube', 'Elegir un respaldo .json', 'productos', 'configuración']) expect(ready).toContain(text);
+    expect(view({ localSource: () => ({ ...state, products: [], suppliers: [], customers: [] }) })).toContain('productos');
+  });
+});
+
+// Bloque 173: la puerta de la nube (VITE_BACKEND=supabase) se dibuja en cada estado, sin red y nunca en blanco.
+describe('puerta de la nube (render en servidor)', () => {
+  it('cada estado de CloudGate y el formulario de correo y contraseña', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { CloudGate } = await import('./components/CloudGate');
+    const { FakeSupabase } = await import('./data/testing/fakeSupabase');
+    const { EXPIRED_TEXT, OFFLINE_TEXT } = await import('./data/cloudAuth');
+    const client = new FakeSupabase();
+    const inner = createElement('p', null, 'APP-ADENTRO');
+    const gate = (props: Record<string, unknown>) => renderToString(createElement(CloudGate, { client, ...props } as never, inner));
+
+    const config = renderToString(createElement(CloudGate, { client: null, configError: 'Falta configurar Supabase: pon VITE_SUPABASE_URL' } as never, inner));
+    expect(config).toContain('No se puede usar la nube');
+    expect(config).toContain('Falta configurar Supabase');
+    expect(config).not.toContain('APP-ADENTRO');
+
+    expect(gate({})).toContain('Conectando con la nube');
+    const login = gate({ initial: { status: 'fuera' } });
+    for (const text of ['Entrar a la nube', 'type="email"', 'type="password"', 'Crear mi cuenta', 'Entrar</button>']) expect(login).toContain(text);
+    expect(login).not.toContain('APP-ADENTRO');
+    expect(gate({ initial: { status: 'fuera', message: EXPIRED_TEXT, tone: 'aviso' } })).toContain('Tu sesión en la nube venció');
+
+    const offline = gate({ initial: { status: 'error', message: OFFLINE_TEXT, email: 'duena@tienda.pe' } });
+    for (const text of ['Sin internet', 'Reintentar', 'Salir de la nube', 'duena@tienda.pe']) expect(offline).toContain(text);
+
+    const inside = gate({ initial: { status: 'dentro', email: 'duena@tienda.pe', profile: { id: 'u-1', name: 'duena', role: 'owner', active: true, becameOwner: true } } });
+    // Bloque 233: sin barra de la nube arriba; el correo y «Salir de la nube» pasan al menú de la app.
+    expect(inside).toContain('APP-ADENTRO');
+    for (const text of ['Los datos se guardan en la nube', 'Salir de la nube']) expect(inside).not.toContain(text);
+    expect(client.calls).toEqual([]); // dibujar no llama a la nube
+
+    // Bloque 176: la app de adentro recibe el perfil de la nube y solo deja entrar a esa persona.
+    const profile = { id: 'u-1', name: 'duena', role: 'owner' as const, active: true, becameOwner: false };
+    const asFn = renderToString(createElement(CloudGate, { client, initial: { status: 'dentro', email: 'duena@tienda.pe', profile } } as never, ((p: { id: string }, a: { email: string }) => createElement('p', null, `PERFIL-${p.id} ${a.email}`)) as never));
+    expect(asFn).toContain('PERFIL-u-1 duena@tienda.pe');
+    const { CloudApp } = await import('./components/CloudApp');
+    expect(renderToString(createElement(CloudApp, { profile }))).toContain('Leyendo los datos de la nube');
+    const people = [
+      { id: 'u-1', name: 'Dueña', role: 'owner' as const, permissions: [], pinHash: null, active: true, createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'u-2', name: 'Beto', role: 'vendedor' as const, permissions: [], pinHash: 'pin-en-la-nube', active: true, createdAt: '2026-12-02T00:00:00Z' },
+    ];
+    const cloudLogin = renderToString(createElement(CloudApp, { profile, initialUsers: people }));
+    expect(cloudLogin).toContain('Dueña');
+    expect(cloudLogin).not.toContain('Beto');
+  });
+  it('bloque 249: la boleta con su QR de SUNAT y el QR para el cliente, y la página pública del enlace', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { default: BoletaView } = await import('./components/BoletaView');
+    const { default: BoletaPublic } = await import('./components/BoletaPublic');
+    const { DEFAULT_SETTINGS } = await import('./domain/settings');
+    const sale = {
+      id: 's1', number: 12, createdAt: '2026-12-25T10:00:00', cashier: 'Dueño', customer: null,
+      lines: [{ productId: 'p1', barcode: '1', name: 'Agua 625 ml', unitPriceCents: 150, quantity: 2, lineTotalCents: 300 }],
+      subtotalCents: 254, taxCents: 46, totalCents: 300, payments: [{ method: 'efectivo' as const, amountCents: 300 }], status: 'completed' as const,
+    };
+    const html = renderToString(createElement(BoletaView, { sale, settings: DEFAULT_SETTINGS, onClose: () => {} }));
+    for (const t of ['Boleta B001-00000012', 'BOLETA DE VENTA ELECTRÓNICA', 'PRUEBA · SIN VALOR LEGAL', 'QR SUNAT', 'Para el cliente', 'Imagen JPG', 'Listo']) expect(html).toContain(t);
+    expect(html).toContain('<svg');
+    expect(renderToString(createElement(BoletaPublic, { hash: '#boleta=xx' }))).toContain('Abriendo la boleta');
   });
 });

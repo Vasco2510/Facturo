@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { comboUnitCost } from './combos';
 import type { Cents, Product } from './types';
 
@@ -51,7 +52,7 @@ export function lowMarginProducts(products: Product[], minPct: number | null): M
     if (cost == null) continue;
     const alert = marginAlert(p.priceCents, cost, minPct);
     if (!alert) continue;
-    rows.push({ productId: p.id, name: p.name, priceCents: p.priceCents, costCents: cost, marginPct: marginPct(p.priceCents, cost), alert });
+    rows.push({ productId: p.id, name: productLabel(p), priceCents: p.priceCents, costCents: cost, marginPct: marginPct(p.priceCents, cost), alert });
   }
   return rows.sort((a, b) => a.marginPct - b.marginPct || a.name.localeCompare(b.name, 'es'));
 }

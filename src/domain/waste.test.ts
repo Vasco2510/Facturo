@@ -36,7 +36,7 @@ describe('mermas con motivo (bloque 62)', () => {
 
     const products = await r.listProducts();
     const movements = await r.listMovements(undefined, 1000);
-    const rep = wasteReport(movements, products, '2026-12-01', '2026-12-31', day);
+    const rep = wasteReport(movements, products, '2026-12-01', '2027-01-31', day);
     expect(rep.totalCostCents).toBe(600 + 500 + 500);
     expect(rep.withoutCost).toBe(1);
     expect(rep.byReason).toEqual([

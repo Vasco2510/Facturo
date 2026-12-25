@@ -21,7 +21,7 @@ export function searchProducts(products: Product[], query: string, limit = 8): P
   for (const p of products) {
     if (!p.active) continue;
     const name = foldText(p.name);
-    const hay = `${name} ${foldText(p.category ?? '')} ${p.barcode} ${(p.altBarcodes ?? []).join(' ')}`;
+    const hay = `${name} ${foldText(p.category ?? '')} ${foldText(p.brand ?? '')} ${foldText(p.content ?? '')} ${foldText((p.aliases ?? []).join(' '))} ${p.barcode} ${(p.altBarcodes ?? []).join(' ')}`;
     if (!words.every((w) => hay.includes(w))) continue;
     const score = name.startsWith(q) ? 0 : name.split(/\s+/).some((t) => t.startsWith(words[0])) ? 1 : 2;
     scored.push({ p, score, name });

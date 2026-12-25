@@ -1,0 +1,510 @@
+import { productLabel } from '../../domain/productProfile';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { catalogCanReceive, catalogRepo, cloudRepo, productPhotos } from '../../data';
+import { createAssistant, transcribeAudio } from '../../data/aiClient';
+import type { PosRepository } from '../../data/repository';
+import { formatPEN } from '../../domain/money';
+import {
+  afterSave,
+  appendDictation,
+  applyDictation,
+  backToDictation,
+  duplicateHints,
+  editField,
+  initialRegisterState,
+  planSave,
+  resetItem,
+  scanCode,
+  sessionCountText,
+  setTranscript,
+  skipDictation,
+  withoutCode,
+  type FieldMark,
+  type RegisterField,
+  type RegisterState,
+} from '../../domain/productRegister';
+import type { Supplier } from '../../domain/suppliers';
+import type { Product, Unit } from '../../domain/types';
+import { CameraScanner } from '../../scanner/CameraScanner';
+import { ScanInput } from '../../scanner/ScanInput';
+import { scanFeedback } from '../../scanner/feedback';
+import { DictationGuide } from './DictationGuide';
+import { dictationGuide } from '../../domain/dictationGuide';
+import { parseProductDictation } from '../../domain/productDictation';
+import { useCan } from '../../session/SessionContext';
+import { speechSupported, startDictation } from '../../speech/recognition';
+import { recordingSupported, startRecording } from '../../speech/recorder';
+import { appendTranscript, voiceMode } from '../../domain/voiceInput';
+import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
+import { ScanProposal, TemplateMatchList } from '../ScanProposal';
+import { useSettings } from '../../settings/SettingsContext';
+import { downloadLookupPhoto, scanLookup, syncCatalogBase } from '../../lookup';
+import { applyLookupInfo, associateProduct, fromTemplateItem, MODE_TEXT, queryFromForm, templateMatches } from '../../domain/registerProposal';
+import type { LookupInfo } from '../../domain/productLookup';
+import type { PantryItem } from '../../domain/pantryTemplate';
+import { Ico } from '../Ico';
+
+const MARK_LABEL: Record<FieldMark, string> = { alta: 'seguro', media: 'revisa', baja: 'dudoso', editado: 'corregido' };
+
+/**
+ * Vitrina › Registrar (bloque 183): alta rápida desde el celular con una mano. Escanear (o «Sin código») → dictar (o
+ * escribir) → revisar la plantilla con colores por confianza → «Guardar y siguiente». La lógica del paso a paso está
+ * en domain/productRegister.ts. Con backend supabase guarda directo en la nube (`catalogRepo`).
+ */
+export function RegisterProductsView({
+  user,
+  initial,
+  speech,
+  target = catalogRepo,
+  canReceive = catalogCanReceive,
+  inCloud = cloudRepo != null,
+}: {
+  user: string;
+  /** Estado inicial (pruebas de humo). */
+  initial?: RegisterState;
+  /** ¿Hay reconocimiento de voz? Por defecto se detecta en el navegador. */
+  speech?: boolean;
+  target?: PosRepository;
+  canReceive?: boolean;
+  inCloud?: boolean;
+}) {
+  const can = useCan();
+  const { settings } = useSettings();
+  const canChangePrice = can('cambiar_precios');
+  const [state, setState] = useState<RegisterState>(() => initial ?? initialRegisterState());
+  const [products, setProducts] = useState<Product[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [camera, setCamera] = useState(true);
+  const [photo, setPhoto] = useState<PhotoDraft>({ value: null, changed: false });
+  const [busy, setBusy] = useState(false);
+  const [lastSaved, setLastSaved] = useState<{ text: string; notices: string[] } | null>(null);
+  const hasSpeech = useMemo(() => speech ?? speechSupported(), [speech]);
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  // Asistente de IA elegido en Equipo › Configuración › Asistente (por defecto «Sin IA»: las reglas del dictado).
+  const assistant = useMemo(() => createAssistant(), []);
+  const [filling, setFilling] = useState(false);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const dictation = useRef<{ stop: () => void } | null>(null);
+  // Bloque 225: con IA en la nube el 🎤 graba y la función transcribe; si eso falla, el dictado del navegador.
+  const [recordFailed, setRecordFailed] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const canRecord = useMemo(() => recordingSupported(), []);
+  const mode = voiceMode({ usesAi: assistant.usesAi, canRecord, hasSpeech, recordFailed });
+  const discard = useRef(false);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [p, s] = await Promise.all([target.listProducts(), target.listSuppliers()]);
+      setProducts(p);
+      setSuppliers(s);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    return () => dictation.current?.stop();
+  }, [target]);
+
+  // El catálogo base queda en el celular para escanear sin internet (bloque 188): se pone al día al abrir.
+  useEffect(() => {
+    void syncCatalogBase();
+  }, []);
+
+  // Al abrir un producto existente se trae su foto.
+  useEffect(() => {
+    const id = state.editingId;
+    setPhoto({ value: null, changed: false, forId: id });
+    if (!id) return;
+    let alive = true;
+    target.getProductPhoto(id).then(
+      (value) => alive && setPhoto((d) => (d.forId === id && !d.changed ? { ...d, value } : d)),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [state.editingId, target]);
+
+  const categories = useMemo(() => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'es')), [products]);
+  // Bloque 192: la guía se marca en vivo con lo que el lector del dictado ya entendió.
+  const liveGuide = useMemo(() => dictationGuide(state.transcript.trim() ? parseProductDictation(state.transcript, { categories, suppliers }) : null), [state.transcript, categories, suppliers]);
+  const hints = useMemo(() => (state.step === 'revisar' ? duplicateHints(state, products) : []), [state, products]);
+  // Bloque 157: ¿es de la plantilla? Por lo escrito en la ficha (lo de afuera se busca en el paso de dictar).
+  const templateHints = useMemo(
+    () => (state.step === 'revisar' && !state.editingId && state.codeSource === 'escaneo' && state.form.name.trim() ? templateMatches(queryFromForm(state.form), products) : []),
+    [state.step, state.editingId, state.codeSource, state.form, products],
+  );
+  const editing = state.editingId ? products.find((p) => p.id === state.editingId) : undefined;
+
+  function stopListening() {
+    dictation.current?.stop();
+    dictation.current = null;
+    setListening(false);
+    setInterim('');
+  }
+
+  function onCode(code: string) {
+    stopListening();
+    setLastSaved(null);
+    setAiNotice(null);
+    const next = scanCode(state, code, products, suppliers);
+    scanFeedback(!next.error);
+    setState(next);
+  }
+
+  function onAssociate(p: Product, mode: 'replace' | 'extra') {
+    setState((s) => associateProduct(s, p, mode, suppliers));
+  }
+
+  function onTemplateItem(item: PantryItem) {
+    setState((s) => fromTemplateItem(s, item));
+  }
+
+  async function onUseInfo(info: LookupInfo, withPhoto: boolean) {
+    setState((s) => applyLookupInfo(s, info, withPhoto && !!info.imageUrl));
+    if (!withPhoto || !info.imageUrl) return;
+    try {
+      const value = await downloadLookupPhoto(info.imageUrl);
+      setPhoto({ value, changed: true });
+    } catch (e) {
+      setLastSaved({ text: 'La ficha se llenó, pero la foto no se pudo traer', notices: [(e as Error).message] });
+    }
+  }
+
+  async function record() {
+    setSpeechError(null);
+    const handle = await startRecording({
+      onDone: (audio) => {
+        dictation.current = null;
+        setListening(false);
+        if (discard.current) return void (discard.current = false);
+        setTranscribing(true);
+        void transcribeAudio(audio)
+          .then((r) => {
+            if (r.ok) return setState((s) => setTranscript(s, appendTranscript(s.transcript, r.text)));
+            setRecordFailed(true);
+            setSpeechError(`${r.message}. Vuelve a tocar «Dictar»: ahora dicta el navegador.`);
+          })
+          .finally(() => setTranscribing(false));
+      },
+      onError: (msg) => {
+        setRecordFailed(true);
+        setSpeechError(`${msg}. Vuelve a tocar «Dictar»: ahora dicta el navegador.`);
+      },
+    });
+    if (handle) {
+      dictation.current = handle;
+      setListening(true);
+    }
+  }
+
+  function listen() {
+    if (listening) return stopListening();
+    if (mode === 'grabar') return void record();
+    setSpeechError(null);
+    const base = state.transcript;
+    const handle = startDictation({
+      onText: (final, partial) => {
+        setState((s) => setTranscript(s, appendDictation(base, final)));
+        setInterim(partial);
+      },
+      onError: (msg) => setSpeechError(msg),
+      onEnd: () => {
+        dictation.current = null;
+        setListening(false);
+        setInterim('');
+      },
+    });
+    if (handle) {
+      dictation.current = handle;
+      setListening(true);
+    }
+  }
+
+  async function fill() {
+    stopListening();
+    setAiNotice(null);
+    const dictationCtx = { categories, suppliers };
+    if (!assistant.usesAi) return setState((s) => applyDictation(s, dictationCtx));
+    // Con IA: solo viaja el dictado, el código escaneado y los nombres de categorías y proveedores. Si la IA falla,
+    // el asistente devuelve el borrador de «Sin IA» con un aviso, así que aquí siempre hay ficha.
+    setFilling(true);
+    try {
+      const r = await assistant.completeProduct(state.transcript, {
+        ...dictationCtx,
+        ...(state.codeSource === 'escaneo' && state.barcode ? { code: state.barcode } : {}),
+      });
+      setAiNotice(r.notice ?? null);
+      setState((s) => applyDictation(s, dictationCtx, r.draft));
+    } finally {
+      setFilling(false);
+    }
+  }
+
+  function field<K extends RegisterField>(name: K, value: RegisterState['form'][K]) {
+    setState((s) => editField(s, name, value));
+  }
+
+  async function save() {
+    const ctx = { products, suppliers, canReceive, canChangePrice };
+    let plan = planSave(state, ctx);
+    if ('error' in plan) return setState((s) => ({ ...s, error: (plan as { error: string }).error }));
+    setBusy(true);
+    try {
+      let sups = suppliers;
+      if (plan.newSupplier) {
+        await target.saveSupplier({ name: plan.newSupplier }, user);
+        sups = await target.listSuppliers();
+        setSuppliers(sups);
+        plan = planSave(state, { ...ctx, suppliers: sups });
+        if ('error' in plan) throw new Error(plan.error);
+      }
+      // Bloque 193: si se dictó, el alta queda «por voz»; si se escribió a mano, «formulario».
+      const saved = await target.saveProduct(plan.input, user, { via: state.transcript.trim() ? 'voz' : 'formulario' });
+      if (plan.kind === 'create' && plan.receipt) {
+        await target.registerReceipt({
+          lines: [{ productId: saved.id, quantity: plan.receipt.quantity, expiresOn: plan.receipt.expiresOn }],
+          ...(state.form.supplier.trim() ? { supplier: state.form.supplier.trim() } : {}),
+          document: 'Alta en Registrar productos',
+          user,
+        });
+      }
+      const notices = [...plan.notices];
+      if (photo.changed) {
+        try {
+          await target.setProductPhoto(saved.id, photo.value, user);
+          productPhotos.forget(saved.id);
+        } catch (e) {
+          notices.push(`El producto se guardó, pero la foto no: ${(e as Error).message}`);
+        }
+      }
+      setLastSaved({ text: `${plan.kind === 'create' ? 'Guardado' : 'Actualizado'}: ${productLabel(saved)} · ${formatPEN(saved.priceCents)}`, notices });
+      setState((s) => afterSave(s, { id: saved.id, name: productLabel(saved) }));
+      setProducts(await target.listProducts());
+    } catch (e) {
+      setState((s) => ({ ...s, error: (e as Error).message }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const where = inCloud ? 'Se guarda en la nube' : 'Se guarda en este equipo';
+  const markOf = (f: RegisterField) => state.marks[f];
+  const Mark = ({ f }: { f: RegisterField }) => {
+    const m = markOf(f);
+    return m ? <small className={`reg-mark mark-${m}`}>{MARK_LABEL[m]}</small> : null;
+  };
+  const cls = (f: RegisterField) => `field reg-field${markOf(f) ? ` mark-${markOf(f)}` : ''}`;
+
+  return (
+    <section className="register">
+      <div className="row wrap reg-top">
+        <strong className="reg-count">{sessionCountText(state.saved)}</strong>
+        <small className="muted">{where}</small>
+      </div>
+      {loadError && (
+        <div className="row warn-text">
+          <span>No se pudo leer el catálogo: {loadError}</span>
+          <button type="button" onClick={load}>Reintentar</button>
+        </div>
+      )}
+      {lastSaved && (
+        <div className="reg-saved" role="status">
+          <p className="ok">✓ {lastSaved.text}</p>
+          {lastSaved.notices.map((n) => <p key={n} className="warn-text">{n}</p>)}
+        </div>
+      )}
+
+      {state.step === 'escanear' && (
+        <div className="reg-step">
+          <h2>1. Escanea el código</h2>
+          <p className="muted">Código de barras o QR. Si el código ya está en el catálogo, se abre ese producto para completarlo.</p>
+          {camera && <CameraScanner onCode={onCode} />}
+          <ScanInput onCode={onCode} />
+          {state.error && <p className="error">{state.error}</p>}
+          {loading && <small className="muted">Cargando el catálogo…</small>}
+          <div className="reg-actions">
+            <button type="button" className="big" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Abrir cámara</>}</button>
+            <button type="button" className="big primary" onClick={() => setState((s) => withoutCode(s, products))} disabled={loading}>
+              Sin código
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.step === 'dictar' && (
+        <div className="reg-step">
+          <h2>2. Dicta cómo es</h2>
+          <p className="reg-code">
+            Código <strong>{state.barcode}</strong>
+            {state.codeSource === 'interno' && <small className="muted"> (interno, para imprimir su etiqueta)</small>}
+          </p>
+          {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
+          <DictationGuide guide={liveGuide} />
+          {state.codeSource === 'escaneo' && !state.editingId && (
+            <ScanProposal
+              code={state.barcode}
+              products={products}
+              settings={settings.lookup}
+              lookup={scanLookup}
+              onProduct={onAssociate}
+              onItem={onTemplateItem}
+              onUseInfo={(info, withPhoto) => void onUseInfo(info, withPhoto)}
+            />
+          )}
+          <small className="muted">Asistente: {assistant.label} (se cambia en Equipo › Configuración › Asistente)</small>
+          {!hasSpeech && (
+            <p className="warn-text">Este navegador no reconoce voz. Toca el cuadro y usa el micrófono del teclado para dictar, o escribe.</p>
+          )}
+          <label className="field">
+            Lo dictado (puedes corregirlo)
+            <textarea
+              className="reg-transcript"
+              rows={4}
+              value={state.transcript}
+              onChange={(e) => setState((s) => setTranscript(s, e.target.value))}
+              placeholder="Dicta o escribe aquí"
+              aria-label="Lo dictado"
+            />
+          </label>
+          {listening && <p className="reg-interim" aria-live="polite"><Ico name="microfono" /> {interim || (mode === 'grabar' ? 'Grabando… toca ■ al terminar' : 'Escuchando…')}</p>}
+          {transcribing && <p className="reg-interim" aria-live="polite">Pasando la voz a texto…</p>}
+          {speechError && <p className="error">{speechError}</p>}
+          {state.error && <p className="error">{state.error}</p>}
+          <div className="reg-actions">
+            <button type="button" className="big" onClick={() => { discard.current = listening; stopListening(); setState(resetItem); }}>Cancelar</button>
+            <button type="button" className="big" onClick={() => { stopListening(); setState(skipDictation); }}>Escribir a mano</button>
+            {mode !== 'ninguno' && (
+              <button type="button" className={`big reg-mic${listening ? ' listening' : ''}`} onClick={listen} disabled={transcribing}>
+                {listening ? '■ Parar' : <><Ico name="microfono" /> Dictar</>}
+              </button>
+            )}
+            <button type="button" className="big primary" onClick={fill} disabled={!state.transcript.trim() || filling}>
+              {filling ? 'Pensando…' : assistant.usesAi ? <><Ico name="ia" /> Llenar con IA</> : 'Llenar la ficha'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.step === 'revisar' && (
+        <div className="reg-step">
+          <h2>3. Revisa y guarda</h2>
+          <p className="reg-code">
+            Código <strong>{state.barcode}</strong>
+            {editing && <span className="muted"> · ya existe: completa lo que falte</span>}
+          </p>
+          {state.scanWarning && <p className="warn-text">{state.scanWarning}</p>}
+          <p className="reg-legend">
+            <small className="reg-mark mark-alta">seguro</small> <small className="reg-mark mark-media">revisa</small>{' '}
+            <small className="reg-mark mark-baja">dudoso</small> <small className="reg-mark mark-editado">corregido</small>
+          </p>
+          {state.codeChange && editing && (
+            <p className="reg-dupes warn-text" role="status">
+              El código <strong>{state.barcode}</strong> se asociará a «{productLabel(editing)}»: {MODE_TEXT[state.codeChange.mode].title.toLowerCase()}. Se aplica al guardar.
+            </p>
+          )}
+          {state.fromLookup && <p className="muted">Ficha propuesta por Open Food Facts (licencia ODbL): revísala y corrígela antes de guardar.</p>}
+          <TemplateMatchList matches={templateHints} onProduct={onAssociate} onItem={onTemplateItem} />
+          {hints.length > 0 && (
+            <div className="warn-text reg-dupes">
+              <strong>¿Ya lo tienes? Posible duplicado:</strong>
+              <ul>{hints.map((h) => <li key={h.product.id}>{h.text}</li>)}</ul>
+            </div>
+          )}
+          {aiNotice && <p className="muted" role="status">{aiNotice}</p>}
+          {state.warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
+          {state.leftover.length > 0 && <p className="muted">No entendí: «{state.leftover.join(' · ')}»</p>}
+          <label className={cls('name')}>
+            <span>Nombre <Mark f="name" /></span>
+            <input value={state.form.name} maxLength={80} onChange={(e) => field('name', e.target.value)} />
+          </label>
+          <div className="reg-grid">
+            <label className={cls('brand')}>
+              <span>Marca <Mark f="brand" /></span>
+              <input value={state.form.brand} maxLength={40} placeholder="opcional" onChange={(e) => field('brand', e.target.value)} />
+            </label>
+            <label className={cls('content')}>
+              <span>Contenido <Mark f="content" /></span>
+              <input value={state.form.content} maxLength={30} placeholder="500 ml, 1 kg…" onChange={(e) => field('content', e.target.value)} />
+            </label>
+          </div>
+          <label className={cls('note')}>
+            <span>Nota <Mark f="note" /></span>
+            <input value={state.form.note} maxLength={200} placeholder="opcional: lo trae el de los lunes…" onChange={(e) => field('note', e.target.value)} />
+          </label>
+          <div className="reg-grid">
+            <label className={cls('price')}>
+              <span>Precio S/ <Mark f="price" /></span>
+              <input inputMode="decimal" value={state.form.price} placeholder="0.00" disabled={!!editing && !canChangePrice} onChange={(e) => field('price', e.target.value)} />
+            </label>
+            <label className={cls('cost')}>
+              <span>Costo S/ <Mark f="cost" /></span>
+              <input inputMode="decimal" value={state.form.cost} placeholder="opcional" onChange={(e) => field('cost', e.target.value)} />
+            </label>
+            {!editing && (
+              <label className={cls('stock')}>
+                <span>Stock inicial <Mark f="stock" /></span>
+                <input inputMode="decimal" value={state.form.stock} placeholder="0" onChange={(e) => field('stock', e.target.value)} />
+              </label>
+            )}
+            <label className={cls('minStock')}>
+              <span>Avisar con <Mark f="minStock" /></span>
+              <input inputMode="numeric" value={state.form.minStock} placeholder="0" onChange={(e) => field('minStock', e.target.value)} />
+            </label>
+            {!editing && (
+              <label className={cls('unit')}>
+                <span>Se vende por <Mark f="unit" /></span>
+                <select value={state.form.unit} onChange={(e) => field('unit', e.target.value as Unit)}>
+                  <option value="und">Unidad</option>
+                  <option value="kg">Kilo (granel)</option>
+                </select>
+              </label>
+            )}
+            {!editing && (
+              <label className={cls('expiry')}>
+                <span>Vence <Mark f="expiry" /></span>
+                <input type="date" value={state.form.expiry} onChange={(e) => field('expiry', e.target.value)} />
+              </label>
+            )}
+          </div>
+          <label className={cls('category')}>
+            <span>Categoría <Mark f="category" /></span>
+            <input list="reg-categories" value={state.form.category} onChange={(e) => field('category', e.target.value)} />
+            <datalist id="reg-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+          </label>
+          <label className={cls('supplier')}>
+            <span>Proveedor <Mark f="supplier" /></span>
+            <input list="reg-suppliers" value={state.form.supplier} placeholder="opcional (uno nuevo se crea al guardar)" onChange={(e) => field('supplier', e.target.value)} />
+            <datalist id="reg-suppliers">{suppliers.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+          </label>
+          <ProductPhotoField draft={photo} onChange={setPhoto} />
+          {state.error && <p className="error">{state.error}</p>}
+          <div className="reg-actions">
+            <button type="button" className="big" onClick={() => setState(resetItem)} disabled={busy}>Cancelar</button>
+            <button type="button" className="big" onClick={() => setState(backToDictation)} disabled={busy}><Ico name="microfono" /> Volver a dictar</button>
+            <button type="button" className="big primary reg-save" onClick={save} disabled={busy || loading}>
+              {busy ? 'Guardando…' : 'Guardar y siguiente'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.saved.length > 0 && (
+        <details className="reg-list">
+          <summary>Registrados en esta sesión ({state.saved.length})</summary>
+          <ul>{[...state.saved].reverse().map((s) => <li key={s.id}>{s.name}{s.isNew ? '' : ' (completado)'}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}

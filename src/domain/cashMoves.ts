@@ -10,6 +10,8 @@ export interface CashMove {
   amountCents: Cents; // positivo
   reason: string;
   user: string;
+  /** Pago en efectivo a un proveedor (bloque 127): no es gasto del día, la compra ya se contó al aplicar el comprobante. */
+  supplierPaymentId?: string;
 }
 
 export const CASH_MOVE_SUGGESTIONS = {

@@ -8,3 +8,5 @@ dist/
 .vite/
 coverage/
 .cache/
+.wrangler/
+supabase/.temp/

@@ -16,8 +16,9 @@ import type { CashShift } from './shifts';
 import { cashMoveText, type CashMove } from './cashMoves';
 import type { Settings } from './settings';
 import type { PriceChange, Product, Sale, StockMovement } from './types';
+import { productLabel, profileChangeParts } from './productProfile';
 
-export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado';
+export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
 
 export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   precio: 'Precio',
@@ -32,6 +33,7 @@ export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   seguridad: 'PIN de Admin',
   respaldo: 'Restauración',
   fiado: 'Fiado',
+  equipo: 'Equipo',
 };
 
 /** Lo que se anota cuando no hay otro registro de donde sacarlo. */
@@ -39,7 +41,7 @@ export interface ActivityRecord {
   id: string;
   at: string; // ISO
   user: string;
-  kind: 'producto' | 'promocion' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado';
+  kind: 'producto' | 'promocion' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
   detail: string;
 }
 
@@ -71,7 +73,7 @@ const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString('
 
 /** Junta todo en una lista, lo más reciente primero. */
 export function buildActivity(src: ActivitySources): ActivityEntry[] {
-  const name = new Map(src.products.map((p) => [p.id, p.name]));
+  const name = new Map(src.products.map((p) => [p.id, productLabel(p)]));
   const pname = (id: string) => name.get(id) ?? 'producto borrado';
   const out: ActivityEntry[] = [];
 
@@ -161,14 +163,20 @@ const SETTINGS_PARTS: [keyof Settings, string][] = [
   ['ruc', 'RUC'],
   ['address', 'dirección'],
   ['phone', 'teléfono'],
-  ['ticketFooter', 'pie del ticket'],
+  ['ticketFooter', 'agradecimiento del ticket'],
+  ['texts', 'textos'],
   ['theme', 'colores'],
+  ['themeDark', 'colores oscuros'],
+  ['colorMode', 'modo claro u oscuro'],
   ['typography', 'tipografía'],
+  ['style', 'estilo'],
   ['logo', 'logo'],
   ['scale', 'balanza'],
   ['dailyGoalCents', 'meta del día'],
   ['quickKeys', 'teclas rápidas'],
   ['minMarginPct', 'margen mínimo'],
+  ['pricing', 'márgenes y terminaciones de precios'],
+  ['lookup', 'base pública de productos'],
 ];
 
 /** "Cambió: colores, logo" o null si no cambió nada. */
@@ -190,6 +198,7 @@ export function productChangeText(prev: Product, next: Product, supplierName: (i
   if (prev.minStock !== next.minStock) parts.push(`stock mínimo: ${next.minStock}`);
   if (tiersText(prev.wholesale) !== tiersText(next.wholesale)) parts.push(`por mayor: ${tiersSummary(next.wholesale, next.unit) || 'ninguno'}`);
   if ((prev.supplierId ?? '') !== (next.supplierId ?? '')) parts.push(`proveedor habitual: ${next.supplierId ? supplierName(next.supplierId) : 'ninguno'}`);
+  parts.push(...profileChangeParts(prev, next));
   if (prev.active !== next.active) parts.push(next.active ? 'reactivado' : 'desactivado');
   return parts.length ? `${next.name}: ${parts.join(' · ')}` : null;
 }

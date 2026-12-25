@@ -1,9 +1,13 @@
+import { productLabel, labelOrId } from '../domain/productProfile';
 import { useCallback, useEffect, useState } from 'react';
 import { formatPEN } from '../domain/money';
 import { PAYMENT_METHODS, paymentLabel } from '../domain/payment';
 import { planReturn, refundedCents, returnableQty, saleDiscountCents } from '../domain/returns';
 import { discountLabel } from '../domain/discount';
-import { requireAdminPin } from '../data/adminPin';
+import { useAuthorizer } from './Authorizer';
+import { canBeAuthorized } from '../domain/authorize';
+import { can } from '../domain/permissions';
+import { useSession } from '../session/SessionContext';
 import type { PaymentMethod, Product, Sale, StockMovement } from '../domain/types';
 import { repo } from '../data';
 import { ExportPanel } from './ExportPanel';
@@ -13,6 +17,7 @@ import { SEARCH_LIMIT, searchKind, searchSales } from '../domain/saleSearch';
 import { salesListToCsv } from '../domain/csv';
 import { localDayKey } from '../domain/closing';
 import { downloadText } from '../export/download';
+import { Ico } from './Ico';
 
 const TYPE_LABEL: Record<StockMovement['type'], string> = { sale: 'Venta', purchase: 'Ingreso', adjustment: 'Ajuste', return: 'Devolución', void: 'Anulación' };
 
@@ -26,6 +31,11 @@ export function HistoryView() {
   const [productId, setProductId] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const { settings } = useSettings();
+  // Permisos (bloque 109): exportar pide «ver reportes»; anular y devolver, alguien que lo autorice.
+  // Sin sesión (pruebas) se puede todo, como antes del login.
+  const { user: me, users } = useSession();
+  const mayExport = !me || can(me, 'ver_reportes');
+  const mayVoid = !me || canBeAuthorized(users, 'anular_devolver', me);
   // Buscar ventas (bloque 95): se leen todas solo cuando se escribe algo.
   const [query, setQuery] = useState('');
   const [all, setAll] = useState<Sale[] | null>(null);
@@ -46,7 +56,7 @@ export function HistoryView() {
   const todaySales = sales.filter((s) => s.status === 'completed' && new Date(s.createdAt).toDateString() === today);
   const todayTotal = todaySales.reduce((a, s) => a + s.totalCents, 0);
   const shown = searching ? (all ? searchSales(all, query) : []) : sales;
-  const name = (id: string) => products.find((p) => p.id === id)?.name ?? id;
+  const name = (id: string) => labelOrId(products.find((p) => p.id === id), id);
 
   return (
     <section>
@@ -54,7 +64,7 @@ export function HistoryView() {
         <button className={tab === 'sales' ? 'selected' : ''} onClick={() => setTab('sales')}>Ventas</button>
         <button className={tab === 'kardex' ? 'selected' : ''} onClick={() => setTab('kardex')}>Movimientos (kardex)</button>
       </div>
-      <ExportPanel />
+      {mayExport && <ExportPanel />}
 
       {tab === 'sales' ? (
         <>
@@ -74,9 +84,9 @@ export function HistoryView() {
               <p className="muted">
                 {shown.length === 0 ? 'Ninguna venta coincide.' : `${shown.length}${shown.length === SEARCH_LIMIT ? '+' : ''} venta${shown.length === 1 ? '' : 's'} encontrada${shown.length === 1 ? '' : 's'}.`}
               </p>
-              {shown.length > 0 && (
+              {shown.length > 0 && mayExport && (
                 <button type="button" onClick={() => downloadText(`ventas-busqueda-${localDayKey(new Date().toISOString())}.csv`, salesListToCsv(shown))}>
-                  ⬇ Exportar lo encontrado (CSV)
+                  <Ico name="descargar" /> Exportar lo encontrado (CSV)
                 </button>
               )}
             </div>
@@ -133,10 +143,10 @@ export function HistoryView() {
                 ))}
                 {open === s.id && (
                   <div className="row end" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={() => printTicket(s, settings)}>🖨 Reimprimir ticket</button>
+                    <button type="button" onClick={() => printTicket(s, settings)}><Ico name="imprimir" /> Reimprimir ticket</button>
                   </div>
                 )}
-                {open === s.id && s.status === 'completed' && (
+                {open === s.id && s.status === 'completed' && mayVoid && (
                   <div className="row end wrap" onClick={(e) => e.stopPropagation()}>
                     <ReturnPanel sale={s} onDone={reload} />
                     <VoidPanel sale={s} onDone={reload} />
@@ -152,7 +162,7 @@ export function HistoryView() {
           <select value={productId} onChange={(e) => setProductId(e.target.value)}>
             <option value="">Todos los productos</option>
             {products.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>{productLabel(p)}</option>
             ))}
           </select>
           <table>
@@ -183,13 +193,14 @@ export function HistoryView() {
   );
 }
 
-/** Anular exige motivo y el PIN de administrador: deshace la venta y devuelve el stock. */
+/** Anular exige motivo y que lo autorice alguien con «Anular y devolver»: deshace la venta y devuelve el stock. */
 function VoidPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
   const [show, setShow] = useState(false);
   const [reason, setReason] = useState('');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const authorizer = useAuthorizer('anular');
 
   if (!show) return <button type="button" className="danger" onClick={() => setShow(true)}>Anular venta</button>;
 
@@ -198,9 +209,9 @@ function VoidPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
     if (reason.trim().length < 3) return setError('Escribe el motivo de la anulación');
     setBusy(true);
     try {
-      await requireAdminPin(pin);
+      const auth = await authorizer.check();
       if (!confirm(`¿Anular la venta #${sale.number} por ${formatPEN(sale.totalCents)}? El stock vuelve al inventario.`)) return;
-      await repo.voidSale(sale.id, reason, 'Admin');
+      await repo.voidSale(sale.id, reason, auth.by);
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -215,10 +226,7 @@ function VoidPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
         Motivo (obligatorio)
         <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: cobro duplicado" />
       </label>
-      <label className="field">
-        PIN de administrador
-        <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-      </label>
+      {authorizer.fields}
       {error && <p className="error">{error}</p>}
       <div className="row end">
         <button type="button" onClick={() => setShow(false)} disabled={busy}>Cancelar</button>
@@ -228,17 +236,17 @@ function VoidPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
   );
 }
 
-/** Devolver algunas unidades: motivo, medio de reembolso y PIN de administrador. */
+/** Devolver algunas unidades: motivo, medio de reembolso y la autorización de alguien con «Anular y devolver». */
 function ReturnPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
   const [show, setShow] = useState(false);
   const [qty, setQty] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   const [method, setMethod] = useState<PaymentMethod>(sale.payments[0]?.method ?? 'efectivo');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const left = returnableQty(sale);
   const canReturn = [...left.values()].some((n) => n > 0);
+  const authorizer = useAuthorizer('devolver');
 
   if (!show) return <button type="button" disabled={!canReturn} onClick={() => setShow(true)}>Devolver productos</button>;
 
@@ -251,8 +259,8 @@ function ReturnPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
     if (reason.trim().length < 3) return setError('Escribe el motivo de la devolución');
     setBusy(true);
     try {
-      await requireAdminPin(pin);
-      await repo.returnItems({ saleId: sale.id, lines: wanted, reason, refundMethod: method, user: 'Admin' });
+      const auth = await authorizer.check();
+      await repo.returnItems({ saleId: sale.id, lines: wanted, reason, refundMethod: method, user: auth.by });
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -298,10 +306,7 @@ function ReturnPanel({ sale, onDone }: { sale: Sale; onDone: () => void }) {
         Motivo (obligatorio)
         <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: producto vencido" />
       </label>
-      <label className="field">
-        PIN de administrador
-        <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-      </label>
+      {authorizer.fields}
       {error && <p className="error">{error}</p>}
       <div className="row end">
         <button type="button" onClick={() => setShow(false)} disabled={busy}>Cancelar</button>

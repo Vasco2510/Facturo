@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { localDayKey } from './closing';
 import { amount, BOM, csvRow } from './csv';
 import { linePaidCents } from './returns';
@@ -88,7 +89,7 @@ export function salesReport(
       const net = paid[i] - (returnedCents.get(l.productId) ?? 0);
       const qty = round3(l.quantity - (returnedQty.get(l.productId) ?? 0));
       saleNet += net;
-      const row = rows.get(l.productId) ?? { name: byId.get(l.productId)?.name ?? l.name, quantity: 0, netCents: 0, costCents: 0, current: false };
+      const row = rows.get(l.productId) ?? { name: byId.get(l.productId) ? productLabel(byId.get(l.productId)!) : l.name, quantity: 0, netCents: 0, costCents: 0, current: false };
       row.quantity = round3(row.quantity + qty);
       row.netCents += net;
       const unitCost = l.unitCostCents ?? byId.get(l.productId)?.costCents;
@@ -154,7 +155,7 @@ export function reportToCsv(r: SalesReport): string {
   const rows = [csvRow(REPORT_HEADER)];
   for (const p of r.byProduct) {
     rows.push(csvRow([
-      p.name, p.category, p.quantity, amount(p.netCents), p.costCents == null ? '' : amount(p.costCents), p.marginCents == null ? '' : amount(p.marginCents),
+      productLabel(p), p.category, p.quantity, amount(p.netCents), p.costCents == null ? '' : amount(p.costCents), p.marginCents == null ? '' : amount(p.marginCents),
       p.marginPct == null ? '' : p.marginPct.toFixed(1), p.usesCurrentCost ? 'si' : '',
     ]));
   }

@@ -18,3 +18,4 @@ fi
 pg_ctl -D "$DATA" status >/dev/null 2>&1 || pg_ctl -D "$DATA" -o "-p $PORT -c listen_addresses=localhost" -l "$ROOT/.cache/pgtest.log" -w start >/dev/null
 trap 'pg_ctl -D "$DATA" -m fast stop >/dev/null 2>&1 || true' EXIT
 PGHOST=localhost PGPORT=$PORT PGUSER=postgres bash "$ROOT/supabase/tests/run_local.sh"
+PGHOST=localhost PGPORT=$PORT PGUSER=postgres bash "$ROOT/supabase/tests/backup_restore.sh"

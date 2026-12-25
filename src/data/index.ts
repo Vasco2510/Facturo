@@ -1,7 +1,13 @@
 import { IdbStore, SwitchableStore, openStorage, type IdbFactoryLike, type OpenedStorage, type StorageKind } from './idbStore';
 import { LocalRepository } from './localRepository';
 import type { PosRepository } from './repository';
+import { PhotoCache } from '../domain/photoCache';
 import { STORAGE_LIMIT_CHARS, usedChars } from './storageUsage';
+import { resolveBackend, type BackendChoice } from './backend';
+import type { CloudClient } from './cloudAuth';
+import { SupabaseRepository } from './supabaseRepository';
+import { makeCloudUploadPort } from './cloudUploadPort';
+import type { UploadPort } from './cloudUpload';
 
 // Arranca sobre localStorage; `initData()` lo cambia a IndexedDB antes de mostrar la app (bloque 44).
 const switchable = new SwitchableStore(window.localStorage);
@@ -9,8 +15,64 @@ const switchable = new SwitchableStore(window.localStorage);
 /** Backend local. Respaldo y restauración solo existen aquí. */
 export const localRepo = new LocalRepository(switchable);
 
-/** Punto único para elegir el backend. Cambiar aquí a SupabaseRepository cuando exista (ver BACKLOG). */
-export const repo: PosRepository = localRepo;
+/**
+ * Backend elegido con VITE_BACKEND (bloque 173): `local` (por defecto, sin variables) o `supabase`. Con Supabase, la
+ * app pide correo y contraseña antes del PIN (CloudGate en main.tsx); los datos pasan a la nube con
+ * SupabaseRepository (bloques 174 a 176): con backend supabase, `repo` es la nube; con local, el navegador.
+ */
+export const backend: BackendChoice = resolveBackend(import.meta.env);
+
+/**
+ * Datos en la nube: el `PosRepository` completo (174: negocio, apariencia y catálogo; 175: caja; 176: inventario,
+ * compras, equipo, PIN y bitácora). Solo existe con backend supabase, y entonces es `repo`.
+ */
+export const cloudRepo: SupabaseRepository | null =
+  backend.kind === 'supabase'
+    ? (() => {
+        const config = backend.config;
+        return new SupabaseRepository(async () => {
+          const { getSupabase, asCloudDb } = await import('./supabaseClient');
+          return asCloudDb(await getSupabase(config));
+        });
+      })()
+    : null;
+
+/**
+ * Punto único para elegir el repositorio (bloque 176): la nube con VITE_BACKEND=supabase, el navegador sin ella. Con la
+ * nube, el respaldo y la restauración de Vitrina › Respaldo siguen trabajando sobre los datos de este equipo
+ * (`localRepo`); desde el bloque 177 ahí mismo se suben a la nube (`cloudUploader`).
+ */
+export const repo: PosRepository = cloudRepo ?? localRepo;
+
+/** Dónde guarda Vitrina › Registrar (bloque 183). Desde el bloque 176 es siempre `repo` (la nube con backend supabase). */
+export const catalogRepo: PosRepository = repo;
+/** La recepción con vencimiento existe en los dos backends (en la nube desde el bloque 176). */
+export const catalogCanReceive = true;
+
+/** Cliente de la nube, solo con backend supabase (supabase-js se descarga aquí, en un archivo aparte). */
+export async function cloudClient(): Promise<CloudClient | null> {
+  if (backend.kind !== 'supabase') return null;
+  const { getSupabase, asCloudClient } = await import('./supabaseClient');
+  return asCloudClient(await getSupabase(backend.config));
+}
+
+/** Acceso abierto (bloque 245): solo existe en la nube. */
+export const openAccess: { get(): Promise<boolean>; set(on: boolean): Promise<boolean> } | null = cloudRepo
+  ? { get: () => cloudRepo.getOpenAccess(), set: (on) => cloudRepo.setOpenAccess(on) }
+  : null;
+
+/** La carga de datos del equipo a la nube (bloque 177): solo con backend supabase. */
+export function cloudUploader(): UploadPort | null {
+  if (backend.kind !== 'supabase' || !cloudRepo) return null;
+  const config = backend.config;
+  return makeCloudUploadPort(async () => {
+    const { getSupabase, asCloudDb } = await import('./supabaseClient');
+    return asCloudDb(await getSupabase(config));
+  }, cloudRepo);
+}
+
+/** Fotos de productos ya leídas (bloque 121): la Caja las pide de a una y quedan en memoria. */
+export const productPhotos = new PhotoCache((id) => repo.getProductPhoto(id));
 
 let opened: OpenedStorage = { store: window.localStorage, kind: 'localStorage', migrated: false };
 let quotaBytes = STORAGE_LIMIT_CHARS;
@@ -46,6 +108,14 @@ export function storageKind(): StorageKind {
 
 export function idbStore(): IdbStore | undefined {
   return opened.idb;
+}
+
+/**
+ * Dónde guardar copias del dispositivo que no son datos del negocio (bloque 188: el catálogo base, ~2 MB). Solo con
+ * IndexedDB: en localStorage no hay espacio de sobra y la copia queda en memoria.
+ */
+export function deviceCacheStore(): Pick<IdbStore, 'getItem' | 'setItem'> | null {
+  return opened.kind === 'indexeddb' ? switchable : null;
 }
 
 /** Uso del espacio donde viven los datos: caracteres usados, del estado y de la copia para deshacer, y el tope. */

@@ -21,7 +21,7 @@ reset role;
 -- ── Conteo por categoría ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails($$select apply_category_count('Novena', '[]', 'Conteo')$$, 'Solo un administrador');
+select t.fails($$select apply_category_count('Novena', '[]', 'Conteo')$$, 'No tienes permiso para ajustar el stock por conteo');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 set role authenticated;
@@ -51,7 +51,7 @@ reset role;
 -- ── Precio programado ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails($$select schedule_price((select id from n1), 500, pos_lima_today() + 1)$$, 'Solo un administrador');
+select t.fails($$select schedule_price((select id from n1), 500, pos_lima_today() + 1)$$, 'No tienes permiso para programar precios');
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 set role authenticated;

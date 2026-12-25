@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { discountCents, discountProblem, type DiscountInput } from '../domain/discount';
 import { formatPEN, parsePEN } from '../domain/money';
-import { requireAdminPin } from '../data/adminPin';
+import { useAuthorizer } from './Authorizer';
 
 /**
- * Descuento por línea o a toda la venta. Siempre con motivo y con el PIN de administrador,
- * porque baja lo que se cobra. Queda guardado en la venta para auditoría.
+ * Descuento por línea o a toda la venta. Siempre con motivo y lo autoriza un usuario con el permiso
+ * «Dar descuentos» (él mismo si lo tiene, o otro con su PIN), porque baja lo que se cobra.
+ * Queda guardado en la venta quién autorizó, para auditoría.
  */
 export function DiscountForm({ title, baseCents, current, onApply, onRemove, onCancel }: {
   title: string;
@@ -18,12 +19,12 @@ export function DiscountForm({ title, baseCents, current, onApply, onRemove, onC
   const [kind, setKind] = useState<DiscountInput['kind']>(current?.kind ?? 'percent');
   const [value, setValue] = useState(current ? (current.kind === 'percent' ? String(current.value) : (current.value / 100).toFixed(2)) : '');
   const [reason, setReason] = useState(current?.reason ?? '');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const authorizer = useAuthorizer('descuento', () => void apply());
 
   const parsed = kind === 'percent' ? Number(value.replace(',', '.')) : parsePEN(value);
-  const draft: DiscountInput | null = parsed == null || !Number.isFinite(parsed) ? null : { kind, value: parsed, reason, approvedBy: 'Admin' };
+  const draft: DiscountInput | null = parsed == null || !Number.isFinite(parsed) ? null : { kind, value: parsed, reason };
   const preview = draft && !discountProblem({ ...draft, reason: 'xxx' }, baseCents) ? discountCents(draft, baseCents) : null;
 
   async function apply() {
@@ -33,8 +34,8 @@ export function DiscountForm({ title, baseCents, current, onApply, onRemove, onC
     if (problem) return setError(problem);
     setBusy(true);
     try {
-      await requireAdminPin(pin);
-      onApply({ ...draft, reason: draft.reason.trim() });
+      const auth = await authorizer.check();
+      onApply({ ...draft, reason: draft.reason.trim(), approvedBy: auth.user.name });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -55,12 +56,12 @@ export function DiscountForm({ title, baseCents, current, onApply, onRemove, onC
       </div>
       {preview != null && <small>Descuenta {formatPEN(preview)} · queda {formatPEN(baseCents - preview)}</small>}
       <label className="field">Motivo <input value={reason} maxLength={120} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: fecha de vencimiento próxima" /></label>
-      <label className="field">PIN de administrador <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} /></label>
+      {authorizer.fields}
       {error && <p className="error">{error}</p>}
       <div className="row end">
         {onRemove && current && <button type="button" onClick={onRemove} disabled={busy}>Quitar descuento</button>}
         <button type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
-        <button type="button" className="primary" onClick={apply} disabled={busy}>Aplicar</button>
+        <button type="button" className="primary" onClick={apply} disabled={busy || !authorizer.available}>Aplicar</button>
       </div>
     </div>
   );

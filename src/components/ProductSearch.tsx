@@ -1,8 +1,10 @@
+import { productLabel } from '../domain/productProfile';
 import { useEffect, useRef, useState } from 'react';
 import { formatPEN } from '../domain/money';
 import { searchProducts } from '../domain/search';
 import type { Product } from '../domain/types';
 import { repo } from '../data';
+import { ProductThumb } from './ProductThumb';
 
 /** Buscar por nombre para productos sin código legible (pan, frutas, etiqueta rota). Un toque lo agrega. */
 export function ProductSearch({ onPick, onClose }: { onPick: (p: Product) => void; onClose: () => void }) {
@@ -49,7 +51,8 @@ export function ProductSearch({ onPick, onClose }: { onPick: (p: Product) => voi
                   inputRef.current?.focus();
                 }}
               >
-                <span>{p.name}{p.category ? <small className="muted"> · {p.category}</small> : null}</span>
+                <ProductThumb productId={p.id} name={productLabel(p)} size="sm" />
+                <span className="result-name">{productLabel(p)}{p.category ? <small className="muted"> · {p.category}</small> : null}</span>
                 <strong>{formatPEN(p.priceCents)}</strong>
               </button>
             </li>

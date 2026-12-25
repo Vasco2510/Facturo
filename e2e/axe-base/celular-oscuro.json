@@ -1,0 +1,27 @@
+{
+  "Cuentas › Movimiento del día › scrollable-region-focusable": {
+    "impact": "serious",
+    "nodes": 1,
+    "help": "Scrollable region must have keyboard access"
+  },
+  "Vitrina › Apariencia › color-contrast": {
+    "impact": "serious",
+    "nodes": 1,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  },
+  "Vitrina › Importar › color-contrast": {
+    "impact": "serious",
+    "nodes": 2,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  },
+  "Vitrina › Plantilla › nested-interactive": {
+    "impact": "serious",
+    "nodes": 17,
+    "help": "Interactive controls must not be nested"
+  },
+  "Vitrina › Porciones › color-contrast": {
+    "impact": "serious",
+    "nodes": 5,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  }
+}

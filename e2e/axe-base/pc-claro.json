@@ -1,0 +1,22 @@
+{
+  "Vitrina › Apariencia › color-contrast": {
+    "impact": "serious",
+    "nodes": 1,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  },
+  "Vitrina › Importar › color-contrast": {
+    "impact": "serious",
+    "nodes": 2,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  },
+  "Vitrina › Importar › target-size": {
+    "impact": "serious",
+    "nodes": 1,
+    "help": "All touch targets must be 24px large, or leave sufficient space"
+  },
+  "Vitrina › Plantilla › nested-interactive": {
+    "impact": "serious",
+    "nodes": 17,
+    "help": "Interactive controls must not be nested"
+  }
+}

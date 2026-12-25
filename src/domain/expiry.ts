@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import type { Product, StockMovement } from './types';
 
 /** Vencimientos (bloque 57): fecha opcional por línea de recepción y avisos de lo que vence pronto. */
@@ -58,7 +59,7 @@ export function expiringLots(products: Product[], movements: StockMovement[], to
       const daysLeft = daysBetween(today, m.expiresOn);
       if (daysLeft > warnDays) continue;
       out.push({
-        productId: p.id, name: p.name, expiresOn: m.expiresOn, receivedAt: m.createdAt, receivedQty: m.quantity,
+        productId: p.id, name: productLabel(p), expiresOn: m.expiresOn, receivedAt: m.createdAt, receivedQty: m.quantity,
         remainingQty: remaining, daysLeft, status: daysLeft < 0 ? 'vencido' : 'pronto',
       });
     }

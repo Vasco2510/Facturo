@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { formatPEN } from './money';
 import type { Cents, Product } from './types';
 
@@ -49,7 +50,7 @@ export function scheduledPriceProblem(
   if (input.priceCents === p.priceCents) return 'Es el mismo precio de ahora';
   const w = wholesaleConflict(p, input.priceCents);
   if (w) return w;
-  if (existing.some((s) => s.productId === p.id && s.status === 'pendiente')) return `Ya hay un precio programado para ${p.name}: cancélalo primero`;
+  if (existing.some((s) => s.productId === p.id && s.status === 'pendiente')) return `Ya hay un precio programado para ${productLabel(p)}: cancélalo primero`;
   return null;
 }
 
