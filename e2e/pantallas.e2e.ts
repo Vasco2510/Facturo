@@ -16,6 +16,7 @@ test('todas las pantallas cargan sin errores, sin problemas de accesibilidad nue
   expect(moduleLabels.length).toBeGreaterThanOrEqual(4);
 
   let shots = 0;
+  const overflow: string[] = [];
   const axe: AxeFindings = {};
   // Inicio y el menú abierto (bloque 233).
   await page.getByRole('banner').getByRole('button', { name: 'Inicio', exact: true }).click();
@@ -39,11 +40,15 @@ test('todas las pantallas cargan sin errores, sin problemas de accesibilidad nue
       const name = `${m + 1}${String.fromCharCode(97 + s)}-${slug(moduleLabel)}-${slug(section)}`;
       await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true, animations: 'disabled' });
       shots++;
+      // Bloque 248: ninguna pantalla es más ancha que la vista (en el celular se encogía entera y no se leía).
+      const [wide, view] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      if (wide > view + 1) overflow.push(`${moduleLabel} › ${section}: ${wide} px en ${view}`);
       await axeScreen(page, `${moduleLabel} › ${section}`, axe);
       expect(errors, `Error de JavaScript en ${moduleLabel} › ${section}`).toEqual([]);
     }
   }
   info.annotations.push({ type: 'capturas', description: `${shots} en ${dir}` });
+  expect(overflow, 'Pantallas más anchas que la vista').toEqual([]);
   expect(shots).toBeGreaterThanOrEqual(20);
 
   const project = info.project.name;

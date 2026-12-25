@@ -82,7 +82,8 @@ describe('pantallas (render en servidor)', () => {
     inCaja(users[0].id);
     const html = renderToString(createElement(SettingsProvider, null, createElement(App, { initialUsers: users })));
     // Bloque 233: la franja es una línea («Nombre – Rol» y el menú); Mi PIN y Cambiar de usuario están en el menú.
-    expect(html.replace(/<!-- -->/g, '')).toContain('Dueño – Dueño');
+    // Bloque 248: si el nombre es el rol, sale una sola vez.
+    expect(html.replace(/<!-- -->/g, '')).toContain('<span class="topbar-who">Dueño</span>');
     expect(html).toContain('aria-label="Menú"');
     expect(html).not.toContain('Mi PIN');
     for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`>${label}</button>`);

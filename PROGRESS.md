@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 16:42 UTC — Bloque 248: Arreglos transversales de la auditoría
+- Arreglos transversales de `docs/AUDITORIA-UI.md` (bloque nuevo, antes del 205):
+  - **T1** radio y casilla: tenían `width: 100%` y el relleno de los campos (gigantes, centrados, el texto debajo). Ahora 24 px (mínimo táctil de WCAG 2.5.8; con 18 px axe marcaba `target-size` en Plantilla), sin borde ni fondo propios, `accent-color` del tema, y la etiqueta que los contiene en fila con el alto táctil (`label:has(> input[type=radio|checkbox])`).
+  - **T2/T3** desbordes: `.tabs.small` se envuelve (Finanzas › Reportes medía 948 px en un celular de 390); la de pantallas del módulo sigue deslizándose en una fila bajo 900 px. `code { overflow-wrap: anywhere }` (Importar).
+  - **T4** el aviso «N productos tienen datos por completar» solo en Registrar, Importar, Plantilla, Cargar mi tienda, Catálogo base y Registros, con «Ocultar hoy» (`pos-app/data-alert-hidden`, día de Lima). Regla en `domain/catalogReview.ts` (`showsDataAlert`, `DATA_ALERT_SECTIONS`) + 2 pruebas.
+  - **T11** `whoLine`: «Dueño» en vez de «Dueño – Dueño» cuando el nombre es el rol.
+- `e2e/pantallas.e2e.ts` ahora falla si alguna pantalla es más ancha que la vista (`scrollWidth`); pasa en los 4 proyectos.
+- Base de axe reescrita (`AXE_ACTUALIZAR=1`, solo bajó): pc claro de 19 a 4 hallazgos, celular oscuro de 10 a 5. La mayoría ya se había corregido en bloques anteriores (texto gris ≥ 4.6:1 en el 244) sin bajar la base.
+- Capturas de antes y después de Promociones, Plantilla, Reportes y Registros revisadas. Filas de la auditoría recalificadas (Reportes J 1→3, Plantilla E 1→3…).
+- `npm test`: 1498 pruebas en 185 archivos, todas pasan; tsc y build OK; lint 0 errores, 82 avisos; e2e pantallas 4/4.
+
 ## 2026-12-25 16:28 UTC — Bloque 204: Auditoría de la interfaz
 - `docs/AUDITORIA-UI.md`: las 31 pantallas de `pantallas.e2e.ts` (124 capturas pc/celular × claro/oscuro, revisadas en hojas de contacto), calificadas del 1 al 5 en los 7 criterios. Promedios: J 3.2 · C 2.9 · E 2.7 · T 3.0 · Co 3.1 · S 3.0 · M 3.1; lo más débil es el espaciado y la consistencia.
 - 13 hallazgos transversales con prioridad. P1: radio y checkbox heredan `width: 100%` y el relleno de los campos (gigantes y centrados en Promociones, Etiquetas, Importar, Plantilla…); **Finanzas › Reportes mide 948 px en un celular de 390** (medido con `scrollWidth` en cada pantalla; Importar 406 px); el aviso «11 productos por completar» sale en las 29 pantallas de módulo. P2: Vitrina con 13 pestañas, selector de archivo nativo en inglés, fechas en formato EE. UU., cifras y títulos con estilos distintos, contraste (19 pantallas con hallazgos en claro). P3: «Dueño – Dueño», casilla dentro de `summary` en Plantilla.

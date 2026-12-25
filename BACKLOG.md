@@ -927,7 +927,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     aplica en Facturo. Terminado: los dos documentos, enlazados desde `docs/UX.md`.
 204. [hecho 2026-12-25] **Auditoría de la interfaz.** Con las capturas del 197, calificar cada pantalla del 1 al 5 en los 7 criterios y
     anotar hallazgos con prioridad. `docs/AUDITORIA-UI.md`. Terminado: el documento y el orden de la Etapa W ajustado si hace falta.
-248. [todo] **Arreglos transversales de la auditoría** (va antes del 205: lo pide `docs/AUDITORIA-UI.md` §3). T1: radio y
+248. [hecho 2026-12-25] **Arreglos transversales de la auditoría** (va antes del 205: lo pide `docs/AUDITORIA-UI.md` §3). T1: radio y
     checkbox con ancho y relleno propios, control y etiqueta en la misma fila. T2/T3: Finanzas › Reportes y Importar sin desborde
     en el celular, y `pantallas.e2e.ts` mide `scrollWidth` en cada pantalla y falla si alguna es más ancha que la vista.
     T4: el aviso «N productos tienen datos por completar» solo en Inicio y Vitrina (con «Ocultar hoy»). T11: la cabecera no

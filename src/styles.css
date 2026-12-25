@@ -1031,3 +1031,19 @@ button.discard { display: inline-flex; align-items: center; gap: 0.25rem; margin
 /* Bloque 246: casilla «Ver PIN» / «Ver contraseña». */
 .show-secret { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); font-size: 0.95rem; color: var(--text); }
 .show-secret input { width: 1.25rem; height: 1.25rem; }
+
+/* Bloque 248 (docs/AUDITORIA-UI.md T1–T3). T1: radio y casilla tenían el ancho completo y el relleno de los campos de
+   texto (salían gigantes y centrados, con su texto debajo). Ahora tienen su tamaño y van en la misma fila que su etiqueta,
+   con el alto táctil en la etiqueta y no en el control. */
+input[type='radio']:where(:not([data-slot])), input[type='checkbox']:where(:not([data-slot])) {
+  inline-size: 1.5rem; block-size: 1.5rem; width: 1.5rem; min-height: 0; /* 24 px: mínimo táctil de WCAG 2.5.8 */ padding: 0; margin: 0; flex: none;
+  border: none; background: none; accent-color: var(--accent); cursor: pointer;
+}
+label:has(> input[type='radio']:not([data-slot])), label:has(> input[type='checkbox']:not([data-slot])) {
+  display: inline-flex; flex-direction: row; align-items: center; gap: 0.45rem; min-height: var(--tap); cursor: pointer;
+}
+/* T2: las barras de pestañas dentro de una pantalla (tipos de reporte…) se envuelven; solo la de pantallas del módulo
+   se desliza en una fila en el celular (regla de arriba, más específica). */
+.tabs.small { flex-wrap: wrap; }
+/* T3: los nombres de columna en <code> no ensanchan la página. */
+code { overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { dataUsage, localRepo, repo } from '../data';
-import { reviewAlert } from '../domain/catalogReview';
+import { DATA_ALERT_HIDDEN_KEY, reviewAlert, showsDataAlert } from '../domain/catalogReview';
+import { localDayKey } from '../domain/closing';
 import { OPEN_REVIEW_KEY } from './admin/CatalogReview';
 import { backupReminder, readLastBackup, reminderText } from '../data/backupReminder';
 import { storageUsage, usageText } from '../data/storageUsage';
@@ -78,6 +79,10 @@ export function ModuleView({
   // Bloque 194: aviso de datos incompletos para quien maneja productos (fuera de la Caja). Se lee al cambiar de módulo.
   const canProducts = can(user, 'productos');
   const [dataAlert, setDataAlert] = useState<{ count: number; text: string } | null>(null);
+  const today = localDayKey(new Date().toISOString());
+  const [alertHiddenOn, setAlertHiddenOn] = useState<string | null>(() => {
+    try { return localStorage.getItem(DATA_ALERT_HIDDEN_KEY); } catch { return null; }
+  });
   useEffect(() => {
     if (mod.id === 'caja' || !canProducts) return setDataAlert(null);
     let live = true;
@@ -109,9 +114,19 @@ export function ModuleView({
           {canBackup && <button type="button" onClick={() => onGo(moduleOf('respaldo'), 'respaldo')}>Ir a Respaldo</button>}
         </div>
       )}
-      {dataAlert && section !== 'productos' && (
+      {dataAlert && showsDataAlert(section, alertHiddenOn, today) && (
         <div className="row backup-reminder data-alert" role="status">
           <span><Ico name="alerta" /> {dataAlert.text}</span>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              try { localStorage.setItem(DATA_ALERT_HIDDEN_KEY, today); } catch { /* sin localStorage: solo en esta vista */ }
+              setAlertHiddenOn(today);
+            }}
+          >
+            Ocultar hoy
+          </button>
           <button
             type="button"
             onClick={() => {

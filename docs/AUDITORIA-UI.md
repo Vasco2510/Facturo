@@ -43,6 +43,8 @@ claro/oscuro (`.cache/capturas/`, 124 imágenes, el backend local con los datos 
 
 ## 2. Calificación por pantalla
 
+Las filas tachadas (~~T…~~) se arreglaron en el bloque 248 y se recalificaron con sus capturas de antes/después.
+
 | Pantalla | J | C | E | T | Co | S | M | Lo más importante |
 |---|---|---|---|---|---|---|---|---|
 | 0a Inicio | 4 | 4 | 3 | 3 | 4 | 3 | 4 | En pc los mosaicos son chicos y queda media pantalla vacía; «Cambiar el segundo botón» es un texto diminuto. En el celular, bien |
@@ -50,12 +52,12 @@ claro/oscuro (`.cache/capturas/`, 124 imágenes, el backend local con los datos 
 | 1a Caja | 4 | 3 | 3 | 3 | 3 | 3 | 3 | El carrito vacío es una caja punteada sin acción; «Cobrar» desactivado se ve casi igual que activo en claro; 7 hallazgos de contraste. En el celular, «Cobrar» abajo, bien |
 | 2a Productos | 2 | 3 | 2 | 3 | 2 | 3 | 3 | La pantalla mezcla 6 desplegables de precios con el formulario «Nuevo producto»; la lista de productos no se ve arriba. Es la pantalla con más carga |
 | 2b Registrar | 4 | 3 | 3 | 4 | 3 | 3 | 3 | Pasos numerados, bien. La cámara negra ocupa mucho antes de iniciar |
-| 2c Promociones | 3 | 2 | 2 | 3 | 3 | 3 | 3 | T1: radios gigantes; fechas mm/dd/yyyy |
+| 2c Promociones | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T1~~ (248: radios en fila con su texto). Queda: fechas mm/dd/yyyy |
 | 2d Precios y ofertas | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T6: selector de archivo en inglés; el texto de ayuda es largo |
-| 2e Etiquetas | 2 | 2 | 2 | 3 | 3 | 3 | 2 | T1: dos radios sueltos sin título; no se entiende qué se elige |
+| 2e Etiquetas | 2 | 3 | 3 | 3 | 3 | 3 | 2 | ~~T1~~ (248). Queda: los dos radios no tienen título que diga qué se elige |
 | 2f Porciones | 3 | 3 | 3 | 3 | 3 | 3 | 3 | La casilla «Con foto del producto» flota a la derecha (T1) |
-| 2g Importar | 3 | 2 | 2 | 3 | 3 | 3 | 3 | T1 y T3; 3 botones de descarga repartidos en 3 columnas |
-| 2h Plantilla | 2 | 2 | 1 | 3 | 3 | 3 | 3 | T1 y T12: casillas gigantes en una columna aparte de su categoría; es la peor del grupo |
+| 2g Importar | 3 | 2 | 3 | 3 | 3 | 3 | 3 | ~~T1, T3~~ (248). Queda: 3 botones de descarga repartidos en 3 columnas |
+| 2h Plantilla | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T1~~ (248: casilla junto a su categoría). Queda T12 (casilla dentro del `summary`) |
 | 2i Cargar mi tienda | 4 | 3 | 3 | 3 | 3 | 4 | 3 | Bien: barra de progreso y pasos con ✓. Los botones «Ir a…» son chicos |
 | 2j Catálogo base | 3 | 3 | 3 | 3 | 4 | 2 | 3 | Sin nube muestra una sola frase; falta `EmptyState` con qué hacer |
 | 2k Registros | 2 | 2 | 2 | 3 | 1 | 3 | 3 | 33 hallazgos de contraste; los filtros en una columna a la derecha, en desorden |
@@ -69,7 +71,7 @@ claro/oscuro (`.cache/capturas/`, 124 imágenes, el backend local con los datos 
 | 3f Comprobantes | 4 | 4 | 3 | 3 | 4 | 3 | 3 | Bien; el vacío no dice cómo empezar con foto |
 | 3g Por pagar | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T8 |
 | 3h Clientes y fiado | 3 | 3 | 3 | 3 | 4 | 2 | 3 | Vacío sin acción |
-| 4a Reportes | 1 | 3 | 2 | 3 | 3 | 3 | 3 | **T2: desborda en el celular**; 11 botones de tipo de reporte en una fila |
+| 4a Reportes | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T2~~ (248: los 11 tipos de reporte se envuelven; ya no desborda). Queda: son muchos botones, mejor un `Select` en el celular (212) |
 | 4b Para el contador | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T7 (mes en inglés) |
 | 4c Flujo de caja | 3 | 2 | 3 | 3 | 4 | 3 | 3 | Pantalla «Pronto»: mejor ocultarla del menú hasta que exista (Nielsen 8) |
 | 5a Usuarios | 4 | 4 | 3 | 3 | 4 | 3 | 3 | Bien |
@@ -85,6 +87,12 @@ marca está pareja pero sin carácter propio, y eso lo trabaja el bloque 206.
 **Las que mejor están:** Menú, Registrar, Cargar mi tienda, Comprobantes, Apariencia (vista previa).
 
 **Las que peor están:** Reportes en el celular, Plantilla, Registros y Productos.
+
+### Después del bloque 248
+Hechos: T1 (radio y casilla), T2 y T3 (desbordes), T4 (el aviso solo en Registrar, Importar, Plantilla, Cargar mi
+tienda, Catálogo base y Registros, con «Ocultar hoy») y T11 (cabecera). `pantallas.e2e.ts` ahora falla si una pantalla
+es más ancha que la vista. La base de axe se reescribió: en pc claro quedan 4 hallazgos (antes 19) y en celular oscuro 5
+(antes 10). Los demás ya se habían corregido en bloques anteriores, pero la base nunca se había bajado.
 
 ## 3. Orden de la Etapa W, ajustado
 

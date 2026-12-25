@@ -157,3 +157,15 @@ export function issuesByPerson(rows: readonly CatalogReviewRow[]): { user: strin
   return [...m].map(([user, e]) => ({ user, ...e }))
     .sort((a, b) => (a.user === 'sin dato' ? 1 : b.user === 'sin dato' ? -1 : b.urgent - a.urgent || b.count - a.count || a.user.localeCompare(b.user, 'es')));
 }
+
+/**
+ * Dónde sale ese aviso (bloque 248, auditoría T4): solo en las pantallas de Vitrina que tratan de productos. Inicio ya
+ * lo muestra en su mosaico y Productos abre la revisión; en el resto (Equipo, Finanzas, Caja…) era ruido de todas las
+ * pantallas. `hiddenOn` = día (AAAA-MM-DD, Lima) en que se tocó «Ocultar hoy».
+ */
+export const DATA_ALERT_SECTIONS: readonly string[] = ['registrar', 'importar', 'plantilla', 'cargar', 'catalogo', 'registros'];
+export const DATA_ALERT_HIDDEN_KEY = 'pos-app/data-alert-hidden';
+
+export function showsDataAlert(section: string, hiddenOn: string | null, today: string): boolean {
+  return DATA_ALERT_SECTIONS.includes(section) && hiddenOn !== today;
+}

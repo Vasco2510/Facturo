@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { internalEAN13 } from './barcode';
-import { catalogReview, issuesByPerson, levelCounts, reviewAlert } from './catalogReview';
+import { catalogReview, DATA_ALERT_SECTIONS, issuesByPerson, levelCounts, reviewAlert, showsDataAlert } from './catalogReview';
 import type { Product } from './types';
 
 const ok = internalEAN13(1);
@@ -84,5 +84,16 @@ describe('avisos con peso (bloque 194)', () => {
       { user: 'Luis', count: 1, urgent: 1 },
       { user: 'sin dato', count: 1, urgent: 0 },
     ]);
+  });
+});
+
+describe('dónde sale el aviso de datos por completar (bloque 248)', () => {
+  it('solo en las pantallas de productos de Vitrina, nunca en Equipo, Finanzas, Cuentas o Caja', () => {
+    for (const s of DATA_ALERT_SECTIONS) expect(showsDataAlert(s, null, '2026-12-25'), s).toBe(true);
+    for (const s of ['vender', 'productos', 'usuarios', 'respaldo', 'reportes', 'movimiento', 'apariencia', 'promociones']) expect(showsDataAlert(s, null, '2026-12-25'), s).toBe(false);
+  });
+  it('«Ocultar hoy» lo esconde solo ese día', () => {
+    expect(showsDataAlert('registrar', '2026-12-25', '2026-12-25')).toBe(false);
+    expect(showsDataAlert('registrar', '2026-12-24', '2026-12-25')).toBe(true);
   });
 });

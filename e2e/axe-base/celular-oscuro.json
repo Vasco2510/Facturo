@@ -1,32 +1,12 @@
 {
-  "Cuentas › Cierre › color-contrast": {
-    "impact": "serious",
-    "nodes": 2,
-    "help": "Elements must meet minimum color contrast ratio thresholds"
-  },
-  "Cuentas › Movimiento del día › color-contrast": {
-    "impact": "serious",
-    "nodes": 6,
-    "help": "Elements must meet minimum color contrast ratio thresholds"
-  },
   "Cuentas › Movimiento del día › scrollable-region-focusable": {
     "impact": "serious",
     "nodes": 1,
     "help": "Scrollable region must have keyboard access"
   },
-  "Equipo › Configuración › color-contrast": {
-    "impact": "serious",
-    "nodes": 1,
-    "help": "Elements must meet minimum color contrast ratio thresholds"
-  },
   "Vitrina › Apariencia › color-contrast": {
     "impact": "serious",
     "nodes": 1,
-    "help": "Elements must meet minimum color contrast ratio thresholds"
-  },
-  "Vitrina › Cargar mi tienda › color-contrast": {
-    "impact": "serious",
-    "nodes": 4,
     "help": "Elements must meet minimum color contrast ratio thresholds"
   },
   "Vitrina › Importar › color-contrast": {
@@ -42,11 +22,6 @@
   "Vitrina › Porciones › color-contrast": {
     "impact": "serious",
     "nodes": 5,
-    "help": "Elements must meet minimum color contrast ratio thresholds"
-  },
-  "Vitrina › Registros › color-contrast": {
-    "impact": "serious",
-    "nodes": 15,
     "help": "Elements must meet minimum color contrast ratio thresholds"
   }
 }

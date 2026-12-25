@@ -6,9 +6,11 @@
  */
 import { ROLE_LABELS, type Role } from './permissions';
 
-/** «Rosa – Vendedor». */
+/** «Rosa – Vendedor»; si el nombre ya es el rol («Dueño»), una sola vez (bloque 248, auditoría T11). */
 export function whoLine(user: { name: string; role: Role }): string {
-  return `${user.name.trim()} – ${ROLE_LABELS[user.role]}`;
+  const name = user.name.trim();
+  const role = ROLE_LABELS[user.role];
+  return name.toLocaleLowerCase('es') === role.toLocaleLowerCase('es') ? name : `${name} – ${role}`;
 }
 
 /** La cuenta de la nube, si la app corre con el backend supabase. */
