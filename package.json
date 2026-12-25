@@ -22,9 +22,11 @@
     "@supabase/supabase-js": "^2.120.1",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
+    "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -32,6 +34,7 @@
     "@babel/eslint-parser": "^7.29.20",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
@@ -40,6 +43,7 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",

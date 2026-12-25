@@ -1,0 +1,50 @@
+/*
+ * Tailwind v4 (bloque 200), SIN preflight: no se importa `tailwindcss/preflight.css`, así los estilos de siempre
+ * (styles.css) no cambian. Solo tema + utilidades, en sus capas: styles.css va sin capa y por eso gana si una regla
+ * de siempre y una utilidad chocan en el mismo elemento.
+ * Los colores salen del tema del dueño por el puente `domain/shadcnBridge.ts` (variables `--sh-*` que pone applyTheme).
+ * `inline` hace que cada utilidad use directamente `var(--sh-…)`, sin publicar `--color-*` ni pisar `--radius-lg`.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+/*
+ * Solo se buscan clases en las carpetas que ya usan Tailwind: si se escaneara todo src, nombres de siempre como
+ * `table`, `hidden`, `border`, `ring` o `sticky` generarían utilidades y cambiarían pantallas que no las piden.
+ * Al pasar una pantalla a Tailwind (Etapa V) se agrega su carpeta o archivo aquí.
+ */
+@source './components/ui';
+@source './lib';
+
+@theme inline {
+  --color-background: var(--sh-background);
+  --color-foreground: var(--sh-foreground);
+  --color-card: var(--sh-card);
+  --color-card-foreground: var(--sh-card-foreground);
+  --color-popover: var(--sh-popover);
+  --color-popover-foreground: var(--sh-popover-foreground);
+  --color-primary: var(--sh-primary);
+  --color-primary-foreground: var(--sh-primary-foreground);
+  --color-secondary: var(--sh-secondary);
+  --color-secondary-foreground: var(--sh-secondary-foreground);
+  --color-muted: var(--sh-muted);
+  --color-muted-foreground: var(--sh-muted-foreground);
+  --color-accent: var(--sh-accent);
+  --color-accent-foreground: var(--sh-accent-foreground);
+  --color-destructive: var(--sh-destructive);
+  --color-destructive-foreground: var(--sh-destructive-foreground);
+  --color-success: var(--sh-success);
+  --color-success-foreground: var(--sh-success-foreground);
+  --color-warning: var(--sh-warning);
+  --color-warning-foreground: var(--sh-warning-foreground);
+  --color-border: var(--sh-border);
+  --color-input: var(--sh-input);
+  --color-ring: var(--sh-ring);
+  /* Radios del estilo elegido (Vitrina › Apariencia › Estilo). */
+  --radius-sm: calc(var(--radius) * 0.75);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-dialog, var(--radius-card));
+  --font-sans: var(--font);
+}

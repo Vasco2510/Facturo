@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-25 15:15 UTC — Bloque 200: Tailwind v4 conectado al tema
+- Tailwind v4 (`tailwindcss` + `@tailwindcss/vite` 4.3.5, dev) en `src/tailwind.css`, importado antes de `styles.css`: solo tema + utilidades en capas, **sin preflight** y con `source(none)` + `@source` solo para `src/components/ui` y `src/lib` (escanear todo src convertía nombres de siempre como `table`, `hidden`, `border`, `ring` o `sticky` en utilidades).
+- Puente de tokens `domain/shadcnBridge.ts`: `shadcnColors(theme)` → background, foreground, card, popover, primary, secondary, muted, accent, destructive, success, warning (cada uno con su texto), border, input, ring; salen de las mismas mezclas que `themeToCssVars`/`themeSurfaceVars`. `applyTheme` los pone como `--sh-*` (con prefijo porque `--accent`, `--muted` y `--radius-lg` ya significan otra cosa) y `@theme inline` los conecta (`bg-primary` → `var(--sh-primary)`); radios desde `--radius`/`--radius-card`/`--radius-dialog`.
+- `cn()` con clsx + tailwind-merge (MIT, dependencias; hoy 0 KB en el bundle) en `src/lib/utils.ts`; alias `@/` → `src/` en Vite/Vitest y tsconfig.
+- Pruebas `shadcnBridge.test.ts` (18): cada tema de `THEME_PRESETS` en claro y oscuro con texto ≥ 4.5:1 y foco ≥ 3:1, igualdad con las variables de siempre, solo `--sh-*`, tailwind.css conecta cada token sin preflight.
+- Capturas (pantallas.e2e, 4 proyectos) comparadas píxel a píxel con una corrida sin Tailwind: solo cambian horas de los registros y ruido de 1–2 niveles; sin cambios visibles.
+- 1475 pruebas en 181 archivos; tsc, build y lint (0 errores) OK.
+
 ## 2026-12-25 15:02 UTC — Bloque 199: Lint
 - `eslint.config.js` (configuración plana): ESLint 9 + `@eslint/js` recomendado, `react-hooks` y `jsx-a11y` recomendados en `.tsx`, `globals`.
 - typescript-eslint **no** soporta TypeScript 7 (pide < 6.1 y TS 7 no trae la API de JavaScript) → analizador `@babel/eslint-parser` sin tipos; `tsc` sigue con tipos y variables sin usar (no-unused-vars/no-undef apagadas). Anotado en `docs/PAQUETES.md`.

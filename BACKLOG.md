@@ -890,7 +890,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 199. [hecho 2026-12-25] **Lint.** ESLint (configuración plana) con typescript-eslint, react-hooks y jsx-a11y; si typescript-eslint no
     soporta TypeScript 7, usar el analizador sin tipos y anotarlo. Lo que falla hoy queda como advertencia con número;
     lo nuevo es error. `npm run lint`. Terminado: `npm run lint` sin errores.
-200. [todo] **Tailwind v4 conectado al tema.** `tailwindcss` + `@tailwindcss/vite` **sin preflight** (los estilos actuales no
+200. [hecho 2026-12-25] **Tailwind v4 conectado al tema.** `tailwindcss` + `@tailwindcss/vite` **sin preflight** (los estilos actuales no
     cambian), alias `@/` → `src/`, `cn()` con clsx + tailwind-merge. Puente de tokens: las variables de shadcn
     (`--background`, `--primary`, `--ring`, `--radius`…) salen de las que ya pone `applyTheme`/`applyStyle`, así el tema del
     dueño sigue mandando. Terminado: prueba del puente para cada tema de `THEME_PRESETS` (claro y oscuro, contraste ≥ 4.5:1),

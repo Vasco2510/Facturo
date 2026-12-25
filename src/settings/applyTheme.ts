@@ -2,6 +2,7 @@ import { isDarkTheme, themeToCssVars, type Theme } from '../domain/theme';
 import { styleToCssVars, type Style } from '../domain/style';
 import { styleSurfaceVars, themeSurfaceVars } from '../domain/surface';
 import { scanFlashVars } from '../domain/scanFlash';
+import { shadcnCssVars } from '../domain/shadcnBridge';
 import { typographyToCssVars, type Typography } from '../domain/typography';
 
 /** Aplica los colores de la marca a toda la app (variables CSS en :root) y al color de la barra del navegador. */
@@ -9,6 +10,7 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   for (const [k, v] of Object.entries(themeToCssVars(theme))) root.style.setProperty(k, v);
   for (const [k, v] of Object.entries(themeSurfaceVars(theme))) root.style.setProperty(k, v); // bloque 179
   for (const [k, v] of Object.entries(scanFlashVars())) root.style.setProperty(k, v); // bloque 231
+  for (const [k, v] of Object.entries(shadcnCssVars(theme))) root.style.setProperty(k, v); // bloque 200: tokens shadcn
   // Para que los controles del navegador (casillas, listas, barras) también vayan en claro u oscuro.
   root.style.setProperty('color-scheme', isDarkTheme(theme) ? 'dark' : 'light');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary);

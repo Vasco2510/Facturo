@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -64,7 +65,9 @@ function livePricesApi(webKeys: WebKeys): Plugin {
 
 // `npm run dev:phone` sirve por HTTPS en la red local: la cámara del celular solo funciona con HTTPS.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), offlineServiceWorker(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), ...(mode === 'phone' ? [basicSsl()] : [])],
+  // Alias `@/` → `src/` (bloque 200, convención de shadcn/ui); `/src/` es la raíz del proyecto para Vite y Vitest.
+  resolve: { alias: [{ find: /^@\//, replacement: '/src/' }] },
+  plugins: [react(), tailwindcss(), offlineServiceWorker(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), ...(mode === 'phone' ? [basicSsl()] : [])],
   // Las pruebas nunca hablan con la nube real aunque `.env.local` diga VITE_BACKEND=supabase: usan siempre el backend
   // local (los de la nube se prueban con bases falsas; el proyecto real solo con `npm run smoke:supabase`).
   test: { environment: 'node', env: { VITE_BACKEND: 'local' } },

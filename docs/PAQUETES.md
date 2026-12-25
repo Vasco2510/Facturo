@@ -29,6 +29,11 @@ trae la API de JavaScript que necesita; Babel lee TS/JSX sin tipos y `tsc` sigue
 porque `@babel/eslint-parser` aún no acepta eslint 10. Al pasar a typescript-eslint cuando soporte TS 7, cambiar el
 analizador en `eslint.config.js`.
 
+## Tailwind (bloque 200)
+`tailwindcss` 4 y `@tailwindcss/vite` (MIT, `devDependencies`: solo generan CSS al compilar). `clsx` y `tailwind-merge`
+(MIT, `dependencies`: van al celular dentro de `cn()`; hoy 0 KB porque nada lo usa aún, unos 8 KB gzip cuando la
+Etapa V lo use). El CSS sube unos 0.3 KB gzip.
+
 ## Lo único prohibido (V45C0, 2026-12-25)
 **Pagar servicios**: nada que cueste dinero (método de pago, subir de plan, pasar de una cuota gratis, extras de pago).
 Todo lo demás se puede (ver CLAUDE.md › Permissions). Como protección sigue sin ir ninguna clave al repo, que es público.

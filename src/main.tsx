@@ -8,6 +8,7 @@ import type { CloudClient } from './data/cloudAuth';
 import { SettingsProvider } from './settings/SettingsContext';
 import { startOfflineSupport } from './pwa/register';
 import { preloadScanSound } from './scanner/feedback';
+import './tailwind.css';
 import './styles.css';
 
 startOfflineSupport();
