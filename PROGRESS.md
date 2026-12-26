@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 254: Almacén › Pedidos (facturas de proveedores leídas con IA en dos pasos)
+- Pedido de V45C0: un módulo tipo ERP para el dueño y el admin; primera sección = el procesamiento de pedidos y facturas.
+- Módulo **Almacén** en la cabecera, con la pantalla **Pedidos** (permiso `registrar_compras`):
+  - lista de pedidos (buscador, estado, total, «En inventario»), resumen de lo que falta revisar;
+  - al tocar un pedido, su detalle: foto guardada (acercar, descargar), datos, productos con el stock de hoy, y revisar/aplicar o anular;
+  - «Nuevo pedido»: foto → una IA con visión la copia a texto → otra más simple la ordena en productos → se revisa en la plantilla → al aplicarla sube el stock.
+- `domain/supplierIntake.ts`: el flujo con respaldos (reglas sin IA, lectura en un paso, a mano) y el paso de lo leído a la plantilla en unidades de venta con IGV; lo que no se une queda listado para buscarlo.
+- `ai-proxy`: tareas nuevas `transcribir` y `ordenar` (gpt-oss-20b primero) con el mismo bucle de pasos y pausas.
+- `costUpdateOffers`: la bonificación (línea a S/ 0 del mismo producto) baja el costo por unidad.
+- Arreglo de paso: en celular la plantilla de comprobantes quedaba más ancha que la pantalla (`.purchase-editor` con `minmax(0, 1fr)`): también corrige Cuentas › Comprobantes.
+- Migración 0039 (`pos_texts_problem` conoce `almacen`) + `supabase/tests/39_modulo_almacen.sql`.
+- Pruebas:
+  - `npm test`: 1609 pasan; SQL: todas pasan; e2e: 45 pasan (nuevo `e2e/pedidos.e2e.ts` en los 4 proyectos, axe sin hallazgos).
+  - `npm run build`: OK. Lint: 0 errores.
+
 ## 2026-12-26 UTC — Bloque 251 (fases 2 y 3): firma XMLDSig y envío al beta de SUNAT — boleta ACEPTADA
 - `domain/ublBoleta.ts`: el XML ahora sale ya en forma canónica C14N (sin saltos entre etiquetas, `<x></x>`, escapes de C14N; `xmlAttr`), así la firma se calcula sobre el mismo texto.
 - `domain/ublSign.ts`: firma enveloped dentro de `ext:ExtensionContent` (C14N 1.0, SHA-256, RSA-SHA256, `Id="SignatureSP"`, certificado en `KeyInfo`), sin paquetes de XML.

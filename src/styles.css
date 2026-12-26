@@ -399,7 +399,7 @@ small.block { display: block; }
 /* Cuentas › Comprobantes (bloque 124): foto con zoom a la izquierda y la plantilla al lado; en el celular, una debajo de otra. */
 .table-scroll { overflow-x: auto; }
 td.num, th.num { text-align: right; }
-.purchase-editor { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+.purchase-editor { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .purchase-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } .purchase-photo { position: sticky; top: 0.5rem; } }
 .purchase-photo { display: flex; flex-direction: column; gap: 0.5rem; }
 .purchase-photo-frame { max-height: 70vh; overflow: auto; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; background: #fff; }
@@ -703,10 +703,10 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
    Solo variables del tema (nada de colores fijos). Listas y tablas planas: sin difuminado ni sombras 2/3. */
 
 /* Cada módulo: aire entre secciones y títulos con jerarquía. */
-.module-vitrina, .module-cuentas, .module-equipo { display: flex; flex-direction: column; gap: 1rem; }
-.module-vitrina h2, .module-cuentas h2, .module-equipo h2 { font-size: 1.3rem; letter-spacing: -0.005em; margin: 0.25rem 0; }
-.module-vitrina h3, .module-cuentas h3, .module-equipo h3 { font-size: 1.05rem; margin: 0.5rem 0 0.25rem; }
-.module-vitrina .tabs.small, .module-cuentas .tabs.small, .module-equipo .tabs.small { padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-soft); flex-wrap: wrap; }
+.module-vitrina, .module-almacen, .module-cuentas, .module-equipo { display: flex; flex-direction: column; gap: 1rem; }
+.module-vitrina h2, .module-almacen h2, .module-cuentas h2, .module-equipo h2 { font-size: 1.3rem; letter-spacing: -0.005em; margin: 0.25rem 0; }
+.module-vitrina h3, .module-almacen h3, .module-cuentas h3, .module-equipo h3 { font-size: 1.05rem; margin: 0.5rem 0 0.25rem; }
+.module-vitrina .tabs.small, .module-almacen .tabs.small, .module-cuentas .tabs.small, .module-equipo .tabs.small { padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-soft); flex-wrap: wrap; }
 
 /* Tablas legibles: cabecera marcada, filas con aire, cifras tabulares alineadas a la derecha. */
 .module table { border: 1px solid var(--border-soft); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-1); box-shadow: none; font-variant-numeric: tabular-nums; }
@@ -752,12 +752,12 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .module .empty-state { display: block; }
 
 /* Cuentas: comprobantes con foto, comprobaciones y por pagar. */
-.module-cuentas .purchase-photo-frame { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
-.module-cuentas .purchase-checks li { padding: 0.55rem 0.8rem; border-radius: var(--radius); }
-.module-cuentas .purchase-checks .check-error { background: var(--surface-2); color: var(--err); border-color: var(--err); }
-.module-cuentas .purchase-checks .check-aviso { background: var(--warn); color: var(--text); border-color: var(--warn-strong); }
-.module-cuentas .purchase-lines input { min-height: var(--tap); }
-.module-cuentas .invoice-read { border-radius: var(--radius-lg); background: var(--surface-2); }
+.module-cuentas .purchase-photo-frame, .module-almacen .purchase-photo-frame { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
+.module-cuentas .purchase-checks li, .module-almacen .purchase-checks li { padding: 0.55rem 0.8rem; border-radius: var(--radius); }
+.module-cuentas .purchase-checks .check-error, .module-almacen .purchase-checks .check-error { background: var(--surface-2); color: var(--err); border-color: var(--err); }
+.module-cuentas .purchase-checks .check-aviso, .module-almacen .purchase-checks .check-aviso { background: var(--warn); color: var(--text); border-color: var(--warn-strong); }
+.module-cuentas .purchase-lines input, .module-almacen .purchase-lines input { min-height: var(--tap); }
+.module-cuentas .invoice-read, .module-almacen .invoice-read { border-radius: var(--radius-lg); background: var(--surface-2); }
 
 /* Equipo: usuarios y configuración como tarjetas separadas con aire. */
 .module-equipo .card { padding: calc(var(--card-pad) * 1.1); border-radius: var(--radius-lg); }
@@ -1087,3 +1087,20 @@ code { overflow-wrap: anywhere; }
 }
 .boleta-public { max-width: 480px; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .boleta-public .boleta-actions { width: 100%; background: transparent; border: 0; padding: 0; }
+
+/* Bloque 254: Almacén › Pedidos. Lista de pedidos como filas que se tocan, pasos de la lectura y el detalle. */
+.orders-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.orders-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; text-align: left; padding: 0.6rem 0.75rem; min-height: 48px; background: var(--surface-1, var(--card)); color: var(--text); border: 1px solid var(--border-soft, var(--border)); border-radius: var(--radius, 8px); }
+.orders-row:hover { border-color: var(--accent, var(--border)); }
+.orders-row-main, .orders-row-side { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.orders-row-side { align-items: flex-end; flex-shrink: 0; }
+.orders-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0; }
+.orders-fact { display: contents; }
+.orders-facts dt { color: var(--muted); }
+.orders-facts dd { margin: 0; overflow-wrap: anywhere; }
+.intake-steps { margin: 0 0 0.75rem; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.intake-steps .activo { font-weight: 600; }
+.intake-steps .ok { color: var(--ok); }
+.intake-steps .error { color: var(--err); }
+.orders-transcript pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; background: var(--surface-2, var(--card)); padding: 0.5rem; border-radius: var(--radius, 8px); }
+.orders-pending { margin: 0.25rem 0 0; padding-left: 1.25rem; }

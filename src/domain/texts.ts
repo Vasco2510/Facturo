@@ -6,10 +6,11 @@
  */
 import type { AppModule } from './access';
 
-/** Nombres de fábrica de los cinco módulos (los mismos de `APP_MODULES`). */
+/** Nombres de fábrica de los seis módulos (los mismos de `APP_MODULES`). */
 export const DEFAULT_MODULE_NAMES: Readonly<Record<AppModule, string>> = {
   caja: 'Caja',
   vitrina: 'Vitrina',
+  almacen: 'Almacén',
   cuentas: 'Cuentas',
   finanzas: 'Finanzas',
   equipo: 'Equipo',

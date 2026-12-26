@@ -226,7 +226,12 @@ import {
   GROQ_CHAT_URL as V_GROQ,
   GEMINI_CHAT_URL as V_GEMINI,
   INVOICE_PROMPT,
+  ORDER_PROMPT,
+  TRANSCRIBE_PROMPT,
   VISION_MAX_TOKENS,
+  buildOrderRequest,
+  parseOrderRequest,
+  parseTranscriptResponse,
   buildVisionRequest,
   checkInvoice,
   parseVisionRequest,
@@ -343,5 +348,50 @@ describe('ai-proxy: foto de factura', () => {
     const out = await handleAiProxy(post(IMG), { keys: { groq: 'gsk_secreta' }, supabaseUrl: 'https://p.supabase.co', anonKey: 'k', fetch: f, pauses: new Map() });
     expect(JSON.stringify(out.body)).not.toContain('gsk_secreta');
     expect(String((calls.find((c) => c.url === V_GROQ)!.init.headers as Record<string, string>).authorization)).toBe('Bearer gsk_secreta');
+  });
+});
+
+
+describe('ai-proxy: lectura en dos pasos (bloque 254)', () => {
+  const TEXTO = 'DISTRIBUIDORA EL SOL S.A.C. RUC 20512345678\nFACTURA F001-123 25/12/2026\nCANT | DESCRIPCION | IMPORTE\n2 | GASEOSA X12 | 42.38\nTOTAL 50.01';
+
+  it('paso 1: transcribir pide texto plano, sin JSON', () => {
+    const o = buildVisionRequest({ model: 'q', format: 'json', provider: 'groq' }, { image: 'aGVsbG8=', mime: 'image/png', task: 'transcribir' }) as Record<string, unknown> & { messages: { content: unknown }[] };
+    expect(o.messages[0].content).toBe(TRANSCRIBE_PROMPT);
+    expect(o.response_format).toBeUndefined();
+    expect(parseVisionRequest({ task: 'transcribir', image: 'aGVsbG8=', mime: 'image/png' })).toMatchObject({ ok: true, value: { task: 'transcribir' } });
+    expect(parseTranscriptResponse({ format: 'json' }, chatOk('```\n' + TEXTO + '\n```'))).toEqual({ ok: true, text: TEXTO });
+    expect(parseTranscriptResponse({ format: 'json' }, chatOk('No veo nada.'))).toMatchObject({ ok: false });
+  });
+
+  it('paso 2: ordenar manda el texto a un modelo de texto con el mismo JSON de la factura', () => {
+    expect(ORDER_PROMPT).toContain('TEXTO copiado');
+    expect(ORDER_PROMPT).toContain('lineas');
+    const o = buildOrderRequest({ model: 'openai/gpt-oss-20b', format: 'schema', provider: 'groq' }, TEXTO) as Record<string, unknown> & { messages: { content: string }[] };
+    expect(o.messages[1].content).toContain('GASEOSA X12');
+    expect(o.response_format).toEqual({ type: 'json_object' });
+    expect(o.reasoning_effort).toBe('low');
+    expect(parseOrderRequest({ text: ' ' })).toMatchObject({ ok: false, status: 400 });
+    expect(parseOrderRequest({ text: 'x'.repeat(12_001) })).toMatchObject({ ok: false, status: 413 });
+  });
+
+  it('manejador: transcribe con Groq y ordena con gpt-oss-20b', async () => {
+    const seen: string[] = [];
+    const f = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('ai_consume_query')) return new Response(JSON.stringify({ allowed: true, used: 3, limit: 300, month: '2026-12' }), { status: 200 });
+      if (u.includes('ai_release_query')) return new Response('null', { status: 200 });
+      const body = JSON.parse(String(init?.body)) as { model: string };
+      seen.push(body.model);
+      return new Response(JSON.stringify(body.model === 'openai/gpt-oss-20b' ? chatOk(FACTURA) : chatOk(TEXTO)), { status: 200 });
+    }) as typeof fetch;
+    const deps = { keys: { groq: 'g' }, supabaseUrl: 'https://p.supabase.co', anonKey: 'k', fetch: f, pauses: new Map() };
+    const t = await handleAiProxy(post(JSON.stringify({ task: 'transcribir', image: 'aGVsbG8=', mime: 'image/jpeg' })), deps);
+    expect(t).toMatchObject({ status: 200, body: { texto: TEXTO, provider: 'groq' } });
+    const o = await handleAiProxy(post(JSON.stringify({ task: 'ordenar', text: TEXTO })), deps);
+    expect(o.status).toBe(200);
+    expect(o.body.model).toBe('openai/gpt-oss-20b');
+    expect((o.body.factura as { lineas: unknown[] }).lineas).toHaveLength(1);
+    expect(seen).toEqual(['qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
   });
 });

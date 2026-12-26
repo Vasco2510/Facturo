@@ -544,19 +544,26 @@ export const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const GROQ_VISION_MODELS = ['qwen/qwen3.8-27b'] as const;
 export const MAX_INVOICE_LINES = 120;
 
+/**
+ * `factura`: foto → JSON de líneas en un paso (bloque 241). `transcribir` (bloque 254): foto → texto plano, el primer
+ * paso de la lectura en dos pasos; el segundo es `ordenar` (texto → JSON) con un modelo de texto más simple.
+ */
+export type VisionTask = 'factura' | 'transcribir';
+
 export interface VisionRequest {
   image: string; // base64 sin encabezado
   mime: string;
+  task?: VisionTask;
 }
 
 export function parseVisionRequest(o: Record<string, unknown>): Checked<VisionRequest> {
-  if (o.task != null && o.task !== 'factura') return fail(400, 'Tarea desconocida');
+  if (o.task != null && o.task !== 'factura' && o.task !== 'transcribir') return fail(400, 'Tarea desconocida');
   if (typeof o.image !== 'string' || !o.image) return fail(400, 'Falta la imagen');
   if (o.image.length > MAX_IMAGE_CHARS) return fail(413, 'La foto es demasiado grande (máximo ~2 MB)');
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(o.image)) return fail(400, 'La imagen debe ir en base64');
   const mime = typeof o.mime === 'string' ? o.mime.split(';')[0].trim().toLowerCase() : '';
   if (!(IMAGE_MIMES as readonly string[]).includes(mime)) return fail(400, 'Formato de imagen no admitido (JPG, PNG o WebP)');
-  return { ok: true, value: { image: o.image, mime } };
+  return { ok: true, value: { image: o.image, mime, task: o.task === 'transcribir' ? 'transcribir' : 'factura' } };
 }
 
 /** Groq con visión → Gemini Flash → Claude (cada uno solo si su clave existe). OpenRouter gratis no se usa aquí. */
@@ -584,22 +591,70 @@ export const INVOICE_PROMPT = [
   '100 %) va con importe 0. Montos como números (12.5). Lo que no está escrito va en null.',
 ].join(' ');
 
+/**
+ * Bloque 254, paso 1: copiar la factura a texto, sin ordenarla. Texto compacto (una fila por renglón, columnas con
+ * « | ») para que una factura larga quepa en los 1000 tokens del plan gratis de Groq.
+ */
+export const TRANSCRIBE_PROMPT = [
+  'Eres el asistente de una bodega peruana. Te paso la foto de una factura, boleta o nota de un proveedor.',
+  'Transcribe TODO lo que está escrito, sin inventar, calcular ni corregir: primero los datos del emisor (razón social, RUC),',
+  'tipo y serie-número, fecha y condición; luego la tabla de productos con UNA fila por renglón y las columnas separadas por',
+  '« | » en el orden de la factura, con su encabezado; al final subtotal / op. gravada, IGV, percepción y total.',
+  'Copia códigos, cantidades, unidades y montos exactamente como se ven. Solo texto plano, sin comentarios.',
+].join(' ');
+
+/** Bloque 254, paso 2: del texto copiado a las líneas, con el mismo JSON que INVOICE_PROMPT. */
+export const ORDER_PROMPT = INVOICE_PROMPT.replace(
+  'Te paso la foto de una factura, boleta o nota de un proveedor.',
+  'Te paso el TEXTO copiado de una factura, boleta o nota de un proveedor (las columnas de la tabla van separadas por « | »).',
+);
+
+export const MAX_ORDER_TEXT_CHARS = 12_000;
+
+export function parseOrderRequest(o: Record<string, unknown>): Checked<{ text: string }> {
+  if (typeof o.text !== 'string' || !o.text.trim()) return fail(400, 'Falta el texto de la factura');
+  if (o.text.length > MAX_ORDER_TEXT_CHARS) return fail(413, 'El texto de la factura es demasiado largo');
+  return { ok: true, value: { text: o.text.trim() } };
+}
+
+/** Cuerpo del paso «ordenar»: texto → JSON (formato OpenAI o Anthropic). */
+export function buildOrderRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, text: string): Record<string, unknown> {
+  const user = `Ordena esta factura y responde solo el JSON.\n\n${text}`;
+  if (step.format === 'anthropic') {
+    return { model: step.model, max_tokens: 4096, system: ORDER_PROMPT, messages: [{ role: 'user', content: user }] };
+  }
+  return {
+    model: step.model,
+    max_tokens: 4096,
+    temperature: 0,
+    messages: [
+      { role: 'system', content: ORDER_PROMPT },
+      { role: 'user', content: user },
+    ],
+    response_format: { type: 'json_object' },
+    // gpt-oss razona antes de responder: con poco basta para ordenar una tabla, y no se come los tokens.
+    ...(step.model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : step.provider === 'groq' ? { reasoning_effort: 'none' } : {}),
+  };
+}
+
 /** Tokens de salida por proveedor: el plan gratis de Groq rechaza de entrada un pedido de más de 1000 («Request too large»). */
 export const VISION_MAX_TOKENS: Record<ProviderId, number> = { groq: 1000, gemini: 4096, openrouter: 4096, anthropic: 4096 };
 
 /** Cuerpo del pedido de visión: formato OpenAI (Groq y Gemini) o Anthropic. */
 export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, input: VisionRequest): Record<string, unknown> {
+  const transcribe = input.task === 'transcribir';
+  const ask = transcribe ? 'Transcribe esta factura.' : 'Lee esta factura y responde solo el JSON.';
   if (step.format === 'anthropic') {
     return {
       model: step.model,
       max_tokens: VISION_MAX_TOKENS.anthropic,
-      system: INVOICE_PROMPT,
+      system: transcribe ? TRANSCRIBE_PROMPT : INVOICE_PROMPT,
       messages: [
         {
           role: 'user',
           content: [
             { type: 'image', source: { type: 'base64', media_type: input.mime, data: input.image } },
-            { type: 'text', text: 'Lee esta factura y responde solo el JSON.' },
+            { type: 'text', text: ask },
           ],
         },
       ],
@@ -610,16 +665,16 @@ export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'> & {
     max_tokens: step.provider ? VISION_MAX_TOKENS[step.provider] : 4096,
     temperature: 0,
     messages: [
-      { role: 'system', content: INVOICE_PROMPT },
+      { role: 'system', content: transcribe ? TRANSCRIBE_PROMPT : INVOICE_PROMPT },
       {
         role: 'user',
         content: [
-          { type: 'text', text: 'Lee esta factura y responde solo el JSON.' },
+          { type: 'text', text: ask },
           { type: 'image_url', image_url: { url: `data:${input.mime};base64,${input.image}` } },
         ],
       },
     ],
-    response_format: { type: 'json_object' },
+    ...(transcribe ? {} : { response_format: { type: 'json_object' } }),
     // qwen en Groq «piensa» antes de responder y se come los 1000 tokens del plan gratis: con razonamiento apagado
     // una factura de 15 líneas sale en ~630 tokens (probado el 2026-12-25 con fotos reales).
     ...(step.provider === 'groq' ? { reasoning_effort: 'none' } : {}),
@@ -653,7 +708,8 @@ function jsonInText(text: string): unknown {
   return JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text);
 }
 
-export function parseVisionResponse(step: Pick<ChainStep, 'format'>, json: unknown): VisionAnswer {
+/** El texto de la respuesta (formato OpenAI o Anthropic), o el motivo por el que no sirve. */
+export function answerText(step: Pick<ChainStep, 'format'>, json: unknown): { ok: true; text: string } | { ok: false; reason: string } {
   let text: unknown;
   if (step.format === 'anthropic') {
     const r = json as { stop_reason?: unknown; content?: { type?: unknown; text?: unknown }[] } | null;
@@ -666,6 +722,25 @@ export function parseVisionResponse(step: Pick<ChainStep, 'format'>, json: unkno
     text = c?.message?.content;
   }
   if (!isStr(text) || !text.trim()) return { ok: false, reason: 'respuesta sin texto' };
+  return { ok: true, text };
+}
+
+export const MIN_TRANSCRIPT_CHARS = 40;
+export const MAX_TRANSCRIPT_CHARS = MAX_ORDER_TEXT_CHARS;
+
+/** Paso 1: el texto copiado (sin los ``` que a veces agregan), si parece una factura. */
+export function parseTranscriptResponse(step: Pick<ChainStep, 'format'>, json: unknown): { ok: true; text: string } | { ok: false; reason: string } {
+  const a = answerText(step, json);
+  if (!a.ok) return a;
+  const text = a.text.replace(/^\s*```[a-z]*\s*/i, '').replace(/\s*```\s*$/, '').trim().slice(0, MAX_TRANSCRIPT_CHARS);
+  if (text.length < MIN_TRANSCRIPT_CHARS || !/\d/.test(text)) return { ok: false, reason: 'no se leyó texto de una factura' };
+  return { ok: true, text };
+}
+
+export function parseVisionResponse(step: Pick<ChainStep, 'format'>, json: unknown): VisionAnswer {
+  const a = answerText(step, json);
+  if (!a.ok) return a;
+  const text = a.text;
   let parsed: unknown;
   try {
     parsed = jsonInText(text);
@@ -677,8 +752,39 @@ export function parseVisionResponse(step: Pick<ChainStep, 'format'>, json: unkno
 }
 
 export type VisionResult = { ok: true; factura: Record<string, unknown>; step: ChainStep; attempts: Attempt[] } | { ok: false; attempts: Attempt[] };
+export type StepsResult<T> = { ok: true; value: T; step: ChainStep; attempts: Attempt[] } | { ok: false; attempts: Attempt[] };
 
 export async function runVisionChain(steps: readonly ChainStep[], input: VisionRequest, deps: ChainDeps): Promise<VisionResult> {
+  const r = await runSteps(steps, deps, (step) => buildVisionRequest(step, input), (step, json) => {
+    const a = parseVisionResponse(step, json);
+    return a.ok ? { ok: true, value: a.factura } : a;
+  });
+  return r.ok ? { ok: true, factura: r.value, step: r.step, attempts: r.attempts } : r;
+}
+
+/** Paso 1 (bloque 254): foto → texto, con la misma cadena de visión. */
+export function runTranscribeChain(steps: readonly ChainStep[], input: VisionRequest, deps: ChainDeps): Promise<StepsResult<string>> {
+  return runSteps(steps, deps, (step) => buildVisionRequest(step, { ...input, task: 'transcribir' }), (step, json) => {
+    const a = parseTranscriptResponse(step, json);
+    return a.ok ? { ok: true, value: a.text } : a;
+  });
+}
+
+/** Paso 2 (bloque 254): texto → líneas, con la cadena de texto (gpt-oss-20b primero, el modelo más simple). */
+export function runOrderChain(steps: readonly ChainStep[], text: string, deps: ChainDeps): Promise<StepsResult<Record<string, unknown>>> {
+  return runSteps(steps, deps, (step) => buildOrderRequest(step, text), (step, json) => {
+    const a = parseVisionResponse(step, json);
+    return a.ok ? { ok: true, value: a.factura } : a;
+  });
+}
+
+/** Recorre la cadena: salta los pasos en pausa, pausa los que fallan y devuelve el primero que respondió algo usable. */
+async function runSteps<T>(
+  steps: readonly ChainStep[],
+  deps: ChainDeps,
+  body: (step: ChainStep) => Record<string, unknown>,
+  parse: (step: ChainStep, json: unknown) => { ok: true; value: T } | { ok: false; reason: string },
+): Promise<StepsResult<T>> {
   const attempts: Attempt[] = [];
   for (const step of steps) {
     if ((deps.pauses.get(step.id) ?? 0) > deps.now()) continue;
@@ -686,7 +792,7 @@ export async function runVisionChain(steps: readonly ChainStep[], input: VisionR
       const res = await deps.fetch(step.url, {
         method: 'POST',
         headers: headersFor(step, keyOf(deps.keys, step.provider)),
-        body: JSON.stringify(buildVisionRequest(step, input)),
+        body: JSON.stringify(body(step)),
         signal: AbortSignal.timeout(deps.timeoutMs ?? 45_000),
       });
       if (!res.ok) {
@@ -702,13 +808,13 @@ export async function runVisionChain(steps: readonly ChainStep[], input: VisionR
         attempts.push({ id: step.id, fail: kind, reason: `HTTP ${res.status}` });
         continue;
       }
-      const a = parseVisionResponse(step, await res.json());
+      const a = parse(step, await res.json());
       if (!a.ok) {
         attempts.push({ id: step.id, fail: 'invalida', reason: a.reason });
         continue;
       }
       attempts.push({ id: step.id, fail: null });
-      return { ok: true, factura: a.factura, step, attempts };
+      return { ok: true, value: a.value, step, attempts };
     } catch {
       deps.pauses.set(step.id, deps.now() + PAUSE_MS.caido);
       attempts.push({ id: step.id, fail: 'caido', reason: 'sin respuesta' });
@@ -805,6 +911,7 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
   // Audio (voz → texto), foto de factura (imagen → líneas) o dictado (texto → ficha).
   let audio: SttRequest | null = null;
   let image: VisionRequest | null = null;
+  let orderText: string | null = null;
   let input: AiRequest | null = null;
   let model = deps.defaultModel || DEFAULT_MODEL;
   if (req.bodyText.length > Math.max(MAX_AUDIO_CHARS, MAX_IMAGE_CHARS) + 1000) return reply(413, { error: 'El pedido es demasiado grande' });
@@ -816,8 +923,14 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
     } catch {
       return req.bodyText.length > MAX_BODY_CHARS ? reply(413, { error: 'El pedido es demasiado grande' }) : reply(400, { error: 'El pedido no es JSON válido' });
     }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw || 'image' in raw)) return reply(413, { error: 'El pedido es demasiado grande' });
-    if ('image' in raw) {
+    const isOrder = !!raw && typeof raw === 'object' && !Array.isArray(raw) && (raw as { task?: unknown }).task === 'ordenar';
+    if (!isOrder && (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw || 'image' in raw))) return reply(413, { error: 'El pedido es demasiado grande' });
+    if (isOrder) {
+      const o = parseOrderRequest(raw as Record<string, unknown>);
+      if (!o.ok) return reply(o.status, { error: o.error });
+      orderText = o.value.text;
+      if (!textChain(keys, model, deps.openrouterModel).length) return reply(503, { error: 'La IA no está encendida (falta una clave de texto)', code: 'sin_clave' });
+    } else if ('image' in (raw as object)) {
       const v = parseVisionRequest(raw as Record<string, unknown>);
       if (!v.ok) return reply(v.status, { error: v.error });
       image = v.value;
@@ -864,6 +977,24 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
     }
   };
   const chainDeps: ChainDeps = { fetch: deps.fetch, keys, pauses: deps.pauses ?? sharedPauses, now: deps.now ?? Date.now, timeoutMs: deps.timeoutMs };
+
+  if (image?.task === 'transcribir') {
+    const r = await runTranscribeChain(visionChain(keys, model), image, chainDeps);
+    if (!r.ok) {
+      await release();
+      return chainFailure(r.attempts);
+    }
+    return reply(200, { texto: r.value, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
+  }
+
+  if (orderText != null) {
+    const r = await runOrderChain(textChain(keys, model, deps.openrouterModel), orderText, chainDeps);
+    if (!r.ok) {
+      await release();
+      return chainFailure(r.attempts);
+    }
+    return reply(200, { factura: r.value, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
+  }
 
   if (image) {
     const r = await runVisionChain(visionChain(keys, model), image, chainDeps);

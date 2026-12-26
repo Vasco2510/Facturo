@@ -9,6 +9,7 @@ import { readAiSettings, type AiSettings } from '../domain/aiSettings';
 import { backend } from './index';
 import { bytesToBase64 } from '../domain/voiceInput';
 import { invoiceFromAi, type InvoiceRead } from '../domain/invoiceCosts';
+import type { IntakeOutcome, IntakePort } from '../domain/supplierIntake';
 
 /** ¿Puede este equipo usar un proveedor de IA? (hace falta la nube: la función y la sesión están en Supabase). */
 export function aiAvailable(): boolean {
@@ -69,6 +70,45 @@ export async function readInvoiceWithAi(photoDataUrl: string): Promise<{ ok: tru
   const via = `IA (${typeof d?.provider === 'string' ? d.provider : '?'}${typeof d?.model === 'string' ? ` ${d.model}` : ''})`;
   const invoice = invoiceFromAi(d?.factura, via);
   return invoice ? { ok: true, invoice } : { ok: false, message: 'La IA no encontró líneas de productos en la foto' };
+}
+
+const viaOf = (d: { provider?: unknown; model?: unknown } | null) =>
+  `IA (${typeof d?.provider === 'string' ? d.provider : '?'}${typeof d?.model === 'string' ? ` ${d.model}` : ''})`;
+
+/**
+ * Bloque 254, paso 1: la foto de la factura → texto copiado (visión: Groq → Gemini → Claude). Un `ai-proxy` viejo
+ * responde «Tarea desconocida»: quien llama sigue con la lectura en un solo paso.
+ */
+export async function transcribeInvoicePhoto(photoDataUrl: string): Promise<IntakeOutcome<string>> {
+  const img = splitDataUrl(photoDataUrl);
+  if (!img) return { ok: false, message: 'La foto debe ser JPG, PNG o WebP' };
+  const r = await invokeAiProxy({ task: 'transcribir', image: img.base64, mime: img.mime });
+  if (!r.ok) return { ok: false, message: r.message };
+  const d = r.data as { texto?: unknown; provider?: unknown; model?: unknown } | null;
+  return typeof d?.texto === 'string' && d.texto.trim() ? { ok: true, value: d.texto, via: viaOf(d) } : { ok: false, message: 'La IA no copió texto de la foto' };
+}
+
+/** Bloque 254, paso 2: el texto copiado → la factura en líneas, con un modelo de texto (gpt-oss-20b primero). */
+export async function orderInvoiceText(text: string): Promise<IntakeOutcome<InvoiceRead>> {
+  const r = await invokeAiProxy({ task: 'ordenar', text: text.slice(0, 12_000) });
+  if (!r.ok) return { ok: false, message: r.message };
+  const d = r.data as { factura?: unknown; provider?: unknown; model?: unknown } | null;
+  const via = viaOf(d);
+  const invoice = invoiceFromAi(d?.factura, via);
+  return invoice ? { ok: true, value: invoice, via } : { ok: false, message: 'La IA no encontró líneas de productos en el texto' };
+}
+
+/** Los tres pasos de `runIntake` con ai-proxy (solo con la nube; en local no hay IA y se llena a mano o se pega texto). */
+export function aiIntakePort(): IntakePort {
+  if (!aiAvailable()) return {};
+  return {
+    transcribe: transcribeInvoicePhoto,
+    order: orderInvoiceText,
+    direct: async (photo) => {
+      const r = await readInvoiceWithAi(photo);
+      return r.ok ? { ok: true, value: r.invoice, via: r.invoice.via } : r;
+    },
+  };
 }
 
 /** El asistente que corresponde a lo elegido: «Anthropic» solo con backend supabase; si no, «Sin IA». */

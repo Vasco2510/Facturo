@@ -94,8 +94,8 @@ describe('Textos editables: dónde se ven', () => {
   it('la cabecera muestra los nombres propios de los módulos', () => {
     const texts = { ...DEFAULT_TEXTS, moduleNames: { caja: 'Vender', finanzas: 'Plata' } };
     const mods = visibleModules(owner, texts);
-    expect(mods.map((m) => m.label)).toEqual(['Vender', 'Vitrina', 'Cuentas', 'Plata', 'Equipo']);
-    expect(visibleModules(owner).map((m) => m.label)).toEqual(['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']);
+    expect(mods.map((m) => m.label)).toEqual(['Vender', 'Vitrina', 'Almacén', 'Cuentas', 'Plata', 'Equipo']);
+    expect(visibleModules(owner).map((m) => m.label)).toEqual(['Caja', 'Vitrina', 'Almacén', 'Cuentas', 'Finanzas', 'Equipo']);
     expect(resolveNav(owner, 'finanzas', undefined, texts)?.module.label).toBe('Plata');
   });
 

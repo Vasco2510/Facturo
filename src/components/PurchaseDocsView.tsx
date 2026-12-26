@@ -219,7 +219,7 @@ const CHECK_MARK = { ok: '✓', error: '✗', aviso: '!' } as const;
  * Revisión de un comprobante (bloque 125): cada chequeo en verde (pasa), rojo (error: impide aplicar) o ámbar
  * (aviso: solo pide mirar), las líneas y los costos que se pueden actualizar. Un aplicado se ve y se puede anular.
  */
-function PurchaseDocReview({ user, doc, docs, products, onEdit, onClose }: { user: string; doc: PurchaseDoc; docs: PurchaseDoc[]; products: Product[]; onEdit: () => void; onClose: (message?: string) => void }) {
+export function PurchaseDocReview({ user, doc, docs, products, onEdit, onClose }: { user: string; doc: PurchaseDoc; docs: PurchaseDoc[]; products: Product[]; onEdit: () => void; onClose: (message?: string) => void }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
   const offers = costUpdateOffers(doc, products);
@@ -429,7 +429,8 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
   const { settings } = useSettings();
   const [form, setForm] = useState(initial);
   const [photo, setPhoto] = useState(initialPhoto);
-  const [photoDirty, setPhotoDirty] = useState(false);
+  // Una foto que llega con un comprobante nuevo (Almacén › Pedidos, bloque 254) todavía no está guardada.
+  const [photoDirty, setPhotoDirty] = useState(!!initialPhoto && !initial.id);
   const [zoom, setZoom] = useState(100);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [search, setSearch] = useState(false);

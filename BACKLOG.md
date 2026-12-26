@@ -973,6 +973,16 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     500 ML, 3 L vs 500 ML) nunca se une por nombre. Cada línea muestra por qué se unió y con qué confianza. Necesita dato
     nuevo guardado (códigos del proveedor) → migración de datos y SQL. Terminado: pruebas de cada nivel con los casos de
     arriba y de las 13 facturas reales.
+254. [hecho 2026-12-26] **Almacén › Pedidos: facturas de proveedores leídas con IA en dos pasos y sumadas al inventario.**
+    Pedido de V45C0 el 2026-12-26 («un tipo ERP para el admin y el dueño donde se controle el stock»; esta es su primera
+    sección). Módulo Almacén en la cabecera (Caja · Vitrina · Almacén · Cuentas · Finanzas · Equipo; adelanta parte del
+    bloque 160) con la pantalla Pedidos (permiso `registrar_compras`): lista de cada pedido con buscador y estado, detalle
+    al tocarlo (foto guardada, datos, productos con su stock de hoy) y «Nuevo pedido»: la foto pasa a texto con una IA
+    con visión (`ai-proxy` tarea `transcribir`) y otra más simple lo ordena en productos (`ordenar`, gpt-oss-20b
+    primero); sin IA que ordene, lo ordenan las reglas; sin texto, la lectura en un paso; siempre queda a mano. Lo
+    identificado se revisa en la plantilla y al aplicarlo sube el stock (lógica de Cuentas › Comprobantes). Migración
+    0039 (nombres de módulos). Pendiente fuera del bloque: desplegar `ai-proxy` con las tareas nuevas (hasta entonces la
+    app usa la lectura en un paso) y guardar el texto copiado con el pedido.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.

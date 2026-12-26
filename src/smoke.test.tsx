@@ -108,7 +108,7 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 110: cada pantalla de cada módulo se dibuja para el dueño, con las pestañas de su módulo.
     const owner0 = users[0];
     const modules = visibleModules(owner0);
-    expect(modules.map((m) => m.id)).toEqual(['caja', 'vitrina', 'cuentas', 'finanzas', 'equipo']);
+    expect(modules.map((m) => m.id)).toEqual(['caja', 'vitrina', 'almacen', 'cuentas', 'finanzas', 'equipo']);
     const screen = (mod: (typeof modules)[number], section: (typeof modules)[number]['sections'][number]['id'], u = owner0) =>
       wrap(createElement(ModuleView, { module: mod, section, onGo: () => {}, user: u }));
     for (const m of modules) {
@@ -188,6 +188,13 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
     expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
+    // Bloque 254: Almacén › Pedidos, con la foto de la factura para leerla en dos pasos, la lista y su detalle.
+    const pedidos = screen(byId('almacen'), 'pedidos');
+    for (const text of ['Pedidos de proveedores', 'Nuevo pedido: foto de la factura', 'Sin foto']) expect(pedidos, text).toContain(text);
+    const { OrdersList } = await import('./components/almacen/OrdersView');
+    const orderDoc = { id: 'o1', type: 'factura', supplierRuc: '20601234565', supplierName: 'Distribuidora Los Andes', number: 'F001-9', issuedOn: '2026-12-20', condition: 'contado', baseCents: 0, igvCents: 0, totalCents: 4800, linesIncludeIgv: true, lines: [], hasPhoto: true, status: 'borrador', createdAt: '2026-12-20T10:00:00Z', createdBy: 'Dueño', updatedAt: '' } as const;
+    const orders = wrap(createElement(OrdersList, { docs: [{ ...orderDoc, lines: [] }], onOpen: () => {} }));
+    for (const text of ['Distribuidora Los Andes', 'Factura F001-9', '48.00', '1 pedido por revisar', 'con foto', 'Buscar']) expect(orders, text).toContain(text);
     // Bloque 127: Cuentas › Por pagar, con totales, saldo por proveedor y el formulario del pago.
     const payables = screen(byId('cuentas'), 'porpagar');
     for (const text of ['Cuentas por pagar', 'Por pagar', 'Vencido', 'Vence en 7 días', 'Saldo por proveedor', 'Comprobantes a crédito']) expect(payables, text).toContain(text);

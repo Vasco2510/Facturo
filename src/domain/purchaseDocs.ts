@@ -335,18 +335,28 @@ export interface CostOffer {
 /**
  * Costos que el comprobante ofrece actualizar, uno por producto (si el producto viene en varias líneas, el promedio
  * ponderado). El costo del producto va con IGV (`unitCostWithIgv`). La guía no trae montos y las líneas a costo 0
- * (bonificaciones) no se ofrecen.
+ * (bonificaciones) no se ofrecen solas: sus unidades bajan el costo de la línea pagada del mismo producto (bloque 254).
  */
 export function costUpdateOffers(doc: Pick<PurchaseDoc, 'type' | 'lines' | 'linesIncludeIgv'>, products: Product[]): CostOffer[] {
   if (!hasAmounts(doc.type)) return [];
   const byId = new Map(products.map((p) => [p.id, p]));
   const acc = new Map<string, { qty: number; cents: number }>();
+  const free = new Map<string, number>();
   for (const l of doc.lines) {
-    if (!byId.has(l.productId) || l.quantity <= 0 || (l.unitCostCents === 0 && !l.amountCents)) continue;
+    if (!byId.has(l.productId) || l.quantity <= 0) continue;
+    if (l.unitCostCents === 0 && !l.amountCents) {
+      free.set(l.productId, (free.get(l.productId) ?? 0) + l.quantity);
+      continue;
+    }
     const a = acc.get(l.productId) ?? { qty: 0, cents: 0 };
     a.qty += l.quantity;
     a.cents += unitCostWithIgv(l, doc.linesIncludeIgv) * l.quantity;
     acc.set(l.productId, a);
+  }
+  // Bloque 254: la bonificación (línea a S/ 0 del mismo producto) baja el costo por unidad, como en Precios › Costos.
+  for (const [id, qty] of free) {
+    const a = acc.get(id);
+    if (a) a.qty += qty;
   }
   return [...acc].map(([productId, a]) => {
     const p = byId.get(productId)!;

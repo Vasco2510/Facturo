@@ -17,7 +17,7 @@ export function canAny(user: PermissionSubject | null | undefined, perms: readon
 // ---- Módulos de la cabecera (bloque 110) ----
 
 /** Los cinco módulos de Facturo (docs/ROADMAP.md), en el orden de la cabecera. Sus nombres de fábrica están en texts.ts. */
-export type AppModule = 'caja' | 'vitrina' | 'cuentas' | 'finanzas' | 'equipo';
+export type AppModule = 'caja' | 'vitrina' | 'almacen' | 'cuentas' | 'finanzas' | 'equipo';
 
 /** Cada pantalla dentro de un módulo. */
 export type ModuleSection =
@@ -35,6 +35,7 @@ export type ModuleSection =
   | 'mercado'
   | 'estrategia'
   | 'apariencia'
+  | 'pedidos'
   | 'movimiento'
   | 'historial'
   | 'cierre'
@@ -99,6 +100,14 @@ export const APP_MODULES: readonly ModuleDef[] = [
       // Logo, colores, letras y textos (bloque 140): es parte de la configuración del negocio.
       { id: 'apariencia', label: 'Apariencia', anyOf: ['configuracion'] },
     ],
+  },
+  {
+    // El ERP del dueño y el admin (pedido de V45C0, 2026-12-26): lo que llega del proveedor y el stock. La primera
+    // pantalla es «Pedidos»: cada factura o boleta leída con IA, revisada y sumada al inventario.
+    id: 'almacen',
+    label: 'Almacén',
+    icon: 'paquete',
+    sections: [{ id: 'pedidos', label: 'Pedidos', anyOf: ['registrar_compras'] }],
   },
   {
     id: 'cuentas',
