@@ -22,16 +22,22 @@ export const UBL_NS = {
 /** Catálogo 06: tipo de documento de identidad. */
 const DOC_SCHEME: Record<DocType, string> = { DNI: '1', CE: '4', RUC: '6', NONE: '-' };
 
-/** Escapa texto para XML (también comillas: sirve para atributos). Quita caracteres de control que XML no admite. */
+/**
+ * Escapa texto de un elemento como lo deja la canonicalización C14N (bloque 251, fase 2): solo &, < y >; los saltos de
+ * línea pasan a espacio y se quitan los caracteres de control. Así el XML que se guarda ya es su forma canónica y la
+ * firma se calcula sobre el mismo texto.
+ */
 export function xmlText(t: string): string {
   return t
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .replace(/[\r\n\t]/g, ' ')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+    .replace(/>/g, '&gt;');
 }
+
+/** Valor de un atributo, como en C14N: &, < y comillas dobles (el > queda tal cual). */
+export const xmlAttr = (t: string) => xmlText(t).replace(/&gt;/g, '>').replace(/"/g, '&quot;');
 
 const money = (c: number) => (c / 100).toFixed(2);
 const qtyXml = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(3).replace(/0+$/, ''));
@@ -81,7 +87,7 @@ export function boletaUbl(b: Boleta): string {
   const parts: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<Invoice xmlns="${UBL_NS.invoice}" xmlns:cac="${UBL_NS.cac}" xmlns:cbc="${UBL_NS.cbc}" xmlns:ds="${UBL_NS.ds}" xmlns:ext="${UBL_NS.ext}">`,
-    '<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent/></ext:UBLExtension></ext:UBLExtensions>',
+    '<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions>',
     '<cbc:UBLVersionID>2.1</cbc:UBLVersionID>',
     '<cbc:CustomizationID>2.0</cbc:CustomizationID>',
     `<cbc:ID>${xmlText(b.serie)}-${b.numero}</cbc:ID>`,
@@ -92,7 +98,7 @@ export function boletaUbl(b: Boleta): string {
     '<cbc:DocumentCurrencyCode>PEN</cbc:DocumentCurrencyCode>',
     `<cac:Signature><cbc:ID>${b.ruc}</cbc:ID><cac:SignatoryParty><cac:PartyIdentification><cbc:ID>${b.ruc}</cbc:ID></cac:PartyIdentification><cac:PartyName><cbc:Name>${xmlText(b.businessName)}</cbc:Name></cac:PartyName></cac:SignatoryParty><cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#SignatureSP</cbc:URI></cac:ExternalReference></cac:DigitalSignatureAttachment></cac:Signature>`,
     `<cac:AccountingSupplierParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="6">${b.ruc}</cbc:ID></cac:PartyIdentification><cac:PartyName><cbc:Name>${xmlText(b.businessName)}</cbc:Name></cac:PartyName><cac:PartyLegalEntity><cbc:RegistrationName>${xmlText(b.businessName)}</cbc:RegistrationName><cac:RegistrationAddress><cbc:AddressTypeCode>0000</cbc:AddressTypeCode>${b.address ? `<cac:AddressLine><cbc:Line>${xmlText(b.address)}</cbc:Line></cac:AddressLine>` : ''}</cac:RegistrationAddress></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>`,
-    `<cac:AccountingCustomerParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="${c ? DOC_SCHEME[c.docType] : '-'}">${c ? xmlText(c.docNumber) : '-'}</cbc:ID></cac:PartyIdentification><cac:PartyLegalEntity><cbc:RegistrationName>${xmlText(customerName)}</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>`,
+    `<cac:AccountingCustomerParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="${xmlAttr(c ? DOC_SCHEME[c.docType] : '-')}">${c ? xmlText(c.docNumber) : '-'}</cbc:ID></cac:PartyIdentification><cac:PartyLegalEntity><cbc:RegistrationName>${xmlText(customerName)}</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>`,
   ];
   if (discountBase > 0) {
     parts.push(`<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReasonCode>02</cbc:AllowanceChargeReasonCode><cbc:MultiplierFactorNumeric>${(discountBase / sumBase).toFixed(5)}</cbc:MultiplierFactorNumeric>${amt('Amount', discountBase)}${amt('BaseAmount', sumBase)}</cac:AllowanceCharge>`);
@@ -111,7 +117,8 @@ export function boletaUbl(b: Boleta): string {
     );
   });
   parts.push('</Invoice>');
-  return parts.join('\n');
+  // Sin saltos entre etiquetas: lo que se firma es exactamente este texto (sin la declaración XML).
+  return parts[0] + '\n' + parts.slice(1).join('');
 }
 
 /**

@@ -52,13 +52,13 @@ describe('XML UBL 2.1 de la boleta', () => {
       '<cbc:ID schemeID="6">20000000001</cbc:ID>',
       '<cbc:ID schemeID="-">-</cbc:ID>',
       '<cbc:PayableAmount currencyID="PEN">11.00</cbc:PayableAmount>',
-      '<ext:ExtensionContent/>',
+      '<ext:ExtensionContent></ext:ExtensionContent>',
       '<cbc:InvoicedQuantity unitCode="KGM">0.25</cbc:InvoicedQuantity>',
     ]) expect(xml).toContain(t);
   });
 
   it('escapa el texto: nada del nombre de un producto puede romper el XML', () => {
-    expect(xml).toContain('Queso fresco &lt;Arequipa&gt; &amp; &quot;Cía&quot;');
+    expect(xml).toContain('Queso fresco &lt;Arequipa&gt; &amp; "Cía"');
     expect(xmlText('a\u0001b')).toBe('ab');
   });
 

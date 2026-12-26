@@ -98,9 +98,11 @@ const soles = (c: Cents) => (c / 100).toFixed(2);
  * Texto del QR de SUNAT: RUC | tipo (03 = boleta) | serie | número | IGV | total | fecha (AAAA-MM-DD) | tipo doc. del
  * cliente | número |. El resumen (hash) de la firma se agrega cuando haya envío a SUNAT.
  */
-export function sunatQrText(b: Boleta, dayOf: (iso: string) => string = localDayKey): string {
+export function sunatQrText(b: Boleta, dayOf: (iso: string) => string = localDayKey, digestValue?: string): string {
   const doc = b.customer ? [DOC_CODE[b.customer.docType], b.customer.docNumber] : ['-', '-'];
-  return [b.ruc, '03', b.serie, String(b.numero).padStart(8, '0'), soles(b.igvCents), soles(b.totalCents), dayOf(b.issuedAt), ...doc, ''].join('|');
+  // Con la boleta firmada (bloque 251) se agrega el valor resumen (DigestValue de la firma).
+  const hash = digestValue ? [digestValue] : [];
+  return [b.ruc, '03', b.serie, String(b.numero).padStart(8, '0'), soles(b.igvCents), soles(b.totalCents), dayOf(b.issuedAt), ...doc, ...hash, ''].join('|');
 }
 
 // ---------------------------------------------------------------------------------------------------------------

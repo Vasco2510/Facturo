@@ -958,6 +958,8 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     prueba propio, zip y `sendBill` al servicio beta (gratis, usuario de pruebas de SUNAT), CDR guardado con la venta, el
     resumen (hash) de la firma en el QR. En el Worker o en una función de Supabase, nunca la clave del certificado en el
     navegador ni en el repo. Terminado: pruebas del XML contra el esquema y una boleta aceptada por el beta.
+    (2026-12-26: XML canónico, firma XMLDSig, zip y `sendBill` hechos; la boleta B001-1 fue ACEPTADA por el beta. Falta
+    la fase 4: endpoint en el Worker que firme y envíe, CDR guardado con la venta y su estado en la pantalla de la boleta.)
 252. [necesita a V45C0: pago — certificado digital u OSE/PSE, ambos con costo] **Boletas con valor legal.** Con el RUC real del
     negocio: certificado digital propio (SEE del contribuyente) o un OSE/PSE, alta en SUNAT de la emisión electrónica, quitar
     el sello de prueba (`BOLETA_CONFIG.test = false`), serie propia. Decidir proveedor y pagarlo es de V45C0.

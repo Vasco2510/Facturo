@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 251 (fases 2 y 3): firma XMLDSig y envío al beta de SUNAT — boleta ACEPTADA
+- `domain/ublBoleta.ts`: el XML ahora sale ya en forma canónica C14N (sin saltos entre etiquetas, `<x></x>`, escapes de C14N; `xmlAttr`), así la firma se calcula sobre el mismo texto.
+- `domain/ublSign.ts`: firma enveloped dentro de `ext:ExtensionContent` (C14N 1.0, SHA-256, RSA-SHA256, `Id="SignatureSP"`, certificado en `KeyInfo`), sin paquetes de XML.
+  - `signUbl(xml, signer)`: el firmante se inyecta (WebCrypto en el servidor, `webCryptoSigner(pemClave, pemCert)`); la clave nunca va al navegador ni al repo.
+  - `verifySignedUbl` la comprueba antes de enviar; `unsignableReason` rechaza XML ajeno, ya firmado o no canónico.
+  - Validada también con un verificador independiente (Java `javax.xml.crypto`: firma y referencia válidas) y la C14N de lxml (idéntica).
+- `sunatQrText(b, dayOf, digestValue)` agrega el valor resumen al QR cuando la boleta está firmada.
+- `domain/zip.ts`: zip mínimo sin paquetes (escribe «store», lee store/deflate con `DecompressionStream`, CRC-32).
+- `domain/sunatSend.ts`: SOAP `sendBill` con WS-Security (beta: `<RUC>MODDATOS`/`MODDATOS`, públicos), lee el CDR (código, descripción, observaciones) o el Fault con su código; `fetch` inyectado, plazo de 20 s, textos en español.
+- Prueba real (no corre en `npm test`; `SUNAT_BETA_DIR=<carpeta con key.pem/cert.pem de prueba>`): la boleta B001-1 con el RUC de prueba y un certificado autofirmado fue **aceptada por el beta de SUNAT** (código 0, sin observaciones). El certificado de prueba vive solo en el scratchpad.
+- Falta (fase 4): endpoint en el Worker que firme y envíe (certificado de prueba como secreto), guardar el CDR con la venta y mostrar el estado en la boleta.
+- Pruebas:
+  - `npm test`: 1598 pasan (2 omitidas: las de muestra y beta real).
+  - `npm run build`: OK. Lint: 0 errores.
+
 ## 2026-12-25 18:40 UTC — Bloque 253 (parte 1): unir líneas del proveedor con productos + lector con Claude
 - `domain/productMatch.ts`: `matchSupplierLine` une por código de barras, luego por el código del proveedor ya asociado (mapa por parámetro; falta guardarlo), luego por marca + presentación normalizada (`presentationOf`: 500 ML = 0.5 LT = 500ML = 500MLX12), y por último por nombre.
 - `presentationClash` no une nunca una presentación ni una variante distinta, ni un «PERSONAL» que no dice cuánto trae.
