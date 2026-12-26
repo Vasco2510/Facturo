@@ -13,7 +13,7 @@ import type { KeyValueStore } from './domain/cartStorage';
 import type { User } from './domain/users';
 import { useSettings } from './settings/SettingsContext';
 import { SessionProvider } from './session/SessionContext';
-import { resolveNav, visibleModules, type AppModule, type ModuleSection } from './domain/access';
+import { APP_MODULES, resolveNav, visibleModules, type AppModule, type ModuleSection } from './domain/access';
 import { headerNameOf } from './domain/texts';
 import {
   clearRemembered,
@@ -27,6 +27,8 @@ import {
   type RememberedSession,
 } from './domain/rememberedSession';
 import { Ico } from './components/Ico';
+import { BottomNav, SideNav } from './components/AppNav';
+import { showBottomNav } from './domain/appShell';
 import { EXIT_WINDOW_MS, backStep, leavePlace, showBackArrow, type BackStep, type NavPlace } from './domain/backNav';
 import { haptic } from './domain/haptics';
 import { backStack, useBackClose, useOverlayCount } from './session/backStack';
@@ -45,7 +47,7 @@ function browserStore(kind: 'sessionStorage' | 'localStorage'): KeyValueStore {
 }
 const sessionStore = () => browserStore('sessionStorage');
 
-const MODULE_IDS: readonly AppModule[] = ['caja', 'vitrina', 'cuentas', 'finanzas', 'equipo'];
+const MODULE_IDS: readonly AppModule[] = APP_MODULES.map((m) => m.id);
 
 /**
  * Bloque 221: dónde vive la sesión recordada según la preferencia de este equipo (0 = solo la pestaña). Se lee cada
@@ -254,9 +256,16 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   };
   backRef.current = doBack;
 
+  // Bloque 256: barra lateral en PC, barra inferior en el celular (domain/appShell.ts).
+  const navCurrent = pinOpen ? null : home || !nav ? { module: 'inicio' as const } : { module: nav.module.id, section: nav.section };
+  const goModule = (m: AppModule) => go(m, lastSection[m] ?? modules.find((x) => x.id === m)!.sections[0].id);
+  const bottom = showBottomNav(pinOpen ? { kind: 'pin' } : home || !nav ? { kind: 'inicio' } : { kind: 'pantalla', section: nav.section });
+
   return (
-    <div className="app">
-      {/* Bloque 233: una sola línea. Inicio · «Nombre – Rol» · módulos (solo en pantallas anchas) · menú. */}
+    <div className={`app shell${bottom ? ' has-bnav' : ''}`}>
+      <SideNav modules={modules} current={navCurrent} onHome={() => goHome()} onModule={goModule} onSection={(m, s) => go(m, s)} brand={brand} inert={menuOpen} />
+      <div className="shell-main">
+      {/* Bloque 233: una sola línea. Atrás · Inicio · «Nombre – Rol» · menú. Los módulos van en las barras (bloque 256). */}
       <header className="topbar" inert={menuOpen || undefined}>
         {showBackArrow(here, overlays) && (
           <button type="button" className="topbar-back" onClick={() => void doBack()} aria-label="Atrás" title="Atrás">
@@ -267,17 +276,6 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
           {settings.logo ? <img src={settings.logo} alt="" className="logo" /> : <Ico name="inicio" />}
         </button>
         <span className="topbar-who">{whoLine(current)}</span>
-        <nav className="tabs modules" aria-label="Módulos">
-          {modules.map((m) => (
-            <button
-              key={m.id}
-              className={!pinOpen && !home && nav?.module.id === m.id ? 'selected' : ''}
-              onClick={() => go(m.id, lastSection[m.id] ?? m.sections[0].id)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </nav>
         <button type="button" className="topbar-menu" aria-label="Menú" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="app-menu" onClick={() => setMenuOpen(true)}>
           <Ico name="menu" />
         </button>
@@ -291,7 +289,7 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
           onlyOnePerson={Boolean(onlyUserId)}
           account={account}
           onHome={() => goHome()}
-          onModule={(m) => go(m, lastSection[m] ?? modules.find((x) => x.id === m)!.sections[0].id)}
+          onModule={goModule}
           onConfigure={() => go('equipo', 'configuracion')}
           onPin={openPin}
           onLock={logout}
@@ -317,6 +315,8 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
           </div>
         </main>
       </SessionProvider>
+      </div>
+      {bottom && <BottomNav modules={modules} current={navCurrent} onHome={() => goHome()} onModule={goModule} inert={menuOpen} />}
     </div>
   );
 }

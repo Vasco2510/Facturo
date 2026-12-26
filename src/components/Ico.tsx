@@ -6,6 +6,10 @@
  */
 import {
   ArrowLeft,
+  BookOpen,
+  ShoppingCart,
+  Users,
+  Wallet,
   Camera,
   ClipboardPaste,
   Cloud,
@@ -64,6 +68,11 @@ const ICONS = {
   usuario: UserRound,
   papelera: Trash2,
   atras: ArrowLeft,
+  // Bloque 256: íconos de los módulos (barra lateral y barra inferior).
+  caja: ShoppingCart,
+  cuaderno: BookOpen,
+  dinero: Wallet,
+  equipo: Users,
   mas: Ellipsis,
 } satisfies Record<string, LucideIcon>;
 

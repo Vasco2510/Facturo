@@ -501,12 +501,12 @@ button.selected { box-shadow: var(--shadow-1); }
 .card:hover.raise, .login-user:hover { box-shadow: var(--shadow-2); }
 
 /* Vidrio difuminado SOLO en la cabecera y los diálogos; sin respaldo de difuminado el fondo es sólido. */
-.app > header { position: sticky; top: 0; z-index: 8; background: var(--grad-header), var(--header); border: 1px solid var(--border-soft); box-shadow: var(--shadow-1); border-radius: var(--radius-lg); }
+:is(.app, .shell-main) > header { position: sticky; top: 0; z-index: 8; background: var(--grad-header), var(--header); border: 1px solid var(--border-soft); box-shadow: var(--shadow-1); border-radius: var(--radius-lg); }
 .dialog { background: var(--card); border: 1px solid var(--glass-border); box-shadow: var(--shadow-3); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
 .dialog-backdrop { background: var(--glass-scrim); }
 @media (min-width: 700px) { .dialog { border-radius: var(--radius-dialog); } }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .app > header { background: var(--glass-header); color: var(--on-glass); -webkit-backdrop-filter: saturate(1.4) blur(var(--glass-blur)); backdrop-filter: saturate(1.4) blur(var(--glass-blur)); }
+  :is(.app, .shell-main) > header { background: var(--glass-header); color: var(--on-glass); -webkit-backdrop-filter: saturate(1.4) blur(var(--glass-blur)); backdrop-filter: saturate(1.4) blur(var(--glass-blur)); }
   .dialog:not(.dialog-full) { background: var(--glass-card); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
   .dialog-backdrop { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 }
@@ -546,8 +546,8 @@ button.selected { box-shadow: var(--shadow-1); }
    Solo variables del tema (nada de colores fijos). La Caja va plana: sin difuminado ni sombras pesadas. */
 
 /* Cabecera: marca clara y módulos como pestañas grandes, legibles a distancia. */
-.app > header { padding: 0.55rem 0.9rem; gap: 0.75rem 1rem; }
-.app > header .brand strong { font-size: 1.25rem; letter-spacing: 0.01em; }
+:is(.app, .shell-main) > header { padding: 0.55rem 0.9rem; gap: 0.75rem 1rem; }
+:is(.app, .shell-main) > header .brand strong { font-size: 1.25rem; letter-spacing: 0.01em; }
 .tabs.modules { gap: 0.4rem; }
 .tabs.modules button { min-height: var(--tap); padding: 0.5rem 1rem; font-weight: 600; border-radius: var(--radius-btn); background: transparent; color: inherit; border-color: transparent; }
 .tabs.modules button:hover:not(.selected) { background: var(--surface-3); color: var(--text); }
@@ -625,8 +625,8 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
    Solo variables del tema (nada de colores fijos). La Caja va plana: sin difuminado ni sombras pesadas. */
 
 /* Cabecera: marca clara y módulos como pestañas grandes, legibles a distancia. */
-.app > header { padding: 0.55rem 0.9rem; gap: 0.75rem 1rem; }
-.app > header .brand strong { font-size: 1.25rem; letter-spacing: 0.01em; }
+:is(.app, .shell-main) > header { padding: 0.55rem 0.9rem; gap: 0.75rem 1rem; }
+:is(.app, .shell-main) > header .brand strong { font-size: 1.25rem; letter-spacing: 0.01em; }
 .tabs.modules { gap: 0.4rem; }
 .tabs.modules button { min-height: var(--tap); padding: 0.5rem 1rem; font-weight: 600; border-radius: var(--radius-btn); background: transparent; color: inherit; border-color: transparent; }
 .tabs.modules button:hover:not(.selected) { background: var(--surface-3); color: var(--text); }
@@ -947,7 +947,7 @@ header button.link.selected { font-weight: 700; }
 .live-link { font-size: 0.85em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
 
 /* Bloque 233: franja superior de una línea y menú de la app (diseño minimalista). */
-.app > header.topbar { flex-wrap: nowrap; align-items: center; gap: 0.5rem; padding: 0.3rem 0.5rem; }
+:is(.app, .shell-main) > header.topbar { flex-wrap: nowrap; align-items: center; gap: 0.5rem; padding: 0.3rem 0.5rem; }
 .topbar-home, .topbar-menu { flex: none; display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0.3rem; background: transparent; color: inherit; border-color: transparent; box-shadow: none; }
 .topbar-home .ico, .topbar-menu .ico { width: 1.45em; height: 1.45em; }
 .topbar-home .logo { height: 30px; width: auto; max-width: 64px; object-fit: contain; }
@@ -1125,3 +1125,59 @@ code { overflow-wrap: anywhere; }
 .live-total { font-size: var(--total-size, 1.4rem); border-top: 1px solid var(--border); padding-top: 0.5rem; }
 .live-public-head { display: flex; flex-direction: column; gap: 0.2rem; }
 .live-boleta { align-self: stretch; display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: var(--radius, 8px); background: var(--btn); background-image: var(--grad-btn); color: var(--on-btn); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-1); }
+
+/* ===== Bloque 256: distribución como las apps del mercado (Shopify POS, Square, Loyverse) =====
+   PC (≥ 1024 px): barra lateral fija con la marca, Inicio, los módulos y las pantallas del módulo abierto; el contenido
+   usa el ancho que queda. Celular y tableta: franja superior corta y barra inferior de 5 botones (se oculta en Caja y
+   Registrar, que tienen su propia barra abajo). Solo variables del tema. */
+:root { --bnav-h: 60px; }
+.side-nav, .bottom-nav { display: none; }
+.shell-main { min-width: 0; }
+@media (max-width: 1023px) {
+  .app.has-bnav { padding-bottom: calc(var(--bnav-h) + env(safe-area-inset-bottom, 0px) + 0.75rem); }
+  .bottom-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; min-height: var(--bnav-h); padding: 0.25rem max(0.25rem, env(safe-area-inset-left, 0px)) calc(0.25rem + env(safe-area-inset-bottom, 0px)); background: var(--surface-1, var(--card)); color: var(--text); border-top: 1px solid var(--border-soft); box-shadow: var(--shadow-2, none); }
+  .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 52px; padding: 0.2rem 0.1rem; background: transparent; color: var(--text); border: 0; box-shadow: none; font-size: 0.75rem; font-weight: 600; border-radius: var(--radius-btn); }
+  .bottom-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottom-nav button .ico { width: 2.6rem; height: 1.7rem; padding: 0.2rem 0.6rem; border-radius: 999px; }
+  .bottom-nav button.selected { font-weight: 800; }
+  .bottom-nav button.selected .ico { background: var(--accent); color: var(--on-accent); }
+  .bottom-nav button:hover:not(.selected) .ico { background: var(--surface-3); }
+  /* Inicio: «Escanear / Vender» quedan encima de la barra. */
+  .app.has-bnav .home-actions { bottom: calc(var(--bnav-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: 0.6rem; }
+  .app.has-bnav .back-hint { bottom: calc(var(--bnav-h) + 4.5rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 1024px) {
+  .app.shell { max-width: none; margin: 0; padding: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; min-height: 100vh; }
+  .side-nav { display: flex; flex-direction: column; gap: 0.75rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 0.9rem 0.7rem 1.2rem; background: var(--grad-header), var(--header); color: var(--on-header); border-right: 1px solid var(--border-soft); }
+  .side-brand .brand { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.4rem 0.6rem; border-bottom: 1px solid color-mix(in srgb, var(--on-header) 20%, transparent); }
+  .side-brand .brand strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+  .side-brand .logo { height: 36px; width: auto; max-width: 96px; object-fit: contain; }
+  .side-list, .side-sections { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .side-list button { width: 100%; display: flex; align-items: center; gap: 0.65rem; justify-content: flex-start; text-align: left; min-height: var(--tap); padding: 0.45rem 0.7rem; background: transparent; color: inherit; border-color: transparent; box-shadow: none; font-weight: 600; border-radius: var(--radius-btn); }
+  .side-list button .ico { width: 1.25em; height: 1.25em; flex: none; }
+  .side-list button:hover:not(.selected) { background: color-mix(in srgb, var(--on-header) 12%, transparent); }
+  .side-list > li > button.selected { background: var(--accent); color: var(--on-accent); }
+  .side-sections { margin: 0.2rem 0 0.5rem 1.6rem; padding-left: 0.5rem; border-left: 1px solid color-mix(in srgb, var(--on-header) 25%, transparent); }
+  .side-sections button { min-height: 36px; padding: 0.3rem 0.6rem; font-weight: 500; font-size: 0.92rem; }
+  .side-sections button.selected { background: var(--surface-1, var(--card)); color: var(--text); font-weight: 700; }
+  .shell-main { width: 100%; max-width: 1320px; margin: 0 auto; padding: 0.75rem 1.5rem 2rem; }
+  /* La franja queda arriba del contenido (Atrás · Inicio · quién · menú); los módulos ya están a la izquierda. */
+  .shell-main > header.topbar { border-radius: var(--radius-lg); }
+  /* Las pantallas del módulo están en la barra lateral. */
+  .module > nav.tabs.small { display: none; }
+}
+
+/* Bloque 256: login, nombres largos (correos) sin salirse de la tarjeta. */
+.login-users { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.login-user { min-width: 0; }
+.login-user > * { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.login { width: min(640px, 100%); box-sizing: border-box; }
+
+/* Bloque 256: en el celular la tarjeta de producto va en fila (foto chica a la izquierda), como las listas de las apps. */
+@media (max-width: 599px) {
+  .product-grid { grid-template-columns: minmax(0, 1fr); }
+  .product-card { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 0.7rem; row-gap: 0.4rem; align-items: start; }
+  .product-card > :not(.product-card-photo) { grid-column: 2; min-width: 0; }
+  .product-card > .actions, .product-card > .product-card-history, .product-card > .quick-edit { grid-column: 1 / -1; }
+  .product-card-photo { width: 72px; height: 72px; aspect-ratio: auto; font-size: 1.6rem; }
+}

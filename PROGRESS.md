@@ -3,6 +3,19 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 256: distribución responsive (barra lateral en PC, barra inferior en el celular)
+- Pedido de V45C0: que todo sea responsive en celular y PC, con una distribución de apps que ya están en el mercado; y que se termine `ai-proxy`.
+- `domain/appShell.ts` (`bottomNavItems`, `showBottomNav`) + `components/AppNav.tsx` (`SideNav`, `BottomNav`); `App.tsx` arma `.app.shell` → barra lateral + `.shell-main` (franja, avisos, contenido) + barra inferior.
+  - PC ≥ 1024 px: barra lateral con marca, Inicio, módulos con ícono y las pantallas del módulo abierto; contenido hasta 1320 px; las pestañas del módulo se ocultan.
+  - Celular: barra inferior de 5 botones (Inicio + 4 módulos, el abierto siempre visible), oculta en Caja y Registrar; «Escanear / Vender» de Inicio quedan encima.
+- Arreglos:
+  - «¿Quién entra?»: un nombre largo (correo) se salía de su tarjeta;
+  - en el celular la tarjeta de producto va en fila con la foto chica (la lista de Vitrina mide la mitad);
+  - `MODULE_IDS` no tenía `almacen` (la sesión recordada en Almacén volvía a Caja): ahora sale de `APP_MODULES`.
+- e2e: `pantallas` lee los módulos de la barra lateral; `venta` cierra la boleta con «Listo» antes de seguir (antes era una carrera con la carga diferida de la boleta).
+- `ai-proxy` publicada en Supabase con las tareas `transcribir` y `ordenar` del bloque 254 (la CLI 3.8 pide `--remote=<ref>`; el ref se lee de `supabase/.temp/linked-project.json`).
+- Pruebas: `npm test` 1623 pasan; e2e: 48 pasan + la de venta corregida; build OK; lint 0 errores.
+
 ## 2026-12-26 UTC — Bloque 255: carrito en vivo con QR para el cliente
 - Pedido de V45C0: un QR pequeño que el cliente escanea para ver en vivo lo que compra; 7 días si se confirma la venta, 60 min si no.
 - `domain/liveCart.ts` (puro, compartido por el Worker y Vite): API `/api/vivo` (crear solo desde el mismo origen, leer con `?v=` → `{same:true}` si no cambió, escribir con token Bearer), `cleanSnapshot` estricto (el total debe cuadrar), límites por IP, estados abierta/confirmada/cancelada, vencimiento 60 min / 7 días desde la confirmación.

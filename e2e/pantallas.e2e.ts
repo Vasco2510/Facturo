@@ -10,9 +10,8 @@ test('todas las pantallas cargan sin errores, sin problemas de accesibilidad nue
   await followBrowserColorMode(page, info);
 
   const dir = `.cache/capturas/${info.project.name}`;
-  const modulesNav = page.getByRole('navigation', { name: 'Módulos' });
-  // En el celular la franja no muestra los módulos (bloque 233): se leen por su texto y se llega por el menú.
-  const moduleLabels = (await page.locator('nav[aria-label="Módulos"] button').allTextContents()).map((t) => t.trim()).filter(Boolean);
+  // Bloque 256: la lista completa de módulos está en la barra lateral (oculta en el celular, se lee por su texto).
+  const moduleLabels = (await page.locator('.side-list > li > button').allTextContents()).map((t) => t.trim()).filter((t) => t && t !== 'Inicio');
   expect(moduleLabels.length).toBeGreaterThanOrEqual(4);
 
   let shots = 0;

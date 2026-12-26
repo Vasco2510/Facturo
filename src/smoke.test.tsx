@@ -86,7 +86,10 @@ describe('pantallas (render en servidor)', () => {
     expect(html.replace(/<!-- -->/g, '')).toContain('<span class="topbar-who">Dueño</span>');
     expect(html).toContain('aria-label="Menú"');
     expect(html).not.toContain('Mi PIN');
-    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`>${label}</button>`);
+    // Bloque 256: los módulos van en la barra lateral (PC); en Caja no hay barra inferior (tiene su barra de cobro).
+    for (const label of ['Almacén', 'Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(html).toContain(`<span>${label}</span></button>`);
+    expect(html).toContain('class="side-nav"');
+    expect(html).not.toContain('class="bottom-nav"');
     const { AppMenu } = await import('./components/AppMenu');
     const noop0 = () => {};
     const menuProps = { user: { name: 'Rosa', role: 'vendedor' as const }, modules: visibleModules(users[0]), current: 'caja' as const, canConfigure: true, onlyOnePerson: false, onHome: noop0, onModule: noop0, onConfigure: noop0, onPin: noop0, onLock: noop0, onClose: noop0 };
@@ -347,8 +350,8 @@ describe('pantallas (render en servidor)', () => {
     const vendor = asUser(ana.id);
     expect(vendor).toContain('Cobrar');
     // Su historial y su turno están en Cuentas (bloque 110).
-    expect(vendor).toContain('>Cuentas</button>');
-    for (const label of ['Vitrina', 'Finanzas', 'Equipo']) expect(vendor).not.toContain(`>${label}</button>`);
+    expect(vendor).toContain('<span>Cuentas</span></button>');
+    for (const label of ['Vitrina', 'Finanzas', 'Equipo']) expect(vendor).not.toContain(`<span>${label}</span></button>`);
     expect(vendor).toContain('Descuento a la venta');
     // Si nadie más que el vendedor tiene PIN, nadie puede autorizar: el botón no aparece.
     const alone = team.filter((u) => u.id === ana.id || u.id === owner.id);
@@ -485,7 +488,7 @@ describe('pantallas (render en servidor)', () => {
     // Administrador sin configuración, respaldo ni equipo: entra a Admin y ve solo lo suyo.
     team = await repo.listUsers();
     const admin = asUser(mia.id);
-    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(admin).toContain(`>${label}</button>`);
+    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(admin).toContain(`<span>${label}</span></button>`);
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({

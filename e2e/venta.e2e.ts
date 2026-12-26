@@ -19,6 +19,8 @@ test('escanear dos productos, cobrar en efectivo y ver la venta en el historial'
   await expect(page.getByRole('heading', { name: /Cobrar S\/\s?11\.10/ })).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar venta' }).click();
   await expect(page.getByText(/Venta #1 registrada/)).toBeVisible();
+  // La boleta se abre sola al confirmar (bloque 249): se cierra con «Listo», como haría quien vende.
+  await page.getByRole('button', { name: 'Listo', exact: true }).click();
 
   await goTo(page, 'Cuentas', 'Historial');
   await expect(page.locator('main')).toContainText('11.10');

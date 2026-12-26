@@ -981,8 +981,8 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     con visión (`ai-proxy` tarea `transcribir`) y otra más simple lo ordena en productos (`ordenar`, gpt-oss-20b
     primero); sin IA que ordene, lo ordenan las reglas; sin texto, la lectura en un paso; siempre queda a mano. Lo
     identificado se revisa en la plantilla y al aplicarlo sube el stock (lógica de Cuentas › Comprobantes). Migración
-    0039 (nombres de módulos). Pendiente fuera del bloque: desplegar `ai-proxy` con las tareas nuevas (hasta entonces la
-    app usa la lectura en un paso) y guardar el texto copiado con el pedido.
+    0039 (nombres de módulos). `ai-proxy` con las tareas nuevas publicada el 2026-12-26. Pendiente fuera del bloque:
+    guardar el texto copiado con el pedido.
 255. [hecho 2026-12-26] **Carrito en vivo: QR para que el cliente vea su compra mientras se pasa.**
     Pedido de V45C0 el 2026-12-26. En Caja, con productos en la lista, aparece un QR pequeño (se agranda al tocarlo); el
     cliente lo escanea y ve en su celular cada producto, el descuento y el total, al instante (consulta cada 2,5 s solo
@@ -991,6 +991,15 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     puede escribirlo (token guardado como SHA-256). Servidor: ruta `/api/vivo` del Worker con un Durable Object SQLite
     por carrito que se borra solo con una alarma al vencer (`LiveCartStore`, `VIVO_DB`); en `npm run dev` una copia en
     memoria. Publicado por Workers Builds al subir el commit (2026-12-26 16:37 UTC).
+256. [hecho 2026-12-26] **Distribución responsive como las apps del mercado.** Pedido de V45C0 el 2026-12-26 («el sistema
+    debe ser responsive en todas sus secciones; apliquemos una distribución de apps que ya están en el mercado»).
+    PC (≥ 1024 px): barra lateral fija con la marca, Inicio, los módulos con ícono y las pantallas del módulo abierto
+    (como Shopify o Square); el contenido usa el ancho que queda (hasta 1320 px) y las pestañas del módulo se ocultan.
+    Celular y tableta: franja superior corta y barra inferior de 5 botones (Inicio + 4 módulos, el abierto siempre
+    visible; el resto en el menú), oculta en Caja y Registrar, que tienen su barra de acción abajo. Lógica en
+    `domain/appShell.ts`, dibujo en `components/AppNav.tsx`. Arreglos: el nombre largo (correo) ya no se sale de su
+    tarjeta en «¿Quién entra?»; en el celular la tarjeta de producto va en fila con foto chica (la lista mide la mitad);
+    la sesión recordada en Almacén volvía a Caja (`MODULE_IDS` sin `almacen`). Siguiente paso de diseño: bloques 207–213.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
