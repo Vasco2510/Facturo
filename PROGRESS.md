@@ -12,7 +12,7 @@ Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque
   - el service worker ya no guarda en caché nada de `/api/` (antes `/api/precios` podía quedar viejo);
   - el botón «+1» de la lista se anuncia «+1 <producto>» (axe: nombre accesible distinto del texto visible).
 - Pruebas: `npm test` 1619 pasan; e2e nuevo `e2e/vivo.e2e.ts` (dos páginas: caja y cliente); build OK; lint 0 errores.
-- Pendiente: `wrangler deploy` para crear el Durable Object en producción.
+- Publicado: Workers Builds compiló y publicó el commit solo (2026-12-26 16:37 UTC), no hizo falta `wrangler deploy` a mano.
 
 ## 2026-12-26 UTC — Bloque 254: Almacén › Pedidos (facturas de proveedores leídas con IA en dos pasos)
 - Pedido de V45C0: un módulo tipo ERP para el dueño y el admin; primera sección = el procesamiento de pedidos y facturas.

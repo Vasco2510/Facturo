@@ -990,7 +990,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     el enlace a su boleta. Sin datos del cliente; el enlace es un id aleatorio de 128 bits y solo la caja que lo creó
     puede escribirlo (token guardado como SHA-256). Servidor: ruta `/api/vivo` del Worker con un Durable Object SQLite
     por carrito que se borra solo con una alarma al vencer (`LiveCartStore`, `VIVO_DB`); en `npm run dev` una copia en
-    memoria. Pendiente fuera del bloque: `wrangler deploy` (migración v2 del Durable Object) para que funcione en el sitio.
+    memoria. Publicado por Workers Builds al subir el commit (2026-12-26 16:37 UTC).
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
