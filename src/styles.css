@@ -1181,3 +1181,34 @@ code { overflow-wrap: anywhere; }
   .product-card > .actions, .product-card > .product-card-history, .product-card > .quick-edit { grid-column: 1 / -1; }
   .product-card-photo { width: 72px; height: 72px; aspect-ratio: auto; font-size: 1.6rem; }
 }
+
+/* Bloque 258: pasar la factura al inventario paso a paso. 2 productos a la vez (uno sobre otro en el celular). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.guided { display: grid; gap: 0.75rem; }
+.guided-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+@media (min-width: 900px) { .guided-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.guided-card { display: grid; gap: 0.6rem; align-content: start; padding: 0.9rem; border: 1px solid var(--border-soft); border-radius: var(--radius-lg, var(--radius-card)); background: var(--surface-1, var(--card)); box-shadow: var(--shadow-1, none); min-width: 0; }
+.guided-card.done { border-color: var(--go); border-width: 2px; }
+.guided-card.skipped { opacity: 0.75; }
+.guided-read { display: grid; gap: 0.15rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--border); }
+.guided-read strong { overflow-wrap: anywhere; }
+.guided-field, .guided-summary, .guided-registered { display: grid; gap: 0.45rem; }
+.guided-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.3rem; }
+.guided-steps li { flex: 1; height: 6px; border-radius: 999px; background: var(--border); }
+.guided-steps li.confirmado, .guided-steps li.editado { background: var(--go); }
+.guided-steps li.actual { outline: 2px solid var(--accent); outline-offset: 1px; }
+.guided-label { margin: 0; font-weight: 700; font-size: 1.05rem; }
+.guided-value { margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 1.35rem; overflow-wrap: anywhere; }
+.guided-note { margin: 0; font-size: 0.9rem; }
+.guided-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.guided-actions .icon-btn { display: inline-grid; place-items: center; min-height: max(48px, var(--tap)); border-radius: var(--radius-btn); }
+.guided-actions .icon-btn .ico { width: 1.5em; height: 1.5em; }
+.guided-actions .guided-edit { background: var(--edit); color: var(--on-edit); border-color: var(--edit); }
+.guided-actions .guided-ok { background: var(--go); color: var(--on-go); border-color: var(--go); }
+.guided-editor { display: grid; gap: 0.5rem; }
+.guided-editor label { display: grid; gap: 0.2rem; }
+.guided-dl { margin: 0; display: grid; gap: 0.3rem; }
+.guided-dl > div { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft); padding-bottom: 0.25rem; }
+.guided-dl dt { color: var(--muted); }
+.guided-dl dd { margin: 0; font-weight: 600; display: flex; gap: 0.4rem; align-items: center; overflow-wrap: anywhere; }
+.guided-pages { justify-content: space-between; align-items: center; }

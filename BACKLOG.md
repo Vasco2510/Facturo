@@ -1006,6 +1006,19 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     las 13 fotos reales contra lo transcrito a mano: Hy4 Flash 20/26 líneas bien, ~2 s y ~US$0.0002 por factura (13
     fotos ≈ US$0.003); Groq gratis 12/25; GLM 5.3 Flash rechaza imágenes; Inkling 2 Mini se corta. Hy4 Flash va primero
     en la cadena de visión de `ai-proxy`, y Pedidos lee primero en un solo paso (los dos pasos quedan de respaldo).
+258. [hecho 2026-12-26] **Pasar la factura al inventario paso a paso.** Pedido de V45C0 el 2026-12-26: el proveedor
+    escribe «0.15» para 15 unidades sueltas y «CAX30» para la caja de 30; la IA lo interpreta y el encargado lo revisa
+    campo por campo. Almacén › Pedidos › «Pasar al inventario paso a paso»: 2 productos a la vez; por cada uno, lo leído
+    en la factura y luego producto del catálogo → unidades por caja → unidades que llegan → costo por unidad con IGV,
+    con flechas atrás/adelante, lápiz mostaza para corregir y check verde para confirmar; resumen y «Registrar en BD»
+    (guarda la línea en el borrador del pedido) con «Borrar registro» para quitarla si luego se ve un error; al final
+    «Revisar y sumar al inventario» abre la revisión de siempre (el stock se suma una sola vez). Terminado:
+    `domain/guidedIntake.test.ts`, prueba de humo y e2e de Pedidos.
+259. [todo] **Caja: un solo «Escanear», buscador único y varias ventas a la vez.** Pedido de V45C0 el 2026-12-26:
+    «Agregar» y «Cámara» pasan a ser un botón «Escanear» con ícono de escáner; el campo de código también busca por
+    nombre, categoría o presentación (1 L, gramos…) y se quita el otro buscador; varias ventas abiertas en simultáneo
+    con una barrita mínima arriba (una por cliente, nombrada por su producto más raro, se expande para ver la lista).
+    Terminado: pruebas del dominio, prueba de humo y e2e de la caja.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.

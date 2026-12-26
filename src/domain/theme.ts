@@ -173,6 +173,8 @@ function warnBg(t: Theme): string {
 
 /** Verde de acción positiva (bloque 236): con texto blanco da 5:1 de contraste. */
 export const GO_GREEN = '#15803d';
+/** Bloque 258: amarillo mostaza del lápiz «editar la sugerencia de la IA». Fijo, como el verde de «seguir». */
+export const EDIT_MUSTARD = '#d4a017';
 
 /**
  * Texto secundario (bloque 244): la mezcla de siempre (45 % hacia la tarjeta) se oscurece/aclara hacia el texto hasta
@@ -205,6 +207,8 @@ export function themeToCssVars(t: Theme): Record<string, string> {
     // Bloque 236: verde de «seguir / completar» (botón «Completar ficha»). Fijo, como el destello de lectura.
     '--go': GO_GREEN,
     '--on-go': readableOn(GO_GREEN),
+    '--edit': EDIT_MUSTARD,
+    '--on-edit': readableOn(EDIT_MUSTARD),
     '--bg': t.background,
     '--card': t.surface,
     '--text': t.text,

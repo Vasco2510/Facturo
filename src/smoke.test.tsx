@@ -634,4 +634,32 @@ describe('puerta de la nube (render en servidor)', () => {
     expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=abcdefghijklmnopqrstuv' }))).toContain('Cargando tu compra');
     expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=roto' }))).toContain('El enlace no es válido');
   });
+
+  it('bloque 258: pasar la factura al inventario paso a paso (2 productos, lápiz y check)', async () => {
+    fakeBrowser();
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { GuidedIntake } = await import('./components/almacen/GuidedIntake');
+    const { emptyPurchaseForm } = await import('./domain/purchaseDraft');
+    const products = [
+      { id: '1', barcode: '7750000000011', name: 'Galleta Kris 350 g', priceCents: 300, stock: 10, unit: 'und' as const, active: true, minStock: 0 },
+      { id: '2', barcode: '7750000000028', name: 'Gaseosa Inca Kola 500 ml', priceCents: 300, stock: 10, unit: 'und' as const, active: true, minStock: 0 },
+    ];
+    const read = {
+      supplierName: 'CYNKAT S.A.C.',
+      number: 'B090-1',
+      pricesIncludeIgv: true,
+      lines: [
+        { description: 'GALLETA KRIS GR 350 RDZ', quantity: 0.15, quantityText: '0.15', unitLabel: 'CAX30', unitValueCents: 3678, amountCents: 1839 },
+        { description: 'GASEOSA INCA KOLA 500ML X12', quantity: 1, unitLabel: 'PQ', amountCents: 1800 },
+        { description: 'OTRA', quantity: 1, unitLabel: 'UND', amountCents: 100 },
+      ],
+      via: 'IA (prueba)',
+    };
+    const noop = () => {};
+    const html = renderToString(createElement(GuidedIntake, { user: 'Dueño', read, header: emptyPurchaseForm('2026-12-26'), photo: null, products, onReview: noop, onTemplate: noop, onBack: noop })).replace(/<!-- -->/g, '');
+    for (const t of ['Pasar al inventario', 'CYNKAT S.A.C.', '1. Lo leído en la factura', 'GALLETA KRIS GR 350 RDZ', 'GASEOSA INCA KOLA 500ML X12', 'Producto de tu catálogo', 'Corregir: Producto de tu catálogo', 'Es correcto: Producto de tu catálogo', 'Productos 1–2 de 3', 'Revisar y sumar al inventario (0)'])
+      expect(html, t).toContain(t);
+    expect(html).not.toContain('OTRA');
+  });
 });

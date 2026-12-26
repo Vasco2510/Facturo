@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 258: pasar la factura al inventario paso a paso
+- Pedido de V45C0: que la IA entienda qué producto llega y cuántas unidades («0.15» = 15 sueltas en una «CAX30» = caja de 30) y que se pase al inventario revisando cada dato, 2 productos a la vez.
+- `domain/guidedIntake.ts` (puro): `guidedItems` arma cada línea leída con 4 datos (producto, unidades por caja, unidades que llegan, costo por unidad con IGV) desde `unitCosts`; confirmar / corregir avanzan; corregir las unidades por caja recalcula las unidades y el costo si aún no se tocaron; `itemToLine` → línea del borrador; `guidedPage` de 2 en 2. `UnitCostLine.packs` (cajas resueltas, p. ej. 0 en «0.15»).
+- `components/almacen/GuidedIntake.tsx`: tarjeta por producto con «1. Lo leído en la factura», «2. Dato N de 4» con flechas, lápiz mostaza (`--edit`, texto `--on-edit` ≥ 4.5:1) y check verde, «3. Resumen» con «Registrar en BD» (guarda la línea en el borrador del pedido, la foto una vez) y «Borrar registro»; al final «Revisar y sumar al inventario» abre la revisión de siempre.
+- Pruebas: `npm test` 1630 pasan; e2e de Pedidos 4 pasan; build OK; lint 0 errores (82 avisos, igual que antes).
+
 ## 2026-12-26 UTC — Bloque 257: lector de facturas en Fireworks (Hy4 Flash), foto de 1280 px y JSON Schema
 - Pedido de V45C0: gastar lo mínimo en leer facturas (achicar la foto, salida estructurada); dejó `FIREWORKS_API_KEY` en `.env.local`.
 - Comparación con las 13 fotos reales a 1280 px / JPEG 80 (`src/tooling/invoiceCalibration.test.ts`, ahora con `FACTURAS_LECTOR=<sufijo>`; lecturas en `.cache/facturas/<foto>.fw-*.json`, nunca al repo):

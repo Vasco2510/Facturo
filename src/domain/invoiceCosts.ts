@@ -347,6 +347,8 @@ export interface UnitCostLine {
   matchLevel?: MatchLevel;
   matchReason?: string;
   quantity: number;
+  /** Bloque 258: paquetes ya interpretados («0.15» con cajas de 30 = 0 paquetes y 15 sueltas). */
+  packs: number;
   /** Unidades sueltas además de los paquetes («2-3», «0.15» con cajas de 30). */
   looseUnits: number;
   /** Línea gratis (bonificación a S/ 0.00): sus unidades se suman al costo del mismo producto. */
@@ -538,6 +540,7 @@ export function unitCosts(original: InvoiceRead, products: Product[], opts: { su
       match: found?.confidence ?? null,
       ...(found ? { matchLevel: found.level, matchReason: found.reason } : {}),
       quantity: l.quantity,
+      packs: q.packs,
       looseUnits: q.loose,
       free,
       ...(l.unitLabel ? { unitLabel: l.unitLabel } : {}),

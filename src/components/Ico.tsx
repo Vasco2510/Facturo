@@ -7,6 +7,10 @@
 import {
   ArrowLeft,
   BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
   ShoppingCart,
   Users,
   Wallet,
@@ -73,6 +77,11 @@ const ICONS = {
   cuaderno: BookOpen,
   dinero: Wallet,
   equipo: Users,
+  // Bloque 258: revisar lo que propone la IA campo por campo.
+  lapiz: Pencil,
+  check: Check,
+  anterior: ChevronLeft,
+  siguiente: ChevronRight,
   mas: Ellipsis,
 } satisfies Record<string, LucideIcon>;
 

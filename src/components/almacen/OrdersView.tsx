@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { repo } from '../../data';
 import { aiIntakePort } from '../../data/aiClient';
+import { GuidedIntake } from './GuidedIntake';
+import type { InvoiceRead } from '../../domain/invoiceCosts';
 import { localDayKey } from '../../domain/closing';
 import { formatPEN } from '../../domain/money';
 import { PURCHASE_STATUS_LABELS, type PurchaseDoc, type PurchaseDocStatus } from '../../domain/purchaseDocs';
@@ -20,7 +22,8 @@ type Screen =
   | { kind: 'detalle'; doc: PurchaseDoc }
   | { kind: 'leyendo'; photo: string; step: IntakeStepId | null; result: IntakeResult | null }
   | { kind: 'editar'; form: PurchaseForm; photo: string | null; pending: PendingLine[]; warnings: string[] }
-  | { kind: 'revisar'; doc: PurchaseDoc };
+  | { kind: 'revisar'; doc: PurchaseDoc }
+  | { kind: 'guiado'; read: InvoiceRead; header: PurchaseForm; photo: string; result: IntakeResult };
 
 /**
  * Almacén › Pedidos (bloque 254): cada pedido que llega con su factura o boleta. «Nuevo pedido» toma la foto, una IA
@@ -79,9 +82,33 @@ export function OrdersView({ user }: { user: string }) {
     setScreen({ kind: 'editar', form: r.form, photo, pending: r.pending, warnings: r.warnings });
   }
 
+  /** Bloque 258: lo leído pasa al inventario producto por producto (2 a la vez), campo por campo. */
+  async function toGuided(photo: string, result: IntakeResult) {
+    if (!result.read) return toTemplate(photo, result);
+    const suppliers = await repo.listSuppliers();
+    const header = intakeForm(result.read, products, suppliers, today()).form;
+    setScreen({ kind: 'guiado', read: result.read, header: { ...header, lines: [] }, photo, result });
+  }
+
   async function edit(doc: PurchaseDoc) {
     const photo = doc.hasPhoto ? await repo.getPurchaseDocPhoto(doc.id) : null;
     setScreen({ kind: 'editar', form: formFromDoc(doc, products), photo, pending: [], warnings: [] });
+  }
+
+  if (screen.kind === 'guiado') {
+    const { photo, result } = screen;
+    return (
+      <GuidedIntake
+        user={user}
+        read={screen.read}
+        header={screen.header}
+        photo={photo}
+        products={products}
+        onReview={(doc) => setScreen({ kind: 'revisar', doc })}
+        onTemplate={() => void toTemplate(photo, result)}
+        onBack={back}
+      />
+    );
   }
 
   if (screen.kind === 'revisar') {
@@ -139,7 +166,12 @@ export function OrdersView({ user }: { user: string }) {
             {result && <IntakeFound result={result} products={products} />}
             {result && (
               <div className="row wrap">
-                <button type="button" className="primary" onClick={() => void toTemplate(photo, result)}>
+                {result.read && (
+                  <button type="button" className="primary" onClick={() => void toGuided(photo, result)}>
+                    Pasar al inventario paso a paso
+                  </button>
+                )}
+                <button type="button" className={result.read ? '' : 'primary'} onClick={() => void toTemplate(photo, result)}>
                   {result.read ? 'Revisar en la plantilla' : 'Llenar a mano'}
                 </button>
               </div>
