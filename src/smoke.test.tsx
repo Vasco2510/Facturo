@@ -103,7 +103,11 @@ describe('pantallas (render en servidor)', () => {
     expect(html).toContain('Cobrar');
     expect(html).toContain("fecha"); // el descuento de línea guardado se muestra
     expect(html).toContain('fue por pan'); // venta en espera guardada
-    expect(html).toContain('Poner en espera'); // bloque 234: dentro de «Más opciones»
+    expect(html).toContain('Atender a otro cliente'); // bloque 234/259: dentro de «Más opciones»
+    // Bloque 259: barrita de clientes a la vez (el de la espera y el del carrito), un solo campo y «Escanear».
+    for (const t of ['Clientes que se atienden a la vez', 'sale-chip active', 'Ver la lista de cada cliente', 'Escanea o busca: nombre, 1 L, 500 g', 'Escanear</button>'])
+      expect(html.replace(/<!-- -->/g, ''), t).toContain(t);
+    expect(html).not.toContain('Buscar por nombre, categoría o código');
     expect(html).toContain('Más opciones');
     const wrap = (el: ReturnType<typeof createElement>) => renderToString(createElement(SettingsProvider, null, el));
     expect(wrap(createElement(HistoryView))).toBeTruthy();

@@ -38,7 +38,11 @@ async function put(s: Session, body: unknown): Promise<'ok' | 'perdido' | 'error
   return r.status === 404 || r.status === 410 || r.status === 409 || r.status === 403 ? 'perdido' : 'error';
 }
 
-export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean): LiveSessionState & { confirm: (c: LiveConfirmation | Promise<LiveConfirmation>) => void } {
+/**
+ * `saleKey` (bloque 259): con varios clientes a la vez cada venta tiene su propio QR. Al pasar a otro cliente la sesión
+ * de la venta anterior se guarda (su QR sigue mostrando su lista) y se retoma al volver a ella.
+ */
+export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean, saleKey = ''): LiveSessionState & { confirm: (c: LiveConfirmation | Promise<LiveConfirmation>) => void } {
   const [state, setState] = useState<LiveSessionState>({ link: null, problem: null });
   const session = useRef<Session | null>(null);
   const creating = useRef<Promise<Session | null> | null>(null);
@@ -48,6 +52,8 @@ export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean): Li
   const key = snapshot?.lines.length ? JSON.stringify(snapshot) : '';
   const latest = useRef(snapshot);
   latest.current = snapshot;
+  const parked = useRef(new Map<string, Session>());
+  const currentKey = useRef(saleKey);
 
   const drop = useCallback(() => {
     session.current = null;
@@ -56,6 +62,7 @@ export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean): Li
 
   const ensure = useCallback(async (): Promise<Session | null> => {
     if (session.current) return session.current;
+    const forKey = currentKey.current;
     creating.current ??= (async () => {
       const r = await call('/api/vivo', { method: 'POST', body: '{}' });
       if (!r || !r.ok) {
@@ -64,6 +71,11 @@ export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean): Li
       }
       const j = (await r.json()) as { id: string; token: string };
       const s = { id: j.id, token: j.token, link: liveLink(window.location.origin, j.id) };
+      // Se cambió de cliente mientras se creaba: el QR es del cliente anterior.
+      if (currentKey.current !== forKey) {
+        parked.current.set(forKey, s);
+        return null;
+      }
       session.current = s;
       setState({ link: s.link, problem: null });
       return s;
@@ -72,6 +84,19 @@ export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean): Li
     });
     return creating.current;
   }, []);
+
+  // Va antes del efecto que manda el carrito: al cambiar de cliente, primero se cambia de sesión.
+  useEffect(() => {
+    if (currentKey.current === saleKey) return;
+    if (timer.current) clearTimeout(timer.current);
+    if (session.current) parked.current.set(currentKey.current, session.current);
+    currentKey.current = saleKey;
+    session.current = parked.current.get(saleKey) ?? null;
+    parked.current.delete(saleKey);
+    creating.current = null;
+    last.current = null;
+    setState({ link: session.current?.link ?? null, problem: null });
+  }, [saleKey]);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;

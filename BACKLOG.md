@@ -1014,7 +1014,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     (guarda la línea en el borrador del pedido) con «Borrar registro» para quitarla si luego se ve un error; al final
     «Revisar y sumar al inventario» abre la revisión de siempre (el stock se suma una sola vez). Terminado:
     `domain/guidedIntake.test.ts`, prueba de humo y e2e de Pedidos.
-259. [todo] **Caja: un solo «Escanear», buscador único y varias ventas a la vez.** Pedido de V45C0 el 2026-12-26:
+259. [hecho 2026-12-26] **Caja: un solo «Escanear», buscador único y varias ventas a la vez.** Pedido de V45C0 el 2026-12-26:
     «Agregar» y «Cámara» pasan a ser un botón «Escanear» con ícono de escáner; el campo de código también busca por
     nombre, categoría o presentación (1 L, gramos…) y se quita el otro buscador; varias ventas abiertas en simultáneo
     con una barrita mínima arriba (una por cliente, nombrada por su producto más raro, se expande para ver la lista).

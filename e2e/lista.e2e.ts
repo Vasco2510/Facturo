@@ -59,7 +59,7 @@ test('«Desechar» descarta un código no registrado leído por casualidad', asy
   await expect(page.getByText('Código 7750000000999 no registrado.')).toHaveCount(0);
 
   // En la cámara, en la lista de lo leído.
-  await page.getByRole('button', { name: /Cámara/ }).click();
+  await page.getByRole('button', { name: 'Escanear', exact: true }).click();
   await scan.fill('7750000000999');
   await scan.press('Enter');
   const read = page.getByRole('list', { name: 'Lo leído' });
@@ -91,7 +91,7 @@ test('«atrás» vuelve dentro de Facturo; en Inicio pide tocar otra vez para sa
 
   // La cámara abierta se cierra con atrás, en vez de salir.
   await goTo(page, 'Caja');
-  await page.getByRole('button', { name: /Cámara/ }).click();
+  await page.getByRole('button', { name: 'Escanear', exact: true }).click();
   await expect(page.getByRole('dialog', { name: /Cámara/ })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('dialog', { name: /Cámara/ })).toHaveCount(0);
@@ -99,7 +99,7 @@ test('«atrás» vuelve dentro de Facturo; en Inicio pide tocar otra vez para sa
   expect(errors).toEqual([]);
 });
 
-test('«Más opciones» de la Caja: abre, se cierra con Escape y con atrás, y Poner en espera funciona', async ({ page }, info) => {
+test('«Más opciones» de la Caja: abre, se cierra con Escape y con atrás, y atender a otro cliente funciona', async ({ page }, info) => {
   test.skip(info.project.name.endsWith('oscuro'), 'no depende del color');
   const errors = collectPageErrors(page);
   await enterAsOwner(page);
@@ -126,10 +126,24 @@ test('«Más opciones» de la Caja: abre, se cierra con Escape y con atrás, y P
   await page.getByRole('button', { name: 'Cancelar venta' }).click();
   await expect(page.getByRole('alertdialog')).toContainText('¿Cancelar la venta de 1 producto');
   await page.getByRole('alertdialog').getByRole('button', { name: 'No' }).click();
+  // Bloque 259: varios clientes a la vez. El primero queda arriba nombrado por su producto; se atiende a otro.
   await more.click();
-  await page.evaluate(() => { window.prompt = () => 'señora de rojo'; }); // la nota opcional (el ayudante descarta los diálogos)
-  await panel.getByRole('button', { name: 'Poner en espera' }).click();
+  await panel.getByRole('button', { name: 'Atender a otro cliente' }).click();
   await expect(panel).toBeHidden();
-  await expect(page.getByText(/En espera \(1\)/)).toBeVisible();
+  const bar = page.getByRole('navigation', { name: 'Clientes que se atienden a la vez' });
+  await expect(bar.getByRole('button', { name: /Azúcar rubia/ })).toBeVisible();
+  await expect(bar.getByRole('button', { name: /Cliente nuevo/ })).toHaveAttribute('aria-current', 'true');
+  // El campo único también busca por nombre o tamaño: «arroz» y Enter suma el primero.
+  await scan.fill('arroz');
+  await expect(page.getByRole('list', { name: 'Productos encontrados' })).toBeVisible();
+  await scan.press('Enter');
+  await expect(page.locator('ul.cart')).toContainText(/Arroz/);
+  await bar.getByRole('button', { name: 'Ver la lista de cada cliente' }).click();
+  await expect(page.locator('#open-sales-detail')).toContainText('Azúcar rubia');
+  await page.screenshot({ path: `.cache/capturas/${info.project.name}/1e-caja-varios-clientes.png`, animations: 'disabled' });
+  // Volver al primero: su lista vuelve al carrito y el del arroz queda arriba.
+  await page.locator('#open-sales-detail').getByRole('button', { name: 'Atender' }).click();
+  await expect(page.locator('ul.cart')).toContainText(/Azúcar rubia/);
+  await expect(bar.getByRole('button', { name: /Arroz/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 259: Caja con un solo «Escanear», buscador único y varios clientes a la vez
+- Pedido de V45C0: «Agregar» y «Cámara» son un solo botón «Escanear» (ícono de escáner); el campo de código también busca por nombre, categoría o presentación y se quita el otro buscador; varias ventas abiertas a la vez con una barrita mínima arriba.
+- `domain/cashSearch.ts` (`parseCashInput`: dígitos o enlace = código del lector, con letras = búsqueda, «3*código» y «2x arroz»); `search.ts` `foldSizes` («1 litro», «1Lt», «1 L» → «1l»; gramos, ml, kg; una unidad sola como «litro» busca cualquier tamaño en litros) y lo usan todas las búsquedas de productos.
+- `components/CashSearch.tsx` (campo + lista de resultados con flechas y Enter; un texto sin resultados se prueba como código) reemplaza `ScanInput` + `ProductSearch` en la Caja; los demás lectores no cambian.
+- `domain/openSales.ts` (`saleLabels`: el nombre que dio el vendedor o el producto que solo ese cliente lleva, a igualdad el más caro; orden fijo de llegada con `HeldSale.openedAt`; `renameHeld`) + `components/OpenSalesBar.tsx`: un botón por cliente (tocar = atenderlo, sin preguntas), flecha que despliega la lista de cada uno con Atender / Ponerle nombre / Descartar. «Poner en espera» pasa a «Atender a otro cliente» (sin pedir nota). Reemplaza la lista «En espera» de abajo.
+- QR en vivo: `useLiveCart(snapshot, enabled, saleKey)` guarda una sesión por cliente (al cambiar de cliente su QR sigue con su lista).
+- Pruebas: `npm test` 1635 pasan; e2e de la caja (lista, venta, vivo, boleta, sesión) 20 pasan en pc y celular; build OK; lint 0 errores (82 avisos).
+
 ## 2026-12-26 UTC — Bloque 258: pasar la factura al inventario paso a paso
 - Pedido de V45C0: que la IA entienda qué producto llega y cuántas unidades («0.15» = 15 sueltas en una «CAX30» = caja de 30) y que se pase al inventario revisando cada dato, 2 productos a la vez.
 - `domain/guidedIntake.ts` (puro): `guidedItems` arma cada línea leída con 4 datos (producto, unidades por caja, unidades que llegan, costo por unidad con IGV) desde `unitCosts`; confirmar / corregir avanzan; corregir las unidades por caja recalcula las unidades y el costo si aún no se tocaron; `itemToLine` → línea del borrador; `guidedPage` de 2 en 2. `UnitCostLine.packs` (cajas resueltas, p. ej. 0 en «0.15»).

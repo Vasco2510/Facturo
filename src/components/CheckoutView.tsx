@@ -20,7 +20,8 @@ import { lowStockAfterSale } from '../domain/restock';
 import { localDayKey } from '../domain/closing';
 import { withPromotions, type Promotion } from '../domain/promotions';
 import { tiersSummary } from '../domain/wholesale';
-import { heldItems, heldSubtotal, holdSale, loadHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
+import { holdSale, loadHeld, renameHeld, saveHeld, takeHeld, type HeldSale } from '../domain/heldSales';
+import { CURRENT_SALE, openSales, saleChips, showOpenSales } from '../domain/openSales';
 import { repo } from '../data';
 import { StackCamera } from './StackCamera';
 import { LivePrices } from './LivePrices';
@@ -29,12 +30,12 @@ import { fetchLivePrices, scanLookup } from '../lookup';
 import { takeCameraIntent } from '../domain/home';
 import { ProductThumb } from './ProductThumb';
 import { pushScan, undoLastScan, type ScanEntry } from '../domain/stackScan';
-import { ScanInput } from '../scanner/ScanInput';
 import { scanFeedback } from '../scanner/feedback';
 import { CheckoutDialog } from './CheckoutDialog';
 import { DiscountForm } from './DiscountForm';
 import { BulkCash } from './BulkCash';
-import { ProductSearch } from './ProductSearch';
+import { CashSearch } from './CashSearch';
+import { OpenSalesBar } from './OpenSalesBar';
 import { QuickRegister } from './QuickRegister';
 import { canBeAuthorized } from '../domain/authorize';
 import { can } from '../domain/permissions';
@@ -69,7 +70,6 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const seenCodes = useRef(new Set<string>());
   const [clearing, setClearing] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
   // «Sin código» (bloque 151): granel por peso, monto o porción.
   const [bulking, setBulking] = useState(false);
   const { settings } = useSettings();
@@ -94,6 +94,22 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const restored = useRef(lines.length > 0);
   // Ventas en espera (bloque 45): también sobreviven a una recarga.
   const [held, setHeld] = useState<HeldSale[]>(() => loadHeld(window.localStorage));
+  // Bloque 259: varios clientes a la vez. Nombre (opcional) y hora de inicio de la venta que está en el carrito.
+  const [saleName, setSaleName] = useState('');
+  const [openedAt, setOpenedAt] = useState('');
+  const saleNameRef = useRef(saleName);
+  saleNameRef.current = saleName;
+  const openedAtRef = useRef(openedAt);
+  openedAtRef.current = openedAt;
+  // Carrito vacío = no hay venta (se borra su nombre); el primer producto marca la hora de inicio.
+  const [seenLen, setSeenLen] = useState(-1);
+  if (seenLen !== lines.length) {
+    setSeenLen(lines.length);
+    if (!lines.length) {
+      if (saleName) setSaleName('');
+      if (openedAt) setOpenedAt('');
+    } else if (!openedAt) setOpenedAt(new Date().toISOString());
+  }
 
   useEffect(() => {
     saveCart(window.localStorage, lines);
@@ -164,6 +180,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         )
       : null,
     mayCharge,
+    openedAt,
   );
   useEffect(() => {
     if (!lines.length) setSaleDiscount(null);
@@ -179,6 +196,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     };
   }, [lastSale, lines.length]);
   const lowAfter = useMemo(() => lowStockAfterSale(lines, catalog), [lines, catalog]);
+  const chips = useMemo(() => saleChips(openSales({ lines, note: saleName, openedAt: openedAt || '\uffff' }, held)), [lines, saleName, openedAt, held]);
 
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -189,30 +207,33 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   const heldRef = useRef(held);
   heldRef.current = held;
 
-  /** Deja la venta actual en espera y deja la caja libre para el siguiente cliente. */
-  const holdCurrent = useCallback(() => {
+  /** Bloque 259: guarda la venta actual (sin preguntar nada) y deja la caja libre para atender a otro cliente. */
+  const newCustomer = useCallback(() => {
     const current = linesRef.current;
     if (!current.length) return;
-    const note = window.prompt('Nota para reconocer esta venta (opcional), por ejemplo "señora de rojo, fue por pan"', '');
-    if (note == null) return;
-    const r = holdSale(heldRef.current, current, { note, cashier, saleDiscount: saleDiscountRef.current });
+    const r = holdSale(heldRef.current, current, { note: saleNameRef.current, cashier, saleDiscount: saleDiscountRef.current, openedAt: openedAtRef.current || undefined });
     if ('error' in r) return setMessage({ text: r.error, kind: 'error' });
     setHeld(r.held);
     dispatch({ type: 'clear' });
     setSaleDiscount(null);
+    setSaleName('');
+    setOpenedAt('');
     setLastSale(null);
-    setMessage({ text: `Venta en espera${r.item.note ? ` (${r.item.note})` : ''}. La caja quedó libre.`, kind: 'ok' });
+    setMessage({ text: 'Listo para otro cliente. La venta anterior quedó arriba: tócala para seguir con ella.', kind: 'ok' });
     inputRef.current?.focus();
   }, [cashier]);
 
-  async function resume(id: string) {
+  /** Pasa a atender a otro cliente: su lista vuelve al carrito y la de ahora queda guardada arriba. */
+  async function switchTo(id: string) {
+    if (id === CURRENT_SALE) return;
     const current = linesRef.current;
     let list = heldRef.current;
+    const target = list.find((h) => h.id === id);
+    if (!target) return;
     if (current.length) {
-      if (!confirm('La venta actual pasará a espera para retomar la elegida. ¿Seguir?')) return;
-      const r = holdSale(list.filter((h) => h.id !== id), current, { note: 'cambiada por otra', cashier, saleDiscount });
+      const r = holdSale(list.filter((h) => h.id !== id), current, { note: saleName, cashier, saleDiscount, openedAt: openedAt || undefined });
       if ('error' in r) return setMessage({ text: r.error, kind: 'error' });
-      list = [...r.held, ...list.filter((h) => h.id === id)];
+      list = [...r.held, target];
     }
     const t = takeHeld(list, id);
     if (!t.item) return;
@@ -220,15 +241,29 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     const refreshed = refreshCart(t.item.lines, await repo.listProducts());
     setHeld(t.held);
     dispatch({ type: 'replace', lines: refreshed.lines });
+    // Lo que ya está en su lista cuenta como leído (un código, una vez por venta).
+    seenCodes.current = new Set(refreshed.lines.map((l) => l.barcode));
     setSaleDiscount(t.item.saleDiscount ?? null);
+    setSaleName(t.item.note);
+    setOpenedAt(t.item.openedAt ?? t.item.at);
     setLastSale(null);
-    setMessage({ text: ['Venta retomada.', ...refreshed.notes].join(' '), kind: refreshed.notes.length ? 'error' : 'ok' });
+    setMessage(refreshed.notes.length ? { text: refreshed.notes.join(' '), kind: 'error' } : null);
     inputRef.current?.focus();
   }
 
-  function discardHeld(h: HeldSale) {
-    if (!confirm(`¿Descartar la venta en espera de las ${heldTime(h)}${h.note ? ` (${h.note})` : ''}? No se registra nada.`)) return;
-    setHeld(takeHeld(heldRef.current, h.id).held);
+  function renameSale(id: string) {
+    const now = id === CURRENT_SALE ? saleName : (held.find((h) => h.id === id)?.note ?? '');
+    const answer = window.prompt('Nombre o seña del cliente (vacío = se nombra por su producto más raro)', now);
+    if (answer == null) return;
+    if (id === CURRENT_SALE) setSaleName(answer.trim().slice(0, 60));
+    else setHeld(renameHeld(heldRef.current, id, answer));
+  }
+
+  function discardHeld(id: string) {
+    const h = heldRef.current.find((x) => x.id === id);
+    if (!h) return;
+    if (!confirm(`¿Descartar la venta de «${chips.find((c) => c.id === id)?.label ?? heldTime(h)}»? No se registra nada.`)) return;
+    setHeld(takeHeld(heldRef.current, id).held);
   }
 
   const scaleCfg = settings.scale;
@@ -401,6 +436,18 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     inputRef.current?.focus();
   }
 
+  /** Bloque 259: elegido en la lista del campo (por nombre, categoría o tamaño). En Consultar muestra su ficha. */
+  function pickProduct(product: Product, qty?: number) {
+    setLastSale(null);
+    if (consultingRef.current) return void showCard(product);
+    if (product.unit === 'kg') return addFromCard(product);
+    const quantity = qty ?? 1;
+    dispatch({ type: 'scan', product, quantity });
+    setUnknown(null);
+    setPriceCode(null);
+    setMessage({ text: `${quantity > 1 ? `${quantity} × ` : ''}${productLabel(product)} — ${formatPEN(product.priceCents)}`, kind: 'ok' });
+  }
+
   // Atajos de teclado (PC). El diálogo de cobro maneja los suyos.
   useEffect(() => {
     if (paying) return;
@@ -414,7 +461,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           if (current.length && mayCharge) setPaying(true);
           break;
         case 'search':
-          setSearching(true);
+          inputRef.current?.focus();
+          inputRef.current?.select();
           break;
         case 'lastQty': {
           if (!last) break;
@@ -428,11 +476,10 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           if (last) dispatch({ type: 'remove', productId: last.productId });
           break;
         case 'hold':
-          holdCurrent();
+          newCustomer();
           break;
         case 'close':
           setCard(null);
-          setSearching(false);
           setCamera(false);
           setRepeat(null);
           setDiscounting(null);
@@ -445,7 +492,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [paying, holdCurrent, mayCharge]);
+  }, [paying, newCustomer, mayCharge]);
 
   // Bloque 222: en la cámara el carrito no se ve: ahí va la cantidad del último leído con ▲ ▼ (en la vista normal ya la
   // tiene la línea de arriba del carrito, con − y +; repetirla saturaría la pantalla).
@@ -464,11 +511,17 @@ export function CheckoutView({ cashier }: { cashier: string }) {
 
   return (
     <section className={mayCharge ? 'checkout has-cash-bar' : 'checkout'}>
+      {showOpenSales(held) && <OpenSalesBar chips={chips} onSwitch={(id) => void switchTo(id)} onRename={renameSale} onDiscard={discardHeld} />}
       <DailyGoal goalCents={settings.dailyGoalCents} refreshKey={lastSale?.id} />
       <div className="scan-bar">
-        <ScanInput ref={inputRef} onCode={(c, q) => (camera ? cameraCode(c, q) : handleCode(c, q))} />
-        <button type="button" onClick={() => (camera ? closeCamera() : openCamera())}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Cámara</>}</button>
-        <button type="button" onClick={() => setSearching((v) => !v)} aria-pressed={searching}><Ico name="buscar" /> Buscar</button>
+        <CashSearch
+          inputRef={inputRef}
+          products={catalog}
+          cameraOpen={camera}
+          onCode={(c, q) => void (camera ? cameraCode(c, q) : handleCode(c, q))}
+          onPick={pickProduct}
+          onScan={() => (camera ? closeCamera() : openCamera())}
+        />
         {mayCharge && (
           <button type="button" className="bulk-open" title="Vender por peso, monto o porción lo que no tiene código: verduras, queso, carnes, pan" onClick={() => setBulking(true)}>
             <Ico name="granel" /> Sin código
@@ -494,20 +547,6 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       {bulking && <BulkCash onAdd={addBulk} onClose={() => { setBulking(false); inputRef.current?.focus(); }} />}
       {card && <PriceCardView card={card.view} onAdd={() => addFromCard(card.product)} onClose={() => setCard(null)} />}
       <QuickKeysBar keys={settings.quickKeys} onPick={(b) => void handleCode(b.barcode, undefined, { tap: true })} />
-      {searching && (
-        <ProductSearch
-          onPick={(product) => {
-            setLastSale(null);
-            if (consultingRef.current) return void showCard(product);
-            dispatch({ type: 'scan', product });
-            setMessage({ text: `${productLabel(product)} — ${formatPEN(product.priceCents)}`, kind: 'ok' });
-          }}
-          onClose={() => {
-            setSearching(false);
-            inputRef.current?.focus();
-          }}
-        />
-      )}
       {camera && (
         <StackCamera
           summary={cashBarSummary(lines, totals.totalCents)}
@@ -609,25 +648,6 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             }}
           />
         </Suspense>
-      )}
-
-      {held.length > 0 && (
-        <div className="held-list" aria-label="Ventas en espera">
-          <strong>En espera ({held.length})</strong>
-          <ul>
-            {held.map((h) => (
-              <li key={h.id}>
-                <span>
-                  {heldTime(h)}{h.note ? ` · ${h.note}` : ''} · {heldItems(h)} art. · {formatPEN(heldSubtotal(h))}
-                </span>
-                <span className="row">
-                  <button type="button" onClick={() => void resume(h.id)}>Retomar</button>
-                  <button type="button" className="link" aria-label={`Descartar la venta en espera de las ${heldTime(h)}`} onClick={() => discardHeld(h)}>✕</button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
 
       <ul
@@ -808,8 +828,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
                 {saleDiscount ? 'Editar descuento a la venta' : 'Descuento a la venta'}
               </button>
             )}
-            <button type="button" disabled={!lines.length} onClick={holdCurrent}>
-              Poner en espera
+            <button type="button" disabled={!lines.length} onClick={newCustomer}>
+              Atender a otro cliente
             </button>
             <p className="shortcuts muted">
               {SHORTCUT_HELP.map((h) => (
@@ -848,8 +868,8 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             className="cash-bar-search"
             aria-label="Buscar producto por nombre"
             onClick={() => {
-              setSearching(true);
               window.scrollTo?.({ top: 0, behavior: 'smooth' });
+              inputRef.current?.focus();
             }}
           >
             <Ico name="buscar" />

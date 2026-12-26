@@ -32,7 +32,7 @@ test('en la cámara: 5 iguales = una lectura + «5»; ▲ y ▼ ajustan de a uno
   const errors = collectPageErrors(page);
   await enterAsOwner(page);
   await goTo(page, 'Caja');
-  await page.getByRole('button', { name: /Cámara/ }).click();
+  await page.getByRole('button', { name: 'Escanear', exact: true }).click();
   await expect(page.getByRole('dialog', { name: /Cámara/ })).toBeVisible();
   // La cámara falsa no lee códigos: se escribe en el campo de la Caja, como haría un lector USB con la cámara abierta.
   const scan = page.getByLabel('Código de barras');
