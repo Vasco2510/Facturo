@@ -3,6 +3,15 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 257: lector de facturas en Fireworks (Hy4 Flash), foto de 1280 px y JSON Schema
+- Pedido de V45C0: gastar lo mínimo en leer facturas (achicar la foto, salida estructurada); dejó `FIREWORKS_API_KEY` en `.env.local`.
+- Comparación con las 13 fotos reales a 1280 px / JPEG 80 (`src/tooling/invoiceCalibration.test.ts`, ahora con `FACTURAS_LECTOR=<sufijo>`; lecturas en `.cache/facturas/<foto>.fw-*.json`, nunca al repo):
+  - Fireworks Hy4 Flash: 20/26 líneas bien, 1–4 s, 19 925 tokens de entrada + 4621 de salida las 13 ≈ US$0.003 (~US$0.0002 por factura);
+  - Groq qwen gratis (lectura anterior): 12/25; GLM 5.3 Flash: «Invalid image input»; Inkling 2 Mini: 40 000 tokens de salida y 6 cortadas.
+- `ai-proxy`: proveedor `fireworks` (primero en `visionChain`), `INVOICE_SCHEMA` (JSON Schema estricto, líneas de 9 celdas) con `response_format: json_schema`, `reasoning_effort: none`. Secreto `FIREWORKS_API_KEY` subido a Supabase y función publicada.
+- App: `shrinkForAi` (copia de 1280 px JPG 80 % solo para la IA; `needsAiShrink` en `domain/purchaseDocs.ts`); `runIntake` prueba primero la lectura en un paso y deja los dos pasos de respaldo; Pedidos muestra los pasos en el orden en que se hicieron.
+- Pruebas: `npm test` 1625 pasan; e2e de Pedidos 4 pasan; build OK; lint 0 errores.
+
 ## 2026-12-26 UTC — Bloque 256: distribución responsive (barra lateral en PC, barra inferior en el celular)
 - Pedido de V45C0: que todo sea responsive en celular y PC, con una distribución de apps que ya están en el mercado; y que se termine `ai-proxy`.
 - `domain/appShell.ts` (`bottomNavItems`, `showBottomNav`) + `components/AppNav.tsx` (`SideNav`, `BottomNav`); `App.tsx` arma `.app.shell` → barra lateral + `.shell-main` (franja, avisos, contenido) + barra inferior.

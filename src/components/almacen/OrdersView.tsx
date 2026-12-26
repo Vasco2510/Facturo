@@ -128,22 +128,13 @@ export function OrdersView({ user }: { user: string }) {
           </div>
           <div className="purchase-form">
             <ol className="intake-steps">
-              {(['transcribir', 'ordenar'] as const).map((s) => {
-                const done = result?.log.find((l) => l.step === s);
-                return (
-                  <li key={s} className={done ? (done.ok ? 'ok' : 'error') : step === s ? 'activo' : ''}>
-                    {INTAKE_STEP_LABELS[s]}
-                    {step === s && <span className="muted"> · en curso…</span>}
-                    {done && <span className="muted"> · {done.ok ? done.detail : `no se pudo: ${done.detail}`}</span>}
-                  </li>
-                );
-              })}
-              {result?.log
-                .filter((l) => l.step === 'reglas' || l.step === 'directo')
-                .map((l) => (
-                  <li key={l.step} className={l.ok ? 'ok' : 'error'}>{INTAKE_STEP_LABELS[l.step]} <span className="muted">· {l.detail}</span></li>
-                ))}
-              {step && step !== 'transcribir' && step !== 'ordenar' && <li className="activo">{INTAKE_STEP_LABELS[step]} <span className="muted">· en curso…</span></li>}
+              {/* Bloque 257: cada paso en el orden en que se hizo (primero la foto en un paso; si falla, los dos pasos). */}
+              {result?.log.map((l) => (
+                <li key={l.step} className={l.ok ? 'ok' : 'error'}>
+                  {INTAKE_STEP_LABELS[l.step]} <span className="muted">· {l.ok ? l.detail : `no se pudo: ${l.detail}`}</span>
+                </li>
+              ))}
+              {step && !result && <li className="activo">{INTAKE_STEP_LABELS[step]} <span className="muted">· en curso…</span></li>}
             </ol>
             {result && <IntakeFound result={result} products={products} />}
             {result && (

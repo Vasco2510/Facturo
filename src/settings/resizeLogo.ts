@@ -1,6 +1,6 @@
 import { fitWithin, logoFileProblem, normalizeLogo } from '../domain/logo';
 import { fitPhoto, normalizePhoto, photoFileProblem } from '../domain/productPhoto';
-import { PURCHASE_PHOTO_MAX_PX, normalizePurchasePhoto } from '../domain/purchaseDocs';
+import { AI_IMAGE_MAX_PX, AI_IMAGE_QUALITY, PURCHASE_PHOTO_MAX_PX, needsAiShrink, normalizePurchasePhoto } from '../domain/purchaseDocs';
 
 interface ResizeOptions {
   problem: (file: File) => string | null;
@@ -52,6 +52,32 @@ export function resizeLogo(file: File): Promise<string> {
 /** Foto de producto (bloque 112): máx. 512 px, en JPG sobre fondo blanco para que pese poco. */
 export function resizeProductPhoto(file: File): Promise<string> {
   return resizeImage(file, { problem: photoFileProblem, fit: fitPhoto, mime: 'image/jpeg', quality: 0.82, background: '#ffffff', normalize: normalizePhoto });
+}
+
+/**
+ * Bloque 257: copia de la foto (data URL) para la IA, a 1280 px en JPG al 80 %. Si ya es chica, o algo falla (sin
+ * canvas), devuelve la misma: achicar ahorra tokens, pero nunca impide leer la factura.
+ */
+export async function shrinkForAi(dataUrl: string): Promise<string> {
+  try {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? '';
+    if (!needsAiShrink(img.naturalWidth, img.naturalHeight, mime)) return dataUrl;
+    const { width, height } = fitWithin(img.naturalWidth, img.naturalHeight, AI_IMAGE_MAX_PX);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', AI_IMAGE_QUALITY);
+  } catch {
+    return dataUrl;
+  }
 }
 
 /** Foto de un comprobante de compra (bloque 124): máx. 1600 px para poder leer las letras, en JPG. */

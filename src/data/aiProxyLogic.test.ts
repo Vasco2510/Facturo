@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  INVOICE_SCHEMA,
   ANTHROPIC_URL,
   FICHA_SCHEMA,
   MAX_TEXT_CHARS,
@@ -270,6 +271,20 @@ describe('ai-proxy: foto de factura', () => {
   it('cadena: Groq con visión, Gemini y Claude según las claves', () => {
     expect(visionChain({}).length).toBe(0);
     expect(visionChain({ groq: 'g', gemini: 'm', anthropic: 'a' }).map((s) => s.id)).toEqual(['groq-vision:qwen/qwen3.8-27b', 'gemini-vision:gemini-2.5-flash', 'anthropic-vision:claude-haiku-4-5']);
+  });
+
+  it('bloque 257: Fireworks Hy4 Flash va primero, con esquema JSON estricto', () => {
+    const chain = visionChain({ fireworks: 'f', groq: 'g' });
+    expect(chain.map((x) => x.id)).toEqual(['fireworks-vision:accounts/fireworks/models/hy4-flash', 'groq-vision:qwen/qwen3.8-27b']);
+    expect(chain[0]).toMatchObject({ provider: 'fireworks', url: 'https://api.fireworks.ai/inference/v1/chat/completions', format: 'schema' });
+    const o = buildVisionRequest(chain[0], { image: 'aGVsbG8=', mime: 'image/jpeg' }) as { response_format: { type: string; json_schema: { strict: boolean; schema: typeof INVOICE_SCHEMA } }; reasoning_effort: string; max_tokens: number };
+    expect(o.response_format.type).toBe('json_schema');
+    expect(o.response_format.json_schema.strict).toBe(true);
+    expect(o.response_format.json_schema.schema.properties.lineas.items.minItems).toBe(9);
+    expect(o.reasoning_effort).toBe('none');
+    expect(o.max_tokens).toBe(4096);
+    const t = buildVisionRequest(chain[0], { image: 'aGVsbG8=', mime: 'image/jpeg', task: 'transcribir' }) as Record<string, unknown>;
+    expect(t.response_format).toBeUndefined();
   });
 
   it('arma el pedido con la imagen en los dos formatos', () => {

@@ -250,7 +250,7 @@ export function quotaFromRpc(v: unknown): QuotaState | null {
  * los tres; Anthropic usa el suyo. `format`: 'schema' = salida estructurada con el esquema (los modelos que la
  * aceptan); 'json' = modo JSON y el esquema va escrito en el sistema.
  */
-export type ProviderId = 'groq' | 'gemini' | 'openrouter' | 'anthropic';
+export type ProviderId = 'groq' | 'gemini' | 'openrouter' | 'anthropic' | 'fireworks';
 
 export interface ChainStep {
   /** Nombre único del paso (proveedor:modelo): la pausa es por paso, cada modelo de Groq tiene su propia cuota. */
@@ -266,6 +266,8 @@ export const GROQ_STT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions
 export const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 export const GEMINI_NATIVE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
+/** Bloque 257: Fireworks (de pago, con créditos del dueño), compatible con OpenAI. */
+export const FIREWORKS_CHAT_URL = 'https://api.fireworks.ai/inference/v1/chat/completions';
 
 /** Modelos por defecto de cada proveedor, en el orden de la cadena (BACKLOG 225). */
 export const GROQ_TEXT_MODELS = ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-120b'] as const;
@@ -274,6 +276,7 @@ export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
 export const OPENROUTER_FREE_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
 
 export interface ProviderKeys {
+  fireworks?: string;
   groq?: string;
   gemini?: string;
   openrouter?: string;
@@ -542,6 +545,12 @@ export const MAX_IMAGE_CHARS = 3_000_000; // ~2.2 MB de imagen en base64; la app
 export const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 /** Modelo de Groq con visión (gratis). Llama 4 Scout ya no está; qwen3.8 lee imágenes (probado el 2026-12-25). */
 export const GROQ_VISION_MODELS = ['qwen/qwen3.8-27b'] as const;
+/**
+ * Bloque 257: lector de facturas de Fireworks. Medido el 2026-12-26 con las 13 fotos reales a 1280 px y esquema JSON:
+ * Hy4 Flash 20/26 líneas bien, ~2 s y ~US$0.0002 por factura (US$0.07 / 0.28 por millón de tokens); GLM 5.3 Flash
+ * rechaza las imágenes; Inkling 2 Mini gasta 10 veces más tokens y se corta. El lector gratis (Groq) dio 12/25.
+ */
+export const FIREWORKS_VISION_MODEL = 'accounts/fireworks/models/hy4-flash';
 export const MAX_INVOICE_LINES = 120;
 
 /**
@@ -566,9 +575,13 @@ export function parseVisionRequest(o: Record<string, unknown>): Checked<VisionRe
   return { ok: true, value: { image: o.image, mime, task: o.task === 'transcribir' ? 'transcribir' : 'factura' } };
 }
 
-/** Groq con visión → Gemini Flash → Claude (cada uno solo si su clave existe). OpenRouter gratis no se usa aquí. */
+/**
+ * Fireworks Hy4 Flash (bloque 257: el que mejor lee, por céntimos) → Groq con visión (gratis) → Gemini Flash → Claude,
+ * cada uno solo si su clave existe. OpenRouter gratis no se usa aquí (las fotos traen datos del dueño).
+ */
 export function visionChain(keys: ProviderKeys, claudeModel: string = DEFAULT_MODEL): ChainStep[] {
   const steps: ChainStep[] = [];
+  if (hasKey(keys.fireworks)) steps.push({ id: `fireworks-vision:${FIREWORKS_VISION_MODEL}`, provider: 'fireworks', model: FIREWORKS_VISION_MODEL, url: FIREWORKS_CHAT_URL, format: 'schema' });
   if (hasKey(keys.groq)) for (const model of GROQ_VISION_MODELS) steps.push({ id: `groq-vision:${model}`, provider: 'groq', model, url: GROQ_CHAT_URL, format: 'json' });
   if (hasKey(keys.gemini)) steps.push({ id: `gemini-vision:${GEMINI_TEXT_MODEL}`, provider: 'gemini', model: GEMINI_TEXT_MODEL, url: GEMINI_CHAT_URL, format: 'json' });
   if (hasKey(keys.anthropic)) steps.push({ id: `anthropic-vision:${claudeModel}`, provider: 'anthropic', model: claudeModel, url: ANTHROPIC_URL, format: 'anthropic' });
@@ -638,7 +651,29 @@ export function buildOrderRequest(step: Pick<ChainStep, 'model' | 'format'> & { 
 }
 
 /** Tokens de salida por proveedor: el plan gratis de Groq rechaza de entrada un pedido de más de 1000 («Request too large»). */
-export const VISION_MAX_TOKENS: Record<ProviderId, number> = { groq: 1000, gemini: 4096, openrouter: 4096, anthropic: 4096 };
+export const VISION_MAX_TOKENS: Record<ProviderId, number> = { groq: 1000, gemini: 4096, openrouter: 4096, anthropic: 4096, fireworks: 4096 };
+
+/**
+ * Bloque 257: salida estructurada de la factura (JSON Schema estricto): las mismas claves de INVOICE_PROMPT y cada línea
+ * una lista de exactamente 9 celdas. Así el modelo nunca agrega texto ni cambia la forma (probado con Fireworks).
+ */
+const INVOICE_CELL = { type: ['string', 'number', 'null'] };
+export const INVOICE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['proveedor', 'ruc', 'numero', 'fecha', 'precios_incluyen_igv', 'subtotal', 'igv', 'total', 'lineas'],
+  properties: {
+    proveedor: { type: ['string', 'null'] },
+    ruc: { type: ['string', 'null'] },
+    numero: { type: ['string', 'null'] },
+    fecha: { type: ['string', 'null'] },
+    precios_incluyen_igv: { type: ['boolean', 'null'] },
+    subtotal: { type: ['number', 'null'] },
+    igv: { type: ['number', 'null'] },
+    total: { type: ['number', 'null'] },
+    lineas: { type: 'array', maxItems: 120, items: { type: 'array', minItems: 9, maxItems: 9, items: INVOICE_CELL } },
+  },
+} as const;
 
 /** Cuerpo del pedido de visión: formato OpenAI (Groq y Gemini) o Anthropic. */
 export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, input: VisionRequest): Record<string, unknown> {
@@ -674,10 +709,14 @@ export function buildVisionRequest(step: Pick<ChainStep, 'model' | 'format'> & {
         ],
       },
     ],
-    ...(transcribe ? {} : { response_format: { type: 'json_object' } }),
+    ...(transcribe
+      ? {}
+      : step.format === 'schema'
+        ? { response_format: { type: 'json_schema', json_schema: { name: 'factura', strict: true, schema: INVOICE_SCHEMA } } }
+        : { response_format: { type: 'json_object' } }),
     // qwen en Groq «piensa» antes de responder y se come los 1000 tokens del plan gratis: con razonamiento apagado
-    // una factura de 15 líneas sale en ~630 tokens (probado el 2026-12-25 con fotos reales).
-    ...(step.provider === 'groq' ? { reasoning_effort: 'none' } : {}),
+    // una factura de 15 líneas sale en ~630 tokens (probado el 2026-12-25 con fotos reales). En Fireworks, menos tokens.
+    ...(step.provider === 'groq' || step.provider === 'fireworks' ? { reasoning_effort: 'none' } : {}),
   };
 }
 
@@ -934,7 +973,7 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
       const v = parseVisionRequest(raw as Record<string, unknown>);
       if (!v.ok) return reply(v.status, { error: v.error });
       image = v.value;
-      if (!visionChain(keys, model).length) return reply(503, { error: 'La lectura de fotos con IA no está encendida (falta la clave de Groq, Gemini o Anthropic)', code: 'sin_clave' });
+      if (!visionChain(keys, model).length) return reply(503, { error: 'La lectura de fotos con IA no está encendida (falta la clave de Fireworks, Groq, Gemini o Anthropic)', code: 'sin_clave' });
     } else {
       const st = parseSttRequest(raw as Record<string, unknown>);
       if (!st.ok) return reply(st.status, { error: st.error });

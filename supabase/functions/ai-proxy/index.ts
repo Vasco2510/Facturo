@@ -1,7 +1,7 @@
 // Función de Supabase (Deno) de los bloques 184 y 225: puente entre la app y los proveedores de IA (Groq, Gemini y
 // OpenRouter gratis primero; Anthropic al final). Toda la lógica está en
 // logic.ts (probada con vitest); aquí solo se conecta con el entorno. Las claves salen de los secretos de Supabase
-// (`supabase secrets set GROQ_API_KEY=…`; también GEMINI_API_KEY, OPENROUTER_API_KEY y ANTHROPIC_API_KEY, cada una
+// (`supabase secrets set GROQ_API_KEY=…`; también FIREWORKS_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY y ANTHROPIC_API_KEY, cada una
 // opcional: solo se usa el proveedor cuya clave existe) y nunca se escriben en un log ni vuelven al navegador.
 // OPENROUTER_MODEL elige el modelo «:free» de OpenRouter.
 // Variables opcionales: AI_MODEL (por defecto claude-haiku-4-5), AI_ALLOWED_MODELS (lista separada por comas) y
@@ -27,6 +27,7 @@ Deno.serve(async (req: Request) => {
     { method: req.method, authorization: req.headers.get('authorization'), bodyText: await req.text() },
     {
       keys: {
+        fireworks: Deno.env.get('FIREWORKS_API_KEY'),
         groq: Deno.env.get('GROQ_API_KEY'),
         gemini: Deno.env.get('GEMINI_API_KEY'),
         openrouter: Deno.env.get('OPENROUTER_API_KEY'),

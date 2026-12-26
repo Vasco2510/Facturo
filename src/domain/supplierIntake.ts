@@ -51,10 +51,19 @@ export interface IntakeResult {
   log: IntakeStepLog[];
 }
 
-/** Corre la lectura: transcribir → ordenar (IA, o reglas si no hay) → si nada sirvió, un solo paso. */
+/**
+ * Corre la lectura. Bloque 257: primero la foto en un solo paso (con Fireworks Hy4 Flash acierta 20 de 26 líneas de las
+ * facturas reales, contra 12 de 25 del lector gratis); si falla, los dos pasos: transcribir → ordenar (IA, o las reglas).
+ */
 export async function runIntake(photo: string, port: IntakePort, onStep: (s: IntakeStepId) => void = () => {}): Promise<IntakeResult> {
   const log: IntakeStepLog[] = [];
   let transcript: string | null = null;
+  if (port.direct) {
+    onStep('directo');
+    const d = await port.direct(photo);
+    log.push({ step: 'directo', ok: d.ok, detail: d.ok ? d.via : d.message });
+    if (d.ok) return { read: d.value, transcript, log };
+  }
   if (port.transcribe) {
     onStep('transcribir');
     const t = await port.transcribe(photo);
@@ -72,12 +81,6 @@ export async function runIntake(photo: string, port: IntakePort, onStep: (s: Int
     const byRules = readFromText(transcript, 'Texto de la foto ordenado sin IA');
     log.push({ step: 'reglas', ok: !!byRules, detail: byRules ? 'Reglas de Facturo' : 'No se encontraron líneas de productos en el texto' });
     if (byRules) return { read: byRules, transcript, log };
-  }
-  if (port.direct) {
-    onStep('directo');
-    const d = await port.direct(photo);
-    log.push({ step: 'directo', ok: d.ok, detail: d.ok ? d.via : d.message });
-    if (d.ok) return { read: d.value, transcript, log };
   }
   return { read: null, transcript, log };
 }

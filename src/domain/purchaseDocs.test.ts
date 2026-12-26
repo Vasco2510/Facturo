@@ -252,3 +252,13 @@ describe('comprobantes de compra: aplicar y anular (bloque 125)', () => {
     expect(voidPurchaseProblem({ status: 'aplicado' }, 'Era de otra tienda')).toBeNull();
   });
 });
+
+describe('bloque 257: copia chica de la foto para la IA', async () => {
+  const { AI_IMAGE_MAX_PX, needsAiShrink } = await import('./purchaseDocs');
+  it('achica solo lo que pasa de 1280 px o no es JPG', () => {
+    expect(AI_IMAGE_MAX_PX).toBe(1280);
+    expect(needsAiShrink(1600, 1200, 'image/jpeg')).toBe(true);
+    expect(needsAiShrink(960, 1280, 'image/jpeg')).toBe(false);
+    expect(needsAiShrink(800, 600, 'image/png')).toBe(true);
+  });
+});

@@ -10,6 +10,7 @@ import { backend } from './index';
 import { bytesToBase64 } from '../domain/voiceInput';
 import { invoiceFromAi, type InvoiceRead } from '../domain/invoiceCosts';
 import type { IntakeOutcome, IntakePort } from '../domain/supplierIntake';
+import { shrinkForAi } from '../settings/resizeLogo';
 
 /** ¿Puede este equipo usar un proveedor de IA? (hace falta la nube: la función y la sesión están en Supabase). */
 export function aiAvailable(): boolean {
@@ -58,11 +59,11 @@ export function splitDataUrl(dataUrl: string): { mime: string; base64: string } 
 }
 
 /**
- * Bloque 241: manda la foto de la factura (ya achicada a 1600 px) a `ai-proxy`, que la lee con visión (Groq → Gemini →
- * Claude) y devuelve las líneas; aquí se limpian con `invoiceFromAi`. Nunca guarda nada.
+ * Bloque 241: manda la foto de la factura (una copia de 1280 px, bloque 257) a `ai-proxy`, que la lee con visión
+ * (Fireworks → Groq → Gemini → Claude) y devuelve las líneas; aquí se limpian con `invoiceFromAi`. Nunca guarda nada.
  */
 export async function readInvoiceWithAi(photoDataUrl: string): Promise<{ ok: true; invoice: InvoiceRead } | { ok: false; message: string }> {
-  const img = splitDataUrl(photoDataUrl);
+  const img = splitDataUrl(await shrinkForAi(photoDataUrl));
   if (!img) return { ok: false, message: 'La foto debe ser JPG, PNG o WebP' };
   const r = await invokeAiProxy({ task: 'factura', image: img.base64, mime: img.mime });
   if (!r.ok) return { ok: false, message: r.message };
@@ -80,7 +81,7 @@ const viaOf = (d: { provider?: unknown; model?: unknown } | null) =>
  * responde «Tarea desconocida»: quien llama sigue con la lectura en un solo paso.
  */
 export async function transcribeInvoicePhoto(photoDataUrl: string): Promise<IntakeOutcome<string>> {
-  const img = splitDataUrl(photoDataUrl);
+  const img = splitDataUrl(await shrinkForAi(photoDataUrl));
   if (!img) return { ok: false, message: 'La foto debe ser JPG, PNG o WebP' };
   const r = await invokeAiProxy({ task: 'transcribir', image: img.base64, mime: img.mime });
   if (!r.ok) return { ok: false, message: r.message };

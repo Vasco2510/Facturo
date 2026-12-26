@@ -434,6 +434,16 @@ export const PURCHASE_PHOTO_PREFIX = 'pos-app/purchase-photos/';
 export const purchasePhotoKey = (docId: string) => PURCHASE_PHOTO_PREFIX + docId;
 /** Más grande que la de un producto (512 px): hay que poder leer letras pequeñas. */
 export const PURCHASE_PHOTO_MAX_PX = 1600;
+/**
+ * Bloque 257: la copia que va a la IA es más chica que la guardada (que sigue en 1600 px para acercarla): 1280 px en
+ * JPG al 80 % se lee igual de bien y gasta menos (~1600 tokens por foto en Fireworks, medido con 13 facturas reales).
+ */
+export const AI_IMAGE_MAX_PX = 1280;
+export const AI_IMAGE_QUALITY = 0.8;
+/** ¿Hace falta achicarla antes de mandarla? Solo si pasa de 1280 px o no es JPG. */
+export function needsAiShrink(width: number, height: number, mime: string): boolean {
+  return Math.max(width, height) > AI_IMAGE_MAX_PX || mime !== 'image/jpeg';
+}
 /** Tope del data URL guardado (un JPG de 1600 px suele quedar entre 200 y 600 mil caracteres). */
 export const MAX_PURCHASE_PHOTO_CHARS = 1_500_000;
 

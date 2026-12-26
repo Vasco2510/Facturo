@@ -20,7 +20,10 @@ interface Expected {
   incierto?: boolean;
 }
 /** Mínimo de aciertos aceptado; sube cuando la lectura mejore (medido el 2026-12-25). */
-const MIN_HIT_RATE = Number(((globalThis as { process?: { env?: Record<string, string> } }).process?.env ?? {}).FACTURAS_MINIMO ?? 0);
+const ENV = (globalThis as { process?: { env?: Record<string, string> } }).process?.env ?? {};
+const MIN_HIT_RATE = Number(ENV.FACTURAS_MINIMO ?? 0);
+/** Qué lectura comparar: `<factura>.<sufijo>.json` (bloque 257: `fw-hy4` = Fireworks Hy4 Flash, etc.). */
+const SUFFIX = /^[a-z0-9-]+$/.test(ENV.FACTURAS_LECTOR ?? '') ? ENV.FACTURAS_LECTOR! : 'ai';
 
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 
@@ -34,7 +37,7 @@ describe.skipIf(!ready)('facturas reales (solo en la PC del dueño)', () => {
     let hits = 0;
     let read = 0;
     for (const e of expected.filter((x) => !x.incierto)) {
-      const file = new URL(`${e.factura}.ai.json`, DIR);
+      const file = new URL(`${e.factura}.${SUFFIX}.json`, DIR);
       if (!fs.existsSync(file)) {
         rows.push(`  sin leer   ${e.factura} · ${e.contiene}`);
         continue;
@@ -47,7 +50,7 @@ describe.skipIf(!ready)('facturas reales (solo en la PC del dueño)', () => {
       if (ok) hits++;
       rows.push(`  ${ok ? 'bien' : 'MAL '}       ${e.factura} · ${e.contiene}: esperado ${e.unidades} und a ${e.costo} · salió ${line ? `${line.totalUnits} und a ${line.unitCostExact} (${line.description}; ${line.warnings.join(' | ')})` : 'sin la línea'}`);
     }
-    console.log(`Facturas reales: ${hits}/${read} líneas bien (de ${expected.length} transcritas)\n${rows.join('\n')}`);
+    console.log(`Facturas reales (${SUFFIX}): ${hits}/${read} líneas bien (de ${expected.length} transcritas)\n${rows.join('\n')}`);
     expect(read === 0 ? 1 : hits / read).toBeGreaterThanOrEqual(MIN_HIT_RATE);
   });
 });

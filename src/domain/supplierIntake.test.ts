@@ -64,16 +64,20 @@ describe('lectura en dos pasos con respaldos (bloque 254)', () => {
   });
 
   it('si la IA no ordena el texto, lo ordenan las reglas sin IA', async () => {
-    const r = await runIntake('foto', { transcribe: ok(TEXTO), order: no('ocupado'), direct: ok(READ) });
+    const r = await runIntake('foto', { transcribe: ok(TEXTO), order: no('ocupado'), direct: no('ocupado') });
     expect(r.read?.via).toBe('Texto de la foto ordenado sin IA');
     expect(r.read?.lines.length).toBe(2);
-    expect(r.log.map((l) => [l.step, l.ok])).toEqual([['transcribir', true], ['ordenar', false], ['reglas', true]]);
+    expect(r.log.map((l) => [l.step, l.ok])).toEqual([['directo', false], ['transcribir', true], ['ordenar', false], ['reglas', true]]);
   });
 
-  it('sin texto, lee la foto en un solo paso; sin nada, queda a mano', async () => {
-    const direct = await runIntake('foto', { transcribe: no('Tarea desconocida'), order: ok(READ), direct: ok(READ) });
+  it('bloque 257: primero lee la foto en un solo paso; sin nada, queda a mano', async () => {
+    const steps: string[] = [];
+    const direct = await runIntake('foto', { transcribe: ok(TEXTO), order: ok(READ), direct: ok(READ) }, (s) => steps.push(s));
     expect(direct.read).toBe(READ);
-    expect(direct.log.map((l) => l.step)).toEqual(['transcribir', 'directo']);
+    expect(direct.transcript).toBeNull();
+    expect(steps).toEqual(['directo']);
+    const fallback = await runIntake('foto', { transcribe: no('Tarea desconocida'), direct: no('sin cupo') });
+    expect(fallback.log.map((l) => [l.step, l.ok])).toEqual([['directo', false], ['transcribir', false]]);
     const port: IntakePort = {};
     expect(await runIntake('foto', port)).toEqual({ read: null, transcript: null, log: [] });
     expect(readFromText('hola', 'x')).toBeNull();

@@ -1000,6 +1000,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     `domain/appShell.ts`, dibujo en `components/AppNav.tsx`. Arreglos: el nombre largo (correo) ya no se sale de su
     tarjeta en «¿Quién entra?»; en el celular la tarjeta de producto va en fila con foto chica (la lista mide la mitad);
     la sesión recordada en Almacén volvía a Caja (`MODULE_IDS` sin `almacen`). Siguiente paso de diseño: bloques 207–213.
+257. [hecho 2026-12-26] **Lector de facturas de pago barato (Fireworks) con foto chica y salida estructurada.** Pedido de
+    V45C0 el 2026-12-26 (puso `FIREWORKS_API_KEY` con créditos): «que no gastemos más de la cuenta»: la foto va a la IA
+    a 1280 px en JPG al 80 % (la guardada sigue en 1600 px) y la respuesta se pide con JSON Schema estricto. Medido con
+    las 13 fotos reales contra lo transcrito a mano: Hy4 Flash 20/26 líneas bien, ~2 s y ~US$0.0002 por factura (13
+    fotos ≈ US$0.003); Groq gratis 12/25; GLM 5.3 Flash rechaza imágenes; Inkling 2 Mini se corta. Hy4 Flash va primero
+    en la cadena de visión de `ai-proxy`, y Pedidos lee primero en un solo paso (los dos pasos quedan de respaldo).
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
