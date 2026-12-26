@@ -47,6 +47,11 @@ import { MoreOptions } from './MoreOptions';
 import { canDecrease, lineTitle, removeQuestion, repeatedScan } from '../domain/cartRules';
 import { haptic } from '../domain/haptics';
 import { useBackClose } from '../session/backStack';
+import { liveSnapshot } from '../domain/liveCart';
+import { useLiveCart } from '../live/useLiveCart';
+import { LiveCartQr } from './LiveCartQr';
+import { boletaFromSale } from '../domain/boleta';
+import { boletaLink } from '../domain/boletaLink';
 
 // Bloque 249: la boleta (con el codificador de QR) se descarga recién al primer cobro; el service worker ya la guarda.
 const BoletaView = lazy(() => import('./BoletaView'));
@@ -140,6 +145,26 @@ export function CheckoutView({ cashier }: { cashier: string }) {
   promosRef.current = promos;
   const shown = withPromotions(lines, promos, localDayKey(new Date().toISOString()));
   const totals = checkoutTotals(shown, saleDiscount);
+  // Bloque 255: lo que ve el cliente en su celular con el QR en vivo (solo quien puede vender lo muestra).
+  const live = useLiveCart(
+    shown.length
+      ? liveSnapshot(
+          settings.businessName,
+          shown.map((l, i) => ({
+            name: l.name,
+            quantity: l.quantity,
+            unit: l.unit === 'kg' ? 'kg' : 'und',
+            unitPriceCents: l.unitPriceCents,
+            grossCents: lineTotal(l),
+            lineDiscountCents: totals.lineDiscounts[i] ?? 0,
+            ...(l.discount ? { note: discountLabel(l.discount) } : {}),
+          })),
+          totals.saleDiscountCents,
+          totals.totalCents,
+        )
+      : null,
+    mayCharge,
+  );
   useEffect(() => {
     if (!lines.length) setSaleDiscount(null);
   }, [lines.length]);
@@ -664,7 +689,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
                 />
                 <button
                   type="button"
-                  aria-label="Más"
+                  aria-label={`+1 ${l.name}`}
                   onClick={() => {
                     haptic('toque');
                     dispatch({ type: 'setQty', productId: l.productId, quantity: l.quantity + 1 });
@@ -771,6 +796,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             onCancel={() => setDiscounting(null)}
           />
         )}
+        {lines.length > 0 && <LiveCartQr link={live.link} problem={live.problem} />}
         <div className="row end">
           <button type="button" disabled={!lines.length} onClick={() => setClearing(true)}>
             Cancelar venta
@@ -859,6 +885,12 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             setPaying(false);
             setLastSale(sale);
             setBoletaOpen(true);
+            // El carrito en vivo queda confirmado 7 días, con el enlace de la boleta para el cliente.
+            live.confirm(
+              boletaLink(boletaFromSale(sale, settings), window.location.origin)
+                .catch(() => undefined)
+                .then((link) => ({ saleNumber: sale.number, ...(link ? { boletaLink: link } : {}) })),
+            );
             setMessage(null);
             dispatch({ type: 'clear' });
             inputRef.current?.focus();

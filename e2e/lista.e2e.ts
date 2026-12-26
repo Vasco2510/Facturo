@@ -22,7 +22,7 @@ test('un código una vez por venta; +1, −1 desde 2 y papelera con confirmació
 
   const minus = cart.getByRole('button', { name: 'Menos' });
   await expect(minus).toBeDisabled();
-  await cart.getByRole('button', { name: 'Más' }).click();
+  await cart.getByRole('button', { name: /^\+1 / }).click();
   await expect(qty).toHaveValue('2');
   await expect(minus).toBeEnabled();
   await minus.click();

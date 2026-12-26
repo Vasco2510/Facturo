@@ -62,6 +62,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  // Las rutas del servidor (precios en vivo, carrito en vivo: bloque 255) nunca salen de la caché: siempre a la red.
+  if (url.pathname.startsWith(BASE + 'api/')) return;
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).catch(() => caches.open(CACHE).then((c) => c.match(INDEX).then((r) => r || c.match(BASE)))),

@@ -1104,3 +1104,24 @@ code { overflow-wrap: anywhere; }
 .intake-steps .error { color: var(--err); }
 .orders-transcript pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; background: var(--surface-2, var(--card)); padding: 0.5rem; border-radius: var(--radius, 8px); }
 .orders-pending { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+
+/* Bloque 255: carrito en vivo. El QR pequeño junto al total de la Caja (crece al tocarlo) y la página del cliente. */
+.live-qr { display: flex; align-items: center; gap: 0.6rem; margin: 0.5rem 0; padding: 0.4rem; border: 1px solid var(--border-soft, var(--border)); border-radius: var(--radius, 8px); background: var(--surface-1, var(--card)); }
+.live-qr-button { padding: 0; border: 0; background: transparent; line-height: 0; border-radius: var(--radius, 8px); }
+.live-qr-code { width: 84px; height: 84px; border-radius: 4px; }
+.live-qr.big { flex-direction: column; text-align: center; }
+.live-qr.big .live-qr-code { width: min(70vw, 280px); height: auto; }
+.live-qr-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.live-qr-note { margin: 0.25rem 0; }
+.live-public { max-width: 520px; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; color: var(--text); }
+.live-public h1 { font-size: 1.3rem; margin: 0; }
+.live-status { margin: 0.2rem 0 0; font-weight: 600; }
+.live-confirmada { color: var(--ok); }
+.live-cancelada { color: var(--err); }
+.live-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.live-lines li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.6rem; border: 1px solid var(--border-soft, var(--border)); border-radius: var(--radius, 8px); background: var(--surface-1, var(--card)); }
+.live-line-name { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; overflow-wrap: anywhere; }
+.live-row { display: flex; justify-content: space-between; margin: 0; }
+.live-total { font-size: var(--total-size, 1.4rem); border-top: 1px solid var(--border); padding-top: 0.5rem; }
+.live-public-head { display: flex; flex-direction: column; gap: 0.2rem; }
+.live-boleta { align-self: stretch; display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: var(--radius, 8px); background: var(--btn); background-image: var(--grad-btn); color: var(--on-btn); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-1); }

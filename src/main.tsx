@@ -5,6 +5,7 @@ import { CloudApp } from './components/CloudApp';
 import { CloudGate } from './components/CloudGate';
 import { backend, cloudClient, initData, repo } from './data';
 import { BOLETA_HASH } from './domain/boletaLink';
+import { LIVE_HASH } from './domain/liveCart';
 import type { CloudClient } from './data/cloudAuth';
 import { SettingsProvider } from './settings/SettingsContext';
 import { startOfflineSupport } from './pwa/register';
@@ -24,13 +25,16 @@ void preloadScanSound();
 // Bloque 249: el enlace del QR «llévate tu boleta» abre solo la boleta (viene en el #fragmento), sin ingresar a la app
 // ni abrir sus datos: es lo que ve el cliente en su celular.
 const BoletaPublic = lazy(() => import('./components/BoletaPublic'));
-if (window.location.hash.startsWith(BOLETA_HASH)) {
+// Bloque 255: el QR de la Caja abre la compra en vivo del cliente, también sin ingresar a la app.
+const LiveCartPublic = lazy(() => import('./components/LiveCartPublic'));
+const publicHash = window.location.hash.startsWith(BOLETA_HASH) || window.location.hash.startsWith(LIVE_HASH);
+if (publicHash) {
   // Otro enlace en la misma pestaña (solo cambia el #): se vuelve a leer desde cero.
   window.addEventListener('hashchange', () => window.location.reload());
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Suspense fallback={null}>
-        <BoletaPublic hash={window.location.hash} />
+        {window.location.hash.startsWith(LIVE_HASH) ? <LiveCartPublic hash={window.location.hash} /> : <BoletaPublic hash={window.location.hash} />}
       </Suspense>
     </StrictMode>,
   );

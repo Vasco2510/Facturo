@@ -3,6 +3,17 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-26 UTC — Bloque 255: carrito en vivo con QR para el cliente
+- Pedido de V45C0: un QR pequeño que el cliente escanea para ver en vivo lo que compra; 7 días si se confirma la venta, 60 min si no.
+- `domain/liveCart.ts` (puro, compartido por el Worker y Vite): API `/api/vivo` (crear solo desde el mismo origen, leer con `?v=` → `{same:true}` si no cambió, escribir con token Bearer), `cleanSnapshot` estricto (el total debe cuadrar), límites por IP, estados abierta/confirmada/cancelada, vencimiento 60 min / 7 días desde la confirmación.
+- `worker/liveCartStore.ts`: Durable Object SQLite por carrito; alarma que borra todo al vencer. `wrangler.jsonc`: `VIVO_DB` + migración v2.
+- App: `live/useLiveCart.ts` (crea la sesión al primer producto, envía cambios con 500 ms de espera, carrito vacío = cancelada, confirmar no se pierde aunque la lista se limpie enseguida), `LiveCartQr.tsx` en Caja, `LiveCartPublic.tsx` (página sin login para `#vivo=`), estilos con tokens.
+- Arreglos de paso:
+  - el service worker ya no guarda en caché nada de `/api/` (antes `/api/precios` podía quedar viejo);
+  - el botón «+1» de la lista se anuncia «+1 <producto>» (axe: nombre accesible distinto del texto visible).
+- Pruebas: `npm test` 1619 pasan; e2e nuevo `e2e/vivo.e2e.ts` (dos páginas: caja y cliente); build OK; lint 0 errores.
+- Pendiente: `wrangler deploy` para crear el Durable Object en producción.
+
 ## 2026-12-26 UTC — Bloque 254: Almacén › Pedidos (facturas de proveedores leídas con IA en dos pasos)
 - Pedido de V45C0: un módulo tipo ERP para el dueño y el admin; primera sección = el procesamiento de pedidos y facturas.
 - Módulo **Almacén** en la cabecera, con la pantalla **Pedidos** (permiso `registrar_compras`):

@@ -5,6 +5,7 @@ import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
 import { guardPrices, windowLimiter } from './src/domain/apiGuard';
+import { LIVE_LIMITS, liveCartApi, memoryLiveStore } from './src/domain/liveCart';
 import { createLiveHandler } from './src/domain/livePrices';
 import { memoryWebStore } from './src/domain/webBudget';
 import type { WebKeys } from './src/domain/webSearch';
@@ -63,11 +64,49 @@ function livePricesApi(webKeys: WebKeys): Plugin {
   };
 }
 
+/** Bloque 255: `/api/vivo` (carrito en vivo) en desarrollo y en `vite preview`, con el carrito en memoria. */
+function liveCartDevApi(): Plugin {
+  const handle = liveCartApi({
+    store: memoryLiveStore(),
+    limiters: { create: windowLimiter(LIVE_LIMITS.create), write: windowLimiter(LIVE_LIMITS.write), read: windowLimiter(LIVE_LIMITS.read) },
+  });
+  type Req = { url?: string; method?: string; headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string }; on(ev: string, cb: (c?: unknown) => void): void };
+  type Res = { statusCode: number; setHeader(k: string, v: string): void; end(body: string): void };
+  const readBody = (req: Req) =>
+    new Promise<string>((resolve) => {
+      let body = '';
+      req.on('data', (c) => (body += String(c)));
+      req.on('end', () => resolve(body));
+    });
+  const middleware = (req: Req, res: Res, next: () => void) => {
+    if (!req.url?.startsWith('/api/vivo')) return next();
+    void (async () => {
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers ?? {})) if (typeof v === 'string') headers.set(k, v);
+      headers.set('cf-connecting-ip', req.socket?.remoteAddress ?? 'local');
+      const method = req.method ?? 'GET';
+      const body = method === 'GET' || method === 'HEAD' ? undefined : await readBody(req);
+      const r = await handle(new Request(new URL(req.url ?? '/', `http://${headers.get('host') ?? 'localhost'}`), { method, headers, body }));
+      res.statusCode = r.status;
+      r.headers.forEach((v, k) => res.setHeader(k, v));
+      res.end(await r.text());
+    })().catch(() => {
+      res.statusCode = 500;
+      res.end('{"error":"Falló el carrito en vivo."}');
+    });
+  };
+  return {
+    name: 'facturo-vivo',
+    configureServer: (server) => void server.middlewares.use((req, res, next) => middleware(req as unknown as Req, res as unknown as Res, next)),
+    configurePreviewServer: (server) => void server.middlewares.use((req, res, next) => middleware(req as unknown as Req, res as unknown as Res, next)),
+  };
+}
+
 // `npm run dev:phone` sirve por HTTPS en la red local: la cámara del celular solo funciona con HTTPS.
 export default defineConfig(({ mode }) => ({
   // Alias `@/` → `src/` (bloque 200, convención de shadcn/ui); `/src/` es la raíz del proyecto para Vite y Vitest.
   resolve: { alias: [{ find: /^@\//, replacement: '/src/' }] },
-  plugins: [react(), tailwindcss(), offlineServiceWorker(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), ...(mode === 'phone' ? [basicSsl()] : [])],
+  plugins: [react(), tailwindcss(), offlineServiceWorker(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), liveCartDevApi(), ...(mode === 'phone' ? [basicSsl()] : [])],
   // Las pruebas nunca hablan con la nube real aunque `.env.local` diga VITE_BACKEND=supabase: usan siempre el backend
   // local (los de la nube se prueban con bases falsas; el proyecto real solo con `npm run smoke:supabase`).
   test: { environment: 'node', env: { VITE_BACKEND: 'local' } },

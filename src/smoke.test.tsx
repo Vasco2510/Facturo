@@ -620,4 +620,15 @@ describe('puerta de la nube (render en servidor)', () => {
     expect(html).toContain('<svg');
     expect(renderToString(createElement(BoletaPublic, { hash: '#boleta=xx' }))).toContain('Abriendo la boleta');
   });
+  it('bloque 255: el QR pequeño de la compra en vivo y la página del cliente', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { LiveCartQr } = await import('./components/LiveCartQr');
+    const { default: LiveCartPublic } = await import('./components/LiveCartPublic');
+    const qr = renderToString(createElement(LiveCartQr, { link: 'https://facturo.test/#vivo=abcdefghijklmnopqrstuv', problem: null }));
+    for (const t of ['Tu compra en vivo', 'QR de la compra en vivo', '60 min', '7 días', '<svg']) expect(qr, t).toContain(t);
+    expect(renderToString(createElement(LiveCartQr, { link: null, problem: 'Sin internet: el QR en vivo vuelve cuando haya conexión.' }))).toContain('Sin internet');
+    expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=abcdefghijklmnopqrstuv' }))).toContain('Cargando tu compra');
+    expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=roto' }))).toContain('El enlace no es válido');
+  });
 });

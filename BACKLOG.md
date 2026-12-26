@@ -983,6 +983,14 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     identificado se revisa en la plantilla y al aplicarlo sube el stock (lógica de Cuentas › Comprobantes). Migración
     0039 (nombres de módulos). Pendiente fuera del bloque: desplegar `ai-proxy` con las tareas nuevas (hasta entonces la
     app usa la lectura en un paso) y guardar el texto copiado con el pedido.
+255. [hecho 2026-12-26] **Carrito en vivo: QR para que el cliente vea su compra mientras se pasa.**
+    Pedido de V45C0 el 2026-12-26. En Caja, con productos en la lista, aparece un QR pequeño (se agranda al tocarlo); el
+    cliente lo escanea y ve en su celular cada producto, el descuento y el total, al instante (consulta cada 2,5 s solo
+    con la página visible). Dura 60 min si la venta no se confirma; al confirmarla queda 7 días con el número de venta y
+    el enlace a su boleta. Sin datos del cliente; el enlace es un id aleatorio de 128 bits y solo la caja que lo creó
+    puede escribirlo (token guardado como SHA-256). Servidor: ruta `/api/vivo` del Worker con un Durable Object SQLite
+    por carrito que se borra solo con una alarma al vencer (`LiveCartStore`, `VIVO_DB`); en `npm run dev` una copia en
+    memoria. Pendiente fuera del bloque: `wrangler deploy` (migración v2 del Durable Object) para que funcione en el sitio.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.

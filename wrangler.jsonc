@@ -18,6 +18,15 @@
   "ratelimits": [{ "name": "PRECIOS_LIMIT", "namespace_id": "2381", "simple": { "limit": 30, "period": 60 } }],
   // Bloque 239: contador exacto de créditos de los buscadores web (tope bajo lo gratis) y caché web de 7 días.
   // Tipo SQLite: incluido en el plan gratis. La migración «v1» solo crea la clase; no se edita una vez publicada.
-  "durable_objects": { "bindings": [{ "name": "PRECIOS_DB", "class_name": "PreciosStore" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PreciosStore"] }]
+  // Bloque 255: el carrito en vivo, un objeto por carrito que se borra solo al vencer (alarma). También SQLite.
+  "durable_objects": {
+    "bindings": [
+      { "name": "PRECIOS_DB", "class_name": "PreciosStore" },
+      { "name": "VIVO_DB", "class_name": "LiveCartStore" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PreciosStore"] },
+    { "tag": "v2", "new_sqlite_classes": ["LiveCartStore"] }
+  ]
 }

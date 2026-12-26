@@ -9,13 +9,16 @@
  * binding `PRECIOS_LIMIT` de wrangler.jsonc; sin él, un contador en memoria).
  */
 import { guardPrices, windowLimiter, type Limiter, type ResponseCache } from '../src/domain/apiGuard';
+import { LIVE_LIMITS, liveCartApi, type LiveApiDeps } from '../src/domain/liveCart';
 import { createLiveHandler } from '../src/domain/livePrices';
 import { memoryWebStore } from '../src/domain/webBudget';
+import { doLiveStore } from './liveCartStore';
 import { doWebStore, type DoNamespace } from './preciosStore';
 import { webKeysFromEnv } from './webKeys';
 
 // Cloudflare busca la clase del Durable Object entre lo que exporta este módulo (wrangler.jsonc › durable_objects).
 export { PreciosStore } from './preciosStore';
+export { LiveCartStore } from './liveCartStore';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -27,6 +30,8 @@ interface Env {
   PRECIOS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** Bloque 239: créditos de los buscadores y caché web de 7 días (wrangler.jsonc › durable_objects). */
   PRECIOS_DB?: DoNamespace;
+  /** Bloque 255: un objeto por carrito en vivo (wrangler.jsonc › durable_objects). */
+  VIVO_DB?: DoNamespace;
 }
 
 const memoryLimiter = windowLimiter();
@@ -65,6 +70,13 @@ function edgeCache(): ResponseCache | undefined {
   };
 }
 
+// Bloque 255: límites del carrito en vivo, por IP y por instancia (en memoria: cada objeto ya es uno por carrito).
+const liveLimiters: LiveApiDeps['limiters'] = {
+  create: windowLimiter(LIVE_LIMITS.create),
+  write: windowLimiter(LIVE_LIMITS.write),
+  read: windowLimiter(LIVE_LIMITS.read),
+};
+
 // Una por instancia del Worker: guarda robots.txt y las respuestas recientes en memoria.
 let precios: ((request: Request) => Promise<Response>) | null = null;
 
@@ -75,6 +87,10 @@ export default {
       precios ??= pricesHandler(env);
       const handle = precios;
       return guardPrices(handle, { limiter: limiterFor(env), cache: edgeCache() })(request);
+    }
+    if (pathname === '/api/vivo' || pathname.startsWith('/api/vivo/')) {
+      if (!env.VIVO_DB) return new Response('{"error":"El carrito en vivo no está disponible."}', { status: 503 });
+      return liveCartApi({ store: doLiveStore(env.VIVO_DB), limiters: liveLimiters })(request);
     }
     if (pathname.startsWith('/api/')) return new Response('No existe.', { status: 404 });
     return env.ASSETS.fetch(request);
