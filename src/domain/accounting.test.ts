@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOUNTING_HEADER, accountingSummary, accountingToCsv, shiftMonth } from './accounting';
+import { ACCOUNTING_HEADER, accountingSummary, accountingToCsv, monthLabel, recentMonths, shiftMonth } from './accounting';
 import { splitIGV } from './money';
 import type { Payment, Sale } from './types';
 
@@ -67,5 +67,16 @@ describe('resumen para el contador', () => {
   it('mueve meses', () => {
     expect(shiftMonth('2026-12', 1)).toBe('2027-01');
     expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+  });
+});
+
+describe('meses en español (bloque 212)', () => {
+  it('nombra el mes sin depender del idioma del equipo', () => {
+    expect(monthLabel('2026-12')).toBe('diciembre 2026');
+    expect(monthLabel('2027-09')).toBe('setiembre 2027');
+  });
+  it('lista los últimos meses del más nuevo al más viejo, cruzando el año', () => {
+    expect(recentMonths('2027-02', 4)).toEqual(['2027-02', '2027-01', '2026-12', '2026-11']);
+    expect(recentMonths('2026-12')).toHaveLength(24);
   });
 });

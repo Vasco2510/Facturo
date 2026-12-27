@@ -25,7 +25,9 @@ import { CategoryCount } from './CategoryCount';
 import { NegativeStock } from './NegativeStock';
 import { visibleInventoryModes, type InventoryMode } from '../../domain/access';
 import { useSubject } from '../../session/SessionContext';
+import { PageHeader } from '../facturo';
 import { Ico } from '../Ico';
+import { SubViews } from '../SubViews';
 
 type Mode = InventoryMode;
 
@@ -39,11 +41,8 @@ export function InventoryView({ user }: { user: string }) {
   const mode: Mode | null = modes.some((m) => m.id === chosen) ? chosen : modes[0]?.id ?? null;
   return (
     <section>
-      <div className="tabs small">
-        {modes.map((m) => (
-          <button key={m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}>{m.label}</button>
-        ))}
-      </div>
+      <PageHeader title="Inventario" description="Recibir mercadería, contar, mermas, devoluciones al proveedor, qué reponer y qué vence." />
+      {mode !== null && <SubViews label="Tarea" options={modes} value={mode} onChange={setMode} />}
       {mode === null && <p className="muted">No tienes permisos de inventario.</p>}
       {mode === 'recepcion' && <Receipt user={user} />}
       {mode === 'conteo' && <Count user={user} />}

@@ -140,8 +140,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       // Bloque 261: las cifras clave del negocio (ventas, ganancia, horas pico, productos parados, pagos).
       { id: 'analisis', label: 'Análisis', anyOf: ['ver_reportes'] },
       { id: 'contador', label: 'Para el contador', anyOf: ['ver_reportes', 'ver_finanzas'] },
-      // Flujo de caja, pagos, IGV y renta llegan en la Etapa E (bloques 130–137): por ahora «Pronto».
-      { id: 'flujo', label: 'Flujo de caja', anyOf: ['ver_finanzas', 'registrar_finanzas'] },
+      // Flujo de caja, pagos, IGV y renta llegan en la Etapa E (bloques 130–137). Bloque 212: la pestaña «Pronto» se
+      // quitó del menú hasta que exista (Nielsen 8: no mostrar lo que no se puede usar); el id 'flujo' sigue reservado.
     ],
   },
   {

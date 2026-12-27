@@ -68,13 +68,13 @@ Las filas tachadas (~~T…~~) se arreglaron en el bloque 248 y se recalificaron 
 | 3b Historial | 3 | 3 | 3 | 3 | 4 | 3 | 3 | Correcta; «Exportar» en un desplegable arriba de la búsqueda distrae |
 | 3c Cierre | 3 | 2 | 3 | 3 | 3 | 3 | 3 | T8, T9; dos formularios de fondo inicial casi iguales (turno y arqueo) confunden |
 | 3d Turnos | 3 | 3 | 3 | 3 | 3 | 3 | 3 | «Exportar CSV» desactivado y solo a la derecha |
-| 3e Inventario | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 9 sub-pestañas dentro de una pestaña: mismo problema que T5 |
+| 3e Inventario | 4 | 4 | 3 | 3 | 4 | 3 | 3 | **Bloque 212:** título; las 9 tareas con `SubViews`: botones con `aria-pressed` en la PC y una lista «Tarea» en el celular (T5). Antes: 3 · 3 · 3 · 3 · 3 · 3 · 3 |
 | 3f Comprobantes | 4 | 4 | 4 | 3 | 4 | 4 | 3 | **Bloque 211:** `PageHeader` con «Nuevo comprobante»; el vacío dice cómo empezar (foto + datos al lado, o pegar el texto) con «Registrar el primero». Antes: 4 · 4 · 3 · 3 · 4 · 3 · 3 |
 | 3g Por pagar | 4 | 4 | 4 | 3 | 4 | 3 | 3 | **Bloque 211:** ~~T8~~: `StatCard` (vencido en rojo, por vencer en aviso); tablas en `ScrollRegion`. Antes: 4 · 3 · 3 · 3 · 3 · 3 · 3 |
 | 3h Clientes y fiado | 4 | 4 | 3 | 3 | 4 | 4 | 3 | **Bloque 211:** título; vistas Clientes/Fiado/Dejaron de venir con `aria-pressed`; vacíos con de dónde salen los clientes y cómo fiar; «Por cobrar» con `StatCard`; carga visible en vez de un vacío falso. Antes: 3 · 3 · 3 · 3 · 4 · 2 · 3 |
-| 4a Reportes | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T2~~ (248: los 11 tipos de reporte se envuelven; ya no desborda). Queda: son muchos botones, mejor un `Select` en el celular (212) |
-| 4b Para el contador | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T7 (mes en inglés) |
-| 4c Flujo de caja | 3 | 2 | 3 | 3 | 4 | 3 | 3 | Pantalla «Pronto»: mejor ocultarla del menú hasta que exista (Nielsen 8) |
+| 4a Reportes | 4 | 4 | 3 | 3 | 4 | 3 | 3 | **Bloque 212:** título; los 11 tipos en una lista «Ver ventas» en el celular (`SubViews`); ~~T8~~: cifras con `StatCard`. Antes: 3 · 3 · 3 · 3 · 3 · 3 · 3 |
+| 4b Para el contador | 4 | 4 | 3 | 3 | 4 | 3 | 3 | **Bloque 212:** ~~T7~~: el mes en una lista con los nombres en español (`monthLabel`, `recentMonths`), no depende del idioma del navegador; título. Antes: 4 · 3 · 3 · 3 · 3 · 3 · 3 |
+| 4c Flujo de caja | — | — | — | — | — | — | — | **Bloque 212:** quitada del menú hasta la Etapa E (Nielsen 8): una pestaña que solo decía «Pronto». |
 | 5a Usuarios | 4 | 4 | 3 | 3 | 4 | 3 | 3 | Bien |
 | 5b Actividad | 3 | 3 | 3 | 3 | 4 | 3 | 3 | Lista sin separación entre registros |
 | 5c Configuración | 3 | 3 | 2 | 2 | 2 | 3 | 3 | Etiquetas muy chicas; 13 hallazgos de contraste; formulario muy largo sin secciones plegables |

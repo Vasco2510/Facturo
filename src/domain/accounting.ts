@@ -111,3 +111,17 @@ export function shiftMonth(month: string, delta: number): string {
   const d = new Date(Date.UTC(y, m - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
+
+/** Nombres de los meses en español, fijos: el mes del contador no depende del idioma del equipo (bloque 212, T7). */
+export const MONTH_NAMES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'] as const;
+
+/** «2026-12» → «diciembre 2026». */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return `${MONTH_NAMES[m - 1] ?? month} ${y}`;
+}
+
+/** Los últimos `count` meses hasta `current` (incluido), del más nuevo al más viejo, para elegir en una lista. */
+export function recentMonths(current: string, count = 24): string[] {
+  return Array.from({ length: count }, (_, i) => shiftMonth(current, -i));
+}

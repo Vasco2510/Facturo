@@ -247,7 +247,18 @@ describe('pantallas (render en servidor)', () => {
     }));
     for (const text of ['F001-12345', 'Confianza alta', 'Revisar', 'GALLETA SODA', 'puede faltar']) expect(summary, text).toContain(text);
     expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
-    expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
+    // Bloque 212: «Flujo de caja» (Pronto) ya no está en el menú.
+    // Bloque 212: Reportes, Inventario y Para el contador con título; vistas con aria-pressed y lista en el celular.
+    const reportes = screen(byId('finanzas'), 'reportes');
+    for (const text of ['Reportes', 'aria-label="Reporte"', 'aria-pressed="true"']) expect(reportes, text).toContain(text);
+    const inventario = screen(byId('cuentas'), 'inventario');
+    for (const text of ['Inventario', 'aria-label="Tarea"', 'subviews-select', 'Recepción']) expect(inventario, text).toContain(text);
+    const contador = screen(byId('finanzas'), 'contador');
+    const { monthLabel } = await import('./domain/accounting');
+    const { localDayKey: limaDay } = await import('./domain/closing');
+    expect(contador).toContain(monthLabel(limaDay(new Date().toISOString()).slice(0, 7)));
+    expect(contador).not.toContain('type="month"');
+    expect(byId('finanzas').sections.map((s) => s.id)).not.toContain('flujo');
     // Bloque 261: Finanzas › Análisis (calcula al cargar; el reporte se dibuja con datos de ejemplo).
     expect(screen(byId('finanzas'), 'analisis')).toContain('Calculando');
     const { AnalyticsReport } = await import('./components/admin/AnalyticsView');

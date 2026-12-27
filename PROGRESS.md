@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 212 (Etapa W): Inventario, reportes y Finanzas
+- `components/SubViews.tsx` (nuevo): las vistas dentro de una pantalla.
+  - En pantallas anchas: botones con `aria-pressed`.
+  - En el celular, con 5 opciones o más: una lista (`select`) con su etiqueta. El CSS muestra uno solo (`display: none` saca el otro del lector de pantalla).
+  - Se usa en Inventario (9 tareas, lista «Tarea»), Reportes (Ventas / Inventario / Devoluciones) y los 11 tipos del reporte de ventas (lista «Ver ventas»). Resuelve T5 y la nota de 4a.
+- Inventario, Reportes y Para el contador tienen `PageHeader`. Las cifras del reporte de ventas pasan a `StatCard` (T8). «Ganancia» dice «Falta el costo de los productos» cuando hay ventas sin costo.
+- Para el contador: el mes se elige de una lista de los últimos 24 meses, con nombres en español fijos (`domain/accounting.ts` `MONTH_NAMES`, `monthLabel`, `recentMonths`, con pruebas). Antes `<input type="month">` salía en el idioma del navegador («December 2026», T7).
+- Finanzas › «Flujo de caja» (pantalla «Pronto») se quitó del menú hasta la Etapa E (Nielsen 8). El id `flujo` queda reservado. `ComingSoon` y su CSS se borraron. `access.test.ts`: quien solo tiene `registrar_finanzas` ve Cuentas › Por pagar.
+- Prueba de humo: títulos, `aria-pressed`, la lista del celular, el mes en español y sin `type="month"`, y Finanzas sin `flujo`.
+- e2e nuevo `e2e/finanzas.e2e.ts` (4 proyectos: botones en la PC, lista en el celular), axe sin hallazgos. Capturas `4-finanzas-*.png`.
+- Resultados:
+  - Pruebas: 207 archivos, 1717 pruebas OK; tsc y build OK.
+  - Lint: 0 errores, 80 avisos.
+  - e2e: finanzas, pantallas, análisis y cuentas 16/16.
+
 ## 2026-12-27 UTC — Bloque 211 (Etapa W): Cuentas — Comprobantes, Por pagar, fiado y movimiento del día
 - Movimiento del día: `PageHeader` con el día a la derecha (T9) y las 6 cifras con `StatCard` (T8), en una fila en la PC (rejilla nueva `.stat-cards`).
 - Por pagar: `PageHeader`; «Por pagar / Vencido / Vence en 7 días» con `StatCard` (vencido con tono error, por vencer con aviso). Deja de ser una tarjeta dentro de otra.

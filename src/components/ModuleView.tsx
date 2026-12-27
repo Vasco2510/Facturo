@@ -40,15 +40,6 @@ import { ShiftsReport } from './admin/ShiftsReport';
 import { TeamView } from './admin/TeamView';
 import { Ico } from './Ico';
 
-/** Lo que aún no tiene contenido (Finanzas › Flujo de caja hasta la Etapa E). */
-export function ComingSoon({ title, text }: { title: string; text: string }) {
-  return (
-    <section className="coming-soon">
-      <h2>{title}</h2>
-      <p><strong>Pronto.</strong> {text}</p>
-    </section>
-  );
-}
 
 /**
  * Un módulo de la cabecera (bloque 110): sus pantallas en pestañas (solo las que el usuario puede ver, según
@@ -179,12 +170,6 @@ export function ModuleView({
       {section === 'analisis' && <AnalyticsView />}
       {section === 'reportes' && <ReportsView />}
       {section === 'contador' && <AccountingReport />}
-      {section === 'flujo' && (
-        <ComingSoon
-          title="Flujo de caja"
-          text="Aquí verás ingresos y gastos (compras, sueldos, alquiler, servicios), el IGV y la renta del mes y lo que toca pagar. Mientras tanto, usa Reportes y «Para el contador»."
-        />
-      )}
       {section === 'usuarios' && <TeamView actorId={user.id} onChanged={onTeamChanged} />}
       {section === 'actividad' && <ActivityView />}
       {section === 'configuracion' && <SettingsView />}
