@@ -675,7 +675,14 @@ export function CheckoutView({ cashier }: { cashier: string }) {
           }
         }}
       >
-        {lines.length === 0 && <li className="muted empty-cart">{cashGreetingOf(settings.texts)}</li>}
+        {lines.length === 0 && (
+          // Bloque 209: la venta vacía dice qué hacer (lector, «Escanear» o el nombre), no solo que está vacía.
+          <li className="empty-cart">
+            <Ico name="escanear" size={34} />
+            <strong>{cashGreetingOf(settings.texts)}</strong>
+            <small>Pasa el producto por el lector, toca «Escanear» o escribe su nombre arriba.</small>
+          </li>
+        )}
         {shown.map((l, idx) => (
           <li key={l.productId} className={l.quantity > l.stock ? 'warn' : ''}>
             <div className="name">
@@ -833,9 +840,11 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         )}
         {lines.length > 0 && <LiveCartQr link={live.link} problem={live.problem} visits={live.visits} />}
         <div className="row end">
-          <button type="button" disabled={!lines.length} onClick={() => setClearing(true)}>
-            Cancelar venta
-          </button>
+          {lines.length > 0 && (
+            <button type="button" onClick={() => setClearing(true)}>
+              Cancelar venta
+            </button>
+          )}
           {/* Bloque 234: lo menos usado va en «Más opciones»; a la vista, Cobrar y Cancelar. */}
           <MoreOptions className="up">
             {mayDiscount && (

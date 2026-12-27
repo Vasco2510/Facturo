@@ -3,6 +3,22 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 209 (Etapa W): Caja
+- Venta vacía: en vez de la caja punteada, una tarjeta con icono, el saludo de la Caja (editable en Apariencia) y una línea con qué hacer: «Pasa el producto por el lector, toca «Escanear» o escribe su nombre arriba».
+- «Cancelar venta» aparece solo cuando hay productos (antes un botón desactivado de más).
+- Botones desactivados en toda la app: `button:disabled` dejó de usar `opacity: 0.5` (bajaba el texto de 4.5:1 y «Cobrar» desactivado parecía activo). Ahora usa los tokens probados `--st-deshabilitado-bg/-text/-border` (bloque 205): fondo apagado, texto legible y borde punteado. Solo afecta a los botones viejos; las primitivas `[data-slot]` no cambian.
+- Medición nueva `e2e/caja-tiempo.e2e.ts`: tiempo desde el Enter del lector hasta el pintado de la línea nueva, 10 productos distintos, medido dentro de la página. Escribe `.cache/medicion/caja-<proyecto>.json` y falla si la mediana pasa de 250 ms.
+  - Comparación con la misma carga de la máquina (código anterior con `git stash` y nuevo, uno tras otro):
+    - PC: mediana 59–63 ms antes, 65–67 ms después.
+    - Celular: 65–70 ms antes, 58–72 ms después.
+  - La diferencia es del orden del ruido: no se volvió más lento.
+  - La primera medida suelta (PC 54 ms, celular 43 ms) se tomó con la máquina más libre.
+- `e2e/venta.e2e.ts`: la venta vacía muestra la ayuda y no hay «Cancelar venta»; con productos aparece.
+- Resultados:
+  - Pruebas: 207 archivos, 1715 pruebas OK; tsc y build OK.
+  - Lint: 0 errores, 80 avisos.
+  - e2e: pantallas en los 4 proyectos sin hallazgos nuevos de axe; venta/lista/boleta/compacta/yape/registro/productos 32/32.
+
 ## 2026-12-27 UTC — Bloque 208 (Etapa W): Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros
 - Las cinco pantallas usan `PageHeader` (título h1 + una línea + acción principal) y `EmptyState` donde no hay datos.
 - Registros: «Descargar CSV» en el título; chips por persona con `aria-pressed` («sin dato» es texto, ya no un botón desactivado); filtros en una grilla de una fila (antes una columna a la derecha); vacío con «Quitar filtros»; tabla con `caption` y desplazamiento propio en el celular. axe: 33 hallazgos → 0.

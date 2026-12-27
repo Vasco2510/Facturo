@@ -41,7 +41,10 @@ body { margin: 0; }
 /* Bloque 202: las primitivas shadcn (`data-slot`) traen su propio estilo; :where no sube la especificidad. */
 button:where(:not([data-slot])), input:where(:not([data-slot])), select:where(:not([data-slot])) { font: inherit; padding: var(--pad-y) var(--pad-x); border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); color: var(--text); }
 button:where(:not([data-slot])) { cursor: pointer; min-height: var(--tap); border-radius: var(--radius-btn); }
-button:disabled { opacity: 0.5; cursor: default; }
+/* Bloque 209: desactivado con los tokens de estado probados (texto ≥ 4.5:1), no con opacidad: antes «Cobrar» desactivado
+   se veía casi igual que activo y el texto no se leía. */
+button:disabled { cursor: not-allowed; }
+button:where(:not([data-slot])):disabled, button:where(:not([data-slot])).primary:disabled { opacity: 1; background: var(--st-deshabilitado-bg); background-image: none; color: var(--st-deshabilitado-text); border: 1px dashed var(--st-deshabilitado-border); box-shadow: none; }
 button.primary { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
 button.big { font-size: 1.2rem; font-weight: 600; }
 button.link { border: none; background: none; }
@@ -586,7 +589,6 @@ button.selected { box-shadow: var(--shadow-1); }
 .line-total { font-size: 1.15rem; }
 .cart .qty { display: flex; align-items: center; gap: 0.35rem; }
 .cart .qty button { min-width: 44px; min-height: 44px; font-weight: 700; }
-.cart li.empty-cart { display: block; text-align: center; padding: 2.5rem 1rem; font-size: 1.15rem; background: var(--surface-2); border: 2px dashed var(--border); color: var(--text); }
 
 /* Lista compacta (bloque 265): desde 4 productos (o siempre, según Apariencia › Estilo) cada fila mide a lo más 10vh,
    una sola línea con el nombre corto, para que entren unas 10 por pantalla. Los avisos quedan en una línea con «…». */
@@ -694,7 +696,9 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .line-total { font-size: 1.15rem; }
 .cart .qty { display: flex; align-items: center; gap: 0.35rem; }
 .cart .qty button { min-width: 44px; min-height: 44px; font-weight: 700; }
-.cart li.empty-cart { display: block; text-align: center; padding: 2.5rem 1rem; font-size: 1.15rem; background: var(--surface-2); border: 2px dashed var(--border); color: var(--text); }
+.cart li.empty-cart { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; text-align: center; padding: 2rem 1rem; font-size: 1.1rem; background: var(--surface-1); border: 1px solid var(--border-soft); color: var(--text); }
+.cart li.empty-cart .ico { color: var(--primary); }
+.cart li.empty-cart small { color: var(--muted); font-size: 0.95rem; max-width: 32rem; }
 
 /* Total: lo más visible de la pantalla. */
 .totals { background: var(--surface-1); border: 1px solid var(--border-soft); border-radius: var(--radius-dialog); padding: 1rem 1.1rem; box-shadow: none; }

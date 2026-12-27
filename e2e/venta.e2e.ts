@@ -8,6 +8,9 @@ test('escanear dos productos, cobrar en efectivo y ver la venta en el historial'
   const errors = collectPageErrors(page);
   await enterAsOwner(page);
   await goTo(page, 'Caja');
+  // Bloque 209: la venta vacía dice qué hacer; «Cancelar venta» no aparece hasta que hay algo que cancelar.
+  await expect(page.locator('.empty-cart')).toContainText('Pasa el producto por el lector');
+  await expect(page.getByRole('button', { name: 'Cancelar venta' })).toHaveCount(0);
 
   const scan = page.getByLabel('Código de barras');
   await scan.fill(`2*${internalEAN13(1)}`); // 2 × Arroz extra 1 kg (S/ 4.80)
@@ -15,6 +18,7 @@ test('escanear dos productos, cobrar en efectivo y ver la venta en el historial'
   await scan.fill(internalEAN13(7)); // Agua mineral 625 ml (S/ 1.50)
   await scan.press('Enter');
 
+  await expect(page.getByRole('button', { name: 'Cancelar venta' })).toBeVisible();
   await page.getByRole('button', { name: /Cobrar/ }).filter({ visible: true }).first().click();
   await expect(page.getByRole('heading', { name: /Cobrar S\/\s?11\.10/ })).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar venta' }).click();
