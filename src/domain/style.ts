@@ -2,19 +2,24 @@
  * Estilo de la app (bloque 142), editable desde Vitrina › Apariencia › Estilo: esquinas, densidad y tamaño de los
  * botones de la Caja. Cada opción se vuelve variables CSS (`styleToCssVars`) que usa styles.css; lógica pura y probada.
  */
+import { CART_LIST_OPTIONS, type CartListId } from './cartCompact';
+
 export type CornerId = 'rectas' | 'suaves' | 'redondas';
 export type DensityId = 'compacta' | 'normal' | 'amplia';
 export type CashButtonsId = 'normal' | 'grande' | 'enorme';
+export type { CartListId } from './cartCompact';
 
 export interface Style {
   corners: CornerId;
   density: DensityId;
   /** Tamaño de los botones de la Caja (más grandes = más fáciles de tocar en el celular). */
   cashButtons: CashButtonsId;
+  /** Lista de la venta (bloque 265): automática (compacta desde 4 productos), siempre normal o siempre compacta. */
+  cartList: CartListId;
 }
 
 /** Lo de fábrica se ve igual que antes del bloque 142. */
-export const DEFAULT_STYLE: Style = { corners: 'suaves', density: 'normal', cashButtons: 'normal' };
+export const DEFAULT_STYLE: Style = { corners: 'suaves', density: 'normal', cashButtons: 'normal', cartList: 'auto' };
 
 interface Option<T extends string> {
   id: T;
@@ -52,11 +57,12 @@ export function normalizeStyle(raw: unknown): Style {
     corners: pick(CORNER_OPTIONS, r.corners, DEFAULT_STYLE.corners),
     density: pick(DENSITY_OPTIONS, r.density, DEFAULT_STYLE.density),
     cashButtons: pick(CASH_BUTTON_OPTIONS, r.cashButtons, DEFAULT_STYLE.cashButtons),
+    cartList: CART_LIST_OPTIONS.some((o) => o.id === r.cartList) ? (r.cartList as CartListId) : DEFAULT_STYLE.cartList,
   };
 }
 
 export function sameStyle(a: Style, b: Style): boolean {
-  return a.corners === b.corners && a.density === b.density && a.cashButtons === b.cashButtons;
+  return a.corners === b.corners && a.density === b.density && a.cashButtons === b.cashButtons && a.cartList === b.cartList;
 }
 
 function varsOf<T extends string>(opts: readonly Option<T>[], id: T): Record<string, string> {

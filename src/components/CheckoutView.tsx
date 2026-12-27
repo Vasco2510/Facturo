@@ -46,6 +46,7 @@ import { Ico } from './Ico';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MoreOptions } from './MoreOptions';
 import { canDecrease, lineTitle, removeQuestion, repeatedScan } from '../domain/cartRules';
+import { cartIsCompact, cartShortName } from '../domain/cartCompact';
 import { haptic } from '../domain/haptics';
 import { useBackClose } from '../session/backStack';
 import { liveSnapshot } from '../domain/liveCart';
@@ -651,7 +652,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
       )}
 
       <ul
-        className="cart"
+        className={cartIsCompact(lines.length, settings.style.cartList) ? 'cart compact' : 'cart'}
         onClick={(e) => {
           // Tras tocar +, −, ✕ o Desc. con mouse (salvo Desc., que abre su formulario), el foco vuelve al campo de escaneo: si se quedara en el botón,
           // el Enter del lector USB lo "presionaría" otra vez. En pantallas táctiles no, para no abrir el teclado.
@@ -666,7 +667,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             <div className="name">
               <ProductThumb productId={l.productId} name={l.name} />
               <div className="name-text">
-              {lineTitle(l)}
+              <span className="line-name" title={lineTitle(l)}>{cartShortName(l.name, l.barcode)}</span>
               <small>
                 {formatPEN(l.unitPriceCents)} {l.unit === 'kg' ? 'por kg' : 'c/u'}{l.quantity > l.stock ? ` · stock registrado: ${l.stock}` : ''}
               </small>

@@ -1041,7 +1041,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 264. [hecho 2026-12-27] **Fase 5 · Nombre del producto con sugerencias al escribir.** En Registrar / Nuevo producto el campo
     nombre busca a media palabra en el catálogo base (bebidas incluidas) y propone la ficha para completarla.
     Terminado: pruebas del buscador, prueba de humo, e2e.
-265. [todo] **Fase 6 · Lista de la venta compacta.** Cada producto muestra solo el nombre corto (2 primeras palabras +
+265. [hecho 2026-12-27] **Fase 6 · Lista de la venta compacta.** Cada producto muestra solo el nombre corto (2 primeras palabras +
     tamaño); hasta 3 productos el tamaño normal; desde 4 la letra y el espacio se ajustan para que entren 10 por
     pantalla (cada fila ≤ 10vh); ajustable en Apariencia. Terminado: pruebas del nombre corto, e2e con medida.
 266. [todo] **Fase 7 · Cobro con Yape: mostrar el QR de la tienda.** El dueño sube la imagen de su QR de Yape (y el

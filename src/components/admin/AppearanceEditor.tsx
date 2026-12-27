@@ -13,6 +13,7 @@ import {
 import { formatPEN } from '../../domain/money';
 import { DEFAULT_SETTINGS, settingsProblem } from '../../domain/settings';
 import { COLOR_MODES, DEFAULT_DARK_THEME, DEFAULT_THEME, THEME_LABELS, THEME_PRESETS, normalizeHex, presetOf, resolveColorMode, themeToCssVars, themeWarnings, type Theme } from '../../domain/theme';
+import { CART_LIST_OPTIONS } from '../../domain/cartCompact';
 import { CASH_BUTTON_OPTIONS, CORNER_OPTIONS, DENSITY_OPTIONS, DEFAULT_STYLE, styleToCssVars, type Style } from '../../domain/style';
 import { ticketModel } from '../../domain/ticket';
 import { DEFAULT_MODULE_NAMES, DEFAULT_TEXTS, MODULE_IDS, TEXT_FIELDS, TEXT_LIMITS, cashGreetingOf, headerNameOf, moduleLabel, textsProblem, type Texts } from '../../domain/texts';
@@ -489,6 +490,7 @@ function StyleSection({ draft, onChange }: { draft: Appearance; onChange: (p: Pa
       <StyleGroup title="Esquinas" options={CORNER_OPTIONS} value={style.corners} onPick={(corners) => set({ corners })} />
       <StyleGroup title="Densidad" options={DENSITY_OPTIONS} value={style.density} onPick={(density) => set({ density })} />
       <StyleGroup title="Botones de la Caja" options={CASH_BUTTON_OPTIONS} value={style.cashButtons} onPick={(cashButtons) => set({ cashButtons })} />
+      <StyleGroup title="Lista de la venta" options={CART_LIST_OPTIONS} value={style.cartList} onPick={(cartList) => set({ cartList })} />
       <div className="row end">
         <button type="button" onClick={() => onChange({ style: { ...DEFAULT_STYLE } })}>Estilo de fábrica</button>
       </div>

@@ -111,7 +111,7 @@ describe('Apariencia (bloque 140)', () => {
 
   it('el estilo cuenta como cambio, se guarda y «Restaurar todo» lo vuelve de fábrica (bloque 142)', () => {
     const a = appearanceOf(saved);
-    const style: Style = { corners: 'redondas', density: 'amplia', cashButtons: 'enorme' };
+    const style: Style = { corners: 'redondas', density: 'amplia', cashButtons: 'enorme', cartList: 'compacta' };
     const draft = { ...a, style };
     expect(appearanceChanges(a, draft)).toEqual(['estilo']);
     const next = withAppearance(saved, draft);

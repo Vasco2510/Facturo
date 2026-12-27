@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 265 (Etapa Z, fase 6): lista de la venta compacta
+- `domain/cartCompact.ts` (puro): `cartShortName` = 2 primeras palabras + tamaño («Gaseosa Inca Kola sabor original 3 L» → «Gaseosa Inca 3 L»; «de», «con»… acompañan sin contar; tamaños ordenados «1,5lt» → «1.5 L»); `cartIsCompact(n, modo)`: automática = normal hasta 3 productos, compacta desde 4; o «Siempre normal» / «Siempre compacta».
+- `Style.cartList` (Vitrina › Apariencia › Estilo › «Lista de la venta»; datos viejos = automática, sin migrar). La Caja muestra el nombre corto (el completo en el `title`) y la clase `cart compact`: cada fila ≤ 10vh (una línea en PC; en celular dos renglones bajos: nombre + importe, cantidades + papelera).
+- SQL: migración `0042_lista_compacta.sql` (`pos_style_problem` acepta `cartList`) + `tests/42_lista_compacta.sql`; aplicada al proyecto real (respaldo `antes-0042`), `--revisar` SIN FALTANTES.
+- Pruebas: `npm test` 1675 pasan; SQL todas; e2e `compacta` (mide cada fila ≤ 10vh y las 10 en una pantalla, axe sin errores) 4 pasan + `lista`/`venta`; build OK; lint 0 errores (82 avisos).
+
 ## 2026-12-27 UTC — Bloque 264 (Etapa Z, fase 5): el nombre del producto sugiere al escribir
 - `domain/nameSuggest.ts` (puro): `shortName` (sin marca, tamaño, envase ni MAYÚSCULAS: «Pisco QUEIROLO Quebranta Botella 750ml» → «Pisco Quebranta»), candidatos del catálogo base (sin ocultos) y de la plantilla de bodega, `buildNameIndex` (palabras preparadas una vez; repetidos fuera), `searchNames` (cada palabra escrita es comienzo de una palabra, en cualquier orden, tamaños plegados «3 l» = «3 L»; primero los que empiezan igual, luego la marca, luego los más cortos; lo ya registrado no se propone), `applyNameCandidate` (llena nombre, marca, contenido, categoría y unidad como «revisa»; con código interno 200… propone el EAN de la ficha con aviso de confirmarlo con el lector).
 - `src/lookup` `nameIndex()` = plantilla + copia del catálogo base del equipo (bebidas del mercado del bloque 263 incluidas con la nube), rehecho solo cuando cambia la copia. Vitrina › Registrar: campo `NameField` con la lista «Fichas sugeridas» (Escape / «No es ninguna» la cierra).

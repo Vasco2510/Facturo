@@ -28,11 +28,11 @@ describe('configuración del negocio', () => {
   });
   it('los datos de antes del bloque 142 ganan colores derivados y el estilo de fábrica', () => {
     const viejo = normalizeSettings({ theme: { primary: '#1d4ed8', accent: '#047857', background: '#f8fafc', surface: '#ffffff', text: '#0f172a' }, themeDark: { primary: '#60a5fa', accent: '#4ade80', background: '#0b1220', surface: '#172033', text: '#e5e7eb' } });
-    expect(viejo.style).toEqual({ corners: 'suaves', density: 'normal', cashButtons: 'normal' });
+    expect(viejo.style).toEqual({ corners: 'suaves', density: 'normal', cashButtons: 'normal', cartList: 'auto' });
     expect(viejo.theme).toMatchObject({ header: '#ffffff', button: '#1d4ed8', warning: '#b45309', error: '#b91c1c' });
     expect(viejo.themeDark).toMatchObject({ header: '#172033', button: '#60a5fa', warning: '#fbbf24', error: '#fca5a5' });
     const nuevo = normalizeSettings({ style: { corners: 'rectas', density: 'x', cashButtons: 'grande' }, theme: { header: '#123456', error: 'rojo' } });
-    expect(nuevo.style).toEqual({ corners: 'rectas', density: 'normal', cashButtons: 'grande' });
+    expect(nuevo.style).toEqual({ corners: 'rectas', density: 'normal', cashButtons: 'grande', cartList: 'auto' });
     expect(nuevo.theme.header).toBe('#123456');
     expect(nuevo.theme.error).toBe(DEFAULT_SETTINGS.theme.error); // error inválido: el de fábrica
   });

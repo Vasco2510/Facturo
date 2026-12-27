@@ -32,7 +32,7 @@ describe('tamaños táctiles de la Caja en el celular', () => {
     for (const c of CORNER_OPTIONS) {
       for (const d of DENSITY_OPTIONS) {
         for (const b of CASH_BUTTON_OPTIONS) {
-          const review = touchReview({ corners: c.id, density: d.id, cashButtons: b.id });
+          const review = touchReview({ corners: c.id, density: d.id, cashButtons: b.id, cartList: 'auto' });
           expect(review).toHaveLength(4);
           for (const r of review) {
             expect(r.ok).toBe(true);

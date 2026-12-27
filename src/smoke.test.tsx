@@ -271,7 +271,7 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 142: colores de cabecera, botones y avisos; estilo con esquinas, densidad y botones de la Caja.
     for (const text of ['Cabecera', 'Botones principales', 'Alertas', 'Errores', 'se elige solo']) expect(colors, text).toContain(text);
     const style = wrap(createElement(AppearanceView, { initialSection: 'estilo' }));
-    for (const text of ['Esquinas', 'Rectas', 'Redondas', 'Densidad', 'Compacta', 'Amplia', 'Enormes', 'Estilo de fábrica', '--radius-btn', '--cash-btn-height']) {
+    for (const text of ['Esquinas', 'Rectas', 'Redondas', 'Densidad', 'Compacta', 'Amplia', 'Enormes', 'Estilo de fábrica', 'Lista de la venta', 'Siempre compacta', '--radius-btn', '--cash-btn-height']) {
       expect(style, text).toContain(text);
     }
     // Bloque 143: letras por parte (texto, títulos, grosor y total de la Caja) y la vista previa las usa.
