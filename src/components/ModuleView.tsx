@@ -34,6 +34,7 @@ import { MarketView } from './admin/MarketView';
 import { PricingStudio } from './admin/PricingStudio';
 import { PortionGuideView } from './admin/PortionGuideView';
 import { ReportsView } from './admin/ReportsView';
+import { AnalyticsView } from './admin/AnalyticsView';
 import { SettingsView } from './admin/SettingsView';
 import { ShiftsReport } from './admin/ShiftsReport';
 import { TeamView } from './admin/TeamView';
@@ -174,6 +175,7 @@ export function ModuleView({
       {section === 'pedidos' && <OrdersView user={name} />}
       {section === 'porpagar' && <PayablesView user={name} />}
       {section === 'clientes' && <CustomersView user={name} />}
+      {section === 'analisis' && <AnalyticsView />}
       {section === 'reportes' && <ReportsView />}
       {section === 'contador' && <AccountingReport />}
       {section === 'flujo' && (

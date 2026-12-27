@@ -1027,7 +1027,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     celular, sistema, navegador, fecha y hora; la caja ve «Lo abrió: Samsung SM-A155M · 15:32» y lo guarda en un
     registro del equipo. Aviso al cliente de qué se registra. Terminado: pruebas del manejador, del objeto con
     WebSocket falsos y del lector de modelo; prueba de humo.
-261. [todo] **Fase 2 · Módulo de análisis de datos.** Pantalla Finanzas › Análisis con al menos: ventas y ticket
+261. [hecho 2026-12-27] **Fase 2 · Módulo de análisis de datos.** Pantalla Finanzas › Análisis con al menos: ventas y ticket
     promedio por día (tendencia), margen bruto y productos que más ganan, horas pico (mapa de calor), rotación y
     productos parados, clientes que vieron su compra en vivo. Terminado: dominio con pruebas, prueba de humo, e2e.
 262. [todo] **Fase 3 · Almacén de facturas.** Cada factura escaneada se guarda al momento (foto + lectura de la IA)

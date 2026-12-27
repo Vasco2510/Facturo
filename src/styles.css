@@ -1241,3 +1241,20 @@ code { overflow-wrap: anywhere; }
 /* Bloque 260: quién abrió el enlace del carrito en vivo y el aviso al cliente. */
 .live-qr-seen { display: block; color: var(--ok); font-weight: 600; overflow-wrap: anywhere; }
 .live-notice { font-size: 0.8rem; margin-top: 1rem; }
+
+/* Bloque 261: Finanzas › Análisis. */
+.analytics { display: grid; gap: 1rem; }
+.analytics-kpis { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.analytics-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; }
+.analytics-bars { display: flex; align-items: flex-end; gap: 2px; height: 9rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }
+.analytics-bar { flex: 1 1 0; min-width: 3px; background: var(--accent); border-radius: 3px 3px 0 0; }
+.analytics-axis { display: flex; justify-content: space-between; font-size: 0.8rem; margin-top: 0.2rem; }
+.analytics-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+.analytics-table th, .analytics-table td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--border-soft); }
+.analytics-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; }
+.analytics-list li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.5rem; }
+.analytics-list li > span:first-child { overflow-wrap: anywhere; }
+.analytics-list li > small, .analytics-list li > .analytics-meter { grid-column: 1 / -1; }
+ul.analytics-list { list-style: none; padding-left: 0; }
+.analytics-meter { display: block; height: 6px; border-radius: 999px; background: var(--surface-3, var(--border-soft)); overflow: hidden; }
+.analytics-meter > span { display: block; height: 100%; background: var(--accent); }

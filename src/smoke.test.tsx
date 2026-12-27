@@ -231,6 +231,18 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['F001-12345', 'Confianza alta', 'Revisar', 'GALLETA SODA', 'puede faltar']) expect(summary, text).toContain(text);
     expect(screen(byId('finanzas'), 'contador')).toContain('Exportar CSV');
     expect(screen(byId('finanzas'), 'flujo')).toContain('Pronto');
+    // Bloque 261: Finanzas › Análisis (calcula al cargar; el reporte se dibuja con datos de ejemplo).
+    expect(screen(byId('finanzas'), 'analisis')).toContain('Calculando');
+    const { AnalyticsReport } = await import('./components/admin/AnalyticsView');
+    const { businessAnalytics } = await import('./domain/analytics');
+    const demo = businessAnalytics({
+      today: '2026-12-27',
+      products: [{ id: 'v', barcode: 'v', name: 'Vino Tabernero', priceCents: 2500, stock: 4, unit: 'und', active: true, minStock: 0, costCents: 1800 }],
+      sales: [{ id: 's1', number: 1, createdAt: '2026-12-26T23:10:00Z', cashier: 'Ana', customer: null, status: 'completed', subtotalCents: 0, taxCents: 0, totalCents: 1400, payments: [{ method: 'yape', amountCents: 1400 }], lines: [{ productId: 'c', barcode: 'c', name: 'Cerveza', unitPriceCents: 700, quantity: 2, lineTotalCents: 1400, unitCostCents: 500 }] }],
+    });
+    const analysis = wrap(createElement(AnalyticsReport, { a: demo })).replace(/<!-- -->/g, '');
+    for (const text of ['Ticket promedio', 'Ganancia bruta', 'Plata parada en productos', 'Ventas por día', 'Productos que más ganancia dejan', 'Horas pico', 'Cómo te pagan', 'Yape', 'Vino Tabernero', 'compras vistas por'])
+      expect(analysis, text).toContain(text);
     expect(screen(byId('equipo'), 'configuracion')).toContain('Vitrina › Apariencia');
     expect(screen(byId('equipo'), 'configuracion')).not.toContain('Restaurar colores');
     // Bloque 140: Vitrina › Apariencia por secciones, con vista previa de Caja, ticket y tarjeta, y sus tres botones.
@@ -496,7 +508,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

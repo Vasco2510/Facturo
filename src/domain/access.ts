@@ -47,6 +47,7 @@ export type ModuleSection =
   | 'reportes'
   | 'contador'
   | 'flujo'
+  | 'analisis'
   | 'usuarios'
   | 'actividad'
   | 'configuracion'
@@ -136,6 +137,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
     icon: 'dinero',
     sections: [
       { id: 'reportes', label: 'Reportes', anyOf: ['ver_reportes'] },
+      // Bloque 261: las cifras clave del negocio (ventas, ganancia, horas pico, productos parados, pagos).
+      { id: 'analisis', label: 'Análisis', anyOf: ['ver_reportes'] },
       { id: 'contador', label: 'Para el contador', anyOf: ['ver_reportes', 'ver_finanzas'] },
       // Flujo de caja, pagos, IGV y renta llegan en la Etapa E (bloques 130–137): por ahora «Pronto».
       { id: 'flujo', label: 'Flujo de caja', anyOf: ['ver_finanzas', 'registrar_finanzas'] },
