@@ -1,3 +1,4 @@
+import { ScrollRegion } from './ScrollRegion';
 import { useEffect, useState } from 'react';
 import { repo } from '../data';
 import { localDayKey } from '../domain/closing';
@@ -68,7 +69,7 @@ export function PayablesView({ user }: { user: string }) {
       {suppliers.length === 0 ? (
         <p className="muted">No le debes nada a ningún proveedor.</p>
       ) : (
-        <div className="table-scroll">
+        <ScrollRegion label="Saldo por proveedor">
           <table>
             <thead><tr><th>Proveedor</th><th>RUC</th><th className="num">Comprobantes</th><th className="num">Saldo</th><th className="num">Vencido</th><th>Próximo vencimiento</th></tr></thead>
             <tbody>
@@ -84,7 +85,7 @@ export function PayablesView({ user }: { user: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       <div className="row wrap">
@@ -94,7 +95,7 @@ export function PayablesView({ user }: { user: string }) {
       {list.length === 0 ? (
         <p className="muted">{showPaid ? 'Todavía no hay comprobantes a crédito aplicados.' : 'No hay comprobantes con saldo pendiente.'}</p>
       ) : (
-        <div className="table-scroll">
+        <ScrollRegion label="Comprobantes por pagar">
           <table>
             <thead><tr><th>Comprobante</th><th>Proveedor</th><th>Vence</th><th>Estado</th><th className="num">Total</th><th className="num">Pagado</th><th className="num">Saldo</th><th></th></tr></thead>
             <tbody>
@@ -111,7 +112,7 @@ export function PayablesView({ user }: { user: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </section>
   );

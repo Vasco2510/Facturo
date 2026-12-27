@@ -756,6 +756,8 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 @media (max-width: 700px) {
   /* En celular la tabla se desplaza de lado dentro de su propio contenedor y la cabecera queda fija al bajar. */
   .module table { display: block; max-width: 100%; max-height: 75vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+  /* Dentro de un contenedor que se desliza (y se puede enfocar), la tabla vuelve a ser tabla: desliza el contenedor. */
+  .module .table-scroll > table { display: table; max-height: none; overflow: visible; }
   .module table thead th { position: sticky; top: 0; z-index: 1; }
   .module table th, .module table td { white-space: nowrap; }
 }
@@ -1385,3 +1387,8 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .pantry-items li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; border-top: 1px solid var(--border-soft); }
 .pantry-bar { position: sticky; bottom: 0.5rem; z-index: 5; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; margin-top: 0.75rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-1); }
 .app.has-bnav .pantry-bar { bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+
+/* Bloque 210: campo de PIN con etiqueta visible y dígitos grandes y espaciados. */
+.pin-field { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; }
+.pin-field input { font-size: 1.5rem; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; min-height: 3.25rem; font-weight: 500; }
+.pin-field input::placeholder { color: var(--muted); }

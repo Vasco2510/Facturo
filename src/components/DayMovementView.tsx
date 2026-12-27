@@ -1,3 +1,4 @@
+import { ScrollRegion } from './ScrollRegion';
 import { useEffect, useMemo, useState } from 'react';
 import { repo } from '../data';
 import type { CashMove } from '../domain/cashMoves';
@@ -62,6 +63,8 @@ export function DayMovementView() {
       </div>
 
       <h3>Contra ayer y {lastWeekLabel(day)}</h3>
+      {/* Bloque 210: en el celular la tabla se desliza; el contenedor se puede enfocar para hacerlo con el teclado. */}
+      <ScrollRegion label={`Contra ayer y ${lastWeekLabel(day)}`}>
       <table>
         <thead>
           <tr><th></th><th>Hoy</th><th>Ayer</th><th>Cambio</th><th>{lastWeekLabel(day)}</th><th>Cambio</th></tr>
@@ -79,6 +82,7 @@ export function DayMovementView() {
           ))}
         </tbody>
       </table>
+      </ScrollRegion>
 
       <h3>Cobros por medio</h3>
       {t.collected.length ? (

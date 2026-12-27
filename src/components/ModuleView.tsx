@@ -96,7 +96,8 @@ export function ModuleView({
   const tabsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = tabsRef.current?.querySelector<HTMLElement>('button.selected');
-    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // Bloque 210: al centro, para que se vean también la anterior y la siguiente (antes quedaba pegada al borde).
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }, [section]);
 
   return (
@@ -104,7 +105,7 @@ export function ModuleView({
       {mod.sections.length > 1 && (
         <nav ref={tabsRef} className="tabs small" aria-label={`Pantallas de ${mod.label}`}>
           {mod.sections.map((s) => (
-            <button key={s.id} className={section === s.id ? 'selected' : ''} onClick={() => onGo(mod.id, s.id)}>
+            <button key={s.id} type="button" className={section === s.id ? 'selected' : ''} aria-current={section === s.id ? 'page' : undefined} onClick={() => onGo(mod.id, s.id)}>
               {s.label}
             </button>
           ))}

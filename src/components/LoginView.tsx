@@ -95,7 +95,11 @@ export function LoginView({ users, onLogin, recovery }: { users: User[]; onLogin
         {choices.map((u) => (
           <button key={u.id} type="button" className="big login-user" onClick={() => setChosen(u)}>
             <span><Ico name="usuario" /> {u.name}</span>
-            <small className="muted">{ROLE_LABELS[u.role]}{u.pinHash ? '' : ' · sin PIN'}</small>
+            {/* Bloque 210: el rol solo si dice algo distinto del nombre («Dueño · Dueño» no). */}
+            {(() => {
+              const parts = [ROLE_LABELS[u.role] === u.name ? '' : ROLE_LABELS[u.role], u.pinHash ? '' : 'sin PIN: lo creas al entrar'].filter(Boolean);
+              return parts.length ? <small className="muted">{parts.join(' · ')}</small> : null;
+            })()}
           </button>
         ))}
       </div>
@@ -134,7 +138,7 @@ function PinForm({ user, onOk, onForgot, onCancel }: { user: User; onOk: (pinUse
       }}
     >
       <h2>Hola, {user.name}</h2>
-      <p className="muted" id="pin-entrar-ayuda">Escribe tu PIN: {PIN_HINT}.</p>
+      <p className="muted" id="pin-entrar-ayuda">Escribe tu PIN de {PIN_HINT}.</p>
       <PinField id="pin-entrar" label="PIN" value={pin} onChange={setPin} show={show} autoFocus />
       <ShowSecret checked={show} onChange={setShow} />
       {error && <p className="error" role="alert">{error}</p>}

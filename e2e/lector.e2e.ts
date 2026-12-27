@@ -9,10 +9,27 @@ import { collectPageErrors, enterAsOwner, goTo } from './helpers';
 const ARROZ = internalEAN13(1); // «Arroz extra 1 kg» del catálogo de ejemplo
 const AZUCAR = internalEAN13(2);
 
-/** Lo que hace una pistola: los dígitos cada 5 ms y Enter. */
+/**
+ * Lo que hace una pistola: los dígitos cada 5 ms y Enter. Bloque 210: se mandan por CDP con su hora de llegada
+ * (`timestamp`) sin esperar a que la página dibuje cada tecla, como el hardware. `keyboard.type` espera a que se procese
+ * cada una, y en un equipo cargado eso las separaba 140 ms: el detector (que usa `e.timeStamp`, la hora de llegada)
+ * las veía como tecleo humano aunque un lector real llegue junto.
+ */
 async function scan(page: Page, code: string) {
-  await page.keyboard.type(code, { delay: 5 });
-  await page.keyboard.press('Enter');
+  const cdp = await page.context().newCDPSession(page);
+  const t0 = Date.now() / 1000;
+  const sent: Promise<unknown>[] = [];
+  [...code].forEach((ch, i) => {
+    const vk = ch.toUpperCase().charCodeAt(0);
+    const at = t0 + (i * 5) / 1000;
+    sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, text: ch, unmodifiedText: ch, windowsVirtualKeyCode: vk, timestamp: at }));
+    sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, windowsVirtualKeyCode: vk, timestamp: at + 0.002 }));
+  });
+  const end = t0 + (code.length * 5) / 1000;
+  sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13, timestamp: end }));
+  sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, timestamp: end + 0.002 }));
+  await Promise.all(sent);
+  await cdp.detach();
 }
 
 test('el lector llega a la pantalla abierta desde donde esté el foco', async ({ page }, info) => {

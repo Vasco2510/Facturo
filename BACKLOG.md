@@ -1075,7 +1075,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 208. [hecho 2026-12-27] **Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros.** Terminado: igual que el 207.
 209. [hecho 2026-12-27] **Caja.** Celular primero; medir que escanear → agregar al carrito no se vuelva más lento (anotar ms antes/después).
     Terminado: e2e de cobro y la medición en PROGRESS.
-210. [todo] **Login, cabecera y navegación de módulos.** Terminado: e2e de entrada y cambio de módulo, capturas.
+210. [hecho 2026-12-27] **Login, cabecera y navegación de módulos.** Terminado: e2e de entrada y cambio de módulo, capturas.
 211. [todo] **Cuentas: Comprobantes, Por pagar, fiado y movimiento del día.** Terminado: prueba de humo y capturas.
 212. [todo] **Inventario, reportes y Finanzas.** Terminado: prueba de humo y capturas.
 213. [todo] **Equipo, Configuración y Apariencia.** Terminado: prueba de humo y capturas con 3 temas distintos.

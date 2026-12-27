@@ -3,6 +3,27 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 210 (Etapa W): Login, cabecera y navegación de módulos
+- «¿Quién entra?»: el rol se muestra solo si dice algo distinto del nombre («Dueño · Dueño» no); «sin PIN: lo creas al entrar».
+- `PinField`: etiqueta visible encima del campo. Antes solo tenía placeholder, que desaparece al escribir. Dígitos grandes y espaciados para leerlos con «Ver PIN»; placeholder «······» y `title` con la regla. Aplica en la entrada, crear/cambiar PIN, autorizar y Equipo.
+- Pestañas de cada módulo (`ModuleView`): `aria-current="page"` en la activa (la barra lateral de la PC ya lo tenía) y `type="button"`. Al cambiar de pantalla, la activa se centra en la tira que se desliza en el celular, no pegada al borde (T5).
+- Cuentas: las tablas que se deslizan en el celular quedan dentro de `components/ScrollRegion.tsx`, un contenedor enfocable con nombre que concentra la excepción del lint. Aplica a «Contra ayer» en Movimiento del día y a las dos de Por pagar. Arregla el `scrollable-region-focusable` que estaba en la línea base de axe del celular.
+- Línea base de axe (`e2e/axe-base/*.json`): se quitaron ese hallazgo y el `nested-interactive` de Plantilla (arreglado en el 208), para que no vuelvan sin que falle una prueba.
+- e2e nuevo `e2e/entrada.e2e.ts` en los 4 proyectos:
+  - ¿Quién entra? → crear PIN → Inicio, sin «Dueño – Dueño» en la cabecera.
+  - Cambiar de usuario → PIN incorrecto (aviso) → PIN correcto.
+  - Vitrina › Registros, con la pestaña activa marcada y a la vista, → Cuentas.
+  - axe sin hallazgos en cada paso; capturas `0-entrada-*.png`.
+- `e2e/lector.e2e.ts`: el paso «escribe una persona y luego escanea» fallaba con la máquina cargada. El código entero quedaba en «Nombre».
+  - Causa: `keyboard.type` espera a que se procese cada tecla, y en Productos cada tecla tardaba unos 140 ms en dibujarse en el servidor de desarrollo. El código del 270 da lo mismo hoy, así que no es una regresión.
+  - El detector usa `e.timeStamp` (la hora de llegada), así que un lector real, que llega junto aunque la pantalla tarde, no se afecta.
+  - La prueba ahora manda las teclas del lector por CDP (`Input.dispatchKeyEvent` con `timestamp` cada 5 ms) sin esperar al dibujo, como el hardware: 18/18 en PC (×3).
+  - Se probó memorizar la lista de Productos y no cambió los tiempos: se descartó.
+- Resultados:
+  - Pruebas: 207 archivos, 1715 pruebas OK; tsc y build OK.
+  - Lint: 0 errores, 80 avisos.
+  - e2e: entrada 4/4; pantallas + pin + sesión + venta + lector OK.
+
 ## 2026-12-27 UTC — Bloque 209 (Etapa W): Caja
 - Venta vacía: en vez de la caja punteada, una tarjeta con icono, el saludo de la Caja (editable en Apariencia) y una línea con qué hacer: «Pasa el producto por el lector, toca «Escanear» o escribe su nombre arriba».
 - «Cancelar venta» aparece solo cuando hay productos (antes un botón desactivado de más).
