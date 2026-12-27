@@ -193,6 +193,8 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['Cobro con Yape', 'Foto o captura de tu QR de Yape', 'Celular de Yape', 'Titular (como sale en Yape)', 'Avisos de yapeos', 'Activar avisos de yapeos']) expect(settingsScreen, text).toContain(text);
     // Bloque 269: el lector de pistola o de mesa se configura y se prueba en este equipo.
     for (const text of ['Lector de código de barras (pistola o de mesa)', 'Escuchar el', 'El lector termina con', 'Enter (lo normal)', 'Probar lector', 'Prueba del lector: lee un código aquí']) expect(settingsScreen, text).toContain(text);
+    // Bloque 270: lector de mesa por puerto serie (fuera del navegador: sin https ni Web Serial, lo explica).
+    for (const text of ['Lector por puerto serie (COM)', 'https']) expect(settingsScreen, text).toContain(text);
     expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
     // Bloque 122: el inicio de Cuentas es el Movimiento del día.
     expect(byId('cuentas').sections[0].id).toBe('movimiento');

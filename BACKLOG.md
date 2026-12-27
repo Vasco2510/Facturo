@@ -1065,7 +1065,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 269. [hecho 2026-12-27] **Fase 2 · Configurar y probar el lector.** Equipo › Configuración › Lector de código de barras (en este
     equipo): final Enter/Tab/ninguno, largo mínimo, velocidad; «Probar lector» con diagnóstico (qué final mandó, ms entre
     teclas, código válido o no, letras cambiadas por el idioma del teclado). Terminado: pruebas del diagnóstico, e2e.
-270. [todo] **Fase 3 · Lectores de mesa por puerto serie y guía.** Web Serial (Chrome/Edge en PC) para lectores en modo
+270. [hecho 2026-12-27] **Fase 3 · Lectores de mesa por puerto serie y guía.** Web Serial (Chrome/Edge en PC) para lectores en modo
     COM/USB-serie: conectar una vez, reconectar solo al abrir la app, mismo destino que el lector de teclado. Guía
     `docs/LECTOR.md` (modo teclado vs serie, sufijo Enter, idioma, pruebas). Terminado: pruebas del lector de líneas, e2e
     con un puerto falso, guía.

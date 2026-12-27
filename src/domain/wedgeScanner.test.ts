@@ -40,6 +40,13 @@ describe('detector del lector de teclado (bloque 268)', () => {
     expect(steps.at(-1)).toMatchObject({ kind: 'codigo', code: '75012345', chars: 8 });
   });
 
+  it('si el primer dígito del lector llegó tarde (equipo trabado), el corte que deja un código válido gana', () => {
+    // «a» de la persona, luego el lector: «2» llega 120 ms después y el «0» siguiente 90 ms después (traba).
+    const keys: KeyStroke[] = [{ key: 'a', at: 0 }, { key: '2', at: 120 }, ...strokes('000000000015', 5, 210)];
+    const steps = run([...keys, { key: 'Enter', at: keys.at(-1)!.at + 5 }]);
+    expect(steps.at(-1)).toMatchObject({ kind: 'codigo', code: '2000000000015', chars: 13 });
+  });
+
   it('muy corto no es código; Enter solo tampoco', () => {
     const keys = strokes('123', 5);
     expect(run([...keys, { key: 'Enter', at: 1020 }]).at(-1)).toEqual({ kind: 'pasa' });

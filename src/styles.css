@@ -1347,3 +1347,5 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .scanner-diag { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.8rem; border-radius: var(--radius-card); background: var(--surface-2); color: var(--text); }
 .scanner-diag p, .scanner-diag ul { margin: 0; }
 .scanner-diag code { color: var(--text); }
+.scanner-serial { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
+.scanner-serial p { margin: 0; }

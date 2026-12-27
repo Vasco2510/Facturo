@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { diagnoseScan, normalizeScanner, SCANNER_LIMITS, type KeyStroke, type ScannerDiagnosis, type ScannerSettings, type ScanSuffix } from '../../domain/wedgeScanner';
 import { readScannerSettings, writeScannerSettings } from '../../scanner/wedgeListener';
+import { SERIAL_BAUD_RATES, serialSupportText } from '../../domain/serialScanner';
+import { readSerialMemory, serialApi, serialSecure } from '../../scanner/serialPort';
+import { useSerialScanner } from '../../scanner/ScannerContext';
 
 const SUFFIX_LABEL: Record<ScanSuffix, string> = { enter: 'Enter (lo normal)', tab: 'Tab', ninguno: 'Sin final' };
 
@@ -147,6 +150,57 @@ export function ScannerSettingsCard() {
           )}
         </div>
       )}
+      <SerialScannerPart />
     </section>
+  );
+}
+
+/** Lector por puerto serie (bloque 270): para lectores de mesa en modo COM / USB serie. Solo Chrome y Edge en la PC. */
+function SerialScannerPart() {
+  const serial = useSerialScanner();
+  const [baud, setBaud] = useState(() => readSerialMemory().baudRate);
+  const support = serialSupportText(!!serialApi(), serialSecure());
+  const st = serial?.state ?? { kind: 'sin-conectar' as const };
+  return (
+    <div className="scanner-serial">
+      <h3>Lector por puerto serie (COM)</h3>
+      <p className="muted">
+        Solo si tu lector de mesa no escribe como teclado (viene en modo «COM» o «USB serie»). Si al probar arriba el código
+        aparece, no necesitas esto.
+      </p>
+      {support || !serial ? (
+        <p className="warn-text">{support ?? 'El lector por puerto serie se conecta con la sesión abierta.'}</p>
+      ) : (
+        <>
+          <div className="row">
+            <label className="field">
+              <span>Velocidad del puerto</span>
+              <select value={baud} disabled={st.kind === 'conectado' || st.kind === 'conectando'} onChange={(e) => setBaud(Number(e.target.value))}>
+                {SERIAL_BAUD_RATES.map((b) => (
+                  <option key={b} value={b}>
+                    {b} baudios{b === 9600 ? ' (lo normal)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {st.kind === 'conectado' ? (
+              <button type="button" onClick={() => void serial.disconnect()}>
+                Desconectar
+              </button>
+            ) : (
+              <button type="button" className="primary" disabled={st.kind === 'conectando'} onClick={() => void serial.connect(baud)}>
+                Conectar lector serie
+              </button>
+            )}
+          </div>
+          <p role="status" aria-live="polite" className={st.kind === 'error' ? 'error' : st.kind === 'conectado' ? 'ok' : 'muted'}>
+            {st.kind === 'sin-conectar' && 'Sin conectar.'}
+            {st.kind === 'conectando' && 'Conectando…'}
+            {st.kind === 'conectado' && `Conectado: ${st.label} a ${st.baudRate} baudios · ${st.reads === 1 ? '1 lectura' : `${st.reads} lecturas`}. Se reconecta solo al abrir Facturo en este equipo.`}
+            {st.kind === 'error' && st.message}
+          </p>
+        </>
+      )}
+    </div>
   );
 }

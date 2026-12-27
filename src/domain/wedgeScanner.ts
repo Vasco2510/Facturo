@@ -101,12 +101,20 @@ export function createWedgeDetector(settings: ScannerSettings = DEFAULT_SCANNER)
    * pausa después de cada una es más larga que la de un lector).
    */
   const trimSlowStart = () => {
-    let i = 0;
-    while (i < gaps.length && gaps[i] > settings.maxGapMs) i++;
-    if (i) {
-      chars = chars.slice(i);
-      gaps = gaps.slice(i);
+    let slow = 0;
+    while (slow < gaps.length && gaps[slow] > settings.maxGapMs) slow++;
+    if (!slow) return;
+    // Por el tiempo no se distingue la última letra de la persona de un primer dígito del lector que llegó tarde (el
+    // equipo se trabó): si algún corte deja un código de producto válido, se usa ese; si no, se recortan todas.
+    let cut = slow;
+    for (let c = 0; c < slow; c++) {
+      if (isValidGS1(chars.slice(c).join(''))) {
+        cut = c;
+        break;
+      }
     }
+    chars = chars.slice(cut);
+    gaps = gaps.slice(cut);
   };
   const ready = () => {
     trimSlowStart();

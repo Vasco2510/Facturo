@@ -61,6 +61,7 @@ test('el lector llega a la pantalla abierta desde donde esté el foco', async ({
   const nombre = form.getByLabel('Nombre');
   await nombre.click();
   await page.keyboard.type('Gaseosa', { delay: 120 }); // una persona
+  await page.waitForTimeout(400); // y una pausa antes de tomar el lector
   const nuevo = internalEAN13(908);
   await scan(page, nuevo);
   await expect(nombre).toHaveValue('Gaseosa');
@@ -101,6 +102,55 @@ test('probar el lector en Equipo › Configuración y usar lo recomendado', asyn
   await expect(card.getByRole('status').filter({ hasText: 'Se aplicó lo recomendado' })).toBeVisible();
   await expect(card.getByLabel('El lector termina con')).toHaveValue('tab');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pos-app/scanner') ?? '{}').suffix)).toBe('tab');
+  expect(found).toEqual({});
+  expect(errors).toEqual([]);
+});
+
+test('lector de mesa por puerto serie (Web Serial con un puerto falso)', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('celular'), 'El lector de mesa va en una PC');
+  const errors = collectPageErrors(page);
+  // Un puerto serie de mentira: lo que se «lee» se empuja con window.__serialPush.
+  await page.addInitScript(() => {
+    let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+    let granted = false;
+    const port = {
+      readable: new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) }),
+      open: async () => {},
+      close: async () => {},
+      getInfo: () => ({ usbVendorId: 0x0c2e, usbProductId: 0x0b61 }),
+    };
+    (window as unknown as { __serialPush: (t: string) => void }).__serialPush = (t) => controller?.enqueue(new TextEncoder().encode(t));
+    Object.defineProperty(navigator, 'serial', {
+      value: {
+        requestPort: async () => ((granted = true), port),
+        getPorts: async () => (granted ? [port] : []),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    });
+  });
+  const push = (t: string) => page.evaluate((x) => (window as unknown as { __serialPush: (t: string) => void }).__serialPush(x), t);
+  await enterAsOwner(page);
+  await goTo(page, 'Equipo', 'Configuración');
+  const card = page.getByRole('region', { name: 'Lector de código de barras (pistola o de mesa)' });
+  await card.getByRole('button', { name: 'Conectar lector serie' }).click();
+  await expect(card.getByRole('status').filter({ hasText: 'Conectado: Lector USB serie 0C2E:0B61 a 9600 baudios' })).toBeVisible();
+  const found: AxeFindings = {};
+  await axeScreen(page, 'Lector serie conectado', found);
+
+  // En una pantalla que no escanea: la lectura (llega partida en dos pedazos) abre la consulta de precio.
+  await push(ARROZ.slice(0, 5));
+  await push(`${ARROZ.slice(5)}\r\n`);
+  const peek = page.getByRole('dialog', { name: 'Consulta de precio' });
+  await expect(peek).toContainText('Arroz extra 1 kg');
+  await peek.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(card.getByRole('status').filter({ hasText: '1 lectura' })).toBeVisible();
+
+  // En la Caja entra a la venta (la conexión sigue abierta al cambiar de pantalla).
+  await goTo(page, 'Caja');
+  await push(`${AZUCAR}\r\n`);
+  await expect(page.locator('ul.cart')).toContainText('Azúcar');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pos-app/scanner-serial') ?? '{}'))).toEqual({ auto: true, baudRate: 9600 });
   expect(found).toEqual({});
   expect(errors).toEqual([]);
 });
