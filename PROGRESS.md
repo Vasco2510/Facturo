@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 214 (Etapa W): Limpieza y presupuesto
+- Presupuesto de la carga inicial: `domain/bundleBudget.ts` (pura, con pruebas).
+  - `initialLoad` suma el chunk de entrada, sus imports estáticos en cadena y su CSS. Los `import()` dinámicos no cuentan.
+  - `budgetProblems` y `budgetSummary` dicen si se pasa y por cuánto.
+  - El tope `INITIAL_BUDGET` es JS 1 770 000 B y CSS 132 000 B, sin comprimir: lo medido hoy (1 687 033 B y 126 003 B) más ~5 %.
+  - El plugin `bundleBudget` de `vite.config.ts` lo mide en cada `npm run build`, imprime «carga inicial: … % del tope» y **hace fallar el build** si se pasa. Se comprobó bajando el tope a 1 KB: exit 1 con el detalle.
+  - Subir el tope es una decisión explícita: cambiar `INITIAL_BUDGET` y anotar el motivo aquí.
+- CSS sin uso: se quitaron `.held-list` (lista de ventas en espera, reemplazada por la barra de ventas abiertas del bloque 259) y `.reg-top`.
+  - `tooling/unusedCss.test.ts` falla si una clase de `styles.css` no aparece en `src/`, `index.html` o `diseno.html`. Cuenta tanto la clase literal como la armada con plantilla (`heat-${n}`).
+  - Quedan reservadas `.curve-divider` / `.flip` / `.on-bg` / `.on-header`, piezas documentadas de la base visual del bloque 179.
+- Resultados: `npm test` 1723 pasan (2 omitidas), `npm run build` OK (JS 1647.8 KB y CSS 122.8 KB, 95 % del tope), lint 0 errores / 80 avisos. `e2e/pantallas.e2e.ts` pasa en los 4 proyectos: las reglas quitadas no se usaban, así que las capturas no cambian.
+
 ## 2026-12-27 UTC — Bloque 213 (Etapa W): Equipo, Configuración y Apariencia
 - Configuración (`admin/SettingsView.tsx`): `PageHeader`.
   - El formulario del negocio va en secciones plegables (`details.settings-section`): Datos del negocio (abierta), Teclas rápidas, Balanza, Base pública y Cobro con Yape (abierta si ya tiene QR o celular).

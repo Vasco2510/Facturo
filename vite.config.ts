@@ -11,6 +11,7 @@ import { createLiveHandler } from './src/domain/livePrices';
 import { memoryWebStore } from './src/domain/webBudget';
 import type { WebKeys } from './src/domain/webSearch';
 import { webKeysFromEnv } from './worker/webKeys';
+import { budgetProblems, budgetSummary, initialLoad, type BuiltFile } from './src/domain/bundleBudget';
 
 /** Genera dist/sw.js con la lista de archivos del build (ver src/pwa/serviceWorker.ts). */
 function offlineServiceWorker(): Plugin {
@@ -24,6 +25,24 @@ function offlineServiceWorker(): Plugin {
     generateBundle(_opts, bundle) {
       const files = precacheList([...Object.keys(bundle), ...PUBLIC_PRECACHE], base);
       this.emitFile({ type: 'asset', fileName: SW_FILE, source: serviceWorkerSource(files, base) });
+    },
+  };
+}
+
+/** Bloque 214: mide la carga inicial (src/domain/bundleBudget.ts) y hace fallar el build si pasa el tope. */
+function bundleBudget(): Plugin {
+  const bytes = (x: string | Uint8Array) => (typeof x === 'string' ? new TextEncoder().encode(x).length : x.length);
+  return {
+    name: 'facturo-bundle-budget',
+    apply: 'build',
+    generateBundle(_opts, bundle) {
+      const files: BuiltFile[] = Object.values(bundle).map((f) => f.type === 'chunk'
+        ? { fileName: f.fileName, kind: 'chunk', bytes: bytes(f.code), isEntry: f.isEntry, imports: f.imports, css: [...(f.viteMetadata?.importedCss ?? [])] }
+        : { fileName: f.fileName, kind: 'asset', bytes: bytes(f.source) });
+      const load = initialLoad(files);
+      const problems = budgetProblems(load);
+      if (problems.length) this.error(`Presupuesto de tamaño superado (bloque 214):\n- ${problems.join('\n- ')}\nAchica la carga (import() dinámico) o sube INITIAL_BUDGET con el motivo en PROGRESS.`);
+      this.info(budgetSummary(load));
     },
   };
 }
@@ -110,7 +129,7 @@ function liveCartDevApi(): Plugin {
 export default defineConfig(({ mode }) => ({
   // Alias `@/` → `src/` (bloque 200, convención de shadcn/ui); `/src/` es la raíz del proyecto para Vite y Vitest.
   resolve: { alias: [{ find: /^@\//, replacement: '/src/' }] },
-  plugins: [react(), tailwindcss(), offlineServiceWorker(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), liveCartDevApi(), ...(mode === 'phone' ? [basicSsl()] : [])],
+  plugins: [react(), tailwindcss(), offlineServiceWorker(), bundleBudget(), livePricesApi(webKeysFromEnv(loadEnv(mode, '.', ['TAVILY_', 'SERPER_', 'BRAVE_', 'SERPAPI_']))), liveCartDevApi(), ...(mode === 'phone' ? [basicSsl()] : [])],
   // Las pruebas nunca hablan con la nube real aunque `.env.local` diga VITE_BACKEND=supabase: usan siempre el backend
   // local (los de la nube se prueban con bases falsas; el proyecto real solo con `npm run smoke:supabase`).
   test: { environment: 'node', env: { VITE_BACKEND: 'local' } },

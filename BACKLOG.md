@@ -1079,7 +1079,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 211. [hecho 2026-12-27] **Cuentas: Comprobantes, Por pagar, fiado y movimiento del día.** Terminado: prueba de humo y capturas.
 212. [hecho 2026-12-27] **Inventario, reportes y Finanzas.** Terminado: prueba de humo y capturas.
 213. [hecho 2026-12-27] **Equipo, Configuración y Apariencia.** Terminado: prueba de humo y capturas con 3 temas distintos.
-214. [todo] **Limpieza y presupuesto.** Quitar el CSS que ya no usa nadie; presupuesto de tamaño del bundle inicial
+214. [hecho 2026-12-27] **Limpieza y presupuesto.** Quitar el CSS que ya no usa nadie; presupuesto de tamaño del bundle inicial
     (prueba que falla si crece más de lo acordado). Terminado: la prueba del presupuesto y capturas sin cambios.
 
 #### Etapa X — Automatización
