@@ -280,6 +280,11 @@ describe.each(harnesses)('Contrato del catálogo: $name', (h) => {
     expect(withLogo2.logo).toBe(LOGO2);
     await rejects(repo.saveSettings({ ...withLogo2, businessName: '' }, USER), 'obligatorio');
     await rejects(repo.saveSettings({ ...withLogo2, ruc: '123' }, USER), 'RUC inválido');
+    // Bloque 266: el QR de Yape (su texto), número y titular van y vuelven igual.
+    const yape = { qrText: '00020101021139440010pe.yape', phone: '987654321', holder: 'Víctor E. P.' };
+    expect((await repo.saveSettings({ ...withLogo2, yape }, USER)).yape).toEqual(yape);
+    expect((await repo.getSettings()).yape).toEqual(yape);
+    await rejects(repo.saveSettings({ ...withLogo2, yape: { ...yape, phone: '12' } }, USER), 'Yape');
   });
 
   it('precios programados: programar, listar y cancelar', async () => {

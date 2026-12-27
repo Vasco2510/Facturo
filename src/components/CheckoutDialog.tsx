@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { keyContext, shortcutFor } from '../domain/shortcuts';
 import { customerFromForm, idRequired, validateCustomer } from '../domain/customer';
 import { formatPEN, parsePEN } from '../domain/money';
@@ -6,6 +6,10 @@ import { PAYMENT_METHODS, buildPayments, quickCashOptions, type PaymentDraft } f
 import type { Cents, Customer, DocType, Payment, PaymentMethod } from '../domain/types';
 import { repo } from '../data';
 import { customerVisit, type CustomerVisit } from '../domain/customers';
+import { yapeReady } from '../domain/yapeQr';
+import { useSettings } from '../settings/SettingsContext';
+
+const YapePanel = lazy(() => import('./YapePanel'));
 
 interface Props {
   totalCents: Cents;
@@ -14,6 +18,7 @@ interface Props {
 }
 
 export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
+  const { settings } = useSettings();
   const [docType, setDocType] = useState<DocType>('DNI');
   const [docNumber, setDocNumber] = useState('');
   const [name, setName] = useState('');
@@ -110,7 +115,7 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
         <fieldset>
           <legend>Cliente {usesCredit ? '(obligatorio para fiar)' : mustId ? '(obligatorio: venta mayor a S/ 700)' : ''}</legend>
           <div className="row">
-            <select value={docType} onChange={(e) => setDocType(e.target.value as DocType)}>
+            <select aria-label="Tipo de documento" value={docType} onChange={(e) => setDocType(e.target.value as DocType)}>
               <option value="DNI">DNI</option>
               <option value="CE">Carné ext.</option>
               <option value="RUC">RUC</option>
@@ -182,7 +187,15 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
                     {change != null && change >= 0 && <p className="change">Vuelto: {formatPEN(change)}</p>}
                   </>
                 ) : (
+                  <>
+                  {row.method === 'yape' && !yapeReady(settings.yape) && <small className="muted">Para mostrar tu QR de Yape aquí, súbelo en Equipo › Configuración.</small>}
+                  {row.method === 'yape' && yapeReady(settings.yape) && due != null && due > 0 && (
+                    <Suspense fallback={<p className="muted">Cargando el QR de Yape…</p>}>
+                      <YapePanel yape={settings.yape} amountText={formatPEN(due)} />
+                    </Suspense>
+                  )}
                   <input aria-label="Número de operación" placeholder={needsRef ? 'N° de operación (recomendado)' : 'Referencia (opcional)'} value={row.reference} onChange={(e) => update(i, { reference: e.target.value })} />
+                  </>
                 )}
               </div>
             );

@@ -64,7 +64,7 @@ import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChange
 /** Bloque 228: precios del mercado importados en este equipo (fuera del estado de la app). */
 const MARKET_PRICES_KEY = 'pos-app/market-prices';
 
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 export interface State {
   version: number;
@@ -193,6 +193,10 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     // Bloque 193: quién registró cada producto y cuándo. Se recupera de la nota «Creó …» si existe; si no, sin dato.
     s.products = backfillAudit((s.products as Product[] | undefined) ?? [], (s.activity as ActivityRecord[] | undefined) ?? []);
     v = 21;
+  }
+  if (v < 22) {
+    // Bloque 266: QR de Yape de la tienda (vacío); normalizeSettings lo completa en los datos de antes.
+    v = 22;
   }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);

@@ -1301,3 +1301,12 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .reg-name-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .reg-name-suggest li > button { width: 100%; text-align: left; min-height: 44px; padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2, var(--card)); color: var(--text); }
 .reg-name-suggest li > button:hover { border-color: var(--primary); }
+
+/* Cobro con Yape (bloque 266): el QR de la tienda grande, negro sobre blanco fijo (como el papel) para que lo lea Yape. */
+.yape-panel { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 0.75rem; margin: 0.25rem 0 0.5rem; border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--surface-2); text-align: center; }
+.yape-amount { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--text); }
+.yape-panel .yape-qr { width: min(260px, 70vw); height: auto; display: block; border-radius: var(--radius); }
+.yape-who { margin: 0; display: flex; flex-direction: column; gap: 0.1rem; color: var(--text); }
+.yape-who strong { font-size: 1.2rem; letter-spacing: 0.02em; }
+.yape-steps { margin: 0; padding-left: 1.2rem; text-align: left; color: var(--text); font-size: 0.95rem; }
+.yape-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }

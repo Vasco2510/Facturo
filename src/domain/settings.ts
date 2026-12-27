@@ -2,6 +2,7 @@ import { minMarginProblem, normalizeMinMargin } from './margin';
 import { normalizeQuickKeys, quickKeysProblem, type QuickKey } from './quickKeys';
 import { DEFAULT_PRICING, normalizePricing, pricingProblem, type PricingConfig } from './suggestedPrice';
 import { DEFAULT_LOOKUP, lookupProblem, normalizeLookup, type LookupSettings } from './productLookup';
+import { DEFAULT_YAPE, normalizeYape, yapeProblem, type YapeSettings } from './yapeQr';
 import { goalProblem, normalizeGoal } from './dailyGoal';
 import { isValidRUC } from './customer';
 import { normalizeLogo } from './logo';
@@ -45,6 +46,8 @@ export interface Settings {
   pricing: PricingConfig;
   /** Base pública de productos para el alta por escaneo, apagada por defecto (bloque 157). */
   lookup: LookupSettings;
+  /** QR de Yape de la tienda (su texto), número y titular, para el cobro con Yape (bloque 266). */
+  yape: YapeSettings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -67,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   texts: DEFAULT_TEXTS,
   pricing: DEFAULT_PRICING,
   lookup: DEFAULT_LOOKUP,
+  yape: DEFAULT_YAPE,
 };
 
 /** Completa con valores por defecto lo que falte (datos viejos o parciales) y descarta campos desconocidos. */
@@ -93,6 +97,7 @@ export function normalizeSettings(raw: unknown): Settings {
     texts: normalizeTexts(r.texts),
     pricing: normalizePricing(r.pricing),
     lookup: normalizeLookup(r.lookup),
+    yape: normalizeYape(r.yape),
   };
 }
 
@@ -119,5 +124,7 @@ export function settingsProblem(s: Settings): string | null {
   if (pricing) return pricing;
   const lookup = lookupProblem(t.lookup);
   if (lookup) return lookup;
+  const yape = yapeProblem(t.yape);
+  if (yape) return yape;
   return null;
 }

@@ -215,6 +215,7 @@ select 'función', n from (values
   ('pos_market_drink_problem(jsonb)'),
   ('save_catalog_base_item(jsonb)'),
   ('pos_lookup_problem(jsonb)'),
+  ('pos_yape_problem(jsonb)'),
   ('pos_pricing_problem(jsonb)'),
   ('pos_profile_problem(text,text,text,integer,text,boolean,integer,text,numeric,numeric,text[],text,text)'),
   ('pos_valid_bulk(jsonb,text)'),

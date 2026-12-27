@@ -1044,7 +1044,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 265. [hecho 2026-12-27] **Fase 6 · Lista de la venta compacta.** Cada producto muestra solo el nombre corto (2 primeras palabras +
     tamaño); hasta 3 productos el tamaño normal; desde 4 la letra y el espacio se ajustan para que entren 10 por
     pantalla (cada fila ≤ 10vh); ajustable en Apariencia. Terminado: pruebas del nombre corto, e2e con medida.
-266. [todo] **Fase 7 · Cobro con Yape: mostrar el QR de la tienda.** El dueño sube la imagen de su QR de Yape (y el
+266. [hecho 2026-12-27] **Fase 7 · Cobro con Yape: mostrar el QR de la tienda.** El dueño sube la imagen de su QR de Yape (y el
     número) en Configuración; al elegir Yape en el cobro se muestra grande con el monto. Terminado: pruebas,
     migración si va a la nube, e2e.
 267. [todo] **Fase 8 · Escuchar los yapeos.** Investigar y hacer: notificaciones de Yape en el celular del negocio

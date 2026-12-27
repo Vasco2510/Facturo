@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 266 (Etapa Z, fase 7): cobro con Yape mostrando el QR de la tienda
+- `domain/yapeQr.ts` (puro): `YapeSettings` {qrText, phone, holder}, `normalizeYape`, `cleanYape` (+51 y espacios fuera), `yapeProblem` (celular de 9 dígitos que empieza en 9, QR ≤ 1200 caracteres sin caracteres de control, titular ≤ 60), `yapePanel` (textos del cobro), `formatYapePhone`.
+- `Settings.yape` (SCHEMA_VERSION 22; datos de antes = sin Yape). Equipo › Configuración › «Cobro con Yape»: se sube la foto o captura del QR, la app lo **lee** (`scanner/decodeImage.ts`, zxing ya instalado) y guarda solo su texto — ninguna imagen —, más celular y titular, con vista previa. En el cobro, al elegir Yape: `components/YapePanel.tsx` (carga aparte) dibuja el QR nítido (negro sobre blanco), «Yapea S/ X», número y titular, y se desplaza a la vista; sin Yape configurado, una línea dice dónde subirlo.
+- Accesibilidad: el selector del tipo de documento del cobro no tenía nombre (axe crítico): ahora «Tipo de documento».
+- SQL: migración `0043_cobro_yape.sql` (`settings.yape`, `pos_yape_problem`, `save_settings` y la bitácora «QR de Yape») + `tests/43_cobro_yape.sql`; aplicada al proyecto real (respaldo `antes-0043`), `--revisar` SIN FALTANTES.
+- Pruebas: `npm test` 1679 pasan (contrato de configuración en los dos backends con Yape); SQL todas; e2e `yape` (sube un QR dibujado, guarda, cobra con Yape, axe sin errores) + `venta` + `compacta`; build OK; lint 0 errores (82 avisos).
+
 ## 2026-12-27 UTC — Bloque 265 (Etapa Z, fase 6): lista de la venta compacta
 - `domain/cartCompact.ts` (puro): `cartShortName` = 2 primeras palabras + tamaño («Gaseosa Inca Kola sabor original 3 L» → «Gaseosa Inca 3 L»; «de», «con»… acompañan sin contar; tamaños ordenados «1,5lt» → «1.5 L»); `cartIsCompact(n, modo)`: automática = normal hasta 3 productos, compacta desde 4; o «Siempre normal» / «Siempre compacta».
 - `Style.cartList` (Vitrina › Apariencia › Estilo › «Lista de la venta»; datos viejos = automática, sin migrar). La Caja muestra el nombre corto (el completo en el `title`) y la clase `cart compact`: cada fila ≤ 10vh (una línea en PC; en celular dos renglones bajos: nombre + importe, cantidades + papelera).
