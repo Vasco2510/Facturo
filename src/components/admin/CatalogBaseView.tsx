@@ -19,7 +19,7 @@ import {
 import { KNOWN_CATEGORIES } from '../../domain/productDictation';
 import { useSubject } from '../../session/SessionContext';
 
-const SOURCES: (CatalogSource | 'todas')[] = ['todas', 'off', 'opf', 'obf', 'plantilla', 'manual'];
+const SOURCES: (CatalogSource | 'todas')[] = ['todas', 'off', 'opf', 'obf', 'plantilla', 'mercado', 'manual'];
 
 /** Junta los cambios con la lista (reemplaza por id), sin sacar los ocultos: aquí se ven todos. */
 function withChanges(list: CatalogBaseItem[], changes: CatalogBaseItem[]): CatalogBaseItem[] {

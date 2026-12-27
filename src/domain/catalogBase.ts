@@ -8,13 +8,14 @@
 import type { IgvKind } from './productProfile';
 import type { Unit } from './types';
 
-export type CatalogSource = 'off' | 'opf' | 'obf' | 'plantilla' | 'manual';
+export type CatalogSource = 'off' | 'opf' | 'obf' | 'plantilla' | 'mercado' | 'manual';
 
 export const CATALOG_SOURCES: Record<CatalogSource, { label: string; credit?: string }> = {
   off: { label: 'Open Food Facts', credit: 'Datos: Open Food Facts (ODbL)' },
   opf: { label: 'Open Products Facts', credit: 'Datos: Open Products Facts (ODbL)' },
   obf: { label: 'Open Beauty Facts', credit: 'Datos: Open Beauty Facts (ODbL)' },
   plantilla: { label: 'Plantilla de bodega' },
+  mercado: { label: 'Supermercados del Perú' },
   manual: { label: 'Agregado a mano' },
 };
 
@@ -105,7 +106,7 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim
 
 /** Fila de `catalog_base` → ítem. Desconfía de lo que llega (valores fuera de lista vuelven a lo de fábrica). */
 export function catalogItemFromRow(r: Row): CatalogBaseItem {
-  const source = (['off', 'opf', 'obf', 'plantilla', 'manual'] as const).find((s) => s === r.source) ?? 'manual';
+  const source = (['off', 'opf', 'obf', 'plantilla', 'mercado', 'manual'] as const).find((s) => s === r.source) ?? 'manual';
   const igv = (['gravado', 'exonerado', 'inafecto'] as const).find((s) => s === r.igv_kind) ?? 'gravado';
   const days = typeof r.shelf_life_days === 'number' ? r.shelf_life_days : undefined;
   return {

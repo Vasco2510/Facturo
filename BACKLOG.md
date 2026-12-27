@@ -1034,7 +1034,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     como «por procesar»; el dueño la procesa luego producto a producto (paso a paso del bloque 258). Coincidencias
     inteligentes: nombre de la factura ↔ catálogo por palabras, marca, tamaño, códigos del proveedor ya vistos y lo
     que ya se eligió antes. Terminado: pruebas del emparejador y del almacén, e2e de Pedidos.
-263. [todo] **Fase 4 · Catálogo de bebidas alcohólicas con precios.** Recolector de supermercados (VTEX de Plaza Vea,
+263. [hecho 2026-12-27] **Fase 4 · Catálogo de bebidas alcohólicas con precios.** Recolector de supermercados (VTEX de Plaza Vea,
     Wong, Metro; Tottus/Makro donde se pueda; robots.txt, 1 pedido cada 2 s): nombre, marca, tamaño, EAN si hay,
     precio y tienda → catálogo base (fuente «mercado») y precios del mercado. Terminado: pruebas del limpiador,
     corrida real con su resumen en PROGRESS, carga en el proyecto real.

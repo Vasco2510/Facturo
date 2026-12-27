@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0040): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0041): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -26,6 +26,7 @@ select 'tabla', n from (values
   ('cash_shifts'),
   ('catalog_base'),
   ('market_prices'),
+  ('market_drinks'),
   ('open_access_reviewed'),
   ('combo_items'),
   ('credit_payments'),
@@ -70,6 +71,7 @@ select 'vista', n from (values
   ('expiring_lots'),
   ('inventory_valuation'),
   ('market_prices_latest'),
+  ('market_drinks_latest'),
   ('low_margin_products'),
   ('negative_stock'),
   ('payables'),
@@ -204,11 +206,13 @@ select 'función', n from (values
   ('pos_catalog_item_problem(jsonb)'),
   ('import_catalog_base(jsonb)'),
   ('import_market_prices(jsonb)'),
+  ('import_market_drinks(jsonb)'),
   ('pos_open_access_permissions()'),
   ('pos_open_access_on()'),
   ('set_open_access(boolean)'),
   ('pos_pin_problem(text)'),
   ('pos_market_price_problem(jsonb)'),
+  ('pos_market_drink_problem(jsonb)'),
   ('save_catalog_base_item(jsonb)'),
   ('pos_lookup_problem(jsonb)'),
   ('pos_pricing_problem(jsonb)'),
@@ -302,6 +306,7 @@ select 'política', s || '.' || t, p from (values
   ('public', 'cash_shifts', 'personal lee turnos'),
   ('public', 'catalog_base', 'personal lee el catálogo base'),
   ('public', 'market_prices', 'personal lee los precios del mercado'),
+  ('public', 'market_drinks', 'personal lee las bebidas del mercado'),
   ('public', 'combo_items', 'personal lee combos'),
   ('public', 'credit_payments', 'personal lee abonos'),
   ('public', 'customers', 'corrige clientes'),
