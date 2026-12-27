@@ -1,5 +1,5 @@
 import { productLabel } from '../../domain/productProfile';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { catalogCanReceive, catalogRepo, cloudRepo, productPhotos } from '../../data';
 import { createAssistant, transcribeAudio } from '../../data/aiClient';
 import type { PosRepository } from '../../data/repository';
@@ -38,7 +38,9 @@ import { appendTranscript, voiceMode } from '../../domain/voiceInput';
 import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ScanProposal, TemplateMatchList } from '../ScanProposal';
 import { useSettings } from '../../settings/SettingsContext';
-import { downloadLookupPhoto, scanLookup, syncCatalogBase } from '../../lookup';
+import { applyNameCandidate, candidateText, searchNames, type NameCandidate } from '../../domain/nameSuggest';
+import { foldText } from '../../domain/search';
+import { downloadLookupPhoto, nameIndex, scanLookup, syncCatalogBase } from '../../lookup';
 import { applyLookupInfo, associateProduct, fromTemplateItem, MODE_TEXT, queryFromForm, templateMatches } from '../../domain/registerProposal';
 import type { LookupInfo } from '../../domain/productLookup';
 import type { PantryItem } from '../../domain/pantryTemplate';
@@ -424,10 +426,14 @@ export function RegisterProductsView({
           {aiNotice && <p className="muted" role="status">{aiNotice}</p>}
           {state.warnings.map((w) => <p key={w} className="warn-text">{w}</p>)}
           {state.leftover.length > 0 && <p className="muted">No entendí: «{state.leftover.join(' · ')}»</p>}
-          <label className={cls('name')}>
-            <span>Nombre <Mark f="name" /></span>
-            <input value={state.form.name} maxLength={80} onChange={(e) => field('name', e.target.value)} />
-          </label>
+          <NameField
+            className={cls('name')}
+            mark={<Mark f="name" />}
+            value={state.form.name}
+            products={products}
+            onChange={(v) => field('name', v)}
+            onPick={(c) => setState((st) => applyNameCandidate(st, c))}
+          />
           <div className="reg-grid">
             <label className={cls('brand')}>
               <span>Marca <Mark f="brand" /></span>
@@ -506,5 +512,67 @@ export function RegisterProductsView({
         </details>
       )}
     </section>
+  );
+}
+
+/**
+ * Bloque 264: el nombre busca mientras se escribe en el catálogo base del celular (bebidas del mercado incluidas) y
+ * en la plantilla de bodega; tocar una sugerencia llena la ficha (`applyNameCandidate`). Lo ya registrado no se
+ * propone. Escape o elegir cierra la lista.
+ */
+function NameField({ className, mark, value, products, onChange, onPick }: {
+  className: string;
+  mark: ReactNode;
+  value: string;
+  products: Product[];
+  onChange: (v: string) => void;
+  onPick: (c: NameCandidate) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    void syncCatalogBase();
+  }, []);
+  const registered = useMemo(() => new Set(products.map((p) => foldText(productLabel(p)))), [products]);
+  const found = useMemo(() => (open ? searchNames(nameIndex(), value, { exclude: registered }) : []), [open, value, registered]);
+  return (
+    <div className="reg-name">
+      <label className={className}>
+        <span>Nombre {mark}</span>
+        <input
+          value={value}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+          }}
+        />
+      </label>
+      {found.length > 0 && (
+        <div className="reg-name-suggest">
+          <p className="muted" role="status">{found.length === 1 ? '1 ficha parecida' : `${found.length} fichas parecidas`}: toca una para llenar la ficha</p>
+          <ul aria-label="Fichas sugeridas">
+            {found.map((c) => (
+              <li key={c.key}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPick(c);
+                    setOpen(false);
+                  }}
+                >
+                  <strong>{candidateText(c)}</strong>
+                  <span className="muted"> · {c.from}{c.barcode ? ` · ${c.barcode}` : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="link" onClick={() => setOpen(false)}>No es ninguna</button>
+        </div>
+      )}
+    </div>
   );
 }

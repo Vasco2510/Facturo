@@ -12,7 +12,9 @@ import {
   type CatalogCache,
   type ScanLookup,
 } from '../domain/catalogLookup';
-import type { CatalogBaseItem } from '../domain/catalogBase';
+import { CATALOG_SOURCES, type CatalogBaseItem } from '../domain/catalogBase';
+import { buildNameIndex, candidateFromCatalog, candidateFromPantry, type NameCandidate, type NameIndex } from '../domain/nameSuggest';
+import { PANTRY_TEMPLATE } from '../domain/pantryTemplate';
 import { backend, deviceCacheStore, repo } from '../data';
 import { resizeProductPhoto } from '../settings/resizeLogo';
 
@@ -72,6 +74,19 @@ export function syncCatalogBase(force = false): Promise<number> {
     return cache.items.length;
   })();
   return syncing;
+}
+
+// Bloque 264: sugerencias del nombre mientras se escribe (catálogo base del celular + plantilla de bodega).
+let names: { from: CatalogCache; index: NameIndex } | null = null;
+
+/** Índice de nombres para sugerir; se rehace solo cuando cambió la copia del catálogo base. */
+export function nameIndex(): NameIndex {
+  load();
+  if (!names || names.from !== cache) {
+    const fromCatalog = cache.items.map((i) => candidateFromCatalog(i, CATALOG_SOURCES[i.source].label)).filter((c): c is NameCandidate => !!c);
+    names = { from: cache, index: buildNameIndex([...PANTRY_TEMPLATE.map(candidateFromPantry), ...fromCatalog]) };
+  }
+  return names.index;
 }
 
 const combined = createScanLookup(

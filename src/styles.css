@@ -1264,3 +1264,11 @@ code { overflow-wrap: anywhere; }
 ul.analytics-list { list-style: none; padding-left: 0; }
 .analytics-meter { display: block; height: 6px; border-radius: 999px; background: var(--surface-3, var(--border-soft)); overflow: hidden; }
 .analytics-meter > span { display: block; height: 100%; background: var(--accent); }
+
+/* Bloque 264: sugerencias del nombre en Registrar */
+.reg-name { display: grid; gap: 0.35rem; }
+.reg-name-suggest { display: grid; gap: 0.35rem; padding: 0.5rem; border: 1px solid var(--border-soft); border-radius: var(--radius-card); background: var(--surface-1, var(--card)); }
+.reg-name-suggest p { margin: 0; font-size: 0.9rem; }
+.reg-name-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.reg-name-suggest li > button { width: 100%; text-align: left; min-height: 44px; padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2, var(--card)); color: var(--text); }
+.reg-name-suggest li > button:hover { border-color: var(--primary); }

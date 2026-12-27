@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 264 (Etapa Z, fase 5): el nombre del producto sugiere al escribir
+- `domain/nameSuggest.ts` (puro): `shortName` (sin marca, tamaño, envase ni MAYÚSCULAS: «Pisco QUEIROLO Quebranta Botella 750ml» → «Pisco Quebranta»), candidatos del catálogo base (sin ocultos) y de la plantilla de bodega, `buildNameIndex` (palabras preparadas una vez; repetidos fuera), `searchNames` (cada palabra escrita es comienzo de una palabra, en cualquier orden, tamaños plegados «3 l» = «3 L»; primero los que empiezan igual, luego la marca, luego los más cortos; lo ya registrado no se propone), `applyNameCandidate` (llena nombre, marca, contenido, categoría y unidad como «revisa»; con código interno 200… propone el EAN de la ficha con aviso de confirmarlo con el lector).
+- `src/lookup` `nameIndex()` = plantilla + copia del catálogo base del equipo (bebidas del mercado del bloque 263 incluidas con la nube), rehecho solo cuando cambia la copia. Vitrina › Registrar: campo `NameField` con la lista «Fichas sugeridas» (Escape / «No es ninguna» la cierra).
+- Pruebas: `npm test` 1671 pasan; humo de Registrar; e2e `nombre` 4 pasan (axe sin errores); build OK; lint 0 errores (82 avisos). Sin SQL nuevo.
+
 ## 2026-12-27 UTC — Bloque 263 (Etapa Z, fase 4): bebidas alcohólicas con precios del mercado
 - `domain/liquorCatalog.ts` (puro): tiendas y categorías (Plaza Vea y Makro `4180/…`, Wong y Metro `2100/…` — VTEX solo encuentra la subcategoría con la ruta completa de ids; Tottus por 14 términos), `parseVtexDrinks`/`parseTottusDrinks`, `drinkKind` (11 tipos; sin alcohol, vinagre y accesorios fuera), `isPack`, `gtinValid` (dígito de control; los códigos internos 2… no cuentan), `drinkContent`, `brandName`, `dedupeDrinks`, `drinksToCatalog` (una ficha por bebida, por EAN o nombre + tamaño, sin packs), `cleanMarketDrink`, `marketDrinksLoadSql`.
 - Recolector `npm run bebidas:mercado` (`scripts/bebidas-mercado.ts`): robots.txt, `MARKET_AGENT`, 1 consulta cada 2 s por tienda, 429 → 1 min de pausa → `.cache/bebidas/` (nunca al repo). Carga `bash scripts/db-apply.sh --bebidas` (respalda antes; repetible).
