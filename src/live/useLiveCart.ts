@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { liveLink, type LiveConfirmation, type LiveSnapshot } from '../domain/liveCart';
+import { VISIT_LOG_KEY, liveLink, mergeVisitLog, parseVisitLog, type LiveConfirmation, type LiveSnapshot, type LiveVisit } from '../domain/liveCart';
 
 /**
  * Carrito en vivo desde la Caja (bloque 255): al entrar el primer producto pide un carrito nuevo a `/api/vivo`
@@ -12,6 +12,19 @@ export interface LiveSessionState {
   /** Enlace que va en el QR (null: todavía no hay, o no hay conexión). */
   link: string | null;
   problem: string | null;
+}
+
+/** Bloque 260: cada cuánto mira la caja quién abrió el enlace (solo con el QR a la vista). */
+const VISITS_POLL_MS = 15_000;
+
+/** Guarda las visitas en el registro de este equipo (para Finanzas › Análisis). */
+function logVisits(cartId: string, visits: LiveVisit[]): void {
+  if (!visits.length || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(VISIT_LOG_KEY, JSON.stringify(mergeVisitLog(parseVisitLog(localStorage.getItem(VISIT_LOG_KEY)), cartId, visits)));
+  } catch {
+    /* almacenamiento lleno: no se registra */
+  }
 }
 
 interface Session {
@@ -42,8 +55,9 @@ async function put(s: Session, body: unknown): Promise<'ok' | 'perdido' | 'error
  * `saleKey` (bloque 259): con varios clientes a la vez cada venta tiene su propio QR. Al pasar a otro cliente la sesión
  * de la venta anterior se guarda (su QR sigue mostrando su lista) y se retoma al volver a ella.
  */
-export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean, saleKey = ''): LiveSessionState & { confirm: (c: LiveConfirmation | Promise<LiveConfirmation>) => void } {
+export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean, saleKey = ''): LiveSessionState & { visits: LiveVisit[]; confirm: (c: LiveConfirmation | Promise<LiveConfirmation>) => void } {
   const [state, setState] = useState<LiveSessionState>({ link: null, problem: null });
+  const [seen, setSeen] = useState<{ link: string; visits: LiveVisit[] } | null>(null);
   const session = useRef<Session | null>(null);
   const creating = useRef<Promise<Session | null> | null>(null);
   const last = useRef<LiveSnapshot | null>(null);
@@ -126,6 +140,30 @@ export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean, sal
     };
   }, [key, enabled, ensure, drop]);
 
+  // Bloque 260: quién abrió el enlace del carrito que se muestra.
+  useEffect(() => {
+    const link = state.link;
+    if (!link || typeof window === 'undefined') return;
+    let alive = true;
+    const look = async () => {
+      const s = session.current;
+      if (!s || s.link !== link || document.visibilityState !== 'visible') return;
+      const r = await call(`/api/vivo/${s.id}/visitas`, { method: 'GET', headers: { authorization: `Bearer ${s.token}` } });
+      if (!alive || !r?.ok) return;
+      const visits = ((await r.json()) as { visits?: LiveVisit[] }).visits ?? [];
+      if (!alive) return;
+      setSeen({ link, visits });
+      logVisits(s.id, visits);
+    };
+    const timer = setInterval(() => void look(), VISITS_POLL_MS);
+    const first = setTimeout(() => void look(), 4_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      clearTimeout(first);
+    };
+  }, [state.link]);
+
   const confirm = useCallback(
     (c: LiveConfirmation | Promise<LiveConfirmation>) => {
       const s = session.current;
@@ -141,5 +179,5 @@ export function useLiveCart(snapshot: LiveSnapshot | null, enabled: boolean, sal
     [],
   );
 
-  return { ...state, confirm };
+  return { ...state, visits: seen && seen.link === state.link ? seen.visits : [], confirm };
 }

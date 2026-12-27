@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 260 (Etapa Z, fase 1): carrito en vivo por WebSocket y registro de visitas
+- Plan pedido por V45C0 el 2026-12-27, por fases: Etapa Z en BACKLOG (260 WebSocket y visitas · 261 análisis de datos · 262 almacén de facturas y coincidencias · 263 bebidas alcohólicas con precios · 264 nombre con sugerencias · 265 lista de la venta compacta · 266 QR de Yape · 267 escuchar yapeos).
+- WebSocket: `worker/liveCartStore.ts` acepta el WebSocket con la API de hibernación (`ctx.acceptWebSocket`, máx. 20 por carrito) y manda la vista al conectar y en cada cambio de versión o estado (una visita no la manda); `ping`→`pong`; la alarma de vencimiento cierra las conexiones. `liveSocketRoute` en el Worker: solo `Upgrade: websocket` con `Origin` del mismo sitio y el límite de lecturas por IP.
+- Página del cliente (`LiveCartPublic`): WebSocket (`liveSocketUrl`, `viewFromSocket` estricto) con reconexión; si no conecta (servidor de Vite, red que lo corta) sigue preguntando cada 2,5 s.
+- Visitas: `POST /api/vivo/<id>/visita` (id de equipo al azar guardado en el navegador del cliente + la pista `model` de `userAgentData`) y `GET …/visitas` solo con el token de la caja. `deviceFromUa` lee marca, modelo, sistema y navegador (Samsung, Xiaomi, Motorola, Apple…; incluye Instagram/Facebook/WhatsApp); `addVisit` (mismo equipo = una fila con conteo, últimas 30); la vista del cliente nunca lleva las visitas. Aviso al cliente de qué se registra. La caja muestra «Lo abrió: Samsung SM-A155M · Android 13 · Chrome · 15:32» y guarda las visitas en el registro del equipo `pos-app/live-visits` (500, para el análisis).
+- Pruebas: `npm test` 1639 pasan; e2e `vivo` 2 pasan (con la visita); build OK; lint 0 errores (82 avisos). (Con la máquina cargada dos pruebas de dibujo pasaron los 5 s una vez; solas y en la segunda corrida pasan.)
+
 ## 2026-12-26 UTC — Bloque 259: Caja con un solo «Escanear», buscador único y varios clientes a la vez
 - Pedido de V45C0: «Agregar» y «Cámara» son un solo botón «Escanear» (ícono de escáner); el campo de código también busca por nombre, categoría o presentación y se quita el otro buscador; varias ventas abiertas a la vez con una barrita mínima arriba.
 - `domain/cashSearch.ts` (`parseCashInput`: dígitos o enlace = código del lector, con letras = búsqueda, «3*código» y «2x arroz»); `search.ts` `foldSizes` («1 litro», «1Lt», «1 L» → «1l»; gramos, ml, kg; una unidad sola como «litro» busca cualquier tamaño en litros) y lo usan todas las búsquedas de productos.

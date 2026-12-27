@@ -1019,6 +1019,38 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     nombre, categoría o presentación (1 L, gramos…) y se quita el otro buscador; varias ventas abiertas en simultáneo
     con una barrita mínima arriba (una por cliente, nombrada por su producto más raro, se expande para ver la lista).
     Terminado: pruebas del dominio, prueba de humo y e2e de la caja.
+
+#### Etapa Z — Pedido de V45C0 del 2026-12-27, por fases (una fase = un bloque = un commit)
+260. [hecho 2026-12-27] **Fase 1 · Carrito en vivo por WebSocket y registro de visitas.** El celular del cliente recibe cada cambio
+    al instante por WebSocket (Durable Object con hibernación; si el WebSocket falla vuelve a preguntar cada 2,5 s). Cada
+    vez que alguien abre el enlace se registra un id de equipo al azar (guardado en su navegador), marca y modelo del
+    celular, sistema, navegador, fecha y hora; la caja ve «Lo abrió: Samsung SM-A155M · 15:32» y lo guarda en un
+    registro del equipo. Aviso al cliente de qué se registra. Terminado: pruebas del manejador, del objeto con
+    WebSocket falsos y del lector de modelo; prueba de humo.
+261. [todo] **Fase 2 · Módulo de análisis de datos.** Pantalla Finanzas › Análisis con al menos: ventas y ticket
+    promedio por día (tendencia), margen bruto y productos que más ganan, horas pico (mapa de calor), rotación y
+    productos parados, clientes que vieron su compra en vivo. Terminado: dominio con pruebas, prueba de humo, e2e.
+262. [todo] **Fase 3 · Almacén de facturas.** Cada factura escaneada se guarda al momento (foto + lectura de la IA)
+    como «por procesar»; el dueño la procesa luego producto a producto (paso a paso del bloque 258). Coincidencias
+    inteligentes: nombre de la factura ↔ catálogo por palabras, marca, tamaño, códigos del proveedor ya vistos y lo
+    que ya se eligió antes. Terminado: pruebas del emparejador y del almacén, e2e de Pedidos.
+263. [todo] **Fase 4 · Catálogo de bebidas alcohólicas con precios.** Recolector de supermercados (VTEX de Plaza Vea,
+    Wong, Metro; Tottus/Makro donde se pueda; robots.txt, 1 pedido cada 2 s): nombre, marca, tamaño, EAN si hay,
+    precio y tienda → catálogo base (fuente «mercado») y precios del mercado. Terminado: pruebas del limpiador,
+    corrida real con su resumen en PROGRESS, carga en el proyecto real.
+264. [todo] **Fase 5 · Nombre del producto con sugerencias al escribir.** En Registrar / Nuevo producto el campo
+    nombre busca a media palabra en el catálogo base (bebidas incluidas) y propone la ficha para completarla.
+    Terminado: pruebas del buscador, prueba de humo, e2e.
+265. [todo] **Fase 6 · Lista de la venta compacta.** Cada producto muestra solo el nombre corto (2 primeras palabras +
+    tamaño); hasta 3 productos el tamaño normal; desde 4 la letra y el espacio se ajustan para que entren 10 por
+    pantalla (cada fila ≤ 10vh); ajustable en Apariencia. Terminado: pruebas del nombre corto, e2e con medida.
+266. [todo] **Fase 7 · Cobro con Yape: mostrar el QR de la tienda.** El dueño sube la imagen de su QR de Yape (y el
+    número) en Configuración; al elegir Yape en el cobro se muestra grande con el monto. Terminado: pruebas,
+    migración si va a la nube, e2e.
+267. [todo] **Fase 8 · Escuchar los yapeos.** Investigar y hacer: notificaciones de Yape en el celular del negocio
+    reenviadas (Android: app de reenvío de notificaciones o una mini app propia) a un endpoint con clave; se leen
+    nombre, monto y hora, se suman los del día y aparecen en el cierre de caja. Terminado: pruebas del lector de
+    notificaciones y del endpoint, guía para el celular en docs.
 206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.

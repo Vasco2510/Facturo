@@ -1237,3 +1237,7 @@ code { overflow-wrap: anywhere; }
 .open-sales-lines { margin: 0; overflow-wrap: anywhere; }
 @media (min-width: 900px) { .open-sales-detail { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .open-sales-toggle svg { transition: none; } }
+
+/* Bloque 260: quién abrió el enlace del carrito en vivo y el aviso al cliente. */
+.live-qr-seen { display: block; color: var(--ok); font-weight: 600; overflow-wrap: anywhere; }
+.live-notice { font-size: 0.8rem; margin-top: 1rem; }

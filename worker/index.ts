@@ -12,7 +12,7 @@ import { guardPrices, windowLimiter, type Limiter, type ResponseCache } from '..
 import { LIVE_LIMITS, liveCartApi, type LiveApiDeps } from '../src/domain/liveCart';
 import { createLiveHandler } from '../src/domain/livePrices';
 import { memoryWebStore } from '../src/domain/webBudget';
-import { doLiveStore } from './liveCartStore';
+import { doLiveStore, liveSocketRoute } from './liveCartStore';
 import { doWebStore, type DoNamespace } from './preciosStore';
 import { webKeysFromEnv } from './webKeys';
 
@@ -90,6 +90,9 @@ export default {
     }
     if (pathname === '/api/vivo' || pathname.startsWith('/api/vivo/')) {
       if (!env.VIVO_DB) return new Response('{"error":"El carrito en vivo no está disponible."}', { status: 503 });
+      // Bloque 260: el WebSocket del celular del cliente va directo al objeto del carrito.
+      const socket = await liveSocketRoute(request, env.VIVO_DB, liveLimiters.read);
+      if (socket) return socket;
       return liveCartApi({ store: doLiveStore(env.VIVO_DB), limiters: liveLimiters })(request);
     }
     if (pathname.startsWith('/api/')) return new Response('No existe.', { status: 404 });

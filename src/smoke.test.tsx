@@ -635,6 +635,9 @@ describe('puerta de la nube (render en servidor)', () => {
     const qr = renderToString(createElement(LiveCartQr, { link: 'https://facturo.test/#vivo=abcdefghijklmnopqrstuv', problem: null }));
     for (const t of ['Tu compra en vivo', 'QR de la compra en vivo', '60 min', '7 días', '<svg']) expect(qr, t).toContain(t);
     expect(renderToString(createElement(LiveCartQr, { link: null, problem: 'Sin internet: el QR en vivo vuelve cuando haya conexión.' }))).toContain('Sin internet');
+    // Bloque 260: quién abrió el enlace.
+    const seen = renderToString(createElement(LiveCartQr, { link: 'https://facturo.test/#vivo=abcdefghijklmnopqrstuv', problem: null, visits: [{ device: 'aaaaaaaaaaaaaaaa', brand: 'Samsung', model: 'SM-A155M', os: 'Android 13', browser: 'Chrome', firstAt: 0, lastAt: 0, count: 1 }] })).replace(/<!-- -->/g, '');
+    expect(seen).toContain('Lo abrió: Samsung SM-A155M · Android 13 · Chrome');
     expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=abcdefghijklmnopqrstuv' }))).toContain('Cargando tu compra');
     expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=roto' }))).toContain('El enlace no es válido');
   });

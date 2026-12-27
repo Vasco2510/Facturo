@@ -816,7 +816,7 @@ export function CheckoutView({ cashier }: { cashier: string }) {
             onCancel={() => setDiscounting(null)}
           />
         )}
-        {lines.length > 0 && <LiveCartQr link={live.link} problem={live.problem} />}
+        {lines.length > 0 && <LiveCartQr link={live.link} problem={live.problem} visits={live.visits} />}
         <div className="row end">
           <button type="button" disabled={!lines.length} onClick={() => setClearing(true)}>
             Cancelar venta

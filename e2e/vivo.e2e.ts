@@ -26,6 +26,9 @@ test('QR en vivo: el cliente ve la compra mientras se pasa y confirmada', async 
   await expect(client.getByRole('list', { name: 'Productos' })).toContainText('Agua mineral 625 ml');
   await expect(client.locator('main')).not.toContainText('¿Quién entra?');
   await expect(client.getByText(/se borra en \d+ min si la venta no se confirma/)).toBeVisible();
+  // Bloque 260: se avisa al cliente qué se registra y la caja ve qué celular abrió el enlace.
+  await expect(client.getByText(/se registra el modelo de tu celular/)).toBeVisible();
+  await expect(page.getByText(/Lo abrió: /).filter({ visible: true }).first()).toBeVisible({ timeout: 25_000 });
 
   // Se pasa otro producto: el cliente lo ve solo, sin recargar.
   await scan.fill(internalEAN13(1)); // Arroz extra 1 kg

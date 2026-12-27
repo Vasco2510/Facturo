@@ -14,6 +14,9 @@ import type { Cents } from './types';
  *   POST /api/vivo            → { id, token, expiresAt }          (solo desde la app)
  *   PUT  /api/vivo/<id>       → { version, expiresAt, status }     (Authorization: Bearer <token>)
  *   GET  /api/vivo/<id>?v=N   → la vista del cliente, o { same: true } si no cambió desde la versión N
+ *   GET  /api/vivo/<id>/ws    → WebSocket (bloque 260): la vista al conectar y en cada cambio (solo en Cloudflare)
+ *   POST /api/vivo/<id>/visita  → el celular del cliente avisa que abrió el enlace (bloque 260)
+ *   GET  /api/vivo/<id>/visitas → quién lo abrió, solo para la caja (Authorization: Bearer <token>)
  */
 
 export const LIVE_OPEN_MS = 60 * 60_000;
@@ -60,6 +63,25 @@ export interface LiveConfirmation {
   boletaLink?: string;
 }
 
+/**
+ * Bloque 260: quién abrió el enlace. `device` es un id al azar que el navegador del cliente guarda (no es el IMEI ni
+ * nada del celular); marca, modelo, sistema y navegador salen de lo que el propio navegador informa.
+ */
+export interface LiveVisit {
+  device: string;
+  brand: string;
+  model: string;
+  os: string;
+  browser: string;
+  firstAt: number;
+  lastAt: number;
+  count: number;
+}
+
+export const LIVE_MAX_VISITS = 30;
+export const LIVE_DEVICE_RE = /^[A-Za-z0-9_-]{16,32}$/;
+export const LIVE_VISIT_NOTICE = 'Para la seguridad de tu compra se registra el modelo de tu celular, la fecha y la hora en que abres este enlace.';
+
 /** Lo que se guarda por carrito. */
 export interface LiveRecord {
   id: string;
@@ -70,6 +92,7 @@ export interface LiveRecord {
   version: number;
   snapshot: LiveSnapshot | null;
   confirmation?: LiveConfirmation;
+  visits?: LiveVisit[];
 }
 
 /** Lo que ve el cliente. */
@@ -159,6 +182,11 @@ async function allowed(limiter: Limiter, request: Request, now: number): Promise
   }
 }
 
+async function tokenOk(request: Request, record: LiveRecord): Promise<boolean> {
+  const auth = /^Bearer\s+([A-Za-z0-9_-]{20,})$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  return !!auth && sameText(await tokenHash(auth), record.tokenHash);
+}
+
 /** Manejador de `/api/vivo…` (puro: el almacén y los límites se inyectan). */
 export function liveCartApi(deps: LiveApiDeps): (request: Request) => Promise<Response> {
   const now = deps.now ?? Date.now;
@@ -178,10 +206,32 @@ export function liveCartApi(deps: LiveApiDeps): (request: Request) => Promise<Re
       return json({ id, token, expiresAt: record.expiresAt }, 201);
     }
 
-    if (!LIVE_ID_RE.test(rest)) return fail(404, 'No existe.');
-    const record = await deps.store.get(rest);
+    const [cartId, sub = ''] = rest.split('/', 2);
+    if (!LIVE_ID_RE.test(cartId) || !['', 'visita', 'visitas'].includes(sub)) return fail(404, 'No existe.');
+    const record = await deps.store.get(cartId);
     if (!record) return fail(404, 'Este enlace no existe o ya se borró.');
     if (record.expiresAt <= t) return fail(410, 'Este enlace ya venció.');
+
+    if (sub === 'visita') {
+      if (request.method !== 'POST') return fail(405, 'Usa POST.', { allow: 'POST' });
+      if (!fromOurApp(request)) return fail(403, 'Solo desde la página de la compra.');
+      if (!(await allowed(deps.limiters.read, request, t))) return fail(429, 'Muchas consultas: espera un momento.', { 'retry-after': '30' });
+      let input: unknown;
+      try {
+        input = JSON.parse((await request.text()).slice(0, 1_000));
+      } catch {
+        return fail(400, 'No es JSON.');
+      }
+      if (!isObj(input) || typeof input.device !== 'string' || !LIVE_DEVICE_RE.test(input.device)) return fail(400, 'Falta el id del equipo.');
+      const info = deviceFromUa(request.headers.get('user-agent') ?? '', { model: text(input.model, 40) ?? undefined, platform: text(input.platform, 20) ?? undefined });
+      await deps.store.put({ ...record, visits: addVisit(record.visits ?? [], { device: input.device, ...info }, t) });
+      return json({ ok: true });
+    }
+    if (sub === 'visitas') {
+      if (request.method !== 'GET') return fail(405, 'Usa GET.', { allow: 'GET' });
+      if (!(await tokenOk(request, record))) return fail(403, 'Solo la caja ve quién abrió el enlace.');
+      return json({ visits: record.visits ?? [] });
+    }
 
     if (request.method === 'GET') {
       if (!(await allowed(deps.limiters.read, request, t))) return fail(429, 'Muchas consultas: espera un momento.', { 'retry-after': '30' });
@@ -192,8 +242,7 @@ export function liveCartApi(deps: LiveApiDeps): (request: Request) => Promise<Re
 
     if (request.method !== 'PUT') return fail(405, 'Usa GET o PUT.', { allow: 'GET, PUT' });
     if (!fromOurApp(request)) return fail(403, 'Solo desde la app Facturo.');
-    const auth = /^Bearer\s+([A-Za-z0-9_-]{20,})$/.exec(request.headers.get('authorization') ?? '')?.[1];
-    if (!auth || !sameText(await tokenHash(auth), record.tokenHash)) return fail(403, 'No puedes cambiar este carrito.');
+    if (!(await tokenOk(request, record))) return fail(403, 'No puedes cambiar este carrito.');
     if (!(await allowed(deps.limiters.write, request, t))) return fail(429, 'Demasiados cambios: espera un momento.', { 'retry-after': '10' });
     if (record.status !== 'abierta') return fail(409, record.status === 'confirmada' ? 'La venta ya se confirmó.' : 'La venta ya se canceló.');
     const body = await request.text();
@@ -295,4 +344,115 @@ export function liveExpiryText(view: Pick<LiveView, 'status' | 'expiresAt'>, now
   }
   const min = Math.max(1, Math.ceil(ms / 60_000));
   return `Este enlace se borra en ${min} min si la venta no se confirma`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bloque 260: WebSocket y visitas
+
+/** `wss://facturo…/api/vivo/<id>/ws` (o `ws://` en desarrollo). */
+export function liveSocketUrl(origin: string, id: string): string {
+  return `${origin.replace(/^http/, 'ws').replace(/\/+$/, '')}/api/vivo/${id}/ws`;
+}
+
+/** Mensaje que manda el servidor por el WebSocket: la vista entera. Estricto: cualquier otra cosa → null. */
+export function viewFromSocket(raw: unknown): LiveView | null {
+  if (typeof raw !== 'string' || raw.length > LIVE_MAX_BYTES * 2) return null;
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown>;
+    if (!isObj(v) || !['abierta', 'confirmada', 'cancelada'].includes(v.status as string)) return null;
+    if (!Number.isInteger(v.version) || typeof v.expiresAt !== 'number') return null;
+    const snapshot = v.snapshot === null ? null : cleanSnapshot(v.snapshot);
+    if (v.snapshot !== null && !snapshot) return null;
+    const confirmation = v.confirmation === undefined ? undefined : cleanConfirmation(v.confirmation);
+    return { status: v.status as LiveStatus, version: v.version as number, expiresAt: v.expiresAt, snapshot, ...(confirmation ? { confirmation } : {}) };
+  } catch {
+    return null;
+  }
+}
+
+const BRANDS: [RegExp, string][] = [
+  [/^(iphone|ipad|ipod|mac)/i, 'Apple'],
+  [/^(sm-|galaxy|samsung)/i, 'Samsung'],
+  [/^(redmi|poco|mi |xiaomi|m2\d{3}|2\d{5,})/i, 'Xiaomi'],
+  [/^(moto|xt\d{4})/i, 'Motorola'],
+  [/^pixel/i, 'Google'],
+  [/^(huawei|[a-z]{3}-(?:l|lx|al|tl)\d)/i, 'Huawei'],
+  [/^(honor)/i, 'Honor'],
+  [/^(cph\d|oppo)/i, 'OPPO'],
+  [/^(rmx\d|realme)/i, 'realme'],
+  [/^(v\d{4}|vivo)/i, 'vivo'],
+  [/^infinix/i, 'Infinix'],
+  [/^tecno/i, 'TECNO'],
+  [/^nokia/i, 'Nokia'],
+  [/^(lm-|lg)/i, 'LG'],
+  [/^zte/i, 'ZTE'],
+];
+
+const clip = (s: string, max = 40) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * Marca, modelo, sistema y navegador desde el User-Agent (y la pista `model` de `navigator.userAgentData`, que Chrome
+ * en Android sí da: el User-Agent nuevo trae «K» en vez del modelo). Lo que no se sabe queda «¿?».
+ */
+export function deviceFromUa(ua: string, hint: { model?: string; platform?: string } = {}): Pick<LiveVisit, 'brand' | 'model' | 'os' | 'browser'> {
+  let os = '¿?';
+  const android = /Android\s?([\d.]+)?/i.exec(ua);
+  const ios = /(?:iPhone|CPU) OS (\d+)[_\d]*/i.exec(ua);
+  if (android) os = `Android${android[1] ? ` ${android[1].split('.')[0]}` : ''}`;
+  else if (ios) os = `iOS ${ios[1]}`;
+  else if (/Windows NT/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+  else if (hint.platform) os = clip(hint.platform, 20);
+
+  let model = hint.model ? clip(hint.model) : '';
+  if (!model && android) {
+    const m = /Android[^;)]*;\s*(?:[a-z]{2}[-_][a-z]{2};\s*)?([^;)]+?)(?:\s+Build\/[^;)]*)?(?:;|\))/i.exec(ua);
+    if (m && m[1] && m[1].trim() !== 'K' && !/^wv$/i.test(m[1].trim())) model = clip(m[1]);
+  }
+  if (!model) model = /iPad/i.test(ua) ? 'iPad' : /iPhone/i.test(ua) ? 'iPhone' : /Macintosh/i.test(ua) ? 'Mac' : '';
+
+  const brand = BRANDS.find(([re]) => re.test(model))?.[1] ?? (/(SamsungBrowser)/i.test(ua) ? 'Samsung' : '¿?');
+  const browser = /Instagram/i.test(ua) ? 'Instagram' : /FBAN|FBAV/i.test(ua) ? 'Facebook' : /WhatsApp/i.test(ua) ? 'WhatsApp'
+    : /Edg(?:A|iOS)?\//i.test(ua) ? 'Edge' : /SamsungBrowser/i.test(ua) ? 'Samsung Internet' : /OPR\/|Opera/i.test(ua) ? 'Opera'
+    : /FxiOS|Firefox/i.test(ua) ? 'Firefox' : /CriOS|Chrome/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : '¿?';
+  return { brand, model: model || '¿?', os, browser };
+}
+
+/** Suma una visita: el mismo equipo no se repite (cuenta las veces y la última hora). Guarda las últimas 30. */
+export function addVisit(visits: LiveVisit[], v: Omit<LiveVisit, 'firstAt' | 'lastAt' | 'count'>, at: number): LiveVisit[] {
+  const old = visits.find((x) => x.device === v.device);
+  const rest = visits.filter((x) => x.device !== v.device);
+  const next: LiveVisit = old ? { ...old, ...v, firstAt: old.firstAt, lastAt: at, count: old.count + 1 } : { ...v, firstAt: at, lastAt: at, count: 1 };
+  return [next, ...rest].slice(0, LIVE_MAX_VISITS);
+}
+
+/** «Samsung SM-A155M · Android 14 · Chrome». */
+export function visitLabel(v: Pick<LiveVisit, 'brand' | 'model' | 'os' | 'browser'>): string {
+  const name = v.model.toLowerCase().startsWith(v.brand.toLowerCase()) || v.brand === '¿?' ? v.model : `${v.brand} ${v.model}`;
+  return [name === '¿?' ? 'Celular' : name, v.os !== '¿?' ? v.os : '', v.browser !== '¿?' ? v.browser : ''].filter(Boolean).join(' · ');
+}
+
+/** Registro del equipo de la caja: visitas de todos los carritos (para el análisis). */
+export interface VisitLogItem extends LiveVisit {
+  cartId: string;
+}
+export const VISIT_LOG_KEY = 'pos-app/live-visits';
+export const VISIT_LOG_MAX = 500;
+
+export function mergeVisitLog(log: VisitLogItem[], cartId: string, visits: LiveVisit[]): VisitLogItem[] {
+  const fresh = visits.map((v) => ({ ...v, cartId }));
+  const keys = new Set(fresh.map((v) => `${cartId}|${v.device}`));
+  return [...fresh, ...log.filter((x) => !keys.has(`${x.cartId}|${x.device}`))].sort((a, b) => b.lastAt - a.lastAt).slice(0, VISIT_LOG_MAX);
+}
+
+export function parseVisitLog(raw: string | null): VisitLogItem[] {
+  if (!raw) return [];
+  try {
+    const data = JSON.parse(raw) as unknown;
+    if (!Array.isArray(data)) return [];
+    return data.filter((x): x is VisitLogItem => isObj(x) && typeof x.cartId === 'string' && typeof x.device === 'string' && typeof x.lastAt === 'number' && typeof x.firstAt === 'number' && typeof x.count === 'number' && typeof x.model === 'string' && typeof x.brand === 'string' && typeof x.os === 'string' && typeof x.browser === 'string').slice(0, VISIT_LOG_MAX);
+  } catch {
+    return [];
+  }
 }
