@@ -7,6 +7,7 @@ import { CreditView } from './CreditView';
 import { DEFAULT_LAPSED_DAYS, lapsedCustomers, lapsedDaysProblem, lapsedToCsv } from '../../domain/lapsedCustomers';
 import { localDayKey } from '../../domain/closing';
 import { downloadText } from '../../export/download';
+import { EmptyState, PageHeader } from '../facturo';
 
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 const docLabel = (c: Customer) => `${c.docType === 'CE' ? 'C.E.' : c.docType} ${c.docNumber}`;
@@ -15,11 +16,18 @@ const docLabel = (c: Customer) => `${c.docType === 'CE' ? 'C.E.' : c.docType} ${
 export function CustomersView({ user }: { user: string }) {
   const [mode, setMode] = useState<'clientes' | 'fiado' | 'ausentes'>('clientes');
   return (
-    <section>
-      <div className="tabs small">
-        <button className={mode === 'clientes' ? 'selected' : ''} onClick={() => setMode('clientes')}>Clientes</button>
-        <button className={mode === 'fiado' ? 'selected' : ''} onClick={() => setMode('fiado')}>Fiado</button>
-        <button className={mode === 'ausentes' ? 'selected' : ''} onClick={() => setMode('ausentes')}>Dejaron de venir</button>
+    <section className="customers-screen">
+      <PageHeader title="Clientes y fiado" description="Quién compra, cuánto lleva, quién debe y quién dejó de venir." />
+      <div className="tabs small" role="group" aria-label="Ver">
+        {(
+          [
+            ['clientes', 'Clientes'],
+            ['fiado', 'Fiado'],
+            ['ausentes', 'Dejaron de venir'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" className={mode === id ? 'selected' : ''} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
+        ))}
       </div>
       {mode === 'clientes' ? <CustomerList /> : mode === 'fiado' ? <CreditView user={user} /> : <LapsedList />}
     </section>
@@ -31,10 +39,12 @@ function CustomerList() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const reload = () => Promise.all([repo.listCustomers(), repo.listSales(1_000_000)]).then(([c, s]) => {
     setCustomers(c);
     setSales(s);
+    setLoaded(true);
   });
   useEffect(() => {
     void reload();
@@ -46,8 +56,18 @@ function CustomerList() {
 
   return (
     <section className="customers">
-      <input type="search" placeholder="DNI, C.E., RUC o nombre" aria-label="Buscar cliente" value={query} onChange={(e) => setQuery(e.target.value)} />
-      <p className="muted">{rows.length === 0 ? 'Todavía no hay ventas con documento del cliente.' : `${found.length} de ${rows.length} clientes.`}</p>
+      {loaded && rows.length === 0 ? (
+        // Bloque 211: el vacío dice de dónde salen los clientes (antes solo «todavía no hay»).
+        <EmptyState
+          title="Todavía no hay clientes"
+          text="Aparecen solos cuando cobras una venta con el DNI, C.E. o RUC del cliente (en Cobrar › Cliente) o cuando le fías."
+        />
+      ) : (
+        <>
+          <input type="search" placeholder="DNI, C.E., RUC o nombre" aria-label="Buscar cliente" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {loaded && <p className="muted">{`${found.length} de ${rows.length} clientes.`}</p>}
+        </>
+      )}
       <ul className="customer-list">
         {found.slice(0, 200).map((r) => {
           const k = `${r.customer.docType}:${r.customer.docNumber}`;

@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 211 (Etapa W): Cuentas — Comprobantes, Por pagar, fiado y movimiento del día
+- Movimiento del día: `PageHeader` con el día a la derecha (T9) y las 6 cifras con `StatCard` (T8), en una fila en la PC (rejilla nueva `.stat-cards`).
+- Por pagar: `PageHeader`; «Por pagar / Vencido / Vence en 7 días» con `StatCard` (vencido con tono error, por vencer con aviso). Deja de ser una tarjeta dentro de otra.
+- Comprobantes: `PageHeader` con «Nuevo comprobante» (icono); el vacío es un `EmptyState` que dice cómo empezar (foto + datos al lado, o pegar el texto) con «Registrar el primero» (`PurchaseDocsList` acepta `onNew`).
+- Clientes y fiado:
+  - Título «Clientes y fiado»; las vistas Clientes / Fiado / Dejaron de venir con `aria-pressed` y `type="button"`.
+  - Clientes vacío: `EmptyState` que dice de dónde salen los clientes; el vacío se muestra solo después de cargar, no por un instante mientras llegan los datos.
+  - Fiado: «Cargando…» mientras llegan las cuentas; sin cuentas, `EmptyState` «Nadie fía todavía» con cómo fiar; con cuentas, «Por cobrar» con `StatCard`.
+- Prueba de humo: StatCard en Movimiento y Por pagar, Clientes y fiado con `aria-pressed`, el vacío de Comprobantes con «Registrar el primero». CreditView en SSR muestra «Cargando».
+- e2e nuevo `e2e/cuentas.e2e.ts` (4 proyectos): las cuatro pantallas, sus cifras y vacíos, «Registrar el primero» abre el formulario; axe sin hallazgos. Capturas `3-cuentas-*.png`, antes en `.cache/capturas/antes-211/`.
+- Resultados:
+  - Pruebas: 207 archivos, 1715 pruebas OK; tsc y build OK.
+  - Lint: 0 errores, 80 avisos.
+  - e2e: cuentas 4/4; pantallas, pedidos y venta OK (22/22).
+
 ## 2026-12-27 UTC — Bloque 210 (Etapa W): Login, cabecera y navegación de módulos
 - «¿Quién entra?»: el rol se muestra solo si dice algo distinto del nombre («Dueño · Dueño» no); «sin PIN: lo creas al entrar».
 - `PinField`: etiqueta visible encima del campo. Antes solo tenía placeholder, que desaparece al escribir. Dígitos grandes y espaciados para leerlos con «Ver PIN»; placeholder «······» y `title` con la regla. Aplica en la entrada, crear/cambiar PIN, autorizar y Equipo.

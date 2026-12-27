@@ -204,6 +204,14 @@ describe('pantallas (render en servidor)', () => {
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
     expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
+    // Bloque 211: Cuentas con PageHeader, StatCard y vacíos que dicen qué hacer.
+    expect(dayView).toContain('data-slot="stat-card"');
+    const clientes = screen(byId('cuentas'), 'clientes');
+    for (const text of ['Clientes y fiado', 'aria-pressed="true"', 'Dejaron de venir']) expect(clientes, text).toContain(text);
+    const porPagar = screen(byId('cuentas'), 'porpagar');
+    for (const text of ['Cuentas por pagar', 'Vence en 7 días', 'data-slot="stat-card"']) expect(porPagar, text).toContain(text);
+    const docsList211 = (await import('./components/PurchaseDocsView')).PurchaseDocsList;
+    expect(wrap(createElement(docsList211, { docs: [], onOpen: () => {}, onReview: () => {}, onNew: () => {} }))).toContain('Registrar el primero');
     // Bloque 254: Almacén › Pedidos, con la foto de la factura para leerla en dos pasos, la lista y su detalle.
     const pedidos = screen(byId('almacen'), 'pedidos');
     for (const text of ['Pedidos de proveedores', 'Nuevo pedido: foto de la factura', 'Sin foto']) expect(pedidos, text).toContain(text);
@@ -347,7 +355,7 @@ describe('pantallas (render en servidor)', () => {
     for (const text of ['portion-card', 'Queso', 'el kg', '83 g', 'Bodega']) expect(hoja).toContain(text);
     expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Buscar cliente');
     expect(wrap(createElement(CustomersView, { user: 'Admin' }))).toContain('Fiado');
-    expect(wrap(createElement(CreditView, { user: 'Admin' }))).toContain('Nadie debe nada');
+    expect(wrap(createElement(CreditView, { user: 'Admin' }))).toContain('Cargando'); // bloque 211: estado de carga; el vacío «Nadie fía todavía» lo cubre e2e/cuentas.e2e.ts
     expect(wrap(createElement(PromotionsView, { user: 'Admin' }))).toContain('Crear promoción');
     expect(wrap(createElement(BackupView))).toContain('localStorage');
     expect(wrap(createElement(StorageAlert))).toBe('');

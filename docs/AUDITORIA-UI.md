@@ -64,14 +64,14 @@ Las filas tachadas (~~T…~~) se arreglaron en el bloque 248 y se recalificaron 
 | 2k Registros | 4 | 4 | 4 | 3 | 4 | 4 | 3 | **Bloque 208:** «Descargar CSV» en el título; chips por persona (`aria-pressed`, «sin dato» como texto, no botón desactivado); filtros en una grilla de una fila; vacío con «Quitar filtros»; axe 0 (antes 33). Antes: 2 · 2 · 2 · 3 · 1 · 3 · 3 |
 | 2l Mercado | 3 | 3 | 3 | 3 | 3 | 2 | 3 | T6; el comando `npm run precios:mercado` en la pantalla no es para el dueño |
 | 2m Apariencia | 4 | 3 | 3 | 3 | 2 | 4 | 4 | Vista previa de Caja y ticket, muy bien. 15 hallazgos de contraste dentro de la vista previa |
-| 3a Movimiento del día | 3 | 2 | 3 | 3 | 2 | 3 | 3 | T8, T9; 16 hallazgos de contraste en la tabla («sin base» en gris claro) |
+| 3a Movimiento del día | 4 | 4 | 4 | 3 | 4 | 3 | 3 | **Bloque 211:** ~~T8, T9~~: `PageHeader` con el día a la derecha y las 6 cifras con `StatCard` en una fila; la tabla «Contra ayer» en `ScrollRegion` (210). Antes: 3 · 2 · 3 · 3 · 2 · 3 · 3 (`.cache/capturas/antes-211/`) |
 | 3b Historial | 3 | 3 | 3 | 3 | 4 | 3 | 3 | Correcta; «Exportar» en un desplegable arriba de la búsqueda distrae |
 | 3c Cierre | 3 | 2 | 3 | 3 | 3 | 3 | 3 | T8, T9; dos formularios de fondo inicial casi iguales (turno y arqueo) confunden |
 | 3d Turnos | 3 | 3 | 3 | 3 | 3 | 3 | 3 | «Exportar CSV» desactivado y solo a la derecha |
 | 3e Inventario | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 9 sub-pestañas dentro de una pestaña: mismo problema que T5 |
-| 3f Comprobantes | 4 | 4 | 3 | 3 | 4 | 3 | 3 | Bien; el vacío no dice cómo empezar con foto |
-| 3g Por pagar | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T8 |
-| 3h Clientes y fiado | 3 | 3 | 3 | 3 | 4 | 2 | 3 | Vacío sin acción |
+| 3f Comprobantes | 4 | 4 | 4 | 3 | 4 | 4 | 3 | **Bloque 211:** `PageHeader` con «Nuevo comprobante»; el vacío dice cómo empezar (foto + datos al lado, o pegar el texto) con «Registrar el primero». Antes: 4 · 4 · 3 · 3 · 4 · 3 · 3 |
+| 3g Por pagar | 4 | 4 | 4 | 3 | 4 | 3 | 3 | **Bloque 211:** ~~T8~~: `StatCard` (vencido en rojo, por vencer en aviso); tablas en `ScrollRegion`. Antes: 4 · 3 · 3 · 3 · 3 · 3 · 3 |
+| 3h Clientes y fiado | 4 | 4 | 3 | 3 | 4 | 4 | 3 | **Bloque 211:** título; vistas Clientes/Fiado/Dejaron de venir con `aria-pressed`; vacíos con de dónde salen los clientes y cómo fiar; «Por cobrar» con `StatCard`; carga visible en vez de un vacío falso. Antes: 3 · 3 · 3 · 3 · 4 · 2 · 3 |
 | 4a Reportes | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T2~~ (248: los 11 tipos de reporte se envuelven; ya no desborda). Queda: son muchos botones, mejor un `Select` en el celular (212) |
 | 4b Para el contador | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T7 (mes en inglés) |
 | 4c Flujo de caja | 3 | 2 | 3 | 3 | 4 | 3 | 3 | Pantalla «Pronto»: mejor ocultarla del menú hasta que exista (Nielsen 8) |

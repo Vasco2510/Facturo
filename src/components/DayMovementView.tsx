@@ -1,4 +1,3 @@
-import { ScrollRegion } from './ScrollRegion';
 import { useEffect, useMemo, useState } from 'react';
 import { repo } from '../data';
 import type { CashMove } from '../domain/cashMoves';
@@ -10,6 +9,8 @@ import { formatPEN } from '../domain/money';
 import { paymentLabel } from '../domain/payment';
 import type { PurchaseDoc } from '../domain/purchaseDocs';
 import type { Product, Sale, StockMovement } from '../domain/types';
+import { PageHeader, StatCard } from './facturo';
+import { ScrollRegion } from './ScrollRegion';
 
 const value = (r: DayComparisonRow, n: number) => (r.money ? formatPEN(n) : String(n));
 const pctClass = (r: DayComparisonRow, pct: number | null) => {
@@ -48,18 +49,20 @@ export function DayMovementView() {
 
   return (
     <section className="day-movement">
-      <div className="row">
-        <h2>Movimiento del día</h2>
-        <input type="date" aria-label="Día" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
-      </div>
+      {/* Bloque 211: título con la fecha a la derecha (T9) y cifras con StatCard (T8), igual que el resto. */}
+      <PageHeader
+        title="Movimiento del día"
+        description="Ventas, cobros, fiado, compras y gastos del día, contra ayer y la semana pasada."
+        actions={<input type="date" aria-label="Día" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />}
+      />
 
-      <div className="stats">
-        <div className="card"><small>Ventas</small><strong>{t.salesCount}</strong></div>
-        <div className="card"><small>Vendido neto</small><strong>{formatPEN(t.netCents)}</strong>{t.refundsCents > 0 && <small className="muted">devuelto {formatPEN(t.refundsCents)}</small>}</div>
-        <div className="card"><small>Cobrado</small><strong>{formatPEN(t.collectedCents)}</strong></div>
-        <div className="card"><small>Fiado</small><strong>{formatPEN(t.credit.soldCents)}</strong><small className="muted">abonos {formatPEN(t.credit.paidCents)}</small></div>
-        <div className="card"><small>Compras</small><strong>{formatPEN(t.purchases.costCents)}</strong><small className="muted">{t.purchases.count} compra(s)</small></div>
-        <div className="card"><small>Gastos</small><strong>{formatPEN(t.expenses.cents)}</strong></div>
+      <div className="stat-cards">
+        <StatCard label="Ventas" value={t.salesCount} />
+        <StatCard label="Vendido neto" value={formatPEN(t.netCents)} hint={t.refundsCents > 0 ? `devuelto ${formatPEN(t.refundsCents)}` : undefined} />
+        <StatCard label="Cobrado" value={formatPEN(t.collectedCents)} />
+        <StatCard label="Fiado" value={formatPEN(t.credit.soldCents)} hint={`abonos ${formatPEN(t.credit.paidCents)}`} />
+        <StatCard label="Compras" value={formatPEN(t.purchases.costCents)} hint={`${t.purchases.count} ${t.purchases.count === 1 ? 'compra' : 'compras'}`} />
+        <StatCard label="Gastos" value={formatPEN(t.expenses.cents)} />
       </div>
 
       <h3>Contra ayer y {lastWeekLabel(day)}</h3>

@@ -1,4 +1,3 @@
-import { ScrollRegion } from './ScrollRegion';
 import { useEffect, useState } from 'react';
 import { repo } from '../data';
 import { localDayKey } from '../domain/closing';
@@ -16,7 +15,9 @@ import {
 } from '../domain/payables';
 import { purchaseDocReference, type PurchaseDoc } from '../domain/purchaseDocs';
 import { useCan } from '../session/SessionContext';
+import { PageHeader, StatCard } from './facturo';
 import { Ico } from './Ico';
+import { ScrollRegion } from './ScrollRegion';
 
 const dayText = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
@@ -47,16 +48,15 @@ export function PayablesView({ user }: { user: string }) {
   const list = payableDocs(docs, payments, today, { includePaid: showPaid });
 
   return (
-    <section className="card">
-      <h2>Cuentas por pagar</h2>
-      <p className="muted">
-        Las facturas y boletas a crédito, desde que las aplicas en Comprobantes. Registra cada pago (puede ser en partes); si pagas en
-        efectivo, sale de la caja del turno abierto.
-      </p>
-      <div className="stats">
-        <div className="card"><span className="muted">Por pagar</span><strong>{formatPEN(summary.balanceCents)}</strong></div>
-        <div className="card"><span className="muted">Vencido</span><strong className={summary.overdue.count ? 'error' : undefined}>{formatPEN(summary.overdue.cents)}</strong><small className="muted">{summary.overdue.count} comprobante{summary.overdue.count === 1 ? '' : 's'}</small></div>
-        <div className="card"><span className="muted">Vence en 7 días</span><strong>{formatPEN(summary.dueSoon.cents)}</strong><small className="muted">{summary.dueSoon.count} comprobante{summary.dueSoon.count === 1 ? '' : 's'}</small></div>
+    <section className="payables">
+      <PageHeader
+        title="Cuentas por pagar"
+        description="Las facturas y boletas a crédito que aplicaste en Comprobantes. Registra cada pago, aunque sea en partes; si pagas en efectivo, sale de la caja del turno abierto."
+      />
+      <div className="stat-cards">
+        <StatCard label="Por pagar" value={formatPEN(summary.balanceCents)} />
+        <StatCard label="Vencido" value={formatPEN(summary.overdue.cents)} tone={summary.overdue.count ? 'error' : undefined} hint={`${summary.overdue.count} comprobante${summary.overdue.count === 1 ? '' : 's'}`} />
+        <StatCard label="Vence en 7 días" value={formatPEN(summary.dueSoon.cents)} tone={summary.dueSoon.count ? 'aviso' : undefined} hint={`${summary.dueSoon.count} comprobante${summary.dueSoon.count === 1 ? '' : 's'}`} />
       </div>
       {summary.alerts.length > 0 && (
         <ul className="warn-text" aria-label="Avisos de vencimiento">

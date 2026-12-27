@@ -40,6 +40,7 @@ import { scanFeedback } from '../scanner/feedback';
 import { useSettings } from '../settings/SettingsContext';
 import { resizePurchasePhoto } from '../settings/resizeLogo';
 import { ProductSearch } from './ProductSearch';
+import { EmptyState, PageHeader } from './facturo';
 import { Ico } from './Ico';
 
 const today = () => localDayKey(new Date().toISOString());
@@ -102,17 +103,21 @@ export function PurchaseDocsView({ user }: { user: string }) {
     );
   }
 
+  const startNew = () => { setMessage(null); setEditing({ form: emptyPurchaseForm(today()), photo: null }); };
   return (
-    <section className="card">
-      <div className="row wrap">
-        <h2>Comprobantes de compra</h2>
-        <button type="button" className="primary" onClick={() => { setMessage(null); setEditing({ form: emptyPurchaseForm(today()), photo: null }); }}>
-          + Nuevo comprobante
-        </button>
-      </div>
-      <p className="muted">Registra la factura o boleta de lo que te llegó: toma una foto y llena los datos al lado. Queda como borrador hasta revisarlo y aplicarlo (al aplicarlo sube el stock).</p>
+    <section className="purchase-docs">
+      {/* Bloque 211: PageHeader con el primario; el vacío dice cómo empezar (con la foto). */}
+      <PageHeader
+        title="Comprobantes de compra"
+        description="La factura o boleta de lo que te llegó. Queda como borrador hasta revisarla y aplicarla; al aplicarla sube el stock."
+        actions={
+          <button type="button" className="primary" onClick={startNew}>
+            <Ico name="agregar" /> Nuevo comprobante
+          </button>
+        }
+      />
       {message && <p className="ok" role="status">{message}</p>}
-      <PurchaseDocsList docs={docs} onOpen={(d) => void open(d)} onReview={(d) => { setMessage(null); setReviewing(d); }} />
+      <PurchaseDocsList docs={docs} onOpen={(d) => void open(d)} onReview={(d) => { setMessage(null); setReviewing(d); }} onNew={startNew} />
     </section>
   );
 }
@@ -130,14 +135,22 @@ function monthRange(day: string, shift = 0): [string, string] {
  * los totales de lo que quedó (aplicados con base e IGV, borradores y anulados aparte) y el CSV para el contador
  * con exactamente lo filtrado (domain/purchaseList.ts).
  */
-export function PurchaseDocsList({ docs, onOpen, onReview }: { docs: PurchaseDoc[]; onOpen: (d: PurchaseDoc) => void; onReview: (d: PurchaseDoc) => void }) {
+export function PurchaseDocsList({ docs, onOpen, onReview, onNew }: { docs: PurchaseDoc[]; onOpen: (d: PurchaseDoc) => void; onReview: (d: PurchaseDoc) => void; onNew?: () => void }) {
   const [text, setText] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState<PurchaseDocStatus | 'todos'>('todos');
   const [type, setType] = useState<PurchaseDocType | 'todos'>('todos');
 
-  if (docs.length === 0) return <p className="muted">Todavía no hay comprobantes registrados.</p>;
+  if (docs.length === 0)
+    return (
+      <EmptyState
+        icon={<Ico name="camara" />}
+        title="Todavía no hay comprobantes registrados"
+        text="Toca «Nuevo comprobante», toma una foto de la factura o boleta y llena los datos al lado de la foto (o pega su texto)."
+        action={onNew && <button type="button" className="primary" onClick={onNew}><Ico name="camara" /> Registrar el primero</button>}
+      />
+    );
 
   const rangeError = purchaseRangeProblem(from, to);
   const list = rangeError ? [] : filterPurchaseDocs(docs, { text, from, to, status, type });

@@ -1392,3 +1392,6 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .pin-field { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; }
 .pin-field input { font-size: 1.5rem; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; min-height: 3.25rem; font-weight: 500; }
 .pin-field input::placeholder { color: var(--muted); }
+
+/* Bloque 211: rejilla de cifras (StatCard) de las pantallas de Cuentas. */
+.stat-cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); margin: 0.5rem 0 1rem; }
