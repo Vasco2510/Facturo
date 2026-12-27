@@ -14,6 +14,8 @@ import { LOOKUP_NOTICE } from '../../domain/productLookup';
 import { cleanYape, YAPE_NOTICE } from '../../domain/yapeQr';
 import { decodeQrFromFile } from '../../scanner/decodeImage';
 import { YapeInboxSettings } from './YapeInboxSettings';
+import { PageHeader } from '../facturo';
+import { Ico } from '../Ico';
 
 const YapePanel = lazy(() => import('../YapePanel'));
 
@@ -44,8 +46,12 @@ export function SettingsView() {
 
   return (
     <>
+    <PageHeader
+      title="Configuración"
+      description="Primero lo del negocio (se guarda con «Guardar»); abajo, lo que se elige en cada equipo."
+    />
     <form
-      className="card"
+      className="card settings-form"
       onSubmit={async (e) => {
         e.preventDefault();
         setNotice(null);
@@ -66,7 +72,9 @@ export function SettingsView() {
         }
       }}
     >
-      <h2>Datos del negocio</h2>
+      {/* Bloque 213: secciones plegables (antes un formulario largo de corrido); «Datos del negocio» abierta. */}
+      <details className="settings-section" open>
+      <summary><h2>Datos del negocio</h2></summary>
       {field('businessName', 'Nombre del negocio', { maxLength: 60 })}
       <small className="muted">Es el mismo dato de Vitrina › Apariencia › Marca: sale en el ticket y en la cabecera (allí también puedes poner un nombre corto solo para la cabecera, en Textos).</small>
       {field('ruc', 'RUC (opcional)', { inputMode: 'numeric', maxLength: 11 })}
@@ -80,15 +88,20 @@ export function SettingsView() {
         <span>Margen mínimo en % para avisar en Productos (opcional)</span>
         <input inputMode="decimal" placeholder="Solo avisar lo que se vende a pérdida" value={minMargin} onChange={(e) => setMinMargin(e.target.value)} />
       </label>
-
-      <h2>Teclas rápidas de la caja</h2>
-      <QuickKeysEditor value={form.quickKeys} onChange={(quickKeys) => setForm({ ...form, quickKeys })} />
-
       <p className="muted">El logo, los colores, las letras y los textos (saludo de la Caja, mensajes del ticket, nombres de los módulos) se cambian en Vitrina › Apariencia.</p>
+      </details>
 
-      <h2>Balanza</h2>
+      <details className="settings-section">
+      <summary><h2>Teclas rápidas de la caja</h2></summary>
+      <QuickKeysEditor value={form.quickKeys} onChange={(quickKeys) => setForm({ ...form, quickKeys })} />
+      </details>
+
+      <details className="settings-section">
+      <summary><h2>Balanza</h2></summary>
       <ScaleEditor value={form.scale} onChange={(scale) => setForm({ ...form, scale })} />
-      <h2>Base pública de productos</h2>
+      </details>
+      <details className="settings-section">
+      <summary><h2>Base pública de productos</h2></summary>
       <label className="row">
         <input type="checkbox" checked={form.lookup.enabled} onChange={(e) => setForm({ ...form, lookup: { ...form.lookup, enabled: e.target.checked } })} />
         <span>Buscar en Open Food Facts los códigos que no tengo (apagado por defecto)</span>
@@ -98,11 +111,16 @@ export function SettingsView() {
         <input type="checkbox" checked={form.lookup.usePhoto} disabled={!form.lookup.enabled} onChange={(e) => setForm({ ...form, lookup: { ...form.lookup, usePhoto: e.target.checked } })} />
         <span>Ofrecer también su foto (solo se descarga si la confirmas al registrar; licencia CC BY-SA)</span>
       </label>
-      <h2>Cobro con Yape</h2>
+      </details>
+      <details className="settings-section" open={!!form.yape.qrText || !!form.yape.phone}>
+      <summary><h2>Cobro con Yape</h2></summary>
       <small className="muted">{YAPE_NOTICE}</small>
-      <label className="field">
-        <span>Foto o captura de tu QR de Yape</span>
+      {/* Bloque 213 (T6): botón propio en español; el selector nativo decía «Choose File / No file chosen». */}
+      <label className="file-button">
+        <span className="file-button-face"><Ico name="camara" /> {form.yape.qrText ? 'Cambiar la foto del QR' : 'Elegir foto del QR'}</span>
+        <span className="sr-only">Foto o captura de tu QR de Yape</span>
         <input
+          className="sr-only"
           type="file"
           accept="image/*"
           onChange={async (e) => {
@@ -136,13 +154,16 @@ export function SettingsView() {
           <button type="button" onClick={() => { setForm({ ...form, yape: { ...form.yape, qrText: '' } }); setYapeNote(null); }}>Quitar el QR</button>
         </div>
       )}
-      {error && <p className="error">{error}</p>}
-      {notice && !error && <p className="ok">{notice}</p>}
-      <div className="row end">
+      </details>
+      {error && <p className="error" role="alert">{error}</p>}
+      {notice && !error && <p className="ok" role="status">{notice}</p>}
+      <div className="row end settings-save">
         <button type="button" onClick={() => { setForm(settings); setGoal(goalInput(settings.dailyGoalCents)); setMinMargin(marginInput(settings.minMarginPct)); }}>Deshacer cambios</button>
         <button type="submit" className="primary">Guardar</button>
       </div>
     </form>
+    <h2 className="settings-device-title">En este equipo</h2>
+    <p className="muted">Lo de aquí abajo se guarda solo en este equipo (otro celular o PC puede elegir distinto).</p>
     <YapeInboxSettings />
     <ScannerSettingsCard />
     <ScanSoundSettings />

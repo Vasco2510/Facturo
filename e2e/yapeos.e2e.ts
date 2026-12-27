@@ -11,6 +11,7 @@ test('activar avisos, recibir un yapeo y verlo en el cobro y en el cierre', asyn
   await enterAsOwner(page);
   await goTo(page, 'Equipo', 'Configuración');
   // El cobro con Yape necesita el número (o el QR) para mostrarse.
+  await page.locator('summary', { hasText: 'Cobro con Yape' }).click(); // bloque 213: secciones plegables
   await page.getByLabel('Celular de Yape').fill('987654321');
   await page.locator('form').filter({ hasText: 'Cobro con Yape' }).getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Configuración guardada')).toBeVisible();

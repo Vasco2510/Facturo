@@ -75,10 +75,10 @@ Las filas tachadas (~~T…~~) se arreglaron en el bloque 248 y se recalificaron 
 | 4a Reportes | 4 | 4 | 3 | 3 | 4 | 3 | 3 | **Bloque 212:** título; los 11 tipos en una lista «Ver ventas» en el celular (`SubViews`); ~~T8~~: cifras con `StatCard`. Antes: 3 · 3 · 3 · 3 · 3 · 3 · 3 |
 | 4b Para el contador | 4 | 4 | 3 | 3 | 4 | 3 | 3 | **Bloque 212:** ~~T7~~: el mes en una lista con los nombres en español (`monthLabel`, `recentMonths`), no depende del idioma del navegador; título. Antes: 4 · 3 · 3 · 3 · 3 · 3 · 3 |
 | 4c Flujo de caja | — | — | — | — | — | — | — | **Bloque 212:** quitada del menú hasta la Etapa E (Nielsen 8): una pestaña que solo decía «Pronto». |
-| 5a Usuarios | 4 | 4 | 3 | 3 | 4 | 3 | 3 | Bien |
-| 5b Actividad | 3 | 3 | 3 | 3 | 4 | 3 | 3 | Lista sin separación entre registros |
-| 5c Configuración | 3 | 3 | 2 | 2 | 2 | 3 | 3 | Etiquetas muy chicas; 13 hallazgos de contraste; formulario muy largo sin secciones plegables |
-| 5d Respaldo | 4 | 3 | 3 | 3 | 3 | 3 | 3 | Bien. En pc, la tarjeta angosta y centrada rompe el ancho de las demás |
+| 5a Usuarios | 4 | 4 | 4 | 3 | 4 | 4 | 3 | Bien. Bloque 213: título de pantalla y «Nuevo usuario» como acción principal con ícono |
+| 5b Actividad | 4 | 3 | 4 | 3 | 4 | 4 | 3 | Bloque 213: título de pantalla; cada registro es una tarjeta separada |
+| 5c Configuración | 4 | 4 | 4 | 4 | 4 | 4 | 4 | Bloque 213: secciones plegables (Datos abierta, Yape abierta si ya tiene datos), etiquetas de 16 px, botón «Elegir foto del QR» en español, barra «Guardar» fija y lo de «En este equipo» bajo su propio título. Axe limpio con 3 temas |
+| 5d Respaldo | 4 | 3 | 4 | 3 | 3 | 4 | 4 | Bloque 213: título de pantalla; la tarjeta queda alineada a la izquierda (máx. 48 rem) como las demás |
 
 **Promedios:** J 3.2 · C 2.9 · E 2.7 · T 3.0 · Co 3.1 · S 3.0 · M 3.1.
 

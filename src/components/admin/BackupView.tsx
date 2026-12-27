@@ -1,3 +1,4 @@
+import { PageHeader } from '../facturo';
 import { useState } from 'react';
 import { localDayKey } from '../../domain/closing';
 import { backend, cloudUploader, dataUsage, flushData, localRepo, storageInfo } from '../../data';
@@ -117,8 +118,8 @@ export function BackupView() {
   }
 
   return (
-    <section className="card narrow">
-      <h2>Respaldo</h2>
+    <section className="card backup">
+      <PageHeader title="Respaldo" />
       <p>Los datos viven solo en este navegador. Descarga un respaldo seguido (por ejemplo, al cerrar caja) y guárdalo fuera del equipo.</p>
       <p className="warn-text">El archivo incluye datos de clientes (DNI y nombres), las fotos de productos y las de los comprobantes de compra: guárdalo en un lugar privado. No incluye el PIN de Admin.</p>
       <p className="muted">

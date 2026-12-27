@@ -1,3 +1,4 @@
+import { PageHeader } from '../facturo';
 import { useEffect, useState } from 'react';
 import { backend, repo } from '../../data';
 import { ROLE_LABELS, permissionById, type Role } from '../../domain/permissions';
@@ -72,15 +73,21 @@ export function TeamView({ actorId, onChanged, initialUsers = null, cloud = back
   const rows = teamRows(actor, users);
   return (
     <div className="team">
-      <div className="row">
-        <p className="muted">
-          {actor.role === 'owner' ? 'Crea usuarios y elige qué puede hacer cada uno.' : 'Puedes crear y editar vendedores.'}
-          {cloud && ' En la nube, cada persona entra con su correo: la invitas, crea su cuenta con ese correo y la activas aquí.'}
-        </p>
-        <button type="button" className="primary" onClick={() => { setNotice(null); setEditing(newDraft(actor)); }}>
-          {cloud ? '+ Invitar usuario' : '+ Nuevo usuario'}
-        </button>
-      </div>
+      {/* Bloque 213: título con el primario, como las demás pantallas. */}
+      <PageHeader
+        title="Usuarios"
+        description={
+          <>
+            {actor.role === 'owner' ? 'Crea usuarios y elige qué puede hacer cada uno.' : 'Puedes crear y editar vendedores.'}
+            {cloud && ' En la nube, cada persona entra con su correo: la invitas, crea su cuenta con ese correo y la activas aquí.'}
+          </>
+        }
+        actions={
+          <button type="button" className="primary" onClick={() => { setNotice(null); setEditing(newDraft(actor)); }}>
+            <Ico name="agregar" /> {cloud ? 'Invitar usuario' : 'Nuevo usuario'}
+          </button>
+        }
+      />
       {notice && <p className="ok" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <ul className="plain team-list">

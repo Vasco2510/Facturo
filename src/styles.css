@@ -1400,3 +1400,19 @@ ul.analytics-list { list-style: none; padding-left: 0; }
   .subviews.as-list .subviews-tabs { display: none; }
   .subviews.as-list .subviews-select { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.25rem 0 0.75rem; }
 }
+
+/* Bloque 213: Configuración en secciones plegables, etiquetas legibles y botón de archivo propio. */
+.settings-form { gap: 0; }
+.settings-section { border-top: 1px solid var(--border-soft); padding: 0.25rem 0 0.75rem; display: grid; gap: 0.6rem; }
+.settings-section:first-of-type { border-top: 0; }
+.settings-section > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; gap: 0.5rem; list-style: revert; }
+.settings-section > summary h2 { display: inline; margin: 0; font-size: 1.1rem; }
+.settings-form .field > span, .settings-form label.row > span { font-size: 1rem; }
+.settings-save { position: sticky; bottom: 0; z-index: 1; padding: 0.6rem 0; border-top: 1px solid var(--border-soft); box-shadow: var(--shadow-1); background: var(--card); }
+.settings-device-title { margin: 1.5rem 0 0.25rem; font-size: 1.15rem; }
+.file-button { display: inline-flex; position: relative; cursor: pointer; }
+.file-button-face { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); }
+.file-button:focus-within .file-button-face { outline: none; box-shadow: var(--focus-ring); }
+/* Bloque 213: Actividad con cada registro separado; Respaldo del ancho de las demás pantallas (antes angosto y centrado). */
+.activity-list li { padding: 0.6rem 0.75rem; margin-bottom: 0.4rem; background: var(--surface-1); border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.backup { max-width: 48rem; }

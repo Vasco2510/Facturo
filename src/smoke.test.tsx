@@ -371,6 +371,12 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(BackupView))).toContain('localStorage');
     expect(wrap(createElement(StorageAlert))).toBe('');
     expect(wrap(createElement(ActivityView))).toContain('Exportar CSV');
+    // Bloque 213: Configuración por secciones plegables, botón propio para la foto del QR y lo «de este equipo» aparte.
+    const { SettingsView } = await import('./components/admin/SettingsView');
+    const config213 = wrap(createElement(SettingsView)).replace(/<!-- -->/g, '');
+    for (const text of ['settings-section', 'Datos del negocio', 'Cobro con Yape', 'Elegir foto del QR', 'En este equipo', 'settings-save']) expect(config213, text).toContain(text);
+    expect(config213).not.toContain('Choose File');
+    for (const [view, title] of [[ActivityView, 'Actividad'], [BackupView, 'Respaldo']] as const) expect(wrap(createElement(view))).toContain(`>${title}</h1>`);
     const sheet = renderToString(createElement(LabelsSheet, { labels: [shelfLabel({ id: 'x', barcode: '7750182002363', name: 'Leche', priceCents: 450, stock: 1, unit: 'und', active: true, minStock: 0 })], businessName: 'Tienda' }));
     expect(sheet).toContain('Leche');
     expect(sheet).toContain('<svg');

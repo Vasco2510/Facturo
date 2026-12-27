@@ -30,6 +30,7 @@ test('subir el QR de Yape y verlo al cobrar con Yape', async ({ page }, info) =>
     m.forEach((row, y) => row.forEach((on, x) => on && g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale)));
     return c.toDataURL('image/png').split(',')[1];
   }, QR_TEXT);
+  await page.locator('summary', { hasText: 'Cobro con Yape' }).click(); // bloque 213: secciones plegables
   await page.getByLabel('Foto o captura de tu QR de Yape').setInputFiles({ name: 'mi-qr-yape.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await expect(page.getByText('QR leído. Revisa la vista previa')).toBeVisible();
   await page.getByLabel('Celular de Yape').fill('987 654 321');

@@ -12,6 +12,12 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 /** Revisa la pantalla abierta; la clave de cada hallazgo es «pantalla › regla». */
 export async function axeScreen(page: Page, screen: string, into: AxeFindings): Promise<void> {
+  // Bloque 213: esperar que terminen las transiciones (menú que se cierra, cambio de tema): a mitad de un fundido axe
+  // mide colores intermedios y da falsos «color-contrast» (pasó en Respaldo, celular oscuro). Tope 2 s.
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+    new Promise((done) => setTimeout(done, 2000)),
+  ]));
   const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   for (const v of r.violations) {
     into[`${screen} › ${v.id}`] = { impact: v.impact ?? 'desconocido', nodes: v.nodes.length, help: v.help };

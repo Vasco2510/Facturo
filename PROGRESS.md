@@ -3,6 +3,22 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 213 (Etapa W): Equipo, Configuración y Apariencia
+- Configuración (`admin/SettingsView.tsx`): `PageHeader`.
+  - El formulario del negocio va en secciones plegables (`details.settings-section`): Datos del negocio (abierta), Teclas rápidas, Balanza, Base pública y Cobro con Yape (abierta si ya tiene QR o celular).
+  - La foto del QR de Yape usa un botón propio «Elegir foto del QR» / «Cambiar la foto del QR». Antes salía el selector nativo «Choose File».
+  - Los mensajes tienen `role` alert/status. La barra «Guardar» queda fija abajo, con borde y sombra.
+  - Lo que se guarda solo en el dispositivo va bajo el título «En este equipo», con una explicación.
+- Usuarios, Actividad y Respaldo tienen `PageHeader`. En Usuarios, «Nuevo usuario» / «Invitar usuario» es la acción principal con ícono (sin «+»). Cada registro de Actividad es una tarjeta. Respaldo queda alineado como las demás pantallas (máx. 48 rem).
+- `e2e/equipo.e2e.ts` (nuevo):
+  - Revisa las secciones y su apertura.
+  - Pasa axe en Usuarios, Actividad, Configuración y Respaldo.
+  - Cambia 3 temas en Apariencia (Vino y azul marino, Verde fresco, Azul océano) y captura Apariencia, Configuración y Usuarios con cada uno.
+- `e2e/yape.e2e.ts` y `e2e/yapeos.e2e.ts` abren la sección «Cobro con Yape» antes de usarla.
+- `e2e/axe.ts`: antes de medir espera a que terminen las transiciones (tope 2 s). Un menú cerrándose en el celular daba un falso «color-contrast» en Respaldo (modo oscuro).
+- Prueba de humo con las cadenas del bloque. AUDITORIA-UI: filas 5a–5d re-puntuadas.
+- Resultados: `npm test` 1717 pasan (2 omitidas), `npm run build` OK, lint 0 errores / 80 avisos. Playwright pasa en los 4 proyectos: pantallas, equipo, yape, yapeos, lector y pin.
+
 ## 2026-12-27 UTC — Bloque 212 (Etapa W): Inventario, reportes y Finanzas
 - `components/SubViews.tsx` (nuevo): las vistas dentro de una pantalla.
   - En pantallas anchas: botones con `aria-pressed`.
