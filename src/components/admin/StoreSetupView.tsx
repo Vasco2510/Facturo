@@ -5,6 +5,8 @@ import type { ModuleSection } from '../../domain/access';
 import { productLabel } from '../../domain/productProfile';
 import { activatedInput, ISSUE_TEXT, storeSetup, type SetupIssue, type SetupStepId } from '../../domain/storeSetup';
 import type { Product } from '../../domain/types';
+import { PageHeader } from '../facturo';
+import { Ico } from '../Ico';
 
 /** Adónde lleva cada paso (solo se muestran los botones de las pantallas que el usuario puede abrir). */
 const STEP_LINKS: Record<SetupStepId, { section: ModuleSection; label: string }[]> = {
@@ -72,12 +74,25 @@ export function StoreSetupView({
     }
   };
 
-  if (!setup) return <section className="store-setup"><h2>Cargar mi tienda</h2><p className="muted">{error ?? 'Cargando…'}</p></section>;
+  if (!setup)
+    return (
+      <section className="store-setup">
+        <PageHeader title="Cargar mi tienda" />
+        <p className={error ? 'error' : 'muted'} role={error ? 'alert' : 'status'}>{error ?? 'Cargando…'}</p>
+      </section>
+    );
 
+  const next = setup.steps.find((s) => !s.done)?.id;
   return (
     <section className="store-setup">
-      <h2>Cargar mi tienda</h2>
-      <p className="muted">Cuatro pasos para tener tu catálogo listo sin teclear producto por producto.</p>
+      <PageHeader title="Cargar mi tienda" description="Cuatro pasos para tener tu catálogo listo sin teclear producto por producto." />
+      <div className="card setup-progress">
+        <div className="setup-progress-text">
+          <strong className="setup-pct">{setup.pct} %</strong>
+          <span>{setup.ready} de {setup.total} productos listos para vender</span>
+        </div>
+        <meter min={0} max={100} low={50} high={90} optimum={100} value={setup.pct} aria-label="Avance del catálogo" />
+      </div>
       {backend.kind === 'supabase' && (
         <p className="muted">
           {catalogCount > 0
@@ -85,23 +100,23 @@ export function StoreSetupView({
             : 'El catálogo base todavía no está en este celular: se baja solo con internet.'}
         </p>
       )}
-      <p>
-        <meter min={0} max={100} low={50} high={90} optimum={100} value={setup.pct} aria-label="Avance del catálogo" />{' '}
-        <strong>{setup.pct} %</strong> · {setup.ready} de {setup.total} productos listos para vender
-      </p>
 
       <ol className="setup-steps">
-        {setup.steps.map((step) => (
-          <li key={step.id} className={`card inset setup-step ${step.done ? 'done' : ''}`}>
-            <strong>{step.done ? '✓ ' : ''}{step.title}</strong>
+        {setup.steps.map((step, i) => (
+          <li key={step.id} className={`card setup-step${step.done ? ' done' : ''}${step.id === next ? ' next' : ''}`} aria-current={step.id === next ? 'step' : undefined}>
+            <span className="setup-num" aria-hidden="true">{step.done ? <Ico name="check" /> : i + 1}</span>
+            <div className="setup-body">
+            <strong>{step.title}{step.done && <span className="sr-only"> (hecho)</span>}</strong>
             <p className="muted">{step.help}</p>
             <p>{step.status}</p>
-            <div className="row wrap">
+            <div className="setup-actions">
               {onGo &&
                 STEP_LINKS[step.id]
                   .filter((l) => allowed.includes(l.section))
                   .map((l) => (
-                    <button key={l.section} type="button" onClick={() => onGo(l.section)}>{l.label}</button>
+                    <button key={l.section} type="button" className={step.id === next && !step.done ? 'primary' : ''} onClick={() => onGo(l.section)}>
+                      {l.label} <Ico name="siguiente" />
+                    </button>
                   ))}
               {step.id === 'activar' && setup.toActivate.length > 0 && (
                 <button type="button" className="primary" disabled={busy} onClick={() => void activate()}>
@@ -109,11 +124,12 @@ export function StoreSetupView({
                 </button>
               )}
             </div>
+            </div>
           </li>
         ))}
       </ol>
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {notice && !error && <p className="ok" role="status">{notice}</p>}
 
       <h3>Lo que falta</h3>

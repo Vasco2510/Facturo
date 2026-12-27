@@ -17,6 +17,8 @@ import {
 import { productLabel } from '../../domain/productProfile';
 import type { PriceChange, Product } from '../../domain/types';
 import { downloadText } from '../../export/download';
+import { EmptyState, PageHeader } from '../facturo';
+import { Ico } from '../Ico';
 
 const SHOW = 100;
 const dmy = (iso: string) => localDayKey(iso).split('-').reverse().join('/');
@@ -42,31 +44,41 @@ export function ProductRegistryView() {
   const rows = useMemo(() => (products ? productRegistry(products, f) : []), [products, f]);
   const byUser = useMemo(() => (products ? registryByUser(products) : []), [products]);
   const users = useMemo(() => (products ? registryUsers(products) : []), [products]);
+  const named = byUser.filter((u) => u.user !== 'sin dato');
+  const unknown = byUser.find((u) => u.user === 'sin dato')?.count ?? 0;
 
-  if (error) return <p className="error">No se pudo cargar: {error}</p>;
-  if (!products) return <p className="muted">Cargando…</p>;
+  if (error) return <p className="error" role="alert">No se pudo cargar: {error}</p>;
+  if (!products) return <p className="muted" role="status">Cargando…</p>;
 
   const set = (patch: Partial<RegistryFilter>) => setF((x) => ({ ...x, ...patch }));
   const csv = () => downloadText(`registros-productos-${localDayKey(new Date().toISOString())}.csv`, registryToCsv(rows));
 
   return (
     <section className="registry">
-      <h2>Registros de productos</h2>
-      <p className="muted">Quién registró cada producto, cuándo y por dónde, y quién lo cambió por última vez. Toca un producto para ver su historial.</p>
+      <PageHeader
+        title="Registros de productos"
+        description="Quién registró cada producto, cuándo y por dónde. Toca un producto para ver su historial."
+        actions={
+          <button type="button" onClick={csv} disabled={!rows.length}>
+            <Ico name="descargar" /> Descargar CSV
+          </button>
+        }
+      />
 
-      {byUser.length > 0 && (
-        <div className="card registry-summary" aria-label="Productos registrados por persona">
-          <strong>Por persona:</strong>{' '}
-          {byUser.map((u) => (
-            <button key={u.user} type="button" className={f.user === u.user ? 'primary' : ''} disabled={u.user === 'sin dato'}
+      {named.length > 0 && (
+        <div className="registry-summary" role="group" aria-label="Productos registrados por persona">
+          <span className="registry-summary-label">Por persona</span>
+          {named.map((u) => (
+            <button key={u.user} type="button" className={f.user === u.user ? 'chip selected' : 'chip'} aria-pressed={f.user === u.user}
               onClick={() => set({ user: f.user === u.user ? undefined : u.user })}>
               {u.user} · {u.count}
             </button>
           ))}
+          {unknown > 0 && <span className="registry-summary-label">sin dato · {unknown}</span>}
         </div>
       )}
 
-      <div className="card registry-filters row wrap">
+      <div className="card registry-filters" role="search" aria-label="Filtrar registros">
         <label className="field">Persona
           <select value={f.user ?? ''} onChange={(e) => set({ user: e.target.value || undefined })}>
             <option value="">Todas</option>
@@ -82,16 +94,21 @@ export function ProductRegistryView() {
         </label>
         <label className="field">Desde<input type="date" value={f.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} /></label>
         <label className="field">Hasta<input type="date" value={f.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} /></label>
-        <label className="row"><input type="checkbox" checked={!!f.includeEdits} onChange={(e) => set({ includeEdits: e.target.checked })} /> Incluir cambios</label>
-        <button type="button" onClick={csv} disabled={!rows.length}>Descargar CSV</button>
+        <label className="registry-check"><input type="checkbox" checked={!!f.includeEdits} onChange={(e) => set({ includeEdits: e.target.checked })} /> Incluir cambios de ficha</label>
       </div>
 
       {rows.length === 0 ? (
-        <p className="muted">{products.length ? 'Ningún registro con esos filtros.' : 'Todavía no hay productos. Regístralos en Vitrina › Registrar o Productos.'}</p>
+        products.length ? (
+          <EmptyState title="Ningún registro con esos filtros" text="Cambia la persona, las fechas o «Por dónde»." action={<button type="button" onClick={() => setF({})}>Quitar filtros</button>} />
+        ) : (
+          <EmptyState title="Todavía no hay productos" text="Regístralos en Vitrina › Registrar o en Productos; aquí verás quién y cuándo." />
+        )
       ) : (
         <>
-          <p className="muted">{rows.length} {rows.length === 1 ? 'registro' : 'registros'}{rows.length > SHOW ? ` (se muestran ${SHOW}; el CSV trae todos)` : ''}</p>
+          <p className="muted" role="status">{rows.length} {rows.length === 1 ? 'registro' : 'registros'}{rows.length > SHOW ? ` (se muestran ${SHOW}; el CSV trae todos)` : ''}</p>
+          <div className="registry-scroll">
           <table className="registry-table">
+            <caption className="sr-only">Registros de productos</caption>
             <thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Producto</th></tr></thead>
             <tbody>
               {rows.slice(0, SHOW).map((r) => {
@@ -105,7 +122,7 @@ export function ProductRegistryView() {
                       <button type="button" className="link" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>
                         {productLabel(r.product)}
                       </button>{' '}
-                      <small className="muted">{r.product.barcode}{r.product.active ? '' : ' · inactivo'}</small>
+                      <small className="registry-code">{r.product.barcode}{r.product.active ? '' : ' · inactivo'}</small>
                     </td>
                   </tr>,
                   open === key && (
@@ -124,6 +141,7 @@ export function ProductRegistryView() {
               })}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </section>

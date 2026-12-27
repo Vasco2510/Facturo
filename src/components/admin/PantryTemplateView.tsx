@@ -3,6 +3,8 @@ import { repo } from '../../data';
 import { PANTRY_TEMPLATE, pantryGroups, pantryKey, pantryLabel, pantryProductInputs, type PantryItem } from '../../domain/pantryTemplate';
 import { foldText } from '../../domain/search';
 import type { Product } from '../../domain/types';
+import { EmptyState, PageHeader } from '../facturo';
+import { Ico } from '../Ico';
 
 /**
  * Vitrina › Plantilla (bloque 155): «Elegir de la plantilla». Se marcan grupos o productos de la bodega peruana y se
@@ -60,64 +62,85 @@ export function PantryTemplateView({ user }: { user: string }) {
     }
   };
 
-  if (!products) return <p className="muted">Cargando…</p>;
+  if (!products) return <p className="muted" role="status">Cargando…</p>;
+  const shown = groups.map((g) => ({ g, items: g.items.filter(visible) })).filter((x) => x.items.length);
+  const createLabel = `Crear ${chosen.length} inactivo${chosen.length === 1 ? '' : 's'}`;
   return (
     <section className="pantry-template">
-      <h2>Elegir de la plantilla</h2>
-      <p className="muted">
-        Productos comunes de una bodega peruana: nombre, marca, contenido, categoría e IGV. No traen código de barras ni precio:
-        se crean <strong>inactivos</strong> con un código interno hasta que les pongas precio (a partir del costo o de la factura) y
-        escanees el producto real.
-      </p>
-      <div className="row wrap">
+      <PageHeader
+        title="Plantilla de productos"
+        description={<>Productos comunes de una bodega peruana, <strong>sin código ni precio</strong>: se crean inactivos hasta que les pongas precio y escanees el real.</>}
+        actions={
+          <button type="button" className="primary" onClick={() => void create()} disabled={busy || !chosen.length}>
+            <Ico name="agregar" /> {createLabel}
+          </button>
+        }
+      />
+      <div className="pantry-search">
         <label className="field">
-          Buscar
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Inca Kola, arroz, limpieza…" />
+          Buscar en la plantilla
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Inca Kola, arroz, limpieza…" />
         </label>
-        <button type="button" onClick={() => void create()} disabled={busy || !chosen.length}>
-          Crear {chosen.length} inactivo{chosen.length === 1 ? '' : 's'}
-        </button>
-        {picked.size > 0 && <button type="button" className="link" onClick={() => setPicked(new Set())}>Quitar marcas</button>}
+        {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())}>Quitar marcas ({picked.size})</button>}
       </div>
       {notice && <p className="ok" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {groups.map((g) => {
-        const items = g.items.filter(visible);
-        if (!items.length) return null;
+      {shown.length === 0 && (
+        <EmptyState title="Nada con esa búsqueda" text="Prueba con una marca, un tipo de producto o una categoría." action={<button type="button" onClick={() => setQuery('')}>Borrar la búsqueda</button>} />
+      )}
+      {shown.map(({ g, items }) => {
         const free = items.filter((it) => !have.has(pantryKey(it)));
         const all = free.length > 0 && free.every((it) => picked.has(pantryKey(it)));
+        const some = free.some((it) => picked.has(pantryKey(it)));
         return (
-          <details key={g.id} open={!!q}>
-            <summary>
-              <label onClick={(e) => e.stopPropagation()}>
-                <input type="checkbox" checked={all} disabled={!free.length} onChange={(e) => toggle(free.map(pantryKey), e.target.checked)} />{' '}
+          <div key={g.id} className="card pantry-group">
+            {/* La casilla va al lado del «summary», no dentro (bloque 208, hallazgo T12: control dentro de otro control). */}
+            <div className="pantry-group-head">
+              <label className="pantry-check">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  ref={(el) => { if (el) el.indeterminate = some && !all; }}
+                  disabled={!free.length}
+                  onChange={(e) => toggle(free.map(pantryKey), e.target.checked)}
+                />
                 <strong>{g.label}</strong>
-              </label>{' '}
+              </label>
               <span className="muted">{items.length} productos{items.length > free.length ? ` · ${items.length - free.length} ya están` : ''}</span>
-            </summary>
-            <ul className="plain">
-              {items.map((it) => {
-                const key = pantryKey(it);
-                const there = have.has(key);
-                return (
-                  <li key={key}>
-                    <label>
-                      <input type="checkbox" checked={there || picked.has(key)} disabled={there} onChange={(e) => toggle([key], e.target.checked)} /> {pantryLabel(it)}
-                    </label>{' '}
-                    <span className="muted">
-                      {it.category}
-                      {it.unit === 'kg' ? ' · a granel' : ''}
-                      {it.igv === 'exonerado' ? ' · exonerado' : ''}
-                      {it.perishable ? ' · perecible' : ''}
-                      {there ? ' · ya está' : ''}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
+            </div>
+            <details open={!!q}>
+              <summary>Ver los {items.length} productos</summary>
+              <ul className="plain pantry-items">
+                {items.map((it) => {
+                  const key = pantryKey(it);
+                  const there = have.has(key);
+                  return (
+                    <li key={key}>
+                      <label className="pantry-check">
+                        <input type="checkbox" checked={there || picked.has(key)} disabled={there} onChange={(e) => toggle([key], e.target.checked)} />
+                        <span>{pantryLabel(it)}</span>
+                      </label>
+                      <span className="muted">
+                        {it.category}
+                        {it.unit === 'kg' ? ' · a granel' : ''}
+                        {it.igv === 'exonerado' ? ' · exonerado' : ''}
+                        {it.perishable ? ' · perecible' : ''}
+                        {there ? ' · ya está' : ''}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          </div>
         );
       })}
+      {chosen.length > 0 && (
+        <div className="pantry-bar" role="region" aria-label="Productos marcados">
+          <span>{chosen.length} marcado{chosen.length === 1 ? '' : 's'}</span>
+          <button type="button" className="primary" onClick={() => void create()} disabled={busy}>{createLabel}</button>
+        </div>
+      )}
     </section>
   );
 }

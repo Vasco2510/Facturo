@@ -27,6 +27,7 @@ import type { Supplier } from '../../domain/suppliers';
 import type { Product, Unit } from '../../domain/types';
 import { CameraScanner } from '../../scanner/CameraScanner';
 import { ScanInput } from '../../scanner/ScanInput';
+import { PageHeader } from '../facturo';
 import { scanFeedback } from '../../scanner/feedback';
 import { DictationGuide } from './DictationGuide';
 import { dictationGuide } from '../../domain/dictationGuide';
@@ -78,7 +79,9 @@ export function RegisterProductsView({
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [camera, setCamera] = useState(true);
+  // Bloque 208: en el celular la cámara se abre sola; en la PC (puntero fino, con lector de pistola o de mesa) espera
+  // a que la pidan, para no ocupar media pantalla con un recuadro negro.
+  const [camera, setCamera] = useState(() => typeof matchMedia !== 'function' || matchMedia('(pointer: coarse)').matches);
   const [photo, setPhoto] = useState<PhotoDraft>({ value: null, changed: false });
   const [busy, setBusy] = useState(false);
   const [lastSaved, setLastSaved] = useState<{ text: string; notices: string[] } | null>(null);
@@ -310,10 +313,10 @@ export function RegisterProductsView({
 
   return (
     <section className="register">
-      <div className="row wrap reg-top">
-        <strong className="reg-count">{sessionCountText(state.saved)}</strong>
-        <small className="muted">{where}</small>
-      </div>
+      <PageHeader
+        title="Registrar productos"
+        description={<><strong className="reg-count">{sessionCountText(state.saved)}</strong> · {where}</>}
+      />
       {loadError && (
         <div className="row warn-text">
           <span>No se pudo leer el catálogo: {loadError}</span>
@@ -330,7 +333,7 @@ export function RegisterProductsView({
       {state.step === 'escanear' && (
         <div className="reg-step">
           <h2>1. Escanea el código</h2>
-          <p className="muted">Código de barras o QR. Si el código ya está en el catálogo, se abre ese producto para completarlo.</p>
+          <p className="muted">Con el lector, la cámara o escribiéndolo. Si el código ya está en el catálogo, se abre ese producto para completarlo.</p>
           {camera && <CameraScanner onCode={onCode} />}
           <ScanInput onCode={onCode} />
           {state.error && <p className="error">{state.error}</p>}

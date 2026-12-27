@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { backend, repo } from '../../data';
 import { syncCatalogBase } from '../../lookup';
+import { EmptyState, PageHeader } from '../facturo';
+import { Ico } from '../Ico';
 import { CATALOG_SOURCES, catalogCredit, type CatalogBaseItem, type CatalogSource } from '../../domain/catalogBase';
 import {
   EMPTY_CATALOG_FORM,
@@ -103,8 +105,12 @@ export function CatalogBaseView({ user }: { user: string }) {
   if (backend.kind !== 'supabase') {
     return (
       <section className="catalog-base">
-        <h2>Catálogo base</h2>
-        <p className="muted">El catálogo base (productos de referencia de Perú) vive en la nube: se usa y se corrige con la nube encendida.</p>
+        <PageHeader title="Catálogo base" />
+        <EmptyState
+          icon={<Ico name="nube" />}
+          title="El catálogo base vive en la nube"
+          text="Son miles de productos de referencia de Perú que se proponen al escanear un código que no tienes. Se usa y se corrige con la nube encendida. Mientras tanto, la Plantilla de Vitrina trae los productos comunes de una bodega."
+        />
       </section>
     );
   }
@@ -113,21 +119,24 @@ export function CatalogBaseView({ user }: { user: string }) {
 
   return (
     <section className="catalog-base">
-      <h2>Catálogo base</h2>
-      <p className="muted">
-        Productos de referencia que se proponen al escanear un código que no tienes ({items ? `${items.filter((i) => !i.hidden).length} visibles` : 'cargando…'}).
-        Datos de Open Food Facts, Open Products Facts y Open Beauty Facts (licencia ODbL) y de la plantilla de bodega.
-      </p>
+      <PageHeader
+        title="Catálogo base"
+        description={<>Productos de referencia que se proponen al escanear un código que no tienes ({items ? `${items.filter((i) => !i.hidden).length} visibles` : 'cargando…'}).</>}
+        actions={
+          canEdit && (
+            <button type="button" onClick={() => { setEditing({ form: { ...EMPTY_CATALOG_FORM } }); setFormError(null); }}>
+              <Ico name="agregar" /> Agregar uno a mano
+            </button>
+          )
+        }
+      />
       {!canEdit && <p className="muted">Solo el dueño corrige el catálogo base; tú puedes buscar y mirar.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {notice && <p className="ok-text" role="status">{notice}</p>}
 
-      <div className="row wrap" role="tablist">
+      <div className="row wrap" role="tablist" aria-label="Catálogo base">
         <button type="button" role="tab" aria-selected={tab === 'buscar'} className={tab === 'buscar' ? 'primary' : ''} onClick={() => setTab('buscar')}>Buscar y corregir</button>
         <button type="button" role="tab" aria-selected={tab === 'duplicados'} className={tab === 'duplicados' ? 'primary' : ''} onClick={() => setTab('duplicados')}>Duplicados</button>
-        {canEdit && (
-          <button type="button" onClick={() => { setEditing({ form: { ...EMPTY_CATALOG_FORM } }); setFormError(null); }}>Agregar uno a mano</button>
-        )}
       </div>
 
       {editing && (
@@ -241,6 +250,9 @@ export function CatalogBaseView({ user }: { user: string }) {
           ))}
         </>
       )}
+      <p className="muted catalog-credit">
+        <small>Datos de Open Food Facts, Open Products Facts y Open Beauty Facts (licencia ODbL) y de la plantilla de bodega.</small>
+      </p>
     </section>
   );
 }

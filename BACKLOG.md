@@ -1072,7 +1072,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 
 #### Etapa W — Rediseño pantalla por pantalla (cada bloque: docs/UX.md + auditoría, captura antes/después, axe sin errores)
 207. [hecho 2026-12-27] **Vitrina › Productos y Nuevo producto.** Terminado: prueba de humo, e2e de crear y editar un producto, capturas.
-208. [todo] **Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros.** Terminado: igual que el 207.
+208. [hecho 2026-12-27] **Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros.** Terminado: igual que el 207.
 209. [todo] **Caja.** Celular primero; medir que escanear → agregar al carrito no se vuelva más lento (anotar ms antes/después).
     Terminado: e2e de cobro y la medición en PROGRESS.
 210. [todo] **Login, cabecera y navegación de módulos.** Terminado: e2e de entrada y cambio de módulo, capturas.

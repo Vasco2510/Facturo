@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 208 (Etapa W): Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros
+- Las cinco pantallas usan `PageHeader` (título h1 + una línea + acción principal) y `EmptyState` donde no hay datos.
+- Registros: «Descargar CSV» en el título; chips por persona con `aria-pressed` («sin dato» es texto, ya no un botón desactivado); filtros en una grilla de una fila (antes una columna a la derecha); vacío con «Quitar filtros»; tabla con `caption` y desplazamiento propio en el celular. axe: 33 hallazgos → 0.
+- Plantilla: la casilla de cada grupo va al lado de «Ver los N productos», no dentro del `summary` (T12), con estado intermedio; «Crear N inactivos» es el primario del título y de una barra fija que aparece al marcar.
+- Cargar mi tienda: avance grande arriba; pasos numerados con el siguiente destacado (`aria-current="step"`, su botón como primario); botones «Ir a…» de 44 px.
+- Catálogo base: sin nube, estado vacío que explica qué es; «Agregar uno a mano» sale de la `tablist`; crédito ODbL al pie.
+- Registrar: título «Registrar productos»; en la PC (puntero fino) la cámara queda cerrada hasta pedirla (con lector de pistola/mesa no hace falta); en el celular se abre sola como antes.
+- e2e nuevo `e2e/registro.e2e.ts` (plantilla → crear → Registros filtra «plantilla de bodega», Cargar mi tienda, Catálogo base, Registrar; axe 0 en las 4 variantes). Capturas antes en `.cache/capturas/antes-208/`, después `2-registro-*.png`. Auditoría (`docs/AUDITORIA-UI.md` 2b, 2h–2k) recalificada.
+- Resultados: 207 archivos, 1715 pruebas OK; tsc y build OK; lint 0 errores, 80 avisos (antes 82); e2e registro 4/4, pantallas + nombre 12/12.
+
 ## 2026-12-27 UTC — Bloque 270 (Etapa AA, fase 3): lectores de mesa por puerto serie y guía
 - `domain/serialScanner.ts` (puro): `createLineSplitter` corta lo que llega por el puerto en códigos (CR, LF, CR+LF o ETX; pedazos partidos; sin STX ni controles; tope de 512 contra el ruido), memoria del equipo `pos-app/scanner-serial` (`auto`, velocidad 9600…115200), textos de soporte y de error en palabras de la tienda.
 - `scanner/serialPort.ts`: Web Serial con tipos mínimos propios; una sola conexión por página (`serialScanner`, fuera de React: sigue al cambiar de pantalla o de usuario y no se abre dos veces en modo desarrollo). La primera vez la persona elige el puerto; después se reconecta solo al abrir Facturo y al volver a enchufarlo (`connect` de `navigator.serial`). Lo leído va por el mismo camino que el lector de teclado (`ScannerProvider` → pantalla de arriba o consulta de precio).

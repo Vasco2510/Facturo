@@ -51,16 +51,16 @@ Las filas tachadas (~~T…~~) se arreglaron en el bloque 248 y se recalificaron 
 | 0b Menú | 4 | 4 | 4 | 4 | 4 | 4 | 4 | Bien. «Cambiar de usuario» se lee como acción común; va separado y abajo |
 | 1a Caja | 4 | 3 | 3 | 3 | 3 | 3 | 3 | El carrito vacío es una caja punteada sin acción; «Cobrar» desactivado se ve casi igual que activo en claro; 7 hallazgos de contraste. En el celular, «Cobrar» abajo, bien |
 | 2a Productos | 4 | 4 | 4 | 3 | 3 | 3 | 4 | **Bloque 207:** título con el total y «Nuevo producto» (primario único); el formulario solo al abrirlo o al editar; búsqueda y lista arriba; «¿Cómo registrar?» y las herramientas de precios al final; cada tarjeta con 2 acciones y el resto en «Más». Antes: 2 · 3 · 2 · 3 · 2 · 3 · 3 (`.cache/capturas/antes-207/`) |
-| 2b Registrar | 4 | 3 | 3 | 4 | 3 | 3 | 3 | Pasos numerados, bien. La cámara negra ocupa mucho antes de iniciar |
+| 2b Registrar | 4 | 4 | 3 | 4 | 4 | 3 | 4 | **Bloque 208:** título «Registrar productos» con lo registrado en la sesión; en la PC la cámara espera a que la pidan (con lector de pistola o de mesa no hace falta). Antes: 4 · 3 · 3 · 4 · 3 · 3 · 3 (`.cache/capturas/antes-208/`) |
 | 2c Promociones | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T1~~ (248: radios en fila con su texto). Queda: fechas mm/dd/yyyy |
 | 2d Precios y ofertas | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T6: selector de archivo en inglés; el texto de ayuda es largo |
 | 2e Etiquetas | 2 | 3 | 3 | 3 | 3 | 3 | 2 | ~~T1~~ (248). Queda: los dos radios no tienen título que diga qué se elige |
 | 2f Porciones | 3 | 3 | 3 | 3 | 3 | 3 | 3 | La casilla «Con foto del producto» flota a la derecha (T1) |
 | 2g Importar | 3 | 2 | 3 | 3 | 3 | 3 | 3 | ~~T1, T3~~ (248). Queda: 3 botones de descarga repartidos en 3 columnas |
-| 2h Plantilla | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T1~~ (248: casilla junto a su categoría). Queda T12 (casilla dentro del `summary`) |
-| 2i Cargar mi tienda | 4 | 3 | 3 | 3 | 3 | 4 | 3 | Bien: barra de progreso y pasos con ✓. Los botones «Ir a…» son chicos |
-| 2j Catálogo base | 3 | 3 | 3 | 3 | 4 | 2 | 3 | Sin nube muestra una sola frase; falta `EmptyState` con qué hacer |
-| 2k Registros | 2 | 2 | 2 | 3 | 1 | 3 | 3 | 33 hallazgos de contraste; los filtros en una columna a la derecha, en desorden |
+| 2h Plantilla | 4 | 4 | 4 | 3 | 4 | 4 | 4 | **Bloque 208:** ~~T12~~: la casilla del grupo va al lado de «Ver los N productos» (con estado intermedio); «Crear N inactivos» es el primario del título y de una barra fija al marcar; vacío de búsqueda con salida. Antes: 3 · 3 · 3 · 3 · 3 · 3 · 3 |
+| 2i Cargar mi tienda | 4 | 4 | 4 | 4 | 4 | 4 | 4 | **Bloque 208:** avance grande arriba; pasos numerados con el siguiente destacado (`aria-current=step`) y su botón como primario; botones «Ir a…» de 44 px. Antes: 4 · 3 · 3 · 3 · 3 · 4 · 3 |
+| 2j Catálogo base | 4 | 4 | 3 | 3 | 4 | 4 | 3 | **Bloque 208:** sin nube, `EmptyState` que explica qué es y qué usar mientras; «Agregar uno a mano» salió de la fila de pestañas (en `role=tablist` solo hay pestañas); crédito ODbL al pie. Antes: 3 · 3 · 3 · 3 · 4 · 2 · 3 |
+| 2k Registros | 4 | 4 | 4 | 3 | 4 | 4 | 3 | **Bloque 208:** «Descargar CSV» en el título; chips por persona (`aria-pressed`, «sin dato» como texto, no botón desactivado); filtros en una grilla de una fila; vacío con «Quitar filtros»; axe 0 (antes 33). Antes: 2 · 2 · 2 · 3 · 1 · 3 · 3 |
 | 2l Mercado | 3 | 3 | 3 | 3 | 3 | 2 | 3 | T6; el comando `npm run precios:mercado` en la pantalla no es para el dueño |
 | 2m Apariencia | 4 | 3 | 3 | 3 | 2 | 4 | 4 | Vista previa de Caja y ticket, muy bien. 15 hallazgos de contraste dentro de la vista previa |
 | 3a Movimiento del día | 3 | 2 | 3 | 3 | 2 | 3 | 3 | T8, T9; 16 hallazgos de contraste en la tabla («sin base» en gris claro) |

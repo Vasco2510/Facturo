@@ -834,9 +834,21 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .dialog-full.bulk-cash { overflow: auto; }
 
 /* Vitrina › Cargar mi tienda (bloque 158) */
-.store-setup meter { width: min(320px, 60%); vertical-align: middle; }
+/* Bloque 208: avance grande arriba, pasos numerados con el siguiente destacado y botones «Ir a…» de 44 px. */
+.setup-progress { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.setup-progress-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.setup-pct { font-size: 1.8rem; font-family: var(--font-heading); }
+.store-setup meter { width: 100%; height: 1rem; }
 .setup-steps { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
-.setup-step.done strong { color: var(--ok); }
+.setup-step { flex-direction: row; gap: 0.9rem; align-items: flex-start; }
+.setup-step.next { border-color: var(--btn); box-shadow: var(--shadow-1); }
+.setup-num { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 2px solid var(--border); font-weight: 700; }
+.setup-step.next .setup-num { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+.setup-step.done .setup-num { border-color: var(--ok); color: var(--ok); }
+.setup-body { flex: 1; min-width: 0; }
+.setup-body p { margin: 0.3rem 0; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.setup-actions button { min-height: 44px; display: inline-flex; align-items: center; gap: 0.35rem; }
 .store-setup details { margin: 0.5rem 0; }
 
 /* Vitrina › Productos: cómo registrar y herramientas de precios (bloque 190, docs/UX.md) */
@@ -866,7 +878,16 @@ button.totals-pay, .cash-bar button.primary { min-height: max(60px, var(--cash-b
 .catalog-edit { display: grid; gap: 0.5rem; margin: 0.75rem 0; }
 
 /* Vitrina › Registros (bloque 193) */
-.registry-summary, .registry-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-bottom: 0.75rem; }
+/* Bloque 208: chips por persona en una fila; filtros en una grilla que se acomoda (no una columna a la derecha). */
+.registry-summary { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.registry-summary-label { color: var(--muted); font-size: 0.9rem; }
+.registry-summary .chip { min-height: 44px; font-size: 0.95rem; padding: 0.35rem 0.9rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); }
+.registry-summary .chip.selected { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+.registry-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 0.75rem; }
+.registry-filters .field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; }
+.registry-check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.registry-scroll { overflow-x: auto; }
+.registry-code { color: var(--muted); font-variant-numeric: tabular-nums; }
 .registry-table { width: 100%; border-collapse: collapse; }
 .registry-table th, .registry-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
 .registry-table button.link { padding: 0; text-align: left; color: var(--primary); text-decoration: underline; cursor: pointer; }
@@ -1349,3 +1370,14 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .scanner-diag code { color: var(--text); }
 .scanner-serial { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
 .scanner-serial p { margin: 0; }
+
+/* Bloque 208: Vitrina › Plantilla — casilla del grupo al lado del «summary»; barra fija con el primario al marcar. */
+.pantry-search { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 0.75rem; }
+.pantry-search .field { flex: 1 1 18rem; margin: 0; }
+.pantry-group { margin-bottom: 0.6rem; gap: 0.15rem; padding-block: 0.4rem; }
+.pantry-group-head { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; justify-content: space-between; }
+.pantry-check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
+.pantry-group summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primary); }
+.pantry-items li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; border-top: 1px solid var(--border-soft); }
+.pantry-bar { position: sticky; bottom: 0.5rem; z-index: 5; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; margin-top: 0.75rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-1); }
+.app.has-bnav .pantry-bar { bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
