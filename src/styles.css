@@ -1324,3 +1324,11 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .app.gate > header.gate-brand { justify-content: center; background: transparent; box-shadow: none; border: 0; color: var(--text); padding: 1.2rem 1rem 0.4rem; }
 .made-with { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 1.2rem 0 0; font-size: 0.8rem; color: var(--muted); }
 .made-with .facturo-mark { flex: none; }
+
+/* Bloque 207: Vitrina › Productos. Primero el título con «Nuevo producto», la búsqueda y la lista; el formulario solo
+   cuando se abre y las herramientas de precios al final. */
+.products-screen { display: flex; flex-direction: column; gap: 0.9rem; }
+.products-screen > .product-form { margin: 0; }
+.products-screen > .row.filters { margin: 0; }
+.products-tools { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.6rem; }
+.product-card .card-more .more-panel { min-width: 11rem; }

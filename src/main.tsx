@@ -12,6 +12,8 @@ import { startOfflineSupport } from './pwa/register';
 import { preloadScanSound } from './scanner/feedback';
 import './tailwind.css';
 import './styles.css';
+// Bloque 206: letra del nombre «Facturo» (Manrope 800, servida por la app; se baja solo donde aparece la marca).
+import '@fontsource/manrope/latin-800.css';
 
 startOfflineSupport();
 

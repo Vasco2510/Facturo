@@ -34,6 +34,7 @@ import { ProductPhotoField, type PhotoDraft } from './ProductPhotoField';
 import { ProductCard } from './ProductCard';
 import { ProfileFields } from './ProfileFields';
 import { RegisterWays } from './RegisterWays';
+import { PageHeader } from '../facturo';
 import { DictationPanel } from './DictationPanel';
 import type { FormDictationPatch } from '../../domain/dictationGuide';
 import type { ModuleSection } from '../../domain/access';
@@ -116,6 +117,8 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
       return false;
     }
   });
+  // Bloque 207: el formulario se abre con «Nuevo producto» o al editar; la lista va primero.
+  const [formOpen, setFormOpen] = useState(false);
   const [dictating, setDictating] = useState(false);
   const [dictNotes, setDictNotes] = useState<string[]>([]);
   /** El formulario se llenó dictando: el alta queda anotada «por voz» (bloque 193). */
@@ -200,6 +203,8 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
         loadPhoto(saved.id);
       }
       setNotice(`${form.id ? 'Actualizado' : 'Creado'}: ${productLabel(saved)}${photoError}`);
+      // Al crear queda abierto para el siguiente; al editar se cierra y vuelve a la lista.
+      if (form.id) setFormOpen(false);
       setForm(empty);
       setPhoto({ value: null, changed: false });
       if (history?.productId === saved.id) showHistory(saved.id);
@@ -265,7 +270,33 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     setNotice(null);
     setCodeHint(null);
     setUsedVoice(false);
-    document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setFormOpen(true);
+    scrollToForm();
+  }
+
+  /** El formulario se dibuja en el siguiente render: se baja hasta él después. */
+  function scrollToForm() {
+    setTimeout(() => {
+      const f = document.getElementById('product-form');
+      f?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      f?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    }, 0);
+  }
+
+  function openNew() {
+    setForm(empty);
+    setPhoto({ value: null, changed: false });
+    setError(null);
+    setCodeHint(null);
+    setFormOpen(true);
+    scrollToForm();
+  }
+
+  function closeForm() {
+    setForm(empty);
+    setPhoto({ value: null, changed: false });
+    setError(null);
+    setFormOpen(false);
   }
 
   /** El lector USB termina con Enter: revisar el código, pitar y pasar al nombre en vez de guardar a medias (bloque 191). */
@@ -289,36 +320,28 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     reload();
   }
 
+  /** Sin productos todavía, el formulario ya se ve (no hay lista que mostrar). */
+  const showForm = access.edit && (formOpen || !!form.id || products.length === 0);
+  const activeCount = products.filter((p) => p.active).length;
+
   const lowMargin = new Map(lowMarginProducts(products, settings.minMarginPct).map((r) => [r.productId, r]));
   const shown = filterShowcase(products, { query: filter, category, status }, new Set(lowMargin.keys()));
 
   return (
-    <section>
-      {access.edit && (
-        <RegisterWays
-          allowed={allowed}
-          productCount={products.length}
-          onGo={onGo}
-          onForm={() => document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        />
-      )}
-      <div className="card tools-card">
-        <h3>Precios y revisión</h3>
-        {onGo && allowed.includes('estrategia') && (
-          <p className="muted">
-            Para costos desde la factura, precio razonable y ofertas:{' '}
-            <button type="button" className="link" onClick={() => onGo('estrategia')}>
-              abrir Precios y ofertas
+    <section className="products-screen">
+      <PageHeader
+        title="Productos"
+        description={products.length ? `${products.length === 1 ? '1 producto' : `${products.length} productos`} · ${activeCount} activos` : 'Todavía no hay productos'}
+        actions={
+          access.edit && (
+            <button type="button" className="primary" aria-expanded={showForm} aria-controls="product-form" onClick={() => (showForm && !form.id && products.length ? closeForm() : openNew())}>
+              <Ico name="agregar" /> Nuevo producto
             </button>
-          </p>
-        )}
-      {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
-      {access.prices && <SuggestedPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
-      {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
-      <PriceChangesReport products={products} />
-      <CatalogReview products={products} open={openReview} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
-      </div>
-      {access.edit && <form id="product-form" className="product-form" onSubmit={save}>
+          )
+        }
+      />
+      {notice && !error && <p className="ok" role="status">{notice}</p>}
+      {showForm && <form id="product-form" className="product-form" aria-label={form.id ? 'Editar producto' : 'Nuevo producto'} onSubmit={save}>
         <div className="row between">
           <h2>{form.id ? 'Editar producto' : 'Nuevo producto'}</h2>
           {!dictating && <button type="button" className="reg-mic" onClick={() => { setDictating(true); setDictNotes([]); }}><Ico name="microfono" /> Dictar</button>}
@@ -418,11 +441,10 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
         )}
         {form.id && <small className="muted">El stock no se edita aquí: usa Ingreso o Ajuste para que quede en el kardex.</small>}
         {error && <p className="error">{error}</p>}
-        {notice && !error && <p className="ok">{notice}</p>}
         <div className="row end">
-          {form.id && (
-            <button type="button" onClick={() => { setForm(empty); setPhoto({ value: null, changed: false }); }}>
-              Cancelar
+          {(form.id || products.length > 0) && (
+            <button type="button" onClick={closeForm}>
+              {form.id ? 'Cancelar' : 'Cerrar'}
             </button>
           )}
           <button className="primary" type="submit">
@@ -480,7 +502,8 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
           {status !== 'margen_bajo' && <> <button type="button" className="link" onClick={() => setStatus('margen_bajo')}>Ver solo esos</button></>}
         </p>
       )}
-      <p className="muted">{shown.length === 1 ? '1 producto' : `${shown.length} productos`}</p>
+      {/* El total ya va en el título; aquí solo cuando el filtro deja menos. */}
+      {shown.length !== products.length && <p className="muted">{shown.length === 1 ? '1 producto' : `${shown.length} productos`} con ese filtro</p>}
       {cardNotice && <p className="ok" role="status">{cardNotice}</p>}
       <div className="product-grid">
         {shown.map((p) => (
@@ -502,7 +525,34 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
           />
         ))}
       </div>
-      {shown.length === 0 && <p className="muted">Sin productos con ese filtro.</p>}
+      {shown.length === 0 && products.length > 0 && <p className="muted">Sin productos con ese filtro.</p>}
+      {/* Bloque 207: cómo registrar y las herramientas de precios van después de la lista. */}
+      <div className="products-tools">
+      {access.edit && (
+        <RegisterWays
+          allowed={allowed}
+          productCount={products.length}
+          onGo={onGo}
+          onForm={openNew}
+        />
+      )}
+      <div className="card tools-card">
+        <h3>Precios y revisión</h3>
+        {onGo && allowed.includes('estrategia') && (
+          <p className="muted">
+            Para costos desde la factura, precio razonable y ofertas:{' '}
+            <button type="button" className="link" onClick={() => onGo('estrategia')}>
+              abrir Precios y ofertas
+            </button>
+          </p>
+        )}
+      {access.prices && <BulkPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
+      {access.prices && <SuggestedPrices products={products} suppliers={suppliers} categories={categories} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
+      {access.prices && <ScheduledPrices products={products} user={user} onDone={(msg) => { setNotice(msg); reload(); }} />}
+      <PriceChangesReport products={products} />
+      <CatalogReview products={products} open={openReview} onPick={(p) => { setFilter(p.barcode); setCategory(''); setStatus('todos'); }} />
+      </div>
+      </div>
     </section>
   );
 }

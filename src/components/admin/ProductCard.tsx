@@ -9,6 +9,7 @@ import type { PriceChange, Product } from '../../domain/types';
 import { tiersSummary } from '../../domain/wholesale';
 import { auditLines } from '../../domain/productAudit';
 import { Ico } from '../Ico';
+import { MoreOptions } from '../MoreOptions';
 
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -136,10 +137,13 @@ export function ProductCard(props: {
             </button>
           )}
           {access.edit && <button type="button" onClick={props.onEdit}>Ficha</button>}
-          <button type="button" onClick={props.onHistory} aria-label="Historial: quién lo registró y cambios de precio">Historial</button>
-          {access.receive && p.active && !isCombo && <button type="button" onClick={props.onReceive}>+ Ingreso</button>}
-          {access.stock && p.active && !isCombo && <button type="button" onClick={props.onAdjust}>Ajuste</button>}
-          {access.edit && <button type="button" onClick={props.onToggle}>{p.active ? 'Desactivar' : 'Activar'}</button>}
+          {/* Bloque 207: dos acciones a la vista; el resto en «Más» (una sola tarjeta no lleva 6 botones). */}
+          <MoreOptions label="Más" className="card-more">
+            <button type="button" onClick={props.onHistory} aria-label="Historial: quién lo registró y cambios de precio">Historial</button>
+            {access.receive && p.active && !isCombo && <button type="button" onClick={props.onReceive}>+ Ingreso</button>}
+            {access.stock && p.active && !isCombo && <button type="button" onClick={props.onAdjust}>Ajuste</button>}
+            {access.edit && <button type="button" onClick={props.onToggle}>{p.active ? 'Desactivar' : 'Activar'}</button>}
+          </MoreOptions>
         </div>
       )}
       {history && (

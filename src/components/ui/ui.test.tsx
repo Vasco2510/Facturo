@@ -11,7 +11,7 @@ describe('primitivas shadcn/ui', () => {
     for (const s of slots) expect(html, s).toContain(`data-slot="${s}"`);
     for (const t of ['Guardar', 'Eliminar', 'Ventas de hoy', 'Abrir diálogo', 'Abrir panel']) expect(html).toContain(t);
     expect(html).toContain('aria-label="Avisos');
-  });
+  }, 20_000); // primera carga de todas las primitivas: con todas las pruebas en paralelo pasa los 5 s por defecto
 
   it('diálogo y panel abiertos: título, descripción y «Cerrar» en español', async () => {
     const { renderToString } = await import('react-dom/server');

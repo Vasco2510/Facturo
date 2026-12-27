@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 207: Vitrina › Productos y Nuevo producto
+- Rediseño según `docs/UX.md` y la auditoría (2a era la pantalla con más carga): `PageHeader` «Productos» con el total y los activos, y un solo botón primario «Nuevo producto» (`aria-expanded`); el formulario aparece solo al abrirlo o con «Ficha» (con «Cerrar»/«Cancelar»; al crear queda abierto y vacío para el siguiente, al editar se cierra); búsqueda y lista inmediatamente debajo; «¿Cómo registrar productos?» y «Precios y revisión» pasan al final. Sin productos el formulario se ve de entrada.
+- Tarjeta: «Edición rápida» y «Ficha» a la vista; Historial, + Ingreso, Ajuste y Desactivar en «Más» (`MoreOptions`). Ícono nuevo `agregar` (lucide Plus).
+- El aviso «Creado/Actualizado» va arriba (`role="status"`), el conteo de la lista solo cuando el filtro deja menos.
+- La hoja de Manrope (bloque 206) se importa ahora en `main.tsx`/`diseno.tsx` y no dentro del componente: en Vitest cada prueba que lo dibujaba la procesaba y se pasaba de 5 s.
+- Auditoría §2 recalificada (2a: de 2·3·2·3·2·3·3 a 4·4·4·3·3·3·4); capturas antes en `.cache/capturas/antes-207/`, después `2a-productos-{lista,nuevo,tarjeta}.png`.
+- Pruebas: e2e nuevo `e2e/productos.e2e.ts` (crear, editar desde la tarjeta, «Más», axe sin hallazgos) pasa en los 4 proyectos; e2e `pantallas` pasa en los 4 proyectos; `npm test` 1689 pasan (las pruebas que dibujan el catálogo de primitivas y el de componentes tienen ahora 20 s, como la de humo: en paralelo quedaban en el límite de 5 s); build OK; lint 0 errores (82 avisos). Sin SQL.
+
 ## 2026-12-27 UTC — Bloque 206: Identidad de Facturo
 - Marca del producto en `domain/brand.ts` (`FACTURO_BRAND`, `FACTURO_MARK`, `facturoMarkSvg`): isotipo de un comprobante blanco sobre vino con una «F» azul marino; `public/icon.svg` es ahora ese dibujo (antes, el código de barras verde).
 - `components/FacturoLogo.tsx` (`FacturoLogo`, `FacturoMark`, `MadeWithFacturo`) en la puerta de la nube (`CloudGate`: entrar y crear la cuenta) y la firma «Hecho con Facturo» al pie de «¿Quién entra?». La marca del negocio no cambia.

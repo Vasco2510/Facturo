@@ -1,8 +1,8 @@
-import '@fontsource/manrope/latin-800.css';
 import { FACTURO_BRAND, FACTURO_MARK, MADE_WITH } from '../domain/brand';
 
 /**
- * Marca de Facturo (bloque 206): isotipo + nombre en Manrope 800 (fuente servida por la app, funciona sin internet).
+ * Marca de Facturo (bloque 206): isotipo + nombre en Manrope 800 (fuente servida por la app, funciona sin internet;
+ * su hoja se importa en main.tsx y diseno.tsx).
  * Solo en la puerta de la nube (entrar / crear la cuenta) y en la firma; la marca del negocio no cambia.
  */
 export function FacturoMark({ size = 40 }: { size?: number }) {

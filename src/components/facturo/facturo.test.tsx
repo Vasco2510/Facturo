@@ -11,7 +11,7 @@ describe('componentes de Facturo', () => {
     for (const t of ['Catálogo de componentes', 'Precio de venta', '3.50', 'Stock bajo', 'Aún no hay productos', 'Anular venta']) expect(html).toContain(t);
     expect(html).toContain('aria-invalid="true"');
     expect(html).toMatch(/aria-sort="none"/);
-  });
+  }, 20_000); // primera carga de todas las primitivas: con todas las pruebas en paralelo pasa los 5 s por defecto
 
   it('Field enlaza ayuda y error con aria-describedby (error primero)', async () => {
     const { renderToString } = await import('react-dom/server');

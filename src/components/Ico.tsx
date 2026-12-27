@@ -6,6 +6,7 @@
  */
 import {
   ArrowLeft,
+  Plus,
   BookOpen,
   Check,
   ChevronLeft,
@@ -85,6 +86,8 @@ const ICONS = {
   anterior: ChevronLeft,
   siguiente: ChevronRight,
   mas: Ellipsis,
+  // Bloque 207: «Nuevo producto».
+  agregar: Plus,
 } satisfies Record<string, LucideIcon>;
 
 export type IcoName = keyof typeof ICONS;

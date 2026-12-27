@@ -50,7 +50,7 @@ Las filas tachadas (~~T…~~) se arreglaron en el bloque 248 y se recalificaron 
 | 0a Inicio | 4 | 4 | 3 | 3 | 4 | 3 | 4 | En pc los mosaicos son chicos y queda media pantalla vacía; «Cambiar el segundo botón» es un texto diminuto. En el celular, bien |
 | 0b Menú | 4 | 4 | 4 | 4 | 4 | 4 | 4 | Bien. «Cambiar de usuario» se lee como acción común; va separado y abajo |
 | 1a Caja | 4 | 3 | 3 | 3 | 3 | 3 | 3 | El carrito vacío es una caja punteada sin acción; «Cobrar» desactivado se ve casi igual que activo en claro; 7 hallazgos de contraste. En el celular, «Cobrar» abajo, bien |
-| 2a Productos | 2 | 3 | 2 | 3 | 2 | 3 | 3 | La pantalla mezcla 6 desplegables de precios con el formulario «Nuevo producto»; la lista de productos no se ve arriba. Es la pantalla con más carga |
+| 2a Productos | 4 | 4 | 4 | 3 | 3 | 3 | 4 | **Bloque 207:** título con el total y «Nuevo producto» (primario único); el formulario solo al abrirlo o al editar; búsqueda y lista arriba; «¿Cómo registrar?» y las herramientas de precios al final; cada tarjeta con 2 acciones y el resto en «Más». Antes: 2 · 3 · 2 · 3 · 2 · 3 · 3 (`.cache/capturas/antes-207/`) |
 | 2b Registrar | 4 | 3 | 3 | 4 | 3 | 3 | 3 | Pasos numerados, bien. La cámara negra ocupa mucho antes de iniciar |
 | 2c Promociones | 3 | 3 | 3 | 3 | 3 | 3 | 3 | ~~T1~~ (248: radios en fila con su texto). Queda: fechas mm/dd/yyyy |
 | 2d Precios y ofertas | 4 | 3 | 3 | 3 | 3 | 3 | 3 | T6: selector de archivo en inglés; el texto de ayuda es largo |
