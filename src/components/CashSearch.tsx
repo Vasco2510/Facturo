@@ -66,6 +66,7 @@ export function CashSearch({
         autoComplete="off"
         placeholder="Escanea o busca: nombre, 1 L, 500 g…"
         aria-label="Código de barras, nombre, categoría o tamaño del producto"
+        data-scan-field
         value={value}
         onChange={(e) => {
           setValue(e.target.value);

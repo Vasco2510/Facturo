@@ -663,6 +663,19 @@ describe('puerta de la nube (render en servidor)', () => {
     expect(renderToString(createElement(LiveCartPublic, { hash: '#vivo=roto' }))).toContain('El enlace no es válido');
   });
 
+  it('bloque 268: la consulta de precio del lector y la app con la escucha del lector', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { ScanPeek } = await import('./components/ScanPeek');
+    const { ScannerProvider } = await import('./scanner/ScannerContext');
+    const peek = renderToString(createElement(ScanPeek, { code: '2000000000015', onSell: () => {}, onClose: () => {} })).replace(/<!-- -->/g, '');
+    for (const t of ['Consulta de precio', 'Código 2000000000015', 'Buscando', 'Cerrar']) expect(peek, t).toContain(t);
+    // Sin «Vender» para quien no puede vender.
+    expect(renderToString(createElement(ScanPeek, { code: '1', onClose: () => {} }))).not.toContain('Vender');
+    // El proveedor no dibuja nada propio: la pantalla queda igual.
+    expect(renderToString(createElement(ScannerProvider, null, createElement('p', null, 'PANTALLA')))).toBe('<p>PANTALLA</p>');
+  });
+
   it('bloque 258: pasar la factura al inventario paso a paso (2 productos, lápiz y check)', async () => {
     fakeBrowser();
     const { renderToString } = await import('react-dom/server');

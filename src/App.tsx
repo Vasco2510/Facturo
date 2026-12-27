@@ -32,6 +32,9 @@ import { showBottomNav } from './domain/appShell';
 import { EXIT_WINDOW_MS, backStep, leavePlace, showBackArrow, type BackStep, type NavPlace } from './domain/backNav';
 import { haptic } from './domain/haptics';
 import { backStack, useBackClose, useOverlayCount } from './session/backStack';
+import { ScannerProvider } from './scanner/ScannerContext';
+import { ScanPeek } from './components/ScanPeek';
+import { leaveScanIntent } from './domain/home';
 
 /** Memoria de la pestaña (sessionStorage) o del equipo (localStorage). Sin ellos (pruebas), una memoria de paso. */
 function browserStore(kind: 'sessionStorage' | 'localStorage'): KeyValueStore {
@@ -85,6 +88,9 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   const [device] = useState(() => browserStore('localStorage'));
   const [users, setUsers] = useState(initialUsers);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Bloque 268: código del lector leído en una pantalla que no escanea → consulta de precio.
+  const [peek, setPeek] = useState<string | null>(null);
+  const closePeek = useCallback(() => setPeek(null), []);
   const [motion, setMotion] = useState<{ place: number; dir: NavDirection }>({ place: Number.NaN, dir: 'igual' });
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   // Bloque 240: recorrido de pantallas para «atrás» (flecha y botón del celular) y el aviso antes de salir.
@@ -261,7 +267,15 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
   const goModule = (m: AppModule) => go(m, lastSection[m] ?? modules.find((x) => x.id === m)!.sections[0].id);
   const bottom = showBottomNav(pinOpen ? { kind: 'pin' } : home || !nav ? { kind: 'inicio' } : { kind: 'pantalla', section: nav.section });
 
+  const canSell = modules.some((m) => m.id === 'caja' && m.sections.some((x) => x.id === 'vender'));
+  const sellScanned = (code: string) => {
+    leaveScanIntent(store, code);
+    setPeek(null);
+    go('caja', 'vender');
+  };
+
   return (
+    <ScannerProvider fallback={pinOpen || menuOpen ? undefined : setPeek}>
     <div className={`app shell${bottom ? ' has-bnav' : ''}`}>
       <SideNav modules={modules} current={navCurrent} onHome={() => goHome()} onModule={goModule} onSection={(m, s) => go(m, s)} brand={brand} inert={menuOpen} />
       <div className="shell-main">
@@ -317,6 +331,8 @@ export function App({ initialUsers, onlyUserId, account }: { initialUsers: User[
       </SessionProvider>
       </div>
       {bottom && <BottomNav modules={modules} current={navCurrent} onHome={() => goHome()} onModule={goModule} inert={menuOpen} />}
+      {peek && <ScanPeek code={peek} onSell={canSell ? sellScanned : undefined} onClose={closePeek} />}
     </div>
+    </ScannerProvider>
   );
 }

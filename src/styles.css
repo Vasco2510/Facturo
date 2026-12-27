@@ -1332,3 +1332,9 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .products-screen > .row.filters { margin: 0; }
 .products-tools { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.6rem; }
 .product-card .card-more .more-panel { min-width: 11rem; }
+
+/* Bloque 268: consulta de precio cuando el lector se usa fuera de una pantalla que escanea. */
+.scan-peek { display: flex; flex-direction: column; gap: 0.6rem; max-width: 26rem; }
+.scan-peek h2 { margin: 0; }
+.scan-peek-product { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.8rem; border-radius: var(--radius-card); background: var(--surface-2); color: var(--text); }
+.scan-peek-price { font-size: 1.8rem; font-weight: 800; color: var(--text); }

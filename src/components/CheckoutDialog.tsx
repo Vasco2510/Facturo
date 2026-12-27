@@ -8,6 +8,7 @@ import { repo } from '../data';
 import { customerVisit, type CustomerVisit } from '../domain/customers';
 import { yapeReady } from '../domain/yapeQr';
 import { useSettings } from '../settings/SettingsContext';
+import { useScanTarget } from '../scanner/ScannerContext';
 
 const YapePanel = lazy(() => import('./YapePanel'));
 
@@ -28,6 +29,8 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
   const mustId = idRequired(totalCents) || usesCredit;
   const [debt, setDebt] = useState<{ balanceCents: Cents; limitCents?: Cents } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bloque 268: un código leído durante el cobro no entra a esta venta (ni su Enter confirma el cobro): se avisa.
+  useScanTarget(() => setError('Termina o cancela el cobro antes de leer otro producto.'));
   const [busy, setBusy] = useState(false);
   // Cliente conocido (bloque 85): sus compras previas, para atenderlo mejor.
   const [visit, setVisit] = useState<CustomerVisit | null>(null);

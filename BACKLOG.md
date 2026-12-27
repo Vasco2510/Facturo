@@ -1055,6 +1055,21 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
 
+#### Etapa AA — Lector de código de barras de pistola o de mesa (pedido de V45C0 del 2026-12-27; en una PC, app web)
+268. [hecho 2026-12-27] **Fase 1 · El lector se oye en toda la app.** Detector puro del lector que escribe como teclado
+    (velocidad entre teclas, final Enter/Tab o sin final, largo mínimo) y una sola escucha global: el código llega a la
+    pantalla abierta (Caja, Inventario, Registrar, Comprobantes, Productos) aunque el foco esté en otro campo o en un botón;
+    el campo donde cayó el código queda como estaba y el Enter no «toca» botones. Durante el cobro avisa en vez de
+    agregar. Fuera de esas pantallas abre una consulta de precio con «Vender». Terminado: pruebas del detector, prueba
+    de humo, e2e que simula un lector (teclas a 5 ms) con el foco en un botón y en otro campo.
+269. [todo] **Fase 2 · Configurar y probar el lector.** Equipo › Configuración › Lector de código de barras (en este
+    equipo): final Enter/Tab/ninguno, largo mínimo, velocidad; «Probar lector» con diagnóstico (qué final mandó, ms entre
+    teclas, código válido o no, letras cambiadas por el idioma del teclado). Terminado: pruebas del diagnóstico, e2e.
+270. [todo] **Fase 3 · Lectores de mesa por puerto serie y guía.** Web Serial (Chrome/Edge en PC) para lectores en modo
+    COM/USB-serie: conectar una vez, reconectar solo al abrir la app, mismo destino que el lector de teclado. Guía
+    `docs/LECTOR.md` (modo teclado vs serie, sufijo Enter, idioma, pruebas). Terminado: pruebas del lector de líneas, e2e
+    con un puerto falso, guía.
+
 #### Etapa W — Rediseño pantalla por pantalla (cada bloque: docs/UX.md + auditoría, captura antes/después, axe sin errores)
 207. [hecho 2026-12-27] **Vitrina › Productos y Nuevo producto.** Terminado: prueba de humo, e2e de crear y editar un producto, capturas.
 208. [todo] **Registrar, Plantilla, Cargar mi tienda, Catálogo base y Registros.** Terminado: igual que el 207.

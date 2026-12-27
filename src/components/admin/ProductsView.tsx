@@ -14,7 +14,7 @@ import { BulkPrices } from './BulkPrices';
 import { SuggestedPrices } from './SuggestedPrices';
 import { ScheduledPrices } from './ScheduledPrices';
 import { PriceChangesReport } from './PriceChangesReport';
-import { barcodeFieldEnter, parseAltCodes } from '../../domain/productCodes';
+import { barcodeFieldEnter, findByCode, parseAltCodes } from '../../domain/productCodes';
 import { scanFeedback } from '../../scanner/feedback';
 import type { Supplier } from '../../domain/suppliers';
 import { parseTiers, tiersText } from '../../domain/wholesale';
@@ -41,6 +41,7 @@ import type { ModuleSection } from '../../domain/access';
 import { EMPTY_PROFILE_TEXT, parseProfileText, productLabel, profileToText, type ProfileText } from '../../domain/productProfile';
 import { Ico } from '../Ico';
 import { MoreOptions } from '../MoreOptions';
+import { useScanTarget } from '../../scanner/ScannerContext';
 
 interface Form {
   id: string;
@@ -310,6 +311,27 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
     if (r.ok) document.getElementById('product-form-name')?.focus();
   }
 
+  /**
+   * Bloque 268: el lector con el foco fuera del campo de código. Con el formulario abierto el código va a su campo (como
+   * si se hubiera leído ahí); si no, busca ese producto en la lista.
+   */
+  useScanTarget((code) => {
+    if (showForm) {
+      const r = barcodeFieldEnter(code, products, form.id);
+      scanFeedback(r.ok);
+      setForm((f) => ({ ...f, barcode: r.code }));
+      setCodeHint(r.message ? { text: r.message, owner: r.owner } : null);
+      if (r.ok) document.getElementById('product-form-name')?.focus();
+      return;
+    }
+    const found = findByCode(products, code);
+    scanFeedback(!!found);
+    setFilter(code);
+    setCategory('');
+    setStatus('todos');
+    setCardNotice(found ? null : `El código ${code} no es de ningún producto activo.`);
+  });
+
   async function adjust(p: Product) {
     const raw = prompt(`Conteo físico de "${productLabel(p)}" (stock actual en sistema: ${p.stock}):`);
     if (raw == null || raw === '') return;
@@ -363,6 +385,7 @@ export function ProductsView({ user, onGo, allowed = [] }: { user: string; onGo?
         )}
         <input
           aria-label="Código de barras (escanéalo aquí)"
+          data-scan-field
           placeholder="Código de barras (escanéalo aquí)"
           inputMode="numeric"
           autoComplete="off"

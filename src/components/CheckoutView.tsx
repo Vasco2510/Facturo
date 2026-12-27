@@ -27,7 +27,7 @@ import { StackCamera } from './StackCamera';
 import { LivePrices } from './LivePrices';
 import type { FichaPrefill } from '../domain/fichaFill';
 import { fetchLivePrices, scanLookup } from '../lookup';
-import { takeCameraIntent } from '../domain/home';
+import { takeCameraIntent, takeScanIntent } from '../domain/home';
 import { ProductThumb } from './ProductThumb';
 import { pushScan, undoLastScan, type ScanEntry } from '../domain/stackScan';
 import { scanFeedback } from '../scanner/feedback';
@@ -54,6 +54,7 @@ import { useLiveCart } from '../live/useLiveCart';
 import { LiveCartQr } from './LiveCartQr';
 import { boletaFromSale } from '../domain/boleta';
 import { boletaLink } from '../domain/boletaLink';
+import { useScanTarget } from '../scanner/ScannerContext';
 
 // Bloque 249: la boleta (con el codificador de QR) se descarga recién al primer cobro; el service worker ya la guarda.
 const BoletaView = lazy(() => import('./BoletaView'));
@@ -374,6 +375,19 @@ export function CheckoutView({ cashier }: { cashier: string }) {
     else if (entry) setScanLog((l) => addScanLog(l, { ...base, name: entry.name, status: 'registrado', quantity: entry.quantity }));
     else if (!known) setScanLog((l) => addScanLog(l, { ...base, status: 'no-registrado' }));
   }, [handleCode]);
+
+  // Bloque 268: el lector de pistola o de mesa llega aquí aunque el foco esté en otro campo o en un botón; durante el
+  // cobro lo recibe el diálogo de cobro (avisa en vez de agregar).
+  useScanTarget((code) => void (camera ? cameraCode(code) : handleCode(code)), !paying);
+  // Un código leído en otra pantalla con «Vender» (consulta de precio) entra a la venta al abrir la Caja.
+  useEffect(() => {
+    if (typeof sessionStorage === 'undefined') return;
+    const code = takeScanIntent(sessionStorage);
+    // Aviso de un solo uso al abrir la Caja (como el de la cámara): se agrega una vez.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (code) void handleCode(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function openCamera() {
     setScans([]);

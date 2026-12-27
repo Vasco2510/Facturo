@@ -8,6 +8,7 @@ import { shareOrDownloadBoleta } from '../print/boletaImage';
 import { printElement } from '../print/printElement';
 import { useBackClose } from '../session/backStack';
 import { Ico } from './Ico';
+import { useScanTarget } from '../scanner/ScannerContext';
 
 /**
  * La boleta al confirmar la venta (bloque 249), a pantalla completa (100 dvh): el papel con el QR de SUNAT y, para el
@@ -28,6 +29,8 @@ export default function BoletaView({ sale, settings, onClose }: { sale: Sale; se
     closeRef.current = onClose;
   }, [onClose]);
   useBackClose(true, () => onClose());
+  // Bloque 268: la escucha global del lector entrega el código aquí (y frena su Enter, que no «toca» «Listo»).
+  useScanTarget((code) => closeRef.current(code));
 
   useEffect(() => {
     let alive = true;
@@ -39,18 +42,11 @@ export default function BoletaView({ sale, settings, onClose }: { sale: Sale; se
 
   useEffect(() => {
     doneRef.current?.focus();
-    let buffer = '';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         closeRef.current();
-      } else if (/^\d$/.test(e.key)) {
-        buffer += e.key;
-        e.preventDefault();
-      } else if (e.key === 'Enter' && buffer.length >= 4) {
-        e.preventDefault();
-        closeRef.current(buffer);
-      } else if (e.key !== 'Enter' && e.key !== 'Tab' && e.key !== 'Shift') buffer = '';
+      }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

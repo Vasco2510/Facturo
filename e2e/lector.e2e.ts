@@ -1,0 +1,73 @@
+// Bloque 268: lector de código de barras de pistola o de mesa (escribe como teclado: teclas cada pocos ms + Enter).
+// El código llega a la pantalla abierta aunque el foco esté en un botón o en otro campo; el Enter no «toca» el botón;
+// durante el cobro se avisa; fuera de las pantallas que escanean sale la consulta de precio con «Vender».
+import { expect, test, type Page } from '@playwright/test';
+import { internalEAN13 } from '../src/domain/barcode';
+import { axeScreen, type AxeFindings } from './axe';
+import { collectPageErrors, enterAsOwner, goTo } from './helpers';
+
+const ARROZ = internalEAN13(1); // «Arroz extra 1 kg» del catálogo de ejemplo
+const AZUCAR = internalEAN13(2);
+
+/** Lo que hace una pistola: los dígitos cada 5 ms y Enter. */
+async function scan(page: Page, code: string) {
+  await page.keyboard.type(code, { delay: 5 });
+  await page.keyboard.press('Enter');
+}
+
+test('el lector llega a la pantalla abierta desde donde esté el foco', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('celular'), 'El lector de pistola o de mesa va en una PC');
+  const errors = collectPageErrors(page);
+  // El servidor de desarrollo redibuja en cada tecla y en esta máquina las teclas «del lector» llegan a 20–90 ms: se usa
+  // el margen que se elegiría para un equipo lento (bloque 269). Con un lector real llegan a pocos ms.
+  await page.addInitScript(() => localStorage.setItem('pos-app/scanner', JSON.stringify({ maxGapMs: 80 })));
+  await enterAsOwner(page);
+
+  // En Inicio no se escanea: sale la consulta de precio y «Vender» lo lleva a la Caja.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await scan(page, ARROZ);
+  const peek = page.getByRole('dialog', { name: 'Consulta de precio' });
+  await expect(peek).toBeVisible();
+  await expect(peek).toContainText('Arroz extra 1 kg');
+  await expect(peek).toContainText('S/ 4.80');
+  const found: AxeFindings = {};
+  await axeScreen(page, 'Consulta de precio', found);
+  await page.screenshot({ path: `.cache/capturas/${info.project.name}/0c-consulta-precio.png`, animations: 'disabled' });
+  await peek.getByRole('button', { name: 'Vender' }).click();
+  const cart = page.locator('ul.cart');
+  await expect(cart).toContainText('Arroz');
+
+  // Con el foco en «Escanear»: el Enter del lector no abre la cámara y el producto entra.
+  const camara = page.getByRole('button', { name: 'Escanear', exact: true });
+  await camara.focus();
+  await scan(page, AZUCAR);
+  await expect(cart).toContainText('Azúcar');
+  await expect(page.getByRole('dialog', { name: /Cámara/ })).toHaveCount(0);
+
+  // Durante el cobro: avisa y no agrega.
+  await page.getByRole('button', { name: /Cobrar/ }).filter({ visible: true }).first().click();
+  const pay = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Cobrar S\// }) });
+  await expect(pay).toBeVisible();
+  await page.locator('body').press('Shift'); // sin cambiar el foco del diálogo
+  await scan(page, ARROZ);
+  await expect(pay).toContainText('Termina o cancela el cobro antes de leer otro producto.');
+  await expect(pay).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Productos con el formulario abierto y el foco en «Nombre»: el nombre queda como estaba y el código va a su campo.
+  await goTo(page, 'Vitrina', 'Productos');
+  await page.getByRole('button', { name: 'Nuevo producto' }).click();
+  const form = page.getByRole('form', { name: 'Nuevo producto' });
+  const nombre = form.getByLabel('Nombre');
+  await nombre.click();
+  await page.keyboard.type('Gaseosa', { delay: 120 }); // una persona
+  const nuevo = internalEAN13(908);
+  await scan(page, nuevo);
+  await expect(nombre).toHaveValue('Gaseosa');
+  await expect(form.getByLabel('Código de barras (escanéalo aquí)')).toHaveValue(nuevo);
+  // Una persona que escribe un número y Enter en un campo normal no dispara nada.
+  await expect(page.getByRole('dialog', { name: 'Consulta de precio' })).toHaveCount(0);
+
+  expect(found).toEqual({});
+  expect(errors).toEqual([]);
+});

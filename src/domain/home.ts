@@ -81,6 +81,30 @@ export function takeCameraIntent(store: KeyValueStore): CameraIntent | null {
   }
 }
 
+// ---- Vender un código leído fuera de la Caja (bloque 268) ----
+
+/** La consulta de precio deja el código leído; Caja lo agrega al montarse (un solo uso, en la pestaña). */
+export const SCAN_INTENT_KEY = 'pos-app/scan-code';
+
+export function leaveScanIntent(store: KeyValueStore, code: string): void {
+  try {
+    store.setItem(SCAN_INTENT_KEY, code);
+  } catch {
+    /* sin almacenamiento: se vuelve a leer en la Caja */
+  }
+}
+
+export function takeScanIntent(store: KeyValueStore): string | null {
+  try {
+    const v = store.getItem(SCAN_INTENT_KEY);
+    if (v === null) return null;
+    store.removeItem(SCAN_INTENT_KEY);
+    return /^[\x21-\x7e]{3,48}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---- Segundo botón grande (preferencia de este equipo) ----
 
 export type SecondAction = 'vender' | 'consultar' | 'registrar';
