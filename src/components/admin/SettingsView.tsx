@@ -12,6 +12,7 @@ import { RememberSessionSettings } from './RememberSessionSettings';
 import { LOOKUP_NOTICE } from '../../domain/productLookup';
 import { cleanYape, YAPE_NOTICE } from '../../domain/yapeQr';
 import { decodeQrFromFile } from '../../scanner/decodeImage';
+import { YapeInboxSettings } from './YapeInboxSettings';
 
 const YapePanel = lazy(() => import('../YapePanel'));
 
@@ -141,6 +142,7 @@ export function SettingsView() {
         <button type="submit" className="primary">Guardar</button>
       </div>
     </form>
+    <YapeInboxSettings />
     <ScanSoundSettings />
     <RememberSessionSettings />
     <AssistantSettings />

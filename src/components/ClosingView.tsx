@@ -9,6 +9,8 @@ import { repo } from '../data';
 import { ShiftPanel } from './ShiftPanel';
 import { useSettings } from '../settings/SettingsContext';
 import { goalProgress, goalText } from '../domain/dailyGoal';
+import { yapeosOfDay, yapeReconcile } from '../domain/yapeInbox';
+import { readInboxLink, useYapeos } from '../live/yapeInbox';
 
 /**
  * Cierre de caja del día: lo vendido, por medio de pago y cajero, y el efectivo que debería haber.
@@ -34,6 +36,11 @@ export function ClosingView({ cashier = 'Caja 1', showDay = true }: { cashier?: 
   const countedCents = counted ? parsePEN(counted) : null;
   const expectedInDrawer = r.expectedCashCents + (floatCents ?? 0);
   const diff = countedCents != null ? countedCents - expectedInDrawer : null;
+  // Bloque 267: yapeos avisados por el celular del negocio (si este equipo tiene el buzón).
+  const [inbox] = useState(readInboxLink);
+  const { read: yapeRead, error: yapeError } = useYapeos(inbox, 0, showDay, 30_000);
+  const yapeDay = yapeRead ? yapeosOfDay(yapeRead.yapeos, day, localDayKey) : null;
+  const yapeRegistered = (r.byMethod.find((m) => m.method === 'yape')?.netCents ?? 0) + (r.credit.paidByMethod.find((m) => m.method === 'yape')?.cents ?? 0);
 
   if (!showDay) {
     return (
@@ -104,6 +111,40 @@ export function ClosingView({ cashier = 'Caja 1', showDay = true }: { cashier?: 
             Entradas: <strong>{formatPEN(r.cashMoves.inCents)}</strong> · Salidas: <strong>{formatPEN(r.cashMoves.outCents)}</strong>{' '}
             <small className="muted">({r.cashMoves.count} movimiento{r.cashMoves.count === 1 ? '' : 's'}, ya en lo que debería haber en caja)</small>
           </p>
+        </>
+      )}
+
+      {inbox && (
+        <>
+          <h3>Yapeos avisados por el celular</h3>
+          {yapeDay ? (
+            <>
+              <p>
+                <strong>{yapeDay.count}</strong> yapeo{yapeDay.count === 1 ? '' : 's'} · <strong>{formatPEN(yapeDay.totalCents)}</strong>{' '}
+                <small className="muted">(cobrado con Yape en las ventas: {formatPEN(yapeRegistered)})</small>
+              </p>
+              <p className={yapeReconcile(yapeDay.totalCents, yapeRegistered).diffCents === 0 ? 'ok' : 'warn-text'}>{yapeReconcile(yapeDay.totalCents, yapeRegistered).text}</p>
+              {yapeDay.count > 0 && (
+                <table>
+                  <thead>
+                    <tr><th>Hora</th><th>De</th><th>Código</th><th>Monto</th></tr>
+                  </thead>
+                  <tbody>
+                    {yapeDay.items.map((y) => (
+                      <tr key={y.id}>
+                        <td>{new Date(y.at).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td>{y.name || '—'}</td>
+                        <td>{y.code ?? '—'}</td>
+                        <td>{formatPEN(y.amountCents)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          ) : (
+            <p className="muted">{yapeError ?? 'Leyendo los yapeos…'}</p>
+          )}
         </>
       )}
 

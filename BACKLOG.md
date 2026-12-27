@@ -1047,7 +1047,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 266. [hecho 2026-12-27] **Fase 7 · Cobro con Yape: mostrar el QR de la tienda.** El dueño sube la imagen de su QR de Yape (y el
     número) en Configuración; al elegir Yape en el cobro se muestra grande con el monto. Terminado: pruebas,
     migración si va a la nube, e2e.
-267. [todo] **Fase 8 · Escuchar los yapeos.** Investigar y hacer: notificaciones de Yape en el celular del negocio
+267. [hecho 2026-12-27] **Fase 8 · Escuchar los yapeos.** Investigar y hacer: notificaciones de Yape en el celular del negocio
     reenviadas (Android: app de reenvío de notificaciones o una mini app propia) a un endpoint con clave; se leen
     nombre, monto y hora, se suman los del día y aparecen en el cierre de caja. Terminado: pruebas del lector de
     notificaciones y del endpoint, guía para el celular en docs.

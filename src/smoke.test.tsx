@@ -189,7 +189,7 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 221: cuánto se recuerda la sesión en este equipo.
     for (const text of ['Mantener la sesión en este equipo', '12 horas sin usarla', 'No recordar (cerrar al salir)']) expect(settingsScreen, text).toContain(text);
     // Bloque 266: el QR de Yape de la tienda se sube aquí.
-    for (const text of ['Cobro con Yape', 'Foto o captura de tu QR de Yape', 'Celular de Yape', 'Titular (como sale en Yape)']) expect(settingsScreen, text).toContain(text);
+    for (const text of ['Cobro con Yape', 'Foto o captura de tu QR de Yape', 'Celular de Yape', 'Titular (como sale en Yape)', 'Avisos de yapeos', 'Activar avisos de yapeos']) expect(settingsScreen, text).toContain(text);
     expect(screen(byId('cuentas'), 'cierre')).toContain('Cierre');
     // Bloque 122: el inicio de Cuentas es el Movimiento del día.
     expect(byId('cuentas').sections[0].id).toBe('movimiento');

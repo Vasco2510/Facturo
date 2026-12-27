@@ -1310,3 +1310,7 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .yape-who strong { font-size: 1.2rem; letter-spacing: 0.02em; }
 .yape-steps { margin: 0; padding-left: 1.2rem; text-align: left; color: var(--text); font-size: 0.95rem; }
 .yape-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+
+/* Bloque 267: el código dentro de un texto atenuado de los avisos de yapeos usa el color de texto (contraste).*/
+.yape-inbox code { color: var(--text); }
+.yape-heard { margin: 0; font-weight: 600; }

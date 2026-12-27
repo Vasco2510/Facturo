@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 import { PUBLIC_PRECACHE, SW_FILE, precacheList, serviceWorkerSource } from './src/pwa/serviceWorker';
 import { guardPrices, windowLimiter } from './src/domain/apiGuard';
 import { LIVE_LIMITS, liveCartApi, memoryLiveStore } from './src/domain/liveCart';
+import { YAPE_LIMITS, memoryYapeStore, yapeInboxApi } from './src/domain/yapeInbox';
 import { createLiveHandler } from './src/domain/livePrices';
 import { memoryWebStore } from './src/domain/webBudget';
 import type { WebKeys } from './src/domain/webSearch';
@@ -70,6 +71,8 @@ function liveCartDevApi(): Plugin {
     store: memoryLiveStore(),
     limiters: { create: windowLimiter(LIVE_LIMITS.create), write: windowLimiter(LIVE_LIMITS.write), read: windowLimiter(LIVE_LIMITS.read) },
   });
+  // Bloque 267: el buzón de yapeos, en memoria en el servidor de desarrollo.
+  const yape = yapeInboxApi({ store: memoryYapeStore(), limiters: { create: windowLimiter(YAPE_LIMITS.create), post: windowLimiter(YAPE_LIMITS.post), read: windowLimiter(YAPE_LIMITS.read) } });
   type Req = { url?: string; method?: string; headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string }; on(ev: string, cb: (c?: unknown) => void): void };
   type Res = { statusCode: number; setHeader(k: string, v: string): void; end(body: string): void };
   const readBody = (req: Req) =>
@@ -79,14 +82,15 @@ function liveCartDevApi(): Plugin {
       req.on('end', () => resolve(body));
     });
   const middleware = (req: Req, res: Res, next: () => void) => {
-    if (!req.url?.startsWith('/api/vivo')) return next();
+    const isYape = !!req.url?.startsWith('/api/yapeos');
+    if (!req.url?.startsWith('/api/vivo') && !isYape) return next();
     void (async () => {
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers ?? {})) if (typeof v === 'string') headers.set(k, v);
       headers.set('cf-connecting-ip', req.socket?.remoteAddress ?? 'local');
       const method = req.method ?? 'GET';
       const body = method === 'GET' || method === 'HEAD' ? undefined : await readBody(req);
-      const r = await handle(new Request(new URL(req.url ?? '/', `http://${headers.get('host') ?? 'localhost'}`), { method, headers, body }));
+      const r = await (isYape ? yape : handle)(new Request(new URL(req.url ?? '/', `http://${headers.get('host') ?? 'localhost'}`), { method, headers, body }));
       res.statusCode = r.status;
       r.headers.forEach((v, k) => res.setHeader(k, v));
       res.end(await r.text());

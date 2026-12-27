@@ -191,7 +191,7 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
                   {row.method === 'yape' && !yapeReady(settings.yape) && <small className="muted">Para mostrar tu QR de Yape aquí, súbelo en Equipo › Configuración.</small>}
                   {row.method === 'yape' && yapeReady(settings.yape) && due != null && due > 0 && (
                     <Suspense fallback={<p className="muted">Cargando el QR de Yape…</p>}>
-                      <YapePanel yape={settings.yape} amountText={formatPEN(due)} />
+                      <YapePanel yape={settings.yape} amountText={formatPEN(due)} amountCents={due} onMatch={(_, reference) => setRows((rs) => rs.map((x) => (x.key === row.key && !x.reference ? { ...x, reference } : x)))} />
                     </Suspense>
                   )}
                   <input aria-label="Número de operación" placeholder={needsRef ? 'N° de operación (recomendado)' : 'Referencia (opcional)'} value={row.reference} onChange={(e) => update(i, { reference: e.target.value })} />
