@@ -13,6 +13,10 @@ test('el catálogo de componentes pasa axe y funciona', async ({ page }, info) =
   const found: AxeFindings = {};
   await axeScreen(page, 'Catálogo', found);
   await shot('catalogo');
+  // Bloque 206: el logotipo usa Manrope 800 servida por la app (sin internet) y se captura aparte.
+  await expect(page.getByText('Hecho con Facturo')).toBeVisible();
+  expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('800 16px Manrope'); })).toBe(true);
+  await page.locator('.facturo-logo').screenshot({ path: `.cache/capturas/${info.project.name}/9-diseno-marca.png`, animations: 'disabled' });
 
   const precio = page.getByLabel('Precio de venta');
   await precio.fill('12,5');

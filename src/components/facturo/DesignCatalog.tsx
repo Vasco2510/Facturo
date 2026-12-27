@@ -3,6 +3,7 @@ import { PackageOpen, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ConfirmDialog, DataTable, EmptyState, Field, MoneyInput, PageHeader, Section, StatCard, StatusBadge, type Column } from './index';
+import { FacturoLogo, MadeWithFacturo } from '../FacturoLogo';
 import { formatPEN } from '../../domain/money';
 import { STATE_HELP, STATE_NAMES, type StateName } from '../../domain/designTokens';
 
@@ -44,6 +45,12 @@ export function DesignCatalog() {
     <main className="mx-auto flex max-w-4xl flex-col gap-8 p-4">
       <PageHeader title="Catálogo de componentes" description="Componentes de Facturo con cada estado, en los colores del tema." actions={<Button><Plus aria-hidden />Nuevo producto</Button>} />
 
+      <Section title="Marca de Facturo" description="Solo en la puerta de la nube y en la firma; la marca del negocio no cambia.">
+        <div className="flex flex-col items-start gap-4">
+          <FacturoLogo tagline />
+          <MadeWithFacturo />
+        </div>
+      </Section>
       <Section title="Campos" description="Etiqueta, ayuda y error enlazados.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nombre" help="Como lo verá el cliente en el ticket.">{(p) => <Input {...p} defaultValue="Arroz Costeño 1 kg" />}</Field>

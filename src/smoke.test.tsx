@@ -68,6 +68,7 @@ describe('pantallas (render en servidor)', () => {
     expect(login).toContain('¿Quién entra?');
     expect(login).toContain('Dueño');
     expect(login).toContain('sin PIN');
+    expect(login).toContain('Hecho con Facturo');
     expect(login).not.toContain('Cobrar');
     expect(renderToString(createElement(LoginView, { users: [], onLogin: () => {} }))).toContain('No hay usuarios activos');
     // Con sesión del Dueño entra a Inicio (bloque 224): accesos rápidos y los dos botones grandes.
@@ -596,6 +597,10 @@ describe('puerta de la nube (render en servidor)', () => {
     const config = renderToString(createElement(CloudGate, { client: null, configError: 'Falta configurar Supabase: pon VITE_SUPABASE_URL' } as never, inner));
     expect(config).toContain('No se puede usar la nube');
     expect(config).toContain('Falta configurar Supabase');
+    // Bloque 206: la puerta lleva la marca de Facturo (isotipo, nombre, lema) y la firma.
+    expect(config).toContain('facturo-mark');
+    expect(config).toContain('Todo tu negocio en un solo lugar');
+    expect(config).toContain('Hecho con Facturo');
     expect(config).not.toContain('APP-ADENTRO');
 
     expect(gate({})).toContain('Conectando con la nube');

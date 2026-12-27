@@ -1314,3 +1314,13 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 /* Bloque 267: el código dentro de un texto atenuado de los avisos de yapeos usa el color de texto (contraste).*/
 .yape-inbox code { color: var(--text); }
 .yape-heard { margin: 0; font-weight: 600; }
+
+/* Bloque 206: marca de Facturo (solo en la puerta de la nube y en la firma). El isotipo trae sus colores fijos de
+   marca; los textos usan los tokens del tema para leerse en claro y en oscuro. */
+.facturo-logo { display: inline-flex; align-items: center; gap: 0.7rem; }
+.facturo-logo-text { display: flex; flex-direction: column; line-height: 1.1; }
+.facturo-name { font-family: 'Manrope', var(--font); font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; color: var(--text); }
+.facturo-tagline { font-size: 0.85rem; color: var(--muted); }
+.app.gate > header.gate-brand { justify-content: center; background: transparent; box-shadow: none; border: 0; color: var(--text); padding: 1.2rem 1rem 0.4rem; }
+.made-with { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 1.2rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.made-with .facturo-mark { flex: none; }

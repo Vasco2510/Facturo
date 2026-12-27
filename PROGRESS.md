@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 206: Identidad de Facturo
+- Marca del producto en `domain/brand.ts` (`FACTURO_BRAND`, `FACTURO_MARK`, `facturoMarkSvg`): isotipo de un comprobante blanco sobre vino con una «F» azul marino; `public/icon.svg` es ahora ese dibujo (antes, el código de barras verde).
+- `components/FacturoLogo.tsx` (`FacturoLogo`, `FacturoMark`, `MadeWithFacturo`) en la puerta de la nube (`CloudGate`: entrar y crear la cuenta) y la firma «Hecho con Facturo» al pie de «¿Quién entra?». La marca del negocio no cambia.
+- Paquete: `@fontsource/manrope` 6.0.0 (OFL-1.1, nueva licencia condicional en `depsPolicy.ts` y `docs/PAQUETES.md`): la fuente del nombre se sirve desde la app y funciona sin internet; solo `latin-800`, un woff2 de 13 KB que baja donde aparece la marca.
+- Guía en `docs/DISENO.md` § 7; el catálogo `diseno.html` muestra la marca y `e2e/diseno.e2e.ts` comprueba que Manrope cargó y la captura.
+- Pruebas: `npm test` 1689 pasan; e2e `diseno`, `pantallas`, `pin`, `sesion` pasan (axe sin hallazgos nuevos); build OK; lint 0 errores (82 avisos). Sin SQL.
+
 ## 2026-12-27 UTC — Bloque 253 (parte 2): el código del proveedor se aprende al confirmar una línea
 - Sin tabla ni migración nueva: cada factura del almacén (bloque 262) ya guarda la lectura con el código de cada línea y qué producto se confirmó. `intakeMemory` arma además `supplierCodes` (`supplierCodeKey(RUC, código)` → producto): la confirmación más reciente manda (corrige un error), los anulados y los productos borrados no cuentan, y un código de barras no se toma como código del proveedor.
 - Almacén › Pedidos pasa ese mapa al paso a paso (`guidedItems`) y a la plantilla (`intakeForm`): la próxima factura del mismo proveedor une sola la línea por su código (nivel 2 de `matchSupplierLine`, «código … del proveedor, ya asociado»), aunque cambie la descripción; otro proveedor con el mismo código no.

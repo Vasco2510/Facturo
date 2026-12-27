@@ -1051,7 +1051,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     reenviadas (Android: app de reenvío de notificaciones o una mini app propia) a un endpoint con clave; se leen
     nombre, monto y hora, se suman los del día y aparecen en el cierre de caja. Terminado: pruebas del lector de
     notificaciones y del endpoint, guía para el celular en docs.
-206. [todo] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
+206. [hecho 2026-12-27] **Identidad de Facturo.** Logotipo (SVG), paleta de marca, fuente autoalojada con `@fontsource` (funciona sin
     internet) y uso de íconos. Se aplica en el login de la nube, la primera configuración y la firma «Hecho con Facturo»;
     la marca del negocio no cambia. Terminado: prueba de humo, capturas y la guía en `docs/DISENO.md`.
 

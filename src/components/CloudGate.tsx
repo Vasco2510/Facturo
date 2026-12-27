@@ -1,4 +1,5 @@
 import type { CloudAccount } from '../domain/appMenu';
+import { FacturoLogo, MadeWithFacturo } from './FacturoLogo';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   signInToCloud,
@@ -133,12 +134,13 @@ export function CloudGate({
 function Screen({ children }: { children: ReactNode }) {
   return (
     <div className="app gate">
-      <header>
-        <div className="brand">
-          <strong>Facturo</strong>
-        </div>
+      <header className="gate-brand">
+        <FacturoLogo tagline />
       </header>
-      <main>{children}</main>
+      <main>
+        {children}
+        <MadeWithFacturo />
+      </main>
     </div>
   );
 }

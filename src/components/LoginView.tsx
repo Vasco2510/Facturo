@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MadeWithFacturo } from './FacturoLogo';
 import { repo } from '../data';
 import { lockText, loginChoices } from '../domain/login';
 import { needsPinUpgrade, newPinProblem, PIN_HINT } from '../domain/pin';
@@ -98,6 +99,7 @@ export function LoginView({ users, onLogin, recovery }: { users: User[]; onLogin
           </button>
         ))}
       </div>
+      <MadeWithFacturo />
     </section>
   );
 }

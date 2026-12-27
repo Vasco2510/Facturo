@@ -11,6 +11,9 @@ export const CONDITIONAL_LICENSES: Readonly<Record<string, string>> = {
   'MPL-2.0': 'se usa sin modificar sus archivos (copyleft por archivo)',
   'CC-BY-4.0': 'datos con atribución (por ejemplo caniuse-lite)',
   'CC-BY-3.0': 'datos con atribución',
+  // Bloque 206: la fuente de la marca Facturo (@fontsource/manrope). Se incrusta en la app; la fuente no se vende sola
+  // y su aviso de licencia viaja con el paquete.
+  'OFL-1.1': 'fuentes incrustadas en la app, sin venderlas solas y con su aviso de licencia',
 };
 
 /**

@@ -7,7 +7,8 @@ Desde el 2026-12-21 (autorizado por V45C0) un bloque **puede instalar paquetes**
 1. **Para qué.** Una línea en PROGRESS: qué problema resuelve y por qué no basta lo que ya hay.
 2. **Licencia permitida.** La prueba `src/tooling/depsPolicy.test.ts` revisa **todo** `package-lock.json`:
    - Permitidas: MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, Apache-2.0, Unlicense, CC0-1.0, BlueOak-1.0.0, Python-2.0.
-   - Con condición: MPL-2.0 (se usa sin modificar sus archivos), CC-BY-4.0 / CC-BY-3.0 (datos, por ejemplo caniuse-lite).
+   - Con condición: MPL-2.0 (se usa sin modificar sus archivos), CC-BY-4.0 / CC-BY-3.0 (datos, por ejemplo caniuse-lite), OFL-1.1 (fuentes incrustadas, sin
+     venderlas solas: `@fontsource/manrope`, bloque 206).
    - Prohibidas: GPL, AGPL, LGPL, SSPL, BUSL, licencias comerciales y paquetes **sin licencia**.
    Una excepción se agrega a `LICENSE_EXCEPTIONS` en `src/tooling/depsPolicy.ts` con el motivo.
    Hoy (bloque 238): los binarios `@img/sharp-*` (libvips, LGPL-3.0) que trae wrangler → miniflare. Solo de
@@ -33,6 +34,11 @@ analizador en `eslint.config.js`.
 `tailwindcss` 4 y `@tailwindcss/vite` (MIT, `devDependencies`: solo generan CSS al compilar). `clsx` y `tailwind-merge`
 (MIT, `dependencies`: van al celular dentro de `cn()`; hoy 0 KB porque nada lo usa aún, unos 8 KB gzip cuando la
 Etapa V lo use). El CSS sube unos 0.3 KB gzip.
+
+## Fuente de la marca (bloque 206)
+`@fontsource/manrope` (OFL-1.1, `dependencies`): solo el subconjunto latino en peso 800 (`latin-800.css`, un
+`woff2` de 13 KB) para el nombre «Facturo» en el login, la primera configuración y «Hecho con Facturo». Se sirve
+desde la app (funciona sin internet); el navegador lo baja solo donde aparece la marca. La marca del negocio no cambia.
 
 ## Lo único prohibido (V45C0, 2026-12-25)
 **Pagar servicios**: nada que cueste dinero (método de pago, subir de plan, pasar de una cuota gratis, extras de pago).

@@ -130,3 +130,22 @@ Una pantalla con su estructura de siempre:
 2. Si Tailwind lo necesita, va en el `@theme inline` de `src/tailwind.css`. La prueba compara las dos partes.
 3. Se muestra en el catálogo (`components/facturo/DesignCatalog.tsx`), que pasa axe sin hallazgos.
 4. Se documenta en este archivo.
+
+## 7. Marca de Facturo (bloque 206)
+Facturo tiene marca propia, pero **solo aparece en tres lugares**: la puerta de la nube (entrar o crear la cuenta),
+el pie de «¿Quién entra?» y la firma «Hecho con Facturo». El resto de la app usa los colores y el logo del negocio
+(Vitrina › Apariencia), que no cambian.
+
+- **Isotipo:** un comprobante blanco con el borde dentado sobre un cuadrado vino, con una «F» azul marino
+  (`FACTURO_MARK` en `domain/brand.ts`; `public/icon.svg` es el mismo dibujo, lo comprueba `brand.test.ts`).
+  Se lee igual a 16 px (pestaña, firma) y a 512 px (ícono de la app).
+- **Paleta fija de marca:** vino `#6d1a36`, azul marino `#16213e`, plomo `#4b5563`, plomo claro `#e5e7eb`, blanco.
+  Solo el isotipo usa estos colores fijos; los textos del logotipo y de la firma usan `--text` y `--muted` para
+  leerse en claro y en oscuro.
+- **Letra del nombre:** Manrope 800, servida por la app con `@fontsource/manrope` (solo `latin-800`, 13 KB): funciona
+  sin internet. El resto de textos sigue la letra elegida por el negocio.
+- **Componentes:** `FacturoLogo` (isotipo + nombre, `tagline` agrega «Todo tu negocio en un solo lugar»),
+  `FacturoMark` (solo el isotipo, decorativo) y `MadeWithFacturo` (la firma), en `components/FacturoLogo.tsx`.
+- **Íconos:** los de la app siguen siendo lucide (`components/Ico.tsx`); el isotipo no se usa como ícono de acción.
+- **Capturas:** el catálogo `diseno.html` muestra la marca y `e2e/diseno.e2e.ts` comprueba que Manrope cargó y deja
+  `.cache/capturas/<proyecto>/9-diseno-marca.png`.
