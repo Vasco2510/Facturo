@@ -1030,7 +1030,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 261. [hecho 2026-12-27] **Fase 2 · Módulo de análisis de datos.** Pantalla Finanzas › Análisis con al menos: ventas y ticket
     promedio por día (tendencia), margen bruto y productos que más ganan, horas pico (mapa de calor), rotación y
     productos parados, clientes que vieron su compra en vivo. Terminado: dominio con pruebas, prueba de humo, e2e.
-262. [todo] **Fase 3 · Almacén de facturas.** Cada factura escaneada se guarda al momento (foto + lectura de la IA)
+262. [hecho 2026-12-27] **Fase 3 · Almacén de facturas.** Cada factura escaneada se guarda al momento (foto + lectura de la IA)
     como «por procesar»; el dueño la procesa luego producto a producto (paso a paso del bloque 258). Coincidencias
     inteligentes: nombre de la factura ↔ catálogo por palabras, marca, tamaño, códigos del proveedor ya vistos y lo
     que ya se eligió antes. Terminado: pruebas del emparejador y del almacén, e2e de Pedidos.

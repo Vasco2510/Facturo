@@ -9,6 +9,7 @@ import { readAiSettings, type AiSettings } from '../domain/aiSettings';
 import { backend } from './index';
 import { bytesToBase64 } from '../domain/voiceInput';
 import { invoiceFromAi, type InvoiceRead } from '../domain/invoiceCosts';
+import { cleanInvoiceRead } from '../domain/invoiceInbox';
 import type { IntakeOutcome, IntakePort } from '../domain/supplierIntake';
 import { shrinkForAi } from '../settings/resizeLogo';
 
@@ -100,7 +101,25 @@ export async function orderInvoiceText(text: string): Promise<IntakeOutcome<Invo
 }
 
 /** Los tres pasos de `runIntake` con ai-proxy (solo con la nube; en local no hay IA y se llena a mano o se pega texto). */
+/** Llave de la lectura falsa de las pruebas e2e (solo en desarrollo; el build de producción no la incluye). */
+export const E2E_READ_KEY = 'pos-app/e2e-lectura';
+
+function devFakeRead(): InvoiceRead | null {
+  const raw = safeStorage()?.getItem(E2E_READ_KEY);
+  if (!raw) return null;
+  try {
+    return cleanInvoiceRead(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
 export function aiIntakePort(): IntakePort {
+  if (import.meta.env.DEV) {
+    // Bloque 262: el backend local no tiene IA; el e2e del almacén deja aquí la lectura que «devuelve la IA».
+    const fake = devFakeRead();
+    if (fake) return { direct: async () => ({ ok: true, value: fake, via: fake.via }) };
+  }
   if (!aiAvailable()) return {};
   return {
     transcribe: transcribeInvoicePhoto,

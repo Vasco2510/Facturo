@@ -16,6 +16,8 @@ import { PACK_SOURCE_LABEL, unitCosts, type InvoiceRead, type UnitCostLine } fro
 import type { SupplierCodes } from './productMatch';
 import type { PurchaseFormLine } from './purchaseDraft';
 import { productLabel } from './productProfile';
+import { readSupplier, rememberedProduct, type IntakeDone, type IntakeMemory } from './invoiceInbox';
+import { suggestProducts, type ProductSuggestion } from './invoiceSuggest';
 
 export type GuidedFieldId = 'producto' | 'unidades_caja' | 'cantidad' | 'costo';
 export const GUIDED_FIELDS: readonly GuidedFieldId[] = ['producto', 'unidades_caja', 'cantidad', 'costo'];
@@ -57,6 +59,8 @@ export interface GuidedItem {
   step: number;
   state: 'revisando' | 'registrado' | 'omitido';
   warnings: string[];
+  /** Bloque 262: hasta 3 productos que se parecen a la línea (para elegir con un toque). */
+  suggestions: ProductSuggestion[];
 }
 
 const SUMMARY_STEP = GUIDED_FIELDS.length;
@@ -103,6 +107,7 @@ function itemFromLine(l: UnitCostLine, inv: InvoiceRead): GuidedItem {
     step: 0,
     state: 'revisando',
     warnings: l.warnings.filter((w) => w !== quantityNote),
+    suggestions: [],
   };
 }
 
@@ -113,9 +118,57 @@ function countNote(packs: number, loose: number, freeQty: number, pack: number):
   return pack === 1 && !freeQty && !loose ? `${packs} unidades` : `${parts.join(' + ')}`;
 }
 
-/** La factura leída → un producto por línea, listo para revisar campo por campo. */
-export function guidedItems(inv: InvoiceRead, products: Product[], opts: { supplierCodes?: SupplierCodes } = {}): GuidedItem[] {
-  return unitCosts(inv, products, opts).lines.map((l) => itemFromLine(l, inv));
+/**
+ * La factura leída → un producto por línea, listo para revisar campo por campo. Bloque 262: si las reglas no unieron
+ * la línea, se propone el producto que se eligió antes para esa descripción (`memory`), y cada línea trae sus
+ * sugerencias (`suggestProducts`).
+ */
+export function guidedItems(inv: InvoiceRead, products: Product[], opts: { supplierCodes?: SupplierCodes; memory?: IntakeMemory } = {}): GuidedItem[] {
+  const supplier = readSupplier(inv);
+  const ids = new Set(products.map((p) => p.id));
+  return unitCosts(inv, products, opts).lines.map((l) => {
+    let item = itemFromLine(l, inv);
+    const raw = inv.lines[l.index];
+    if (!l.productId && opts.memory) {
+      const r = rememberedProduct(opts.memory, supplier, l.description);
+      if (r && ids.has(r.productId)) {
+        const note = r.sameSupplier ? 'Lo elegiste antes para esta descripción de este proveedor' : 'Lo elegiste antes para esta descripción';
+        item = rederive(withField(item, 'producto', { value: r.productId, suggested: r.productId, note }));
+      }
+    }
+    const suggestions = suggestProducts(l.description, products, { memory: opts.memory, supplier, supplierRuc: inv.supplierRuc, code: raw?.code, supplierCodes: opts.supplierCodes });
+    return { ...item, suggestions };
+  });
+}
+
+/**
+ * Bloque 262: retoma una factura del almacén donde se quedó. Las líneas ya registradas toman la cantidad y el costo
+ * que se guardaron en el borrador (emparejadas por producto, en orden); las omitidas quedan omitidas. Las líneas del
+ * borrador que no salieron de este paso a paso (agregadas en la plantilla) vuelven en `extra` para no perderlas.
+ */
+export function resumeGuided(items: GuidedItem[], done: readonly IntakeDone[], saved: readonly PurchaseFormLine[]): { items: GuidedItem[]; lines: Map<number, PurchaseFormLine>; extra: PurchaseFormLine[] } {
+  const used = new Set<number>();
+  const lines = new Map<number, PurchaseFormLine>();
+  const out = items.map((item) => {
+    const d = done.find((x) => x.index === item.index);
+    if (!d) return item;
+    if (d.state === 'omitido') return { ...item, state: 'omitido' as const };
+    const k = saved.findIndex((l, i) => !used.has(i) && l.productId === d.productId);
+    if (k < 0) return item;
+    used.add(k);
+    const l = saved[k];
+    lines.set(item.index, l);
+    const values: Record<GuidedFieldId, string> = { producto: l.productId, unidades_caja: fieldOf(item, 'unidades_caja').value, cantidad: l.quantity, costo: l.unitCost };
+    const fields = item.fields.map((f) => ({ ...f, value: values[f.id], status: f.value === values[f.id] ? ('confirmado' as const) : ('editado' as const) }));
+    return { ...item, fields, step: SUMMARY_STEP, state: 'registrado' as const };
+  });
+  return { items: out, lines, extra: saved.filter((_, i) => !used.has(i)) };
+}
+
+/** Elegir una sugerencia = corregir el producto con ella (queda «editado» si no era lo propuesto). */
+export function pickSuggestion(item: GuidedItem, productId: string, products: Product[]): { item: GuidedItem } | { error: string } {
+  if (fieldOf(item, 'producto').value === productId) return confirmField(item, 'producto', products);
+  return editField(item, 'producto', productId, products);
 }
 
 const fieldOf = (item: GuidedItem, id: GuidedFieldId) => item.fields.find((f) => f.id === id)!;

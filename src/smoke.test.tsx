@@ -676,7 +676,7 @@ describe('puerta de la nube (render en servidor)', () => {
       via: 'IA (prueba)',
     };
     const noop = () => {};
-    const html = renderToString(createElement(GuidedIntake, { user: 'Dueño', read, header: emptyPurchaseForm('2026-12-26'), photo: null, products, onReview: noop, onTemplate: noop, onBack: noop })).replace(/<!-- -->/g, '');
+    const html = renderToString(createElement(GuidedIntake, { user: 'Dueño', intake: { read, at: '2026-12-26T10:00:00Z', done: [] }, initialDoc: null, header: emptyPurchaseForm('2026-12-26'), photo: null, products, onReview: noop, onTemplate: noop, onBack: noop })).replace(/<!-- -->/g, '');
     for (const t of ['Pasar al inventario', 'CYNKAT S.A.C.', '1. Lo leído en la factura', 'GALLETA KRIS GR 350 RDZ', 'GASEOSA INCA KOLA 500ML X12', 'Producto de tu catálogo', 'Corregir: Producto de tu catálogo', 'Es correcto: Producto de tu catálogo', 'Productos 1–2 de 3', 'Revisar y sumar al inventario (0)'])
       expect(html, t).toContain(t);
     expect(html).not.toContain('OTRA');

@@ -4,6 +4,10 @@
  * las flechas van al campo anterior o siguiente. En el resumen, «Registrar en BD» guarda ese producto en el pedido (en la
  * base de datos) y «Borrar registro» lo quita si luego se ve un error. Al final, «Revisar y sumar al inventario» abre la
  * revisión de siempre (costos y stock en un solo paso, sin duplicar). Lógica: `domain/guidedIntake.ts`.
+ *
+ * Bloque 262: la factura ya está guardada en el almacén con su lectura (`PurchaseIntake`); cada registro u omisión
+ * se anota en ella, así se puede dejar a medias y seguir otro día. Cada línea muestra hasta 3 productos parecidos
+ * (`invoiceSuggest.ts`) para elegir con un toque.
  */
 import { useMemo, useState } from 'react';
 import { repo } from '../../data';
@@ -19,11 +23,13 @@ import {
   itemSummary,
   itemToLine,
   moveStep,
+  pickSuggestion,
+  resumeGuided,
   type GuidedField,
   type GuidedItem,
 } from '../../domain/guidedIntake';
-import type { InvoiceRead } from '../../domain/invoiceCosts';
-import { buildPurchaseDraft, type PurchaseForm, type PurchaseFormLine } from '../../domain/purchaseDraft';
+import { markIntakeLine, type IntakeLineState, type IntakeMemory, type PurchaseIntake } from '../../domain/invoiceInbox';
+import { buildPurchaseDraft, formFromDoc, type PurchaseForm, type PurchaseFormLine } from '../../domain/purchaseDraft';
 import type { PurchaseDoc } from '../../domain/purchaseDocs';
 import { productLabel } from '../../domain/productProfile';
 import { formatPEN, parsePEN } from '../../domain/money';
@@ -33,22 +39,33 @@ import { Ico } from '../Ico';
 
 interface Props {
   user: string;
-  read: InvoiceRead;
+  intake: PurchaseIntake;
+  /** El borrador del almacén donde se va guardando (null si todavía no se guardó). */
+  initialDoc: PurchaseDoc | null;
   /** La plantilla con los datos de la factura (proveedor, número, totales); sus líneas las arma este flujo. */
   header: PurchaseForm;
   photo: string | null;
   products: Product[];
+  /** Lo que se eligió en facturas anteriores. */
+  memory?: IntakeMemory;
   onReview: (doc: PurchaseDoc) => void;
-  onTemplate: () => void;
+  onTemplate: (doc: PurchaseDoc | null) => void;
   onBack: (text?: string) => void;
 }
 
-export function GuidedIntake({ user, read, header, photo, products, onReview, onTemplate, onBack }: Props) {
-  const [items, setItems] = useState<GuidedItem[]>(() => guidedItems(read, products));
-  const [page, setPage] = useState(0);
-  const [doc, setDoc] = useState<PurchaseDoc | null>(null);
+export function GuidedIntake({ user, intake: initialIntake, initialDoc, header, photo, products, memory, onReview, onTemplate, onBack }: Props) {
+  const read = initialIntake.read;
+  const [start] = useState(() => {
+    const base = guidedItems(read, products, { memory });
+    if (!initialDoc) return { items: base, lines: new Map<number, PurchaseFormLine>(), extra: [] as PurchaseFormLine[] };
+    return resumeGuided(base, initialIntake.done, formFromDoc(initialDoc, products).lines);
+  });
+  const [items, setItems] = useState<GuidedItem[]>(start.items);
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(Math.max(0, start.items.findIndex((i) => i.state === 'revisando')) / 2)));
+  const [doc, setDoc] = useState<PurchaseDoc | null>(initialDoc);
+  const [intake, setIntake] = useState<PurchaseIntake>(initialIntake);
   /** Línea del pedido de cada producto registrado, por índice de la factura. */
-  const [lines, setLines] = useState<Map<number, PurchaseFormLine>>(new Map());
+  const [lines, setLines] = useState<Map<number, PurchaseFormLine>>(start.lines);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,15 +73,30 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
   const progress = guidedProgress(items);
   const update = (next: GuidedItem) => setItems((all) => all.map((i) => (i.index === next.index ? next : i)));
 
-  /** Guarda el pedido con las líneas registradas (lo crea con la foto la primera vez). */
-  async function savePedido(nextLines: Map<number, PurchaseFormLine>): Promise<PurchaseDoc> {
-    const ordered = [...nextLines.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+  /** Guarda el pedido con las líneas registradas y lo hecho en la lectura (lo crea con la foto la primera vez). */
+  async function savePedido(nextLines: Map<number, PurchaseFormLine>, nextIntake: PurchaseIntake): Promise<PurchaseDoc> {
+    const ordered = [...[...nextLines.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l), ...start.extra];
     const built = buildPurchaseDraft({ ...header, ...(doc ? { id: doc.id } : {}), lines: ordered });
     if ('error' in built) throw new Error(built.error);
-    const saved = await repo.savePurchaseDraft(built.input, user);
+    const saved = await repo.savePurchaseDraft({ ...built.input, intake: nextIntake }, user);
     if (!doc && photo) await repo.setPurchaseDocPhoto(saved.id, photo, user);
     setDoc(saved);
+    setIntake(nextIntake);
     return saved;
+  }
+
+  /** Omitir o volver a revisar una línea: también queda anotado en el almacén. */
+  async function mark(item: GuidedItem, state: IntakeLineState | null) {
+    setBusy(true);
+    setError(null);
+    try {
+      await savePedido(lines, markIntakeLine(intake, item.index, state));
+      update({ ...item, state: state === 'omitido' ? 'omitido' : 'revisando' });
+    } catch (e) {
+      setError((e as Error).message || 'No se pudo guardar');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function register(item: GuidedItem) {
@@ -74,7 +106,7 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
     setError(null);
     try {
       const next = new Map(lines).set(item.index, r.line);
-      await savePedido(next);
+      await savePedido(next, markIntakeLine(intake, item.index, 'registrado', r.line.productId));
       setLines(next);
       update({ ...item, state: 'registrado' });
     } catch (e) {
@@ -90,7 +122,7 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
     try {
       const next = new Map(lines);
       next.delete(item.index);
-      await savePedido(next);
+      await savePedido(next, markIntakeLine(intake, item.index, null));
       setLines(next);
       update({ ...item, state: 'revisando' });
     } catch (e) {
@@ -103,7 +135,7 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
   return (
     <section className="card guided" aria-labelledby="guided-title">
       <div className="row wrap">
-        <button type="button" onClick={() => onBack(doc ? 'El pedido quedó guardado como borrador con lo registrado.' : undefined)}>
+        <button type="button" onClick={() => onBack(doc ? 'La factura quedó en el almacén con lo registrado: puedes seguir cuando quieras.' : undefined)}>
           <Ico name="atras" /> Volver a los pedidos
         </button>
         <h2 id="guided-title">Pasar al inventario</h2>
@@ -124,6 +156,7 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
             onChange={update}
             onRegister={() => void register(item)}
             onUnregister={() => void unregister(item)}
+            onSkip={(skip) => void mark(item, skip ? 'omitido' : null)}
           />
         ))}
       </div>
@@ -137,7 +170,7 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
         </button>
       </nav>
       <div className="row wrap end">
-        <button type="button" className="link" onClick={onTemplate}>Ver todo en la plantilla</button>
+        <button type="button" className="link" onClick={() => onTemplate(doc)}>Ver todo en la plantilla</button>
         <button type="button" className="primary" disabled={!doc || progress.registered === 0 || busy} onClick={() => doc && onReview(doc)}>
           Revisar y sumar al inventario ({progress.registered})
         </button>
@@ -146,13 +179,14 @@ export function GuidedIntake({ user, read, header, photo, products, onReview, on
   );
 }
 
-function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister }: {
+function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister, onSkip }: {
   item: GuidedItem;
   products: Product[];
   busy: boolean;
   onChange: (i: GuidedItem) => void;
   onRegister: () => void;
   onUnregister: () => void;
+  onSkip: (skip: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -167,13 +201,13 @@ function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister }
 
   return (
     <article className={`guided-card${item.state === 'registrado' ? ' done' : item.state === 'omitido' ? ' skipped' : ''}`} aria-labelledby={titleId}>
-      <header className="guided-read">
+      <div className="guided-read">
         <small className="muted">1. Lo leído en la factura</small>
         <strong id={titleId}>{item.read.description}</strong>
         <span className="muted">
           Cantidad «{item.read.quantity}»{item.read.unit ? ` ${item.read.unit}` : ''}{item.read.amount ? ` · importe ${item.read.amount}` : ''}{item.free ? ' · bonificación' : ''}
         </span>
-      </header>
+      </div>
 
       {item.state === 'registrado' ? (
         <div className="guided-registered" role="status">
@@ -186,7 +220,7 @@ function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister }
       ) : item.state === 'omitido' ? (
         <div className="guided-registered">
           <p className="muted">Omitido: no entra al inventario.</p>
-          <button type="button" onClick={() => onChange({ ...item, state: 'revisando' })}>Revisar otra vez</button>
+          <button type="button" disabled={busy} onClick={() => onSkip(false)}>Revisar otra vez</button>
         </div>
       ) : field ? (
         <div className="guided-field">
@@ -208,6 +242,7 @@ function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister }
                 {field.status !== 'sugerido' && <span className={`badge ${field.status === 'editado' ? 'warn' : ''}`}>{field.status === 'editado' ? 'corregido' : 'confirmado'}</span>}
               </p>
               {field.note && <p className="muted guided-note">{field.status === 'editado' ? `La IA propuso: ${shown(field.id, field.suggested, products)}` : `Propuesto por la IA: ${field.note}`}</p>}
+              {field.id === 'producto' && <Suggestions item={item} products={products} onPick={(id) => apply(pickSuggestion(item, id, products))} />}
             </>
           )}
           {problem && <p className="error" role="alert">{problem}</p>}
@@ -228,7 +263,7 @@ function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister }
             </div>
           )}
           {item.step === 0 && !editing && (
-            <button type="button" className="link" onClick={() => onChange({ ...item, state: 'omitido' })}>Omitir esta línea (no es un producto o no entra)</button>
+            <button type="button" className="link" disabled={busy} onClick={() => onSkip(true)}>Omitir esta línea (no es un producto o no entra)</button>
           )}
         </div>
       ) : (
@@ -247,6 +282,33 @@ function GuidedCard({ item, products, busy, onChange, onRegister, onUnregister }
         </div>
       )}
     </article>
+  );
+}
+
+/** Bloque 262: productos parecidos a la línea, para elegir con un toque. */
+function Suggestions({ item, products, onPick }: { item: GuidedItem; products: Product[]; onPick: (productId: string) => void }) {
+  const current = item.fields[0].value;
+  const list = item.suggestions.filter((s) => s.productId !== current);
+  if (!list.length) return null;
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return (
+    <div className="guided-suggest">
+      <p className="muted">{current ? '¿O es alguno de estos?' : '¿Es alguno de estos?'}</p>
+      <ul>
+        {list.map((s) => {
+          const p = byId.get(s.productId);
+          if (!p) return null;
+          return (
+            <li key={s.productId}>
+              <button type="button" className="chip" onClick={() => onPick(s.productId)}>
+                <strong>{productLabel(p)}</strong>
+                <span className="muted"> · {Math.round(s.score * 100)} % · {s.reasons.join(', ')}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

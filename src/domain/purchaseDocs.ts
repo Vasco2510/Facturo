@@ -16,6 +16,7 @@
 import { productLabel } from './productProfile';
 import { isValidRUC } from './customer';
 import { isValidDay } from './expiry';
+import { cleanIntake, type PurchaseIntake } from './invoiceInbox';
 import { IGV_RATE, formatPEN } from './money';
 import { roundQty } from './scale';
 import type { Cents, Product } from './types';
@@ -88,6 +89,8 @@ export interface PurchaseDoc {
   applied?: { at: string; user: string; movementIds: string[] };
   /** Lo llena el bloque 125 al anular. */
   voided?: { at: string; user: string; reason: string };
+  /** Bloque 262: lo que leyó la IA de la foto y qué líneas ya se procesaron (almacén de facturas). */
+  intake?: PurchaseIntake;
 }
 
 /** Lo que llega de la pantalla: sin estado ni sellos, que pone el repositorio. */
@@ -107,6 +110,8 @@ export interface PurchaseDocInput {
   linesIncludeIgv?: boolean;
   lines?: PurchaseDocLine[];
   note?: string;
+  /** Bloque 262: si no viene, el repositorio conserva la que ya tenía el borrador. */
+  intake?: PurchaseIntake;
 }
 
 /** Por defecto: en una factura las líneas van sin IGV; en boleta y nota de venta, con IGV. */
@@ -168,6 +173,12 @@ export function cleanPurchaseDoc(input: PurchaseDocInput): { error: string } | {
   const note = input.note?.trim() || undefined;
   if (note && note.length > PURCHASE_NOTE_MAX) return { error: `La nota puede tener hasta ${PURCHASE_NOTE_MAX} caracteres` };
   const supplierId = input.supplierId?.trim() || undefined;
+  let intake: PurchaseIntake | undefined;
+  if (input.intake !== undefined) {
+    const c = cleanIntake(input.intake);
+    if (!c) return { error: 'La lectura guardada de la factura no tiene la forma esperada' };
+    intake = c;
+  }
   return {
     doc: {
       type: input.type,
@@ -184,6 +195,7 @@ export function cleanPurchaseDoc(input: PurchaseDocInput): { error: string } | {
       linesIncludeIgv: input.linesIncludeIgv ?? defaultLinesIncludeIgv(input.type),
       lines,
       ...(note ? { note } : {}),
+      ...(intake ? { intake } : {}),
     },
   };
 }

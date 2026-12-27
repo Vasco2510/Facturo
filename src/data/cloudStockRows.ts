@@ -5,6 +5,7 @@
 import type { ActivityEntry, ActivityKind } from '../domain/activity';
 import { isPermissionId, type PermissionId, type Role } from '../domain/permissions';
 import type { PurchaseDoc, PurchaseDocInput, PurchaseDocLine, PurchaseDocStatus, PurchaseDocType } from '../domain/purchaseDocs';
+import { cleanIntake } from '../domain/invoiceInbox';
 import type { SupplierPayMethod, SupplierPayment } from '../domain/payables';
 import type { SupplierReturnReason } from '../domain/supplierReturns';
 import type { MovementType, StockMovement } from '../domain/types';
@@ -109,6 +110,8 @@ export function purchaseDocFromRows(d: CloudRow, lines: CloudRow[], movementIds:
   if (note) doc.note = note;
   if (d.applied_at) doc.applied = { at: isoOf(d.applied_at), user: str(d.applied_by_name) ?? 'Usuario de la nube', movementIds };
   if (d.voided_at) doc.voided = { at: isoOf(d.voided_at), user: str(d.voided_by_name) ?? 'Usuario de la nube', reason: String(d.void_reason ?? '') };
+  const intake = d.intake ? cleanIntake(d.intake) : null;
+  if (intake) doc.intake = intake;
   return doc;
 }
 

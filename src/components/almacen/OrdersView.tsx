@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { repo } from '../../data';
 import { aiIntakePort } from '../../data/aiClient';
 import { GuidedIntake } from './GuidedIntake';
-import type { InvoiceRead } from '../../domain/invoiceCosts';
+import { inboxPending, inboxState, intakeMemory, newIntake, type PurchaseIntake } from '../../domain/invoiceInbox';
 import { localDayKey } from '../../domain/closing';
 import { formatPEN } from '../../domain/money';
 import { PURCHASE_STATUS_LABELS, type PurchaseDoc, type PurchaseDocStatus } from '../../domain/purchaseDocs';
 import { filterPurchaseDocs } from '../../domain/purchaseList';
-import { emptyPurchaseForm, formFromDoc, type PurchaseForm } from '../../domain/purchaseDraft';
+import { buildPurchaseDraft, emptyPurchaseForm, formFromDoc, type PurchaseForm } from '../../domain/purchaseDraft';
 import { INTAKE_STEP_LABELS, intakeForm, orderDetail, orderRows, orderSummary, runIntake, type IntakeResult, type IntakeStepId, type PendingLine } from '../../domain/supplierIntake';
 import type { Product } from '../../domain/types';
 import { resizePurchasePhoto } from '../../settings/resizeLogo';
@@ -20,16 +20,19 @@ const dayText = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slic
 type Screen =
   | { kind: 'lista' }
   | { kind: 'detalle'; doc: PurchaseDoc }
-  | { kind: 'leyendo'; photo: string; step: IntakeStepId | null; result: IntakeResult | null }
+  | { kind: 'leyendo'; photo: string; step: IntakeStepId | null; result: IntakeResult | null; saved: PurchaseDoc | null }
   | { kind: 'editar'; form: PurchaseForm; photo: string | null; pending: PendingLine[]; warnings: string[] }
   | { kind: 'revisar'; doc: PurchaseDoc }
-  | { kind: 'guiado'; read: InvoiceRead; header: PurchaseForm; photo: string; result: IntakeResult };
+  | { kind: 'guiado'; intake: PurchaseIntake; doc: PurchaseDoc | null; header: PurchaseForm; photo: string | null };
 
 /**
  * Almacén › Pedidos (bloque 254): cada pedido que llega con su factura o boleta. «Nuevo pedido» toma la foto, una IA
  * la copia a texto y otra la ordena en productos (`runIntake`); la persona revisa lo identificado en la plantilla, lo
  * guarda como borrador y, al aplicarlo, sube el stock (lo de Cuentas › Comprobantes). La foto queda guardada con el
  * pedido; la lista se puede buscar y cada pedido abre su detalle.
+ *
+ * Bloque 262 (almacén de facturas): apenas se lee, la factura queda guardada como borrador con su foto y su lectura
+ * («Por procesar»), aunque nadie la procese en ese momento; luego se abre y se sigue paso a paso sin volver a leerla.
  */
 export function OrdersView({ user }: { user: string }) {
   const [docs, setDocs] = useState<PurchaseDoc[]>([]);
@@ -43,6 +46,7 @@ export function OrdersView({ user }: { user: string }) {
     repo.listProducts().then(setProducts);
   };
   useEffect(reload, []);
+  const memory = useMemo(() => intakeMemory(docs, new Set(products.map((p) => p.id))), [docs, products]);
 
   const back = (text?: string) => {
     setScreen({ kind: 'lista' });
@@ -67,27 +71,57 @@ export function OrdersView({ user }: { user: string }) {
       setScreen({ kind: 'editar', form: emptyPurchaseForm(today()), photo, pending: [], warnings: ['Este equipo no tiene IA (solo con la nube): llena la plantilla mirando la foto o usa «Pegar texto».'] });
       return;
     }
-    setScreen({ kind: 'leyendo', photo, step: null, result: null });
+    setScreen({ kind: 'leyendo', photo, step: null, result: null, saved: null });
     const result = await runIntake(photo, port, (step) => setScreen((s) => (s.kind === 'leyendo' ? { ...s, step } : s)));
     setScreen((s) => (s.kind === 'leyendo' ? { ...s, step: null, result } : s));
+    const saved = await keepInInbox(photo, result);
+    setScreen((s) => (s.kind === 'leyendo' ? { ...s, saved } : s));
   }
 
-  async function toTemplate(photo: string, result: IntakeResult) {
+  /** Bloque 262: la factura leída se guarda al momento en el almacén (borrador con foto y lectura, sin productos aún). */
+  async function keepInInbox(photo: string, result: IntakeResult): Promise<PurchaseDoc | null> {
+    try {
+      const suppliers = await repo.listSuppliers();
+      const header = result.read ? intakeForm(result.read, products, suppliers, today()).form : emptyPurchaseForm(today());
+      let built = buildPurchaseDraft({ ...header, lines: [] });
+      if ('error' in built) built = buildPurchaseDraft(emptyPurchaseForm(today()));
+      if ('error' in built) throw new Error(built.error);
+      const intake = result.read ? newIntake(result.read, new Date().toISOString()) : undefined;
+      const doc = await repo.savePurchaseDraft({ ...built.input, ...(intake ? { intake } : {}) }, user);
+      await repo.setPurchaseDocPhoto(doc.id, photo, user);
+      return (await repo.getPurchaseDoc(doc.id)) ?? doc;
+    } catch (e) {
+      setError(`No se pudo guardar la factura en el almacén: ${(e as Error).message}`);
+      return null;
+    }
+  }
+
+  /** La plantilla con lo que se unió solo; si la factura ya está en el almacén, edita ese mismo borrador. */
+  async function toTemplate(photo: string | null, intake: PurchaseIntake | null, doc: PurchaseDoc | null) {
     const suppliers = await repo.listSuppliers();
-    if (!result.read) {
-      setScreen({ kind: 'editar', form: emptyPurchaseForm(today()), photo, pending: [], warnings: ['No se pudo leer la foto: llena la plantilla mirándola.'] });
+    if (!intake) {
+      const form = doc ? formFromDoc(doc, products) : emptyPurchaseForm(today());
+      setScreen({ kind: 'editar', form, photo, pending: [], warnings: doc ? [] : ['No se pudo leer la foto: llena la plantilla mirándola.'] });
       return;
     }
-    const r = intakeForm(result.read, products, suppliers, today());
-    setScreen({ kind: 'editar', form: r.form, photo, pending: r.pending, warnings: r.warnings });
+    const r = intakeForm(intake.read, products, suppliers, today());
+    const keep = doc ? formFromDoc(doc, products) : null;
+    const form = keep ? { ...keep, lines: keep.lines.length ? keep.lines : r.form.lines } : r.form;
+    setScreen({ kind: 'editar', form, photo, pending: keep?.lines.length ? [] : r.pending, warnings: r.warnings });
   }
 
   /** Bloque 258: lo leído pasa al inventario producto por producto (2 a la vez), campo por campo. */
-  async function toGuided(photo: string, result: IntakeResult) {
-    if (!result.read) return toTemplate(photo, result);
+  async function toGuided(photo: string | null, intake: PurchaseIntake, doc: PurchaseDoc | null) {
     const suppliers = await repo.listSuppliers();
-    const header = intakeForm(result.read, products, suppliers, today()).form;
-    setScreen({ kind: 'guiado', read: result.read, header: { ...header, lines: [] }, photo, result });
+    const header = doc ? formFromDoc(doc, products) : intakeForm(intake.read, products, suppliers, today()).form;
+    setScreen({ kind: 'guiado', intake: doc?.intake ?? intake, doc, header: { ...header, lines: [] }, photo });
+  }
+
+  /** Abrir una factura del almacén: con su foto, sigue donde se quedó. */
+  async function resume(doc: PurchaseDoc) {
+    if (!doc.intake) return;
+    const photo = doc.hasPhoto ? await repo.getPurchaseDocPhoto(doc.id) : null;
+    await toGuided(photo, doc.intake, doc);
   }
 
   async function edit(doc: PurchaseDoc) {
@@ -96,16 +130,18 @@ export function OrdersView({ user }: { user: string }) {
   }
 
   if (screen.kind === 'guiado') {
-    const { photo, result } = screen;
+    const { photo, intake } = screen;
     return (
       <GuidedIntake
         user={user}
-        read={screen.read}
+        intake={intake}
+        initialDoc={screen.doc}
         header={screen.header}
-        photo={photo}
+        photo={screen.doc ? null : photo}
         products={products}
+        memory={memory}
         onReview={(doc) => setScreen({ kind: 'revisar', doc })}
-        onTemplate={() => void toTemplate(photo, result)}
+        onTemplate={(doc) => void toTemplate(photo, doc?.intake ?? intake, doc)}
         onBack={back}
       />
     );
@@ -139,7 +175,7 @@ export function OrdersView({ user }: { user: string }) {
   }
 
   if (screen.kind === 'leyendo') {
-    const { photo, step, result } = screen;
+    const { photo, step, result, saved } = screen;
     return (
       <section className="card" aria-busy={!result}>
         <div className="row wrap">
@@ -164,16 +200,18 @@ export function OrdersView({ user }: { user: string }) {
               {step && !result && <li className="activo">{INTAKE_STEP_LABELS[step]} <span className="muted">· en curso…</span></li>}
             </ol>
             {result && <IntakeFound result={result} products={products} />}
+            {saved && <p className="ok" role="status">Guardada en el almacén como «{inboxState(saved).label}». Puedes procesarla ahora o después.</p>}
             {result && (
               <div className="row wrap">
                 {result.read && (
-                  <button type="button" className="primary" onClick={() => void toGuided(photo, result)}>
+                  <button type="button" className="primary" onClick={() => void toGuided(photo, saved?.intake ?? newIntake(result.read!, new Date().toISOString()), saved)}>
                     Pasar al inventario paso a paso
                   </button>
                 )}
-                <button type="button" className={result.read ? '' : 'primary'} onClick={() => void toTemplate(photo, result)}>
+                <button type="button" className={result.read ? '' : 'primary'} onClick={() => void toTemplate(photo, saved?.intake ?? (result.read ? newIntake(result.read, new Date().toISOString()) : null), saved)}>
                   {result.read ? 'Revisar en la plantilla' : 'Llenar a mano'}
                 </button>
+                {saved && <button type="button" onClick={() => back('La factura quedó en el almacén, por procesar.')}>Procesar después</button>}
               </div>
             )}
           </div>
@@ -183,7 +221,7 @@ export function OrdersView({ user }: { user: string }) {
   }
 
   if (screen.kind === 'detalle') {
-    return <OrderDetailView doc={screen.doc} products={products} onBack={() => back()} onReview={() => setScreen({ kind: 'revisar', doc: screen.doc })} onEdit={() => void edit(screen.doc)} />;
+    return <OrderDetailView doc={screen.doc} products={products} onBack={() => back()} onReview={() => setScreen({ kind: 'revisar', doc: screen.doc })} onEdit={() => void edit(screen.doc)} onResume={() => void resume(screen.doc)} />;
   }
 
   return (
@@ -277,10 +315,11 @@ export function OrdersList({ docs, onOpen }: { docs: PurchaseDoc[]; onOpen: (d: 
   const byId = new Map(list.map((d) => [d.id, d]));
   const rows = orderRows(list);
   const sum = orderSummary(docs);
+  const inbox = inboxPending(docs);
   return (
     <>
       <p className="muted" role="status">
-        {sum.count} {sum.count === 1 ? 'pedido' : 'pedidos'} · {sum.waiting} · Ingresado al inventario: <strong>{formatPEN(sum.appliedCents)}</strong>
+        {sum.count} {sum.count === 1 ? 'pedido' : 'pedidos'} · {inbox ? <strong>{inbox === 1 ? '1 factura por procesar' : `${inbox} facturas por procesar`}</strong> : sum.waiting} · Ingresado al inventario: <strong>{formatPEN(sum.appliedCents)}</strong>
       </p>
       <div className="row wrap">
         <label className="field">Buscar <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Proveedor, RUC o F001-123" /></label>
@@ -296,7 +335,9 @@ export function OrdersList({ docs, onOpen }: { docs: PurchaseDoc[]; onOpen: (d: 
         <p className="muted">Ningún pedido coincide con la búsqueda.</p>
       ) : (
         <ul className="orders-list">
-          {rows.map((r) => (
+          {rows.map((r) => {
+            const st = inboxState(byId.get(r.id)!);
+            return (
             <li key={r.id}>
               <button type="button" className="orders-row" onClick={() => onOpen(byId.get(r.id)!)}>
                 <span className="orders-row-main">
@@ -305,11 +346,12 @@ export function OrdersList({ docs, onOpen }: { docs: PurchaseDoc[]; onOpen: (d: 
                 </span>
                 <span className="orders-row-side">
                   <strong>{formatPEN(r.totalCents)}</strong>
-                  <span className={r.status === 'borrador' ? 'badge warn' : r.status === 'anulado' ? 'badge err' : 'badge'}>{r.inStock ? 'En inventario' : r.statusLabel}</span>
+                  <span className={r.status === 'borrador' ? 'badge warn' : r.status === 'anulado' ? 'badge err' : 'badge'}>{st.label}</span>
                 </span>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </>
@@ -317,7 +359,7 @@ export function OrdersList({ docs, onOpen }: { docs: PurchaseDoc[]; onOpen: (d: 
 }
 
 /** El detalle de un pedido: foto, datos, productos y qué se puede hacer según su estado. */
-function OrderDetailView({ doc, products, onBack, onReview, onEdit }: { doc: PurchaseDoc; products: Product[]; onBack: () => void; onReview: () => void; onEdit: () => void }) {
+function OrderDetailView({ doc, products, onBack, onReview, onEdit, onResume }: { doc: PurchaseDoc; products: Product[]; onBack: () => void; onReview: () => void; onEdit: () => void; onResume: () => void }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [zoom, setZoom] = useState(false);
   useEffect(() => {
@@ -374,8 +416,10 @@ function OrderDetailView({ doc, products, onBack, onReview, onEdit }: { doc: Pur
             </table>
           </div>
           {d.lines.length === 0 && <p className="muted">Este pedido todavía no tiene productos.</p>}
+          {doc.intake && doc.status === 'borrador' && <p className="muted">Almacén: {inboxState(doc).label}. Leída por {doc.intake.read.via}.</p>}
           <div className="row wrap">
-            {doc.status === 'borrador' && <button type="button" className="primary" onClick={onReview}>Revisar y sumar al inventario</button>}
+            {doc.intake && doc.status === 'borrador' && <button type="button" className="primary" onClick={onResume}>{inboxState(doc).processed ? 'Seguir producto a producto' : 'Procesar producto a producto'}</button>}
+            {doc.status === 'borrador' && <button type="button" className={doc.intake ? '' : 'primary'} disabled={doc.lines.length === 0} onClick={onReview}>Revisar y sumar al inventario</button>}
             {doc.status === 'borrador' && <button type="button" onClick={onEdit}>Editar</button>}
             {doc.status !== 'borrador' && <button type="button" onClick={onReview}>Ver la revisión{doc.status === 'aplicado' ? ' o anular' : ''}</button>}
           </div>

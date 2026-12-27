@@ -41,7 +41,7 @@ function reject(m: string): never {
 
 export const STOCK_FUNCTIONS = [
   'add_stock_movement', 'register_receipt', 'register_waste', 'return_to_supplier', 'apply_category_count', 'bulk_change_prices', 'apply_suggested_prices',
-  'apply_import', 'save_purchase_draft', 'delete_purchase_draft', 'set_purchase_doc_photo', 'apply_purchase_doc', 'void_purchase_doc',
+  'apply_import', 'save_purchase_draft', 'delete_purchase_draft', 'set_purchase_doc_photo', 'set_purchase_intake', 'apply_purchase_doc', 'void_purchase_doc',
   'register_supplier_payment', 'team_members', 'save_team_member', 'deactivate_team_member', 'set_user_pin', 'check_my_pin',
   'authorize_action', 'save_team_invite', 'cancel_team_invite', 'claim_business_owner', 'quick_register_product', 'quick_register_product_via',
 ];
@@ -136,6 +136,7 @@ export class FakeStock {
       case 'save_purchase_draft': return this.saveDraft(a);
       case 'delete_purchase_draft': return this.deleteDraft(a);
       case 'set_purchase_doc_photo': return this.setPhoto(a);
+      case 'set_purchase_intake': return this.setIntake(a);
       case 'apply_purchase_doc': return this.applyDoc(a);
       case 'void_purchase_doc': return this.voidDoc(a);
       case 'register_supplier_payment': return this.payment(a);
@@ -311,6 +312,17 @@ export class FakeStock {
     ((x.lines as CloudRow[]) ?? []).forEach((l, i) => this.t('purchase_doc_lines').push({
       doc_id: d.id, position: i + 1, product_id: l.product_id, quantity: l.quantity, unit_cost_cents: l.unit_cost_cents, amount_cents: l.amount_cents ?? null,
     }));
+    return d;
+  }
+
+  /** Bloque 262 (0040): la lectura de la factura de un borrador. */
+  private setIntake(a: Record<string, unknown>): CloudRow {
+    const d = this.docRow(a.p_id);
+    if (d.status !== 'borrador') reject(`El comprobante ya está ${d.status}: no se puede editar`);
+    const x = a.p_intake;
+    if (x === null || typeof x !== 'object' || Array.isArray(x)) reject('Lectura de factura inválida');
+    if (JSON.stringify(x).length > 200_000) reject('La lectura de la factura es demasiado grande');
+    d.intake = structuredClone(x);
     return d;
   }
 

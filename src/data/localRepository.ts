@@ -590,7 +590,7 @@ export class LocalRepository implements PosRepository {
       if (i < 0) throw new PosError('Comprobante no encontrado');
       const prev = s.purchaseDocs[i];
       if (prev.status !== 'borrador') throw new PosError(`El comprobante ya está ${prev.status}: no se puede editar`);
-      s.purchaseDocs[i] = { ...r.doc, id: prev.id, hasPhoto: prev.hasPhoto, status: 'borrador', createdAt: prev.createdAt, createdBy: prev.createdBy, updatedAt: at };
+      s.purchaseDocs[i] = { ...(prev.intake ? { intake: prev.intake } : {}), ...r.doc, id: prev.id, hasPhoto: prev.hasPhoto, status: 'borrador', createdAt: prev.createdAt, createdBy: prev.createdBy, updatedAt: at };
       this.save(s);
       return structuredClone(s.purchaseDocs[i]);
     }

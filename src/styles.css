@@ -1200,6 +1200,12 @@ code { overflow-wrap: anywhere; }
 .guided-label { margin: 0; font-weight: 700; font-size: 1.05rem; }
 .guided-value { margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 1.35rem; overflow-wrap: anywhere; }
 .guided-note { margin: 0; font-size: 0.9rem; }
+/* Bloque 262: productos parecidos a la línea de la factura, para elegir con un toque */
+.guided-suggest { display: grid; gap: 0.35rem; }
+.guided-suggest p { margin: 0; font-size: 0.9rem; }
+.guided-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.guided-suggest .chip { width: 100%; text-align: left; min-height: 44px; padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2, var(--card)); color: var(--text); }
+.guided-suggest .chip:hover { border-color: var(--primary); }
 .guided-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
 .guided-actions .icon-btn { display: inline-grid; place-items: center; min-height: max(48px, var(--tap)); border-radius: var(--radius-btn); }
 .guided-actions .icon-btn .ico { width: 1.5em; height: 1.5em; }

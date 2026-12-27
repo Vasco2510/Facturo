@@ -209,6 +209,23 @@ describe.each(harnesses)('Contrato del inventario y las compras: $name', (h) => 
     await rejects(repo.savePurchaseDraft({ type: 'factura', supplierRuc: '123' }, USER), 'El RUC tiene 11 dígitos');
   });
 
+  it('bloque 262: la lectura de la factura se guarda con el borrador y se conserva al editarlo sin ella', async () => {
+    const repo = h.make();
+    const p1 = await repo.saveProduct(product(), USER);
+    const read = { supplierName: 'Distribuidora SAC', supplierRuc: RUC, pricesIncludeIgv: true, lines: [{ description: 'ARROZ CONTRATO 1KG', quantity: 2, amountCents: 800 }, { description: 'BOLSA', quantity: 1 }], via: 'IA (prueba)' };
+    const d = await repo.savePurchaseDraft({ type: 'factura', supplierRuc: RUC, intake: { read, at: '2026-12-17T15:00:00.000Z', done: [] } }, USER);
+    expect(d.intake?.read.lines.map((l) => l.description)).toEqual(['ARROZ CONTRATO 1KG', 'BOLSA']);
+    const done = [{ index: 0, state: 'registrado' as const, productId: p1.id }, { index: 1, state: 'omitido' as const }];
+    await repo.savePurchaseDraft({ id: d.id, type: 'factura', supplierRuc: RUC, lines: [{ productId: p1.id, quantity: 2, unitCostCents: 400 }], intake: { read, at: '2026-12-17T15:00:00.000Z', done } }, USER);
+    expect((await repo.getPurchaseDoc(d.id))?.intake?.done).toEqual(done);
+    // La plantilla guarda sin `intake`: la lectura y lo hecho se quedan.
+    await repo.savePurchaseDraft({ id: d.id, type: 'factura', supplierRuc: RUC, note: 'revisado', lines: [{ productId: p1.id, quantity: 2, unitCostCents: 400 }] }, USER);
+    const again = await repo.getPurchaseDoc(d.id);
+    expect(again?.note).toBe('revisado');
+    expect(again?.intake?.done).toEqual(done);
+    await rejects(repo.savePurchaseDraft({ id: d.id, type: 'factura', intake: { read, at: 'ayer', done: [] } }, USER), 'lectura guardada');
+  });
+
   it('pagos a proveedores: parciales hasta el saldo, en efectivo sale de la caja', async () => {
     const repo = h.make();
     const p1 = await repo.saveProduct(product({ stock: 0 }), USER);

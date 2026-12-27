@@ -813,6 +813,8 @@ export class SupabaseRepository implements PosRepository {
       if (prev.status !== 'borrador') throw new PosError(`El comprobante ya está ${prev.status}: no se puede editar`);
     }
     const row = (await this.rpc('save_purchase_draft', { p_doc: purchaseDraftArg(input.id, r.doc) })) as CloudRow;
+    // Bloque 262: la lectura de la factura va aparte (0040); si no viene, la columna queda como estaba.
+    if (r.doc.intake) await this.rpc('set_purchase_intake', { p_id: String(row.id), p_intake: r.doc.intake });
     return this.mustDoc(String(row.id));
   }
 
