@@ -82,7 +82,7 @@ export function OrdersView({ user }: { user: string }) {
   async function keepInInbox(photo: string, result: IntakeResult): Promise<PurchaseDoc | null> {
     try {
       const suppliers = await repo.listSuppliers();
-      const header = result.read ? intakeForm(result.read, products, suppliers, today()).form : emptyPurchaseForm(today());
+      const header = result.read ? intakeForm(result.read, products, suppliers, today(), { supplierCodes: memory.supplierCodes }).form : emptyPurchaseForm(today());
       let built = buildPurchaseDraft({ ...header, lines: [] });
       if ('error' in built) built = buildPurchaseDraft(emptyPurchaseForm(today()));
       if ('error' in built) throw new Error(built.error);
@@ -104,7 +104,7 @@ export function OrdersView({ user }: { user: string }) {
       setScreen({ kind: 'editar', form, photo, pending: [], warnings: doc ? [] : ['No se pudo leer la foto: llena la plantilla mirándola.'] });
       return;
     }
-    const r = intakeForm(intake.read, products, suppliers, today());
+    const r = intakeForm(intake.read, products, suppliers, today(), { supplierCodes: memory.supplierCodes });
     const keep = doc ? formFromDoc(doc, products) : null;
     const form = keep ? { ...keep, lines: keep.lines.length ? keep.lines : r.form.lines } : r.form;
     setScreen({ kind: 'editar', form, photo, pending: keep?.lines.length ? [] : r.pending, warnings: r.warnings });
@@ -113,7 +113,7 @@ export function OrdersView({ user }: { user: string }) {
   /** Bloque 258: lo leído pasa al inventario producto por producto (2 a la vez), campo por campo. */
   async function toGuided(photo: string | null, intake: PurchaseIntake, doc: PurchaseDoc | null) {
     const suppliers = await repo.listSuppliers();
-    const header = doc ? formFromDoc(doc, products) : intakeForm(intake.read, products, suppliers, today()).form;
+    const header = doc ? formFromDoc(doc, products) : intakeForm(intake.read, products, suppliers, today(), { supplierCodes: memory.supplierCodes }).form;
     setScreen({ kind: 'guiado', intake: doc?.intake ?? intake, doc, header: { ...header, lines: [] }, photo });
   }
 

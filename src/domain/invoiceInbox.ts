@@ -10,6 +10,7 @@
 import { MAX_INVOICE_LINES, MAX_PACK_UNITS, type InvoiceRead, type InvoiceReadLine } from './invoiceCosts';
 import type { PurchaseDoc } from './purchaseDocs';
 import { foldText } from './search';
+import { supplierCodeKey, type SupplierCodes } from './productMatch';
 
 export type IntakeLineState = 'registrado' | 'omitido';
 
@@ -169,6 +170,11 @@ export const descriptionKey = (description: string) => foldText(description).rep
 export interface IntakeMemory {
   bySupplier: ReadonlyMap<string, string>;
   byDescription: ReadonlyMap<string, string>;
+  /**
+   * Bloque 253 (parte 2): códigos del proveedor aprendidos al confirmar líneas, `supplierCodeKey(RUC, código)` →
+   * producto. Si la misma clave se confirmó con productos distintos, manda la confirmación más reciente (corrige).
+   */
+  supplierCodes: SupplierCodes;
 }
 
 export const memoryKey = (supplier: string, description: string) => `${supplier}|${descriptionKey(description)}`;
@@ -183,6 +189,7 @@ export const readSupplier = (read: Pick<InvoiceRead, 'supplierRuc' | 'supplierNa
 export function intakeMemory(docs: PurchaseDoc[], productIds?: ReadonlySet<string>): IntakeMemory {
   const bySupplier = new Map<string, string>();
   const byDescription = new Map<string, string | null>();
+  const supplierCodes = new Map<string, string>();
   const ordered = docs.filter((d) => d.intake && d.status !== 'anulado').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   for (const d of ordered) {
     const intake = d.intake!;
@@ -192,6 +199,9 @@ export function intakeMemory(docs: PurchaseDoc[], productIds?: ReadonlySet<strin
       if (productIds && !productIds.has(done.productId)) continue;
       const line = intake.read.lines[done.index];
       if (!line) continue;
+      const ruc = (intake.read.supplierRuc || d.supplierRuc || '').trim();
+      const code = (line.code ?? '').trim();
+      if (ruc && code && !isGtinLike(code)) supplierCodes.set(supplierCodeKey(ruc, code), done.productId);
       const desc = descriptionKey(line.description);
       if (!desc) continue;
       if (supplier) bySupplier.set(`${supplier}|${desc}`, done.productId);
@@ -201,10 +211,15 @@ export function intakeMemory(docs: PurchaseDoc[], productIds?: ReadonlySet<strin
   }
   const clean = new Map<string, string>();
   for (const [k, v] of byDescription) if (v) clean.set(k, v);
-  return { bySupplier, byDescription: clean };
+  return { bySupplier, byDescription: clean, supplierCodes };
 }
 
-export const EMPTY_MEMORY: IntakeMemory = { bySupplier: new Map(), byDescription: new Map() };
+export const EMPTY_MEMORY: IntakeMemory = { bySupplier: new Map(), byDescription: new Map(), supplierCodes: new Map() };
+
+/** Un código de barras (8, 12, 13 o 14 dígitos) no es «código del proveedor»: ese se une por el código de barras. */
+function isGtinLike(code: string): boolean {
+  return /^(\d{8}|\d{12,14})$/.test(code);
+}
 
 /** El producto que se eligió antes para esta línea, y si fue con este mismo proveedor. */
 export function rememberedProduct(memory: IntakeMemory, supplier: string, description: string): { productId: string; sameSupplier: boolean } | null {

@@ -963,7 +963,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 252. [necesita a V45C0: pago — certificado digital u OSE/PSE, ambos con costo] **Boletas con valor legal.** Con el RUC real del
     negocio: certificado digital propio (SEE del contribuyente) o un OSE/PSE, alta en SUNAT de la emisión electrónica, quitar
     el sello de prueba (`BOLETA_CONFIG.test = false`), serie propia. Decidir proveedor y pagarlo es de V45C0.
-253. [todo] **Unir las líneas del proveedor con los productos de Facturo, por orden de confianza.** (Parte 1 hecha el 2026-12-25: `domain/productMatch.ts` con los niveles 1, 3 y 4, el 2 recibe el mapa por parámetro, y el lector con esta cuenta de Claude: skill `/leer-facturas` + «abre la lectura (.json)». Falta guardar los códigos del proveedor —migración y SQL— y aprenderlos al confirmar una línea.) Pedido de V45C0 el 2026-12-25
+253. [hecho 2026-12-27] **Unir las líneas del proveedor con los productos de Facturo, por orden de confianza.** (Parte 1 hecha el 2026-12-25: `domain/productMatch.ts` con los niveles 1, 3 y 4, el 2 recibe el mapa por parámetro, y el lector con esta cuenta de Claude: skill `/leer-facturas` + «abre la lectura (.json)». Parte 2 hecha el 2026-12-27: los códigos se aprenden de las facturas del almacén ya confirmadas, sin migración.) Pedido de V45C0 el 2026-12-25
     («COCA COLA 500 ML.», «COCA COLA PET 0.5 LT.», «GASEOSA COCA COLA 500ML» pueden ser el mismo producto o no). Orden:
     1) código de barras GTIN/EAN (ya existe: `barcode` y `altBarcodes`); 2) código del proveedor ya asociado (NUEVO: se
     guarda RUC del proveedor + su código → producto cuando la persona confirma una línea, y la próxima factura lo une

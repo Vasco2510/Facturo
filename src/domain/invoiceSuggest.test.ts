@@ -126,6 +126,34 @@ describe('almacén de facturas: lectura guardada, estado y memoria', () => {
   });
 });
 
+describe('códigos del proveedor aprendidos al confirmar (bloque 253, parte 2)', () => {
+  const confirmed = (id: string, updatedAt: string, code: string, productId: string, status: PurchaseDoc['status'] = 'borrador', supplierRuc = RUC) =>
+    doc({ id, status, updatedAt, intake: { read: read([{ description: 'KOLA AMAR 500', code, quantity: 1 }], { supplierRuc }), at: updatedAt, done: [{ index: 0, state: 'registrado', productId }] } });
+
+  it('RUC + código → producto; la confirmación más reciente corrige; anulados y códigos de barras no cuentan', () => {
+    const m = intakeMemory([
+      confirmed('1', '2026-12-20T10:00:00Z', 'ik-500', '1'),
+      confirmed('2', '2026-12-21T10:00:00Z', 'IK-500', '4'),
+      confirmed('3', '2026-12-22T10:00:00Z', 'DT-800', '6', 'anulado'),
+      confirmed('4', '2026-12-22T10:00:00Z', '7750182000013', '3'),
+    ]);
+    expect([...m.supplierCodes]).toEqual([[`${RUC}|IK-500`, '4']]);
+    expect(intakeMemory([confirmed('1', '2026-12-20T10:00:00Z', 'IK-500', 'borrado')], new Set(['4'])).supplierCodes.size).toBe(0);
+  });
+
+  it('la próxima factura del mismo proveedor une sola la línea por su código, aunque el nombre cambie', () => {
+    const memory = intakeMemory([confirmed('1', '2026-12-20T10:00:00Z', 'IK-500', '4')]);
+    const next = read([{ description: 'GASEOSA AMARILLA PET', code: 'ik-500', quantity: 12 }]);
+    const [item] = guidedItems(next, CATALOG, { memory, supplierCodes: memory.supplierCodes });
+    const producto = (it: GuidedItem) => it.fields.find((f) => f.id === 'producto')!.value;
+    expect(producto(item)).toBe('4');
+    expect(item.fields.find((f) => f.id === 'producto')!.note).toMatch(/ya asociado/);
+    // Otro proveedor con el mismo código no se une por código.
+    const other = guidedItems(read([{ description: 'GASEOSA AMARILLA PET', code: 'IK-500', quantity: 12 }], { supplierRuc: '20999999999' }), CATALOG, { supplierCodes: memory.supplierCodes });
+    expect(producto(other[0])).not.toBe('4');
+  });
+});
+
 describe('paso a paso con memoria, sugerencias y retomar', () => {
   const ok = (x: { item: GuidedItem } | { error: string }) => {
     if ('error' in x) throw new Error(x.error);

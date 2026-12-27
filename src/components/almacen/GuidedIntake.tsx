@@ -56,7 +56,7 @@ interface Props {
 export function GuidedIntake({ user, intake: initialIntake, initialDoc, header, photo, products, memory, onReview, onTemplate, onBack }: Props) {
   const read = initialIntake.read;
   const [start] = useState(() => {
-    const base = guidedItems(read, products, { memory });
+    const base = guidedItems(read, products, { memory, supplierCodes: memory?.supplierCodes });
     if (!initialDoc) return { items: base, lines: new Map<number, PurchaseFormLine>(), extra: [] as PurchaseFormLine[] };
     return resumeGuided(base, initialIntake.done, formFromDoc(initialDoc, products).lines);
   });

@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 253 (parte 2): el código del proveedor se aprende al confirmar una línea
+- Sin tabla ni migración nueva: cada factura del almacén (bloque 262) ya guarda la lectura con el código de cada línea y qué producto se confirmó. `intakeMemory` arma además `supplierCodes` (`supplierCodeKey(RUC, código)` → producto): la confirmación más reciente manda (corrige un error), los anulados y los productos borrados no cuentan, y un código de barras no se toma como código del proveedor.
+- Almacén › Pedidos pasa ese mapa al paso a paso (`guidedItems`) y a la plantilla (`intakeForm`): la próxima factura del mismo proveedor une sola la línea por su código (nivel 2 de `matchSupplierLine`, «código … del proveedor, ya asociado»), aunque cambie la descripción; otro proveedor con el mismo código no.
+- Pruebas: `npm test` 1687 pasan (2 nuevas); e2e `pedidos` 8 pasan; build OK; lint 0 errores (82 avisos). Sin SQL.
+
 ## 2026-12-27 UTC — Bloque 267 (Etapa Z, fase 8): escuchar los yapeos
 - Investigación: Yape no tiene API para cuentas de personas ni texto de notificación publicado; lo viable es reenviar la notificación de Android con una app de automatización (MacroDroid gratis: disparador «Notificación recibida» de Yape → acción «Solicitud HTTP»). Guía: `docs/YAPE-AVISOS.md`.
 - `domain/yapeInbox.ts` (puro): `parseYapeNotification` (monto «S/ 12.50», «S/.8», «S/ 1,250.50», «3,50»; nombre en varias redacciones; código de seguridad; descarta solicitudes de pago, yapeos enviados y publicidad), `forwardedText` (JSON {text,title}/{mensaje} o texto plano), `isDuplicate` (mismo aviso < 3 min), `addYapeo` (40 días, tope 3000), `yapeInboxApi` (`POST /api/yapeos` crea el buzón solo desde la app → id + token guardado como SHA-256; `POST /api/yapeos/<id>` del celular con `Bearer` o `?clave=`; `GET ?desde=`), `yapeosOfDay`, `yapeReconcile`, `matchingYapeo`, `yapeoReference`.
