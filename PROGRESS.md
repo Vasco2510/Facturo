@@ -3,6 +3,11 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-27 UTC — Bloque 269 (Etapa AA, fase 2): configurar y probar el lector
+- `domain/wedgeScanner.ts` `diagnoseScan(teclas, config)`: qué leyó, con qué terminó (Enter/Tab/nada), ms entre teclas (promedio y máximo), si Facturo lo reconoce, si el código de producto es válido (`isValidGS1`) y avisos: escrito a mano, lector lento → margen sugerido, final distinto → lo recomienda, código más corto que el mínimo, signos raros (otro idioma de teclado), Bloq Mayús, dígito de control que no cuadra. `suggest` = los cambios a aplicar.
+- `admin/ScannerSettings.tsx` en Equipo › Configuración (este equipo, `pos-app/scanner`): escuchar en toda la app, final, largo mínimo, pausa máxima, fin sin teclas (solo «Sin final»); «Probar lector» (campo `data-scan-field`, así la prueba no abre la consulta de precio) con el diagnóstico y «Usar lo recomendado». Al guardar, la escucha global relee la configuración (`SCANNER_CHANGED_EVENT`).
+- Pruebas: 7 del diagnóstico (19 en `wedgeScanner.test.ts`), prueba de humo de la tarjeta, e2e «probar el lector» (Enter → todo bien y código válido; Tab → «Usar lo recomendado» lo deja en Tab) en pc claro y oscuro con axe sin hallazgos. `npm test` 1709 pasan; build OK; lint 0 errores (82 avisos). Sin SQL (es de cada equipo).
+
 ## 2026-12-27 UTC — Bloque 268 (Etapa AA, fase 1): el lector de pistola o de mesa se oye en toda la app
 - Pedido de V45C0: integrar un lector de código de barras de pistola o de mesa en una PC, con la app web. Plan en 3 fases (268 detector y destinos, 269 configurar y probar, 270 lectores por puerto serie + guía).
 - `domain/wedgeScanner.ts` (puro): el lector «escribe como teclado»; `createWedgeDetector` separa lector de persona por la velocidad (promedio ≤ 50 ms entre teclas y ninguna pausa de más del doble; una persona va a 80–300 ms), final Enter (o Tab / sin final, por equipo), largo mínimo 6; recorta del principio lo que una persona escribió justo antes; `normalizeScanner` para lo guardado en `pos-app/scanner`.

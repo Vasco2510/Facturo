@@ -8,6 +8,7 @@ import { ScaleEditor } from './ScaleEditor';
 import { AssistantSettings } from './AssistantSettings';
 import { OpenAccessCard } from './OpenAccessCard';
 import { ScanSoundSettings } from './ScanSoundSettings';
+import { ScannerSettingsCard } from './ScannerSettings';
 import { RememberSessionSettings } from './RememberSessionSettings';
 import { LOOKUP_NOTICE } from '../../domain/productLookup';
 import { cleanYape, YAPE_NOTICE } from '../../domain/yapeQr';
@@ -143,6 +144,7 @@ export function SettingsView() {
       </div>
     </form>
     <YapeInboxSettings />
+    <ScannerSettingsCard />
     <ScanSoundSettings />
     <RememberSessionSettings />
     <AssistantSettings />

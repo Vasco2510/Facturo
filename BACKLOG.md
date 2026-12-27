@@ -1062,7 +1062,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     el campo donde cayó el código queda como estaba y el Enter no «toca» botones. Durante el cobro avisa en vez de
     agregar. Fuera de esas pantallas abre una consulta de precio con «Vender». Terminado: pruebas del detector, prueba
     de humo, e2e que simula un lector (teclas a 5 ms) con el foco en un botón y en otro campo.
-269. [todo] **Fase 2 · Configurar y probar el lector.** Equipo › Configuración › Lector de código de barras (en este
+269. [hecho 2026-12-27] **Fase 2 · Configurar y probar el lector.** Equipo › Configuración › Lector de código de barras (en este
     equipo): final Enter/Tab/ninguno, largo mínimo, velocidad; «Probar lector» con diagnóstico (qué final mandó, ms entre
     teclas, código válido o no, letras cambiadas por el idioma del teclado). Terminado: pruebas del diagnóstico, e2e.
 270. [todo] **Fase 3 · Lectores de mesa por puerto serie y guía.** Web Serial (Chrome/Edge en PC) para lectores en modo

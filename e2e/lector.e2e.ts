@@ -71,3 +71,36 @@ test('el lector llega a la pantalla abierta desde donde esté el foco', async ({
   expect(found).toEqual({});
   expect(errors).toEqual([]);
 });
+
+test('probar el lector en Equipo › Configuración y usar lo recomendado', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('celular'), 'El lector de pistola o de mesa va en una PC');
+  const errors = collectPageErrors(page);
+  await enterAsOwner(page);
+  await goTo(page, 'Equipo', 'Configuración');
+  const card = page.getByRole('region', { name: 'Lector de código de barras (pistola o de mesa)' });
+  await card.scrollIntoViewIfNeeded();
+  const probe = card.getByLabel('Prueba del lector: lee un código aquí');
+  await probe.click();
+  await scan(page, ARROZ);
+  const diag = card.locator('.scanner-diag');
+  await expect(diag).toContainText(`Leído: ${ARROZ}`);
+  await expect(diag).toContainText('terminó con Enter');
+  await expect(diag).toContainText('Código de producto válido.');
+  // El código de la prueba no abre la consulta de precio.
+  await expect(page.getByRole('dialog', { name: 'Consulta de precio' })).toHaveCount(0);
+  const found: AxeFindings = {};
+  await axeScreen(page, 'Probar lector', found);
+  await card.screenshot({ path: `.cache/capturas/${info.project.name}/6c-equipo-lector.png`, animations: 'disabled' });
+
+  // Un lector programado con Tab: lo detecta y lo deja configurado con un toque.
+  await probe.click();
+  await page.keyboard.type(AZUCAR, { delay: 5 });
+  await page.keyboard.press('Tab');
+  await expect(diag).toContainText('terminó con Tab');
+  await card.getByRole('button', { name: 'Usar lo recomendado' }).click();
+  await expect(card.getByRole('status').filter({ hasText: 'Se aplicó lo recomendado' })).toBeVisible();
+  await expect(card.getByLabel('El lector termina con')).toHaveValue('tab');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pos-app/scanner') ?? '{}').suffix)).toBe('tab');
+  expect(found).toEqual({});
+  expect(errors).toEqual([]);
+});

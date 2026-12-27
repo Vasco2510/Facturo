@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCANNER, cleanScannedCode, createWedgeDetector, normalizeScanner, type KeyStroke, type ScanStep } from './wedgeScanner';
+import { DEFAULT_SCANNER, cleanScannedCode, createWedgeDetector, diagnoseScan, normalizeScanner, type KeyStroke, type ScanStep } from './wedgeScanner';
 
 /** Teclas de un texto, una cada `gap` ms desde `start`. */
 function strokes(text: string, gap: number, start = 1000): KeyStroke[] {
@@ -109,5 +109,56 @@ describe('detector del lector de teclado (bloque 268)', () => {
 
   it('el código se limpia de caracteres de control y espacios', () => {
     expect(cleanScannedCode(' 775\u0002123\r')).toBe('775123');
+  });
+});
+
+describe('probar el lector (bloque 269)', () => {
+  const end = (keys: KeyStroke[], key: string, after = 5) => [...keys, { key, at: keys.at(-1)!.at + after }];
+
+  it('un lector bien configurado: todo bien, código válido, sin cambios', () => {
+    const d = diagnoseScan(end(strokes('7751271012345', 4), 'Enter'), DEFAULT_SCANNER)!;
+    expect(d).toMatchObject({ code: '7751271012345', ended: 'enter', chars: 13, meanGapMs: 4, recognized: true, validGtin: false, suggest: {} });
+    const ok = diagnoseScan(end(strokes('2000000000015', 4), 'Enter'), DEFAULT_SCANNER)!;
+    expect(ok.validGtin).toBe(true);
+    expect(ok.notes).toEqual(['Todo bien: el lector funciona con esta configuración.']);
+  });
+
+  it('el dígito de control que no cuadra se avisa', () => {
+    const d = diagnoseScan(end(strokes('2000000000016', 4), 'Enter'), DEFAULT_SCANNER)!;
+    expect(d.notes.join(' ')).toMatch(/dígito de control no cuadra/);
+  });
+
+  it('termina con Tab o sin final: lo recomienda', () => {
+    const tab = diagnoseScan(end(strokes('2000000000015', 4), 'Tab'), DEFAULT_SCANNER)!;
+    expect(tab.ended).toBe('tab');
+    expect(tab.suggest).toEqual({ suffix: 'tab' });
+    const none = diagnoseScan(strokes('2000000000015', 4), DEFAULT_SCANNER)!;
+    expect(none.suggest).toEqual({ suffix: 'ninguno' });
+    expect(none.notes.join(' ')).toMatch(/Sin final/);
+  });
+
+  it('un lector lento (o un PC lento): sube el margen y con eso sí lo reconoce', () => {
+    const d = diagnoseScan(end(strokes('2000000000015', 70), 'Enter'), DEFAULT_SCANNER)!;
+    expect(d.suggest.maxGapMs).toBe(105);
+    expect(d.recognized).toBe(true);
+  });
+
+  it('a mano (200 ms) no se toma como lector ni se sugiere un margen enorme', () => {
+    const d = diagnoseScan(end(strokes('2000000000015', 200), 'Enter'), DEFAULT_SCANNER)!;
+    expect(d.recognized).toBe(false);
+    expect(d.suggest.maxGapMs).toBeUndefined();
+    expect(d.notes[0]).toMatch(/escrito a mano/);
+  });
+
+  it('idioma del teclado distinto y códigos cortos', () => {
+    const layout = diagnoseScan(end(strokes("ABC'123", 4), 'Enter'), DEFAULT_SCANNER)!;
+    expect(layout.notes.join(' ')).toMatch(/otro idioma de teclado/);
+    const short = diagnoseScan(end(strokes('1234', 4), 'Enter'), DEFAULT_SCANNER)!;
+    expect(short.suggest).toEqual({ minLength: 4 });
+    expect(short.recognized).toBe(true);
+  });
+
+  it('sin caracteres no hay diagnóstico', () => {
+    expect(diagnoseScan([{ key: 'Enter', at: 1 }], DEFAULT_SCANNER)).toBeNull();
   });
 });

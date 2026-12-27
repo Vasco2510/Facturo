@@ -1338,3 +1338,12 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .scan-peek h2 { margin: 0; }
 .scan-peek-product { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.8rem; border-radius: var(--radius-card); background: var(--surface-2); color: var(--text); }
 .scan-peek-price { font-size: 1.8rem; font-weight: 800; color: var(--text); }
+
+/* Bloque 269: configurar y probar el lector de código de barras. */
+.scanner-settings .scanner-form { display: flex; flex-direction: column; gap: 0.7rem; }
+.scanner-settings .row { flex-wrap: wrap; align-items: flex-end; }
+.scanner-settings .field { flex: 1 1 12rem; }
+.scanner-settings .scanner-test { width: 100%; font-size: 1.2rem; }
+.scanner-diag { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.8rem; border-radius: var(--radius-card); background: var(--surface-2); color: var(--text); }
+.scanner-diag p, .scanner-diag ul { margin: 0; }
+.scanner-diag code { color: var(--text); }

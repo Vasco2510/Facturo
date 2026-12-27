@@ -6,6 +6,7 @@
  *
  * El pegamento con el navegador está en `scanner/wedgeListener.ts`.
  */
+import { isValidGS1 } from './barcode';
 
 /** Con qué tecla termina cada lectura (lo programa el lector; casi todos vienen con Enter). */
 export type ScanSuffix = 'enter' | 'tab' | 'ninguno';
@@ -170,4 +171,86 @@ export function createWedgeDetector(settings: ScannerSettings = DEFAULT_SCANNER)
  */
 export function cleanScannedCode(raw: string): string {
   return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+}
+
+// ---- Probar el lector (bloque 269) ----
+
+export interface ScannerDiagnosis {
+  /** Lo que llegó, ya limpio. */
+  code: string;
+  /** Con qué terminó la lectura. */
+  ended: ScanSuffix;
+  chars: number;
+  /** Pausas entre teclas, en ms (redondeadas). */
+  meanGapMs: number;
+  maxGapMs: number;
+  /** ¿Lo distingue de una persona con la configuración actual? */
+  recognized: boolean;
+  /** Código de barras de producto (EAN/UPC) con su dígito de control bien. */
+  validGtin: boolean;
+  /** Avisos para la persona, en orden de importancia. */
+  notes: string[];
+  /** Cambios recomendados (vacío = la configuración ya sirve). */
+  suggest: Partial<ScannerSettings>;
+}
+
+/** Signos que delatan un lector programado con otro idioma de teclado (en español «-» sale como «'», etc.). */
+const LAYOUT_SUSPECTS = /[ñÑ¿¡'´¨çÇºª°§]/;
+
+/**
+ * Lo que mandó el lector en la prueba → qué terminó, qué tan rápido, si el código es válido y qué cambiar. Recibe las
+ * teclas tal como llegaron (con la de final, si hubo).
+ */
+export function diagnoseScan(keys: readonly KeyStroke[], settings: ScannerSettings): ScannerDiagnosis | null {
+  const printable = keys.filter((k) => k.key.length === 1 && !k.ctrl && !k.alt && !k.meta);
+  if (!printable.length) return null;
+  const endKey = keys.find((k) => k.key === 'Enter' || k.key === 'Tab');
+  const ended: ScanSuffix = endKey?.key === 'Enter' ? 'enter' : endKey?.key === 'Tab' ? 'tab' : 'ninguno';
+  const gaps = printable.slice(1).map((k, i) => k.at - printable[i].at);
+  const meanGapMs = gaps.length ? Math.round(gaps.reduce((a, g) => a + g, 0) / gaps.length) : 0;
+  const maxGapMs = gaps.length ? Math.round(Math.max(...gaps)) : 0;
+  const code = cleanScannedCode(printable.map((k) => k.key).join(''));
+  const validGtin = /^(\d{8}|\d{12,14})$/.test(code) && isValidGS1(code);
+  const notes: string[] = [];
+  const suggest: Partial<ScannerSettings> = {};
+
+  const fast = gaps.length > 0 && isMachineSpeed(gaps, settings.maxGapMs);
+  if (!gaps.length) notes.push('Llegó un solo carácter: vuelve a leer un código de barras completo.');
+  else if (meanGapMs > 150) notes.push(`Llegó a ${meanGapMs} ms entre teclas: parece escrito a mano. Lee el código con el lector.`);
+  else if (!fast) {
+    // Más lento que lo configurado (equipo lento o lector en modo «lento»): se sugiere un margen mayor.
+    const want = Math.min(SCANNER_LIMITS.maxGapMs[1], Math.max(Math.ceil(meanGapMs * 1.5), Math.ceil(maxGapMs / 2) + 5));
+    suggest.maxGapMs = want;
+    notes.push(`El lector mandó ${meanGapMs} ms entre teclas (máx. ${maxGapMs}): sube el margen a ${want} ms para que lo reconozca.`);
+  }
+
+  if (ended !== settings.suffix) {
+    if (ended === 'enter') suggest.suffix = 'enter';
+    else if (ended === 'tab') {
+      suggest.suffix = 'tab';
+      notes.push('El lector termina con Tab: se recomienda elegir «Tab» (o programarlo para que termine con Enter).');
+    } else {
+      suggest.suffix = 'ninguno';
+      notes.push('El lector no manda tecla de final: elige «Sin final» o prográmalo para que termine con Enter (lo mejor).');
+    }
+  }
+  if (code.length < settings.minLength) {
+    const want = Math.max(SCANNER_LIMITS.minLength[0], code.length);
+    if (code.length >= SCANNER_LIMITS.minLength[0]) suggest.minLength = want;
+    notes.push(`El código tiene ${code.length} caracteres y el mínimo es ${settings.minLength}: baja el mínimo a ${want} si tus códigos son así de cortos.`);
+  }
+  if (LAYOUT_SUSPECTS.test(code)) {
+    notes.push('Llegaron signos raros (ñ, ¿, comillas…): el lector está con otro idioma de teclado. Prográmalo en «Español (Latinoamérica)» o el idioma de esta PC, o usa solo códigos numéricos.');
+  }
+  if (/[a-z]/.test(code) && /[A-Z]/.test(code) && /^[A-Za-z0-9]+$/.test(code) && !validGtin) {
+    notes.push('Si el código impreso es todo en mayúsculas y llegó mezclado, revisa que Bloq Mayús esté apagado.');
+  }
+  if (/^\d+$/.test(code) && (code.length === 8 || code.length >= 12) && !validGtin) {
+    notes.push('El dígito de control no cuadra: vuelve a leerlo (si se repite, el código impreso puede estar dañado).');
+  }
+
+  const after = normalizeScanner({ ...settings, ...suggest });
+  const recognized = code.length >= after.minLength && gaps.length > 0 && isMachineSpeed(gaps, after.maxGapMs);
+  if (!notes.length) notes.push(validGtin ? 'Todo bien: el lector funciona con esta configuración.' : 'El lector funciona con esta configuración.');
+  return { code, ended, chars: printable.length, meanGapMs, maxGapMs, recognized, validGtin, notes, suggest };
 }
