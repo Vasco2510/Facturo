@@ -4,8 +4,10 @@
  * aquí viaja la sesión del usuario, nunca una clave de IA. Con backend local no hay función: solo «Sin IA».
  */
 import { AiAssistant } from '../domain/aiAssistant';
-import { anthropicProvider, type AiInvokeResult } from '../domain/aiAnthropic';
-import { readAiSettings, type AiSettings } from '../domain/aiSettings';
+import { anthropicProvider, cloudAdviceProvider, type AiInvokeResult } from '../domain/aiAnthropic';
+import { runAdvice, type AdviceProvider, type AdviceResult, type AdviceSummary } from '../domain/aiAdvice';
+import { compatAdviceProvider, compatProductProvider } from '../domain/aiCompatible';
+import { readAiSettings, readAiUsage, writeAiUsage, type AiSettings } from '../domain/aiSettings';
 import { backend } from './index';
 import { bytesToBase64 } from '../domain/voiceInput';
 import { invoiceFromAi, type InvoiceRead } from '../domain/invoiceCosts';
@@ -131,10 +133,31 @@ export function aiIntakePort(): IntakePort {
   };
 }
 
-/** El asistente que corresponde a lo elegido: «Anthropic» solo con backend supabase; si no, «Sin IA». */
+const browserFetch = (url: string, init: RequestInit) => fetch(url, init);
+
+/**
+ * El asistente que corresponde a lo elegido: la nube solo con backend supabase; la API compatible desde este equipo
+ * (con su clave de este equipo); si no, «Sin IA».
+ */
 export function createAssistant(settings: AiSettings = readAiSettings(safeStorage())): AiAssistant {
   if (settings.provider === 'anthropic' && aiAvailable()) return new AiAssistant(anthropicProvider(invokeAiProxy, settings.model));
+  if (settings.provider === 'compatible') return new AiAssistant(compatProductProvider(settings.compatible, browserFetch));
   return new AiAssistant(null);
+}
+
+/** Bloque 168: quién da los consejos según lo elegido (null = «Sin IA»). */
+export function createAdviceProvider(settings: AiSettings = readAiSettings(safeStorage())): AdviceProvider | null {
+  if (settings.provider === 'anthropic' && aiAvailable()) return cloudAdviceProvider(invokeAiProxy);
+  if (settings.provider === 'compatible') return compatAdviceProvider(settings.compatible, browserFetch);
+  return null;
+}
+
+/** Pide los consejos con lo elegido y guarda el contador del mes de este equipo. `month` = AAAA-MM de Lima. */
+export async function askAdvice(summary: AdviceSummary, month: string): Promise<AdviceResult> {
+  const settings = readAiSettings(safeStorage());
+  const r = await runAdvice(summary, createAdviceProvider(settings), { usage: readAiUsage(safeStorage(), month), budget: settings.budget });
+  writeAiUsage(safeStorage(), r.usage);
+  return r;
 }
 
 export function safeStorage(): Storage | null {

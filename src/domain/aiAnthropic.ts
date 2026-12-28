@@ -4,6 +4,7 @@
  * envuelta en `data/aiClient.ts`; en las pruebas, una falsa). Solo manda el dictado, el código y los nombres de
  * categorías y proveedores.
  */
+import { AdviceError, type AdviceProvider } from './aiAdvice';
 import { AiError, AI_DEFAULT_MODEL, type AiFailure, type AiProvider, type AiProviderAnswer } from './aiAssistant';
 
 /** Resultado normalizado de llamar a la función. */
@@ -48,6 +49,27 @@ export function anthropicProvider(invoke: AiInvoke, model: string = AI_DEFAULT_M
         ...(typeof d.used === 'number' ? { used: d.used } : {}),
         ...(typeof d.limit === 'number' ? { limit: d.limit } : {}),
       };
+    },
+  };
+}
+
+/**
+ * Consejos con la cadena de la nube (bloque 168, tarea «consejo» de `ai-proxy`): solo viajan los hechos ya armados; la
+ * instrucción vive en el servidor. El servidor cuenta la consulta en su tope mensual; aquí no suma gasto.
+ */
+export function cloudAdviceProvider(invoke: AiInvoke): AdviceProvider {
+  return {
+    label: 'IA en la nube',
+    pricePerMTok: { input: 0, output: 0 },
+    async advise(_system, prompt) {
+      const r = await invoke({ task: 'consejo', resumen: prompt });
+      if (!r.ok) {
+        const kind = failureKind(r);
+        throw new AdviceError(kind === 'sin_migracion' ? 'error' : kind, r.message);
+      }
+      const d = r.data as { consejo?: unknown } | null;
+      if (!d || typeof d !== 'object' || !('consejo' in d)) throw new AdviceError('invalida', 'La función no devolvió consejos');
+      return { json: d.consejo };
     },
   };
 }

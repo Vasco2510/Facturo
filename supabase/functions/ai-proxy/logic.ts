@@ -817,6 +817,63 @@ export function runOrderChain(steps: readonly ChainStep[], text: string, deps: C
   });
 }
 
+// ---- Bloque 168: consejo del asistente (hechos ya calculados → orden y porqué) ----
+
+export const MAX_ADVICE_ITEMS = 8;
+export const MAX_ADVICE_CHARS = 6_000;
+
+/** La instrucción vive en el servidor: la app solo manda los hechos (`resumen`), nunca el prompt. */
+export const ADVICE_PROMPT = [
+  'Eres el asistente de una bodega peruana. Te paso hechos del almacén ya calculados (cada uno con su id).',
+  `Elige hasta ${MAX_ADVICE_ITEMS} que el dueño debería atender primero, en orden de importancia, y explica el porqué de cada uno`,
+  'en una frase corta y simple, en español del Perú, sin inventar cifras (no escribas números que no estén en el hecho).',
+  'Lo vencido va primero; luego lo que se acaba y lo que vence pronto. No repitas un hecho.',
+  'Responde SOLO un JSON: {"consejos": [{"id": "f1", "porque": "…"}]}.',
+].join(' ');
+
+export function parseAdviceRequest(o: Record<string, unknown>): Checked<{ text: string }> {
+  if (typeof o.resumen !== 'string' || !o.resumen.trim()) return fail(400, 'Faltan los hechos del resumen');
+  if (o.resumen.length > MAX_ADVICE_CHARS) return fail(413, 'El resumen es demasiado largo');
+  return { ok: true, value: { text: o.resumen.trim() } };
+}
+
+/** Cuerpo del consejo (formato OpenAI o Anthropic): JSON corto, sin razonar de más. */
+export function buildAdviceRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, text: string): Record<string, unknown> {
+  if (step.format === 'anthropic') {
+    return { model: step.model, max_tokens: 1024, system: ADVICE_PROMPT, messages: [{ role: 'user', content: text }] };
+  }
+  return {
+    model: step.model,
+    max_tokens: 1024,
+    temperature: 0,
+    messages: [
+      { role: 'system', content: ADVICE_PROMPT },
+      { role: 'user', content: text },
+    ],
+    response_format: { type: 'json_object' },
+    ...(step.model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : step.provider === 'groq' ? { reasoning_effort: 'none' } : {}),
+  };
+}
+
+/** Solo revisa la forma {consejos: [...]}: la app valida cada id contra sus hechos (`checkAdvice`). */
+export function parseAdviceResponse(step: Pick<ChainStep, 'format'>, json: unknown): { ok: true; value: Record<string, unknown> } | { ok: false; reason: string } {
+  const a = answerText(step, json);
+  if (!a.ok) return a;
+  let parsed: unknown;
+  try {
+    parsed = jsonInText(a.text);
+  } catch {
+    return { ok: false, reason: 'la respuesta no es JSON' };
+  }
+  const list = (parsed as { consejos?: unknown } | null)?.consejos;
+  if (!Array.isArray(list) || !list.length) return { ok: false, reason: 'sin consejos' };
+  return { ok: true, value: { consejos: list.slice(0, MAX_ADVICE_ITEMS) } };
+}
+
+export function runAdviceChain(steps: readonly ChainStep[], text: string, deps: ChainDeps): Promise<StepsResult<Record<string, unknown>>> {
+  return runSteps(steps, deps, (step) => buildAdviceRequest(step, text), parseAdviceResponse);
+}
+
 /** Recorre la cadena: salta los pasos en pausa, pausa los que fallan y devuelve el primero que respondió algo usable. */
 async function runSteps<T>(
   steps: readonly ChainStep[],
@@ -951,6 +1008,7 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
   let audio: SttRequest | null = null;
   let image: VisionRequest | null = null;
   let orderText: string | null = null;
+  let adviceText: string | null = null;
   let input: AiRequest | null = null;
   let model = deps.defaultModel || DEFAULT_MODEL;
   if (req.bodyText.length > Math.max(MAX_AUDIO_CHARS, MAX_IMAGE_CHARS) + 1000) return reply(413, { error: 'El pedido es demasiado grande' });
@@ -962,9 +1020,16 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
     } catch {
       return req.bodyText.length > MAX_BODY_CHARS ? reply(413, { error: 'El pedido es demasiado grande' }) : reply(400, { error: 'El pedido no es JSON válido' });
     }
-    const isOrder = !!raw && typeof raw === 'object' && !Array.isArray(raw) && (raw as { task?: unknown }).task === 'ordenar';
-    if (!isOrder && (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw || 'image' in raw))) return reply(413, { error: 'El pedido es demasiado grande' });
-    if (isOrder) {
+    const task = !!raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { task?: unknown }).task : undefined;
+    const isOrder = task === 'ordenar';
+    const isAdvice = task === 'consejo';
+    if (!isOrder && !isAdvice && (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw || 'image' in raw))) return reply(413, { error: 'El pedido es demasiado grande' });
+    if (isAdvice) {
+      const o = parseAdviceRequest(raw as Record<string, unknown>);
+      if (!o.ok) return reply(o.status, { error: o.error });
+      adviceText = o.value.text;
+      if (!textChain(keys, model, deps.openrouterModel).length) return reply(503, { error: 'La IA no está encendida (falta una clave de texto)', code: 'sin_clave' });
+    } else if (isOrder) {
       const o = parseOrderRequest(raw as Record<string, unknown>);
       if (!o.ok) return reply(o.status, { error: o.error });
       orderText = o.value.text;
@@ -1024,6 +1089,15 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
       return chainFailure(r.attempts);
     }
     return reply(200, { texto: r.value, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
+  }
+
+  if (adviceText != null) {
+    const r = await runAdviceChain(textChain(keys, model, deps.openrouterModel), adviceText, chainDeps);
+    if (!r.ok) {
+      await release();
+      return chainFailure(r.attempts);
+    }
+    return reply(200, { consejo: r.value, provider: r.step.provider, model: r.step.model, used: quota.used, limit: quota.limit });
   }
 
   if (orderText != null) {

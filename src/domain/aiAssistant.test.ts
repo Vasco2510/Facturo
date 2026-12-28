@@ -222,11 +222,15 @@ describe('Configuración › Asistente (preferencia del equipo)', () => {
 
   it('guarda y vuelve a leer; rechaza un modelo inválido', () => {
     const s = memoria();
-    expect(writeAiSettings(s, { provider: 'anthropic', model: 'claude-haiku-4-5' })).toBeNull();
-    expect(readAiSettings(s)).toEqual({ provider: 'anthropic', model: 'claude-haiku-4-5' });
-    expect(writeAiSettings(s, { provider: 'anthropic', model: 'Modelo raro!' })).toContain('modelo');
-    expect(writeAiSettings(s, { provider: 'ninguna', model: '' })).toBeNull();
-    expect(readAiSettings(s)).toEqual({ provider: 'ninguna', model: 'claude-haiku-4-5' });
+    const base = structuredClone(DEFAULT_AI_SETTINGS);
+    expect(writeAiSettings(s, { ...base, provider: 'anthropic', model: 'claude-haiku-4-5' })).toBeNull();
+    expect(readAiSettings(s)).toEqual({ ...base, provider: 'anthropic', model: 'claude-haiku-4-5' });
+    expect(writeAiSettings(s, { ...base, provider: 'anthropic', model: 'Modelo raro!' })).toContain('modelo');
+    expect(writeAiSettings(s, { ...base, provider: 'ninguna', model: '' })).toBeNull();
+    expect(readAiSettings(s)).toEqual({ ...base, provider: 'ninguna', model: 'claude-haiku-4-5' });
+    // Lo guardado antes del bloque 168 (solo proveedor y modelo) se lee con la API compatible vacía y el tope por defecto.
+    s.setItem(AI_SETTINGS_KEY, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-4-5' }));
+    expect(readAiSettings(s)).toEqual({ ...base, provider: 'anthropic' });
   });
 
   it('si no se puede guardar, lo dice', () => {

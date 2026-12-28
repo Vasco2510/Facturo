@@ -1145,13 +1145,15 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     `ver_almacen`/`armar_pedidos` (SCHEMA_VERSION 23 los da a quien ya veía esas pantallas) y la fecha «Vence» en cada línea del comprobante.
 
 ### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
-168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:
+168. [hecho 2026-12-28] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:
     «Sin IA» (por defecto: textos armados con reglas), Anthropic (sugerido: Claude Haiku 4.5, `claude-haiku-4-5`; ya creado en el bloque 184), o cualquier API compatible
     con OpenAI (endpoint + modelo), para cambiar a uno más barato sin programar. Reglas fijas: los números salen siempre de
     las funciones del dominio (la IA explica y prioriza, no calcula); se le envía un resumen sin datos personales de
     clientes; la respuesta se valida contra un esquema y, si falla, se usa «Sin IA»; tope de gasto mensual y contador de
     consultas; la IA nunca cambia stock, precios ni pedidos sola: propone y el usuario acepta. Pruebas con un proveedor
     falso (sin red). Sin claves en el código. Terminado: pruebas del armado del resumen, la validación y el respaldo.
+    Hecho: `domain/aiAdvice.ts` (hechos del Almacén + validación + «Sin IA» + tope), `domain/aiCompatible.ts` (API compatible, clave solo
+    en el equipo), tarea «consejo» en `ai-proxy` (desplegada), Configuración › Asistente con dirección, modelo, precios, tope y contador.
 169. [todo] **Recomendación de la semana.** En Almacén: el asistente revisa pedido, vencimientos, sobrestock, ofertas y
     proyecciones y devuelve una lista corta de acciones («pedir 4 cajas de Inca Kola 500 ml», «poner en oferta el yogur que
     vence el viernes») con el porqué; cada acción se acepta, edita o descarta y al aceptar abre la pantalla que la hace.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ADVICE_PROMPT, MAX_ADVICE_CHARS, buildAdviceRequest, parseAdviceRequest, parseAdviceResponse } from '../../supabase/functions/ai-proxy/logic';
 import {
   INVOICE_SCHEMA,
   ANTHROPIC_URL,
@@ -408,5 +409,40 @@ describe('ai-proxy: lectura en dos pasos (bloque 254)', () => {
     expect(o.body.model).toBe('openai/gpt-oss-20b');
     expect((o.body.factura as { lineas: unknown[] }).lineas).toHaveLength(1);
     expect(seen).toEqual(['qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
+  });
+});
+
+describe('bloque 168: tarea «consejo» (hechos → orden y porqué)', () => {
+  const RESUMEN = 'Hoy es 2026-12-28. Hechos del almacén de la bodega (id | tipo | hecho):\nf1 | Vencido | Yogurt: 6 vencidos';
+
+  it('arma el pedido con la instrucción del servidor y lee {consejos}', () => {
+    const body = buildAdviceRequest({ model: 'openai/gpt-oss-20b', format: 'json', provider: 'groq' }, RESUMEN) as { messages: { content: string }[]; response_format: unknown };
+    expect(body.messages[0].content).toBe(ADVICE_PROMPT);
+    expect(body.messages[1].content).toBe(RESUMEN);
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect((buildAdviceRequest({ model: 'claude-haiku-4-5', format: 'anthropic' }, RESUMEN) as { system: string }).system).toBe(ADVICE_PROMPT);
+    expect(parseAdviceResponse({ format: 'json' }, chatOk({ consejos: [{ id: 'f1', porque: 'x' }] }))).toEqual({ ok: true, value: { consejos: [{ id: 'f1', porque: 'x' }] } });
+    expect(parseAdviceResponse({ format: 'json' }, chatOk({ consejos: [] }))).toMatchObject({ ok: false });
+    expect(parseAdviceResponse({ format: 'json' }, chatOk('no sé'))).toMatchObject({ ok: false });
+    expect(parseAdviceRequest({ resumen: '' })).toMatchObject({ ok: false, status: 400 });
+    expect(parseAdviceRequest({ resumen: 'x'.repeat(MAX_ADVICE_CHARS + 1) })).toMatchObject({ ok: false, status: 413 });
+  });
+
+  it('la función responde el consejo contando la consulta', async () => {
+    const seen: string[] = [];
+    const f = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('ai_consume_query')) return new Response(JSON.stringify({ allowed: true, used: 4, limit: 300, month: '2026-12' }), { status: 200 });
+      if (u.includes('ai_release_query')) return new Response('null', { status: 200 });
+      const body = JSON.parse(String(init?.body)) as { messages: { content: string }[] };
+      seen.push(body.messages[1].content);
+      return new Response(JSON.stringify(chatOk({ consejos: [{ id: 'f1', porque: 'Primero lo vencido.' }] })), { status: 200 });
+    }) as typeof fetch;
+    const deps = { keys: { groq: 'g' }, supabaseUrl: 'https://p.supabase.co', anonKey: 'k', fetch: f, pauses: new Map() };
+    const r = await handleAiProxy(post(JSON.stringify({ task: 'consejo', resumen: RESUMEN })), deps);
+    expect(r).toMatchObject({ status: 200, body: { consejo: { consejos: [{ id: 'f1' }] }, used: 4, provider: 'groq' } });
+    expect(seen).toEqual([RESUMEN]);
+    const sinClave = await handleAiProxy(post(JSON.stringify({ task: 'consejo', resumen: RESUMEN })), { ...deps, keys: { fireworks: 'f' } });
+    expect(sinClave).toMatchObject({ status: 503, body: { code: 'sin_clave' } });
   });
 });

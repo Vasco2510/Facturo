@@ -54,7 +54,7 @@ export interface AiProviderAnswer {
 }
 
 export interface AiProvider {
-  readonly id: 'anthropic';
+  readonly id: 'anthropic' | 'compatible';
   readonly label: string;
   completeProduct(req: AiProductRequest): Promise<AiProviderAnswer>;
 }

@@ -3,6 +3,26 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 168 (Etapa K): capa de IA configurable
+- `domain/aiAdvice.ts` (nuevo, puro): el asistente explica y prioriza, no calcula.
+  - `almacenSummary` arma «hechos» con las funciones del Almacén (vencidos, lo que se acaba en 7 días, por vencer en 15,
+    sobrestock, pedido de la semana por proveedor), cada uno con sus cifras, su porqué de reglas y la pantalla donde se actúa;
+    `summaryPrompt` es lo único que viaja (sin clientes, sin ids internos; recortado al tope del servidor).
+  - `checkAdvice` valida la respuesta: ids conocidos y sin repetir; un porqué con cifras que no están en el hecho, vacío o largo
+    vuelve al de las reglas. `rulesAdvice` = «Sin IA».
+  - `runAdvice`: tope de consultas y de gasto del mes (micro dólares = tokens × precio por millón), contador por equipo
+    (`pos-app/ai-usage`); sin internet, sin clave, tope, respuesta inválida o error → «Sin IA» con aviso.
+- `domain/aiCompatible.ts` (nuevo): cualquier API compatible con OpenAI (dirección + modelo + clave opcional que queda solo en
+  este equipo), para consejos y también para la ficha del dictado (mismo prompt y validación que la nube). Solo https (http solo
+  en la red local), sin usuario/clave en la URL.
+- `ai-proxy`: tarea `consejo` (`ADVICE_PROMPT` vive en el servidor, la app solo manda los hechos; cadena de texto con su tope
+  mensual). Desplegada en el proyecto real.
+- Equipo › Configuración › Asistente: tercera opción «Otra API compatible», precios por millón de tokens, tope de gasto y de
+  consultas, y el contador del mes. Lo guardado antes (proveedor + modelo) se sigue leyendo igual.
+- Pruebas: `src/domain/aiAdvice.test.ts` (16: armado del resumen sin datos de clientes, validación, respaldo, topes, contador,
+  API compatible con fetch falso, nube con invoke falso), 2 nuevas en `aiProxyLogic.test.ts`, settings y smoke actualizados.
+- `npm test` 1797 pasan (2 omitidas); lint 0 errores (80 avisos de siempre); build OK (JS 1668.8 KB, 97 % del tope).
+
 ## 2026-12-28 UTC — Bloque 167 (Etapa J): SQL del Almacén
 - Permisos nuevos «Ver el almacén» (`ver_almacen`, pantalla Resumen) y «Armar pedidos» (`armar_pedidos`, Pedido de la semana),
   módulo «Almacén» en la pantalla Equipo. Van al final del catálogo (ord 18 y 19 en la nube) para no mover el orden de los demás.
