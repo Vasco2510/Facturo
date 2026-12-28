@@ -3,6 +3,29 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 164 (Etapa J): Pedido de la semana equilibrado
+- `domain/weeklyOrder.ts` (nuevo, puro), sobre la proyección del bloque 163.
+  - `orderQuantity`: meta = venta esperada por día × (días de entrega del proveedor + días a cubrir + días de seguridad), nunca menos que el mínimo, menos el stock. Luego:
+    - tope por vida útil para perecibles con días de vida (lo que se vende antes de vencer, contando lo que hay);
+    - tope por stock máximo;
+    - cajas completas (`caseUnits`): se sube, y se baja si pasaría un tope.
+  - `weeklyOrder` agrupa por proveedor. El presupuesto es opcional: va primero la clase ABC de 28 días y luego la venta esperada en soles. Recorta a las cajas que alcancen; lo que no entra queda en `outOfBudget`, y lo que no tiene costo no gasta presupuesto.
+  - Cada línea dice qué reglas la cambiaron (`rules` / `RULE_LABEL`).
+  - `withEdits` (cambios a mano, 0 = quitar), `weeklyOrderText` (WhatsApp, «2 cajas (48 und.)») y `weeklyOrderCsv`.
+- Pantalla Almacén › Pedido de la semana (sección `semana`, permiso `registrar_compras`):
+  - Días a cubrir, seguridad y presupuesto, con validación.
+  - Por proveedor: días de entrega, costo, «Copiar para WhatsApp» y la cantidad editable con «Deshacer cambios».
+  - Muestra «Fuera por presupuesto» y exporta CSV.
+- Une los pedidos de antes: Inventario › Por reponer pierde la pestaña «Pedido por ventas» (y su hoja de impresión) y avisa dónde está el nuevo. `velocity.ts` se queda (pruebas), sin uso en pantalla.
+- Decisión del agente (RETOMAR §7 y BACKLOG 167): la casilla «armar pedidos» se agrega en el 167 junto con su migración en la nube; mientras tanto basta «registrar compras».
+- Pruebas:
+  - `src/domain/weeklyOrder.test.ts` (7): una por regla (meta y mínimo, kg, cajas, vida útil con y sin cajas, tope), grupos por proveedor con días de entrega y costo, texto y CSV, presupuesto con recorte y «fuera», ediciones.
+  - Humo; árboles de acceso con `semana`.
+  - `e2e/pedido-semana.e2e.ts`: conteo del arroz a 4 → pide 6 «llega al mínimo» → editar y deshacer → presupuesto inválido → Por reponer sin la pestaña vieja. Pasa junto con pantallas (8 pasan, axe sin hallazgos nuevos).
+- `npm test`: 1759 pasan, 2 omitidas (216 archivos). Build OK. Lint: 0 errores, 80 avisos.
+- Ojo: la carga inicial va en JS 1669 KB = 97 % del tope. Las próximas pantallas del Almacén conviene cargarlas con `lazy`.
+- La CI del bloque 163 (que incluye el 162) quedó toda en verde.
+
 ## 2026-12-28 UTC — Bloque 163 (Etapa J): Proyecciones
 - `domain/projection.ts` (nuevo, puro, sin IA): `projectSales({ sales, products, today })`.
   - Venta diaria esperada por producto: semanas completas hasta ayer (hasta 8), con pesos N…1 hacia lo reciente, ÷ 7. Con menos de una semana, el promedio simple de los días que hay.

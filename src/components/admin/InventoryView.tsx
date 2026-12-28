@@ -1,14 +1,12 @@
 import { productLabel } from '../../domain/productProfile';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { countAdjustment, receiptProblem, receiptReducer, receiptUnits } from '../../domain/inventory';
 import { restockList } from '../../domain/restock';
 import { orderText, ordersToCsv, suggestedOrders, type SuggestedOrder, type Supplier } from '../../domain/suppliers';
 import { downloadText } from '../../export/download';
 import { localDayKey } from '../../domain/closing';
 import { parseQty } from '../../domain/scale';
-import type { Product, Sale, StockMovement } from '../../domain/types';
-import { coverDaysProblem, DEFAULT_COVER_DAYS, DEFAULT_WINDOW_DAYS, MAX_COVER_DAYS, velocityOrders, type VelocityOrder } from '../../domain/velocity';
-import { printElement } from '../../print/printElement';
+import type { Product, StockMovement } from '../../domain/types';
 import { repo } from '../../data';
 import { CameraScanner } from '../../scanner/CameraScanner';
 import { ScanInput } from '../../scanner/ScanInput';
@@ -389,21 +387,14 @@ function SupplierReturn({ user }: { user: string }) {
 
 /** Productos en su stock mínimo o debajo, con una cantidad sugerida para pedir; también agrupados por proveedor. */
 function Restock() {
-  const [data, setData] = useState<{ products: Product[]; orders: SuggestedOrder[]; suppliers: Supplier[]; movements: StockMovement[]; sales: Sale[]; business: string } | null>(null);
-  const [view, setView] = useState<'lista' | 'pedidos' | 'ventas'>('lista');
+  const [data, setData] = useState<{ products: Product[]; orders: SuggestedOrder[]; suppliers: Supplier[]; movements: StockMovement[]; business: string } | null>(null);
+  const [view, setView] = useState<'lista' | 'pedidos'>('lista');
   const [copied, setCopied] = useState<string | null>(null);
-  const [cover, setCover] = useState(String(DEFAULT_COVER_DAYS));
   useEffect(() => {
-    Promise.all([repo.listProducts(), repo.listSuppliers(), repo.listMovements(undefined, 1_000_000), repo.getSettings(), repo.listSales(1_000_000)]).then(([products, suppliers, movements, settings, sales]) =>
-      setData({ products, suppliers, movements, sales, orders: suggestedOrders(products, suppliers, movements), business: settings.businessName }),
+    Promise.all([repo.listProducts(), repo.listSuppliers(), repo.listMovements(undefined, 1_000_000), repo.getSettings()]).then(([products, suppliers, movements, settings]) =>
+      setData({ products, suppliers, movements, orders: suggestedOrders(products, suppliers, movements), business: settings.businessName }),
     );
   }, []);
-  const coverDays = Number(cover);
-  const coverError = coverDaysProblem(coverDays);
-  const byVelocity = useMemo(
-    () => (data && !coverError ? velocityOrders(data.products, data.suppliers, data.movements, data.sales, { coverDays, windowDays: DEFAULT_WINDOW_DAYS, today: localDayKey(new Date().toISOString()) }) : []),
-    [data, coverDays, coverError],
-  );
   if (!data) return <p className="muted">Cargando…</p>;
   const list = restockList(data.products);
 
@@ -423,52 +414,14 @@ function Restock() {
         <nav className="tabs small">
           <button className={view === 'lista' ? 'selected' : ''} onClick={() => setView('lista')}>Lista</button>
           <button className={view === 'pedidos' ? 'selected' : ''} onClick={() => setView('pedidos')}>Pedido por proveedor</button>
-          <button className={view === 'ventas' ? 'selected' : ''} onClick={() => setView('ventas')}>Pedido por ventas</button>
         </nav>
         {view === 'pedidos' && list.length > 0 && (
           <button type="button" onClick={() => downloadText(`pedido_${localDayKey(new Date().toISOString())}.csv`, ordersToCsv(data.orders))}>Exportar CSV</button>
         )}
-        {view === 'ventas' && byVelocity.length > 0 && (
-          <>
-            <button type="button" onClick={() => downloadText(`pedido_ventas_${localDayKey(new Date().toISOString())}.csv`, ordersToCsv(byVelocity))}>Exportar CSV</button>
-            <button type="button" onClick={() => printElement(<VelocitySheet orders={byVelocity} business={data.business} coverDays={coverDays} />, { pageCss: 'size: A4; margin: 12mm;' })}><Ico name="imprimir" /> Imprimir</button>
-          </>
-        )}
       </div>
-      {view !== 'ventas' && !list.length && <p className="muted">Nada por reponer. Define el stock mínimo de cada producto en Vitrina › Productos.</p>}
-      {view === 'ventas' && (
-        <>
-          <label className="field">
-            Días a cubrir <input type="number" min={1} max={MAX_COVER_DAYS} value={cover} onChange={(e) => setCover(e.target.value)} />
-          </label>
-          {coverError && <p className="error">{coverError}</p>}
-          {!coverError && byVelocity.length === 0 && <p className="muted">Con lo que se vendió en los últimos {DEFAULT_WINDOW_DAYS} días, el stock alcanza para {coverDays} días.</p>}
-          {byVelocity.map((o) => {
-            const k = 'v' + (o.supplier?.id ?? 'none');
-            return (
-              <div key={k} className="card order">
-                <div className="row">
-                  <strong>{o.supplier?.name ?? 'Sin proveedor'}</strong>
-                  {o.supplier?.phone && <small className="muted">{o.supplier.phone}</small>}
-                  <button type="button" onClick={() => copy(o, k)}>{copied === k ? 'Copiado' : 'Copiar pedido'}</button>
-                </div>
-                <ul className="plain">
-                  {o.lines.map((l) => (
-                    <li key={l.productId}>
-                      {l.quantity}{l.unit === 'kg' ? ' kg' : ''} × {l.name}{' '}
-                      <small className="muted">(hay {l.stock}, se venden {l.dailyAvg} al día{l.minStock > 0 ? `, mínimo ${l.minStock}` : ''})</small>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-          <p className="muted">
-            Calcula la venta diaria promedio de los últimos {DEFAULT_WINDOW_DAYS} días (sin anuladas ni devoluciones; los combos cuentan como sus partes) y
-            sugiere lo que falta para {coverDays || 'N'} días, sin bajar del mínimo. El pedido no se envía solo.
-          </p>
-        </>
-      )}
+      {/* Bloque 164: el «pedido por ventas» pasó a Almacén › Pedido de la semana (días de entrega, cajas, vida útil, presupuesto). */}
+      <p className="muted">Para pedir según lo que se va a vender (con días de entrega, cajas, vida útil y presupuesto) usa Almacén › Pedido de la semana.</p>
+      {!list.length && <p className="muted">Nada por reponer. Define el stock mínimo de cada producto en Vitrina › Productos.</p>}
       {view === 'lista' && list.length > 0 && (
         <table>
           <thead>
@@ -510,34 +463,5 @@ function Restock() {
         </>
       )}
     </>
-  );
-}
-
-/** Hoja para imprimir el pedido por ventas (bloque 80). */
-function VelocitySheet({ orders, business, coverDays }: { orders: VelocityOrder[]; business: string; coverDays: number }) {
-  return (
-    <div className="price-list">
-      <h1>{business || 'Mi Tienda'}</h1>
-      <p>Pedido sugerido para {coverDays} días · {localDayKey(new Date().toISOString())}</p>
-      {orders.map((o) => (
-        <section key={o.supplier?.id ?? 'none'}>
-          <h2>{o.supplier?.name ?? 'Sin proveedor'}{o.supplier?.phone ? ` · ${o.supplier.phone}` : ''}</h2>
-          <table>
-            <thead><tr><th>Producto</th><th>Código</th><th>Stock</th><th>Al día</th><th>Pedir</th></tr></thead>
-            <tbody>
-              {o.lines.map((l) => (
-                <tr key={l.productId}>
-                  <td>{l.name}</td>
-                  <td className="code">{l.barcode}</td>
-                  <td>{l.stock}</td>
-                  <td>{l.dailyAvg}</td>
-                  <td className="price">{l.quantity}{l.unit === 'kg' ? ' kg' : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
-    </div>
   );
 }

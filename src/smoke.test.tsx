@@ -201,6 +201,14 @@ describe('pantallas (render en servidor)', () => {
     const dayView = screen(byId('cuentas'), 'movimiento');
     for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
     expect(screen(byId('almacen'), 'inventario')).toContain('Proveedores');
+    // Bloque 164: Almacén › Pedido de la semana.
+    expect(screen(byId('almacen'), 'semana')).toContain('Calculando');
+    {
+      const { WeeklyOrderPlanner } = await import('./components/almacen/WeeklyOrderView');
+      const p = { id: 'p', barcode: '775', name: 'Leche', priceCents: 400, costCents: 300, stock: 0, minStock: 6, caseUnits: 6, unit: 'und' as const, active: true };
+      const html = wrap(createElement(WeeklyOrderPlanner, { data: { products: [p], suppliers: [{ id: 's', name: 'Gloria', leadDays: 2 }], movements: [], sales: [], business: 'Bodega' }, today: '2026-12-28' }));
+      for (const text of ['Días a cubrir', 'Presupuesto', 'Sin proveedor', 'Copiar para WhatsApp', 'llega al mínimo', 'Exportar CSV']) expect(html).toContain(text);
+    }
     // Bloque 162: Almacén › Estadísticas (el reporte ya calculado, sin esperar al repositorio).
     expect(screen(byId('almacen'), 'estadisticas')).toContain('Calculando');
     {

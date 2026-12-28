@@ -42,6 +42,7 @@ export type ModuleSection =
   | 'turnos'
   | 'inventario'
   | 'estadisticas'
+  | 'semana'
   | 'comprobantes'
   | 'porpagar'
   | 'clientes'
@@ -117,6 +118,9 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
       // Bloque 162: más y menos vendidos, sin venta en N días, ABC; mismo permiso que los reportes.
       { id: 'estadisticas', label: 'Estadísticas', anyOf: ['ver_reportes'] },
+      // Bloque 164: el pedido de la semana (une «por mínimo» y «por ventas»). Con «registrar compras» hasta que el
+      // bloque 167 agregue la casilla «armar pedidos» (en la nube necesita su migración).
+      { id: 'semana', label: 'Pedido de la semana', anyOf: ['registrar_compras'] },
     ],
   },
   {

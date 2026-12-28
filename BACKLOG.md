@@ -1125,7 +1125,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     y ajuste por día de la semana), días hasta agotar el stock y fecha estimada, ganancia esperada diaria, semanal y
     mensual (venta proyectada × margen), con nivel de confianza («poco historial» si hay pocas semanas). Funciona sin IA.
     Terminado: pruebas con historiales fijos.
-164. [todo] **Pedido de la semana equilibrado.** Por producto: demanda proyectada para la semana + días de entrega del
+164. [hecho 2026-12-28] **Pedido de la semana equilibrado.** Por producto: demanda proyectada para la semana + días de entrega del
     proveedor + stock de seguridad − stock actual, redondeado a cajas del proveedor y con tope por vida útil (no pedir más
     de lo que se vende antes de vencer) y por stock máximo; presupuesto opcional que prioriza lo que más vende (ABC);
     agrupado por proveedor, editable y copiable para WhatsApp. Reemplaza/une los pedidos sugeridos de `restock` y
@@ -1139,7 +1139,8 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     pedido sugerido de la semana (monto) y lo más vendido. Terminado: pruebas del resumen.
 167. [todo] **SQL Etapa J.** Siguiente migración libre (`0044_*.sql`): vencimiento en `purchase_doc_lines` (y en el
     formulario del comprobante, que pasa la fecha a la recepción al aplicar), vista de lotes con el mismo repaso FEFO de `domain/stockLots.ts`, vistas
-    de vencimientos, sobrestock y proyección simple, permisos nuevos. Pruebas en el siguiente `tests/NN_*.sql`.
+    de vencimientos, sobrestock y proyección simple, permisos nuevos (casilla «armar pedidos»: el bloque 164 usa «registrar
+    compras» hasta entonces; `permission_catalog()` + ADMIN marcado + la sección `semana`). Pruebas en el siguiente `tests/NN_*.sql`.
 
 ### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
 168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:

@@ -86,6 +86,9 @@ header:where(:not([data-slot])) { display: flex; justify-content: space-between;
 .cart li.warn, tr.warn { background: var(--warn); }
 /* El gris secundario no llega a 4.5:1 sobre el fondo de aviso (bloque 161, Vencimientos). */
 tr.warn .muted { color: var(--text); }
+/* Almacén › Pedido de la semana (bloque 164). */
+.weekly-lines li { margin-bottom: 0.5rem; }
+.weekly-qty { width: 6rem; }
 .cart .name small { display: block; color: var(--muted); }
 .cart li > .name { display: flex; gap: 0.5rem; align-items: flex-start; }
 .cart .name-text { min-width: 0; flex: 1; }
