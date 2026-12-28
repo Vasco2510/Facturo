@@ -1412,3 +1412,7 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 /* Bloque 213: Actividad con cada registro separado; Respaldo del ancho de las demás pantallas (antes angosto y centrado). */
 .activity-list li { padding: 0.6rem 0.75rem; margin-bottom: 0.4rem; background: var(--surface-1); border: 1px solid var(--border-soft); border-radius: var(--radius); }
 .backup { max-width: 48rem; }
+
+/* Bloque 218: franja del modo demo (arriba de todo, no tapa la app: ocupa su propio renglón). */
+.demo-banner { margin: 0; padding: 0.4rem 0.75rem; background: var(--header); color: var(--on-header); font-size: 0.95rem; text-align: center; }
+.demo-pin { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; }

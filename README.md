@@ -5,7 +5,8 @@ de pago, documento del cliente y registro de cada venta y movimiento de stock (k
 
 Retomar el trabajo (otra cuenta, Codex): [docs/RETOMAR.md](docs/RETOMAR.md) · Guía rápida (ver avance y ejecutar): [docs/GUIA.md](docs/GUIA.md) · Hoja de ruta: [docs/ROADMAP.md](docs/ROADMAP.md) · Especificación y decisiones: [docs/SPEC.md](docs/SPEC.md) · Plan de trabajo: [BACKLOG.md](BACKLOG.md) ·
 Bitácora: [PROGRESS.md](PROGRESS.md) ·
-**Playbook** (cómo se construye una plataforma así y cómo poner Facturo en un negocio nuevo): [docs/playbook/](docs/playbook/README.md)
+**Playbook** (cómo se construye una plataforma así y cómo poner Facturo en un negocio nuevo): [docs/playbook/](docs/playbook/README.md) ·
+**Caso de estudio** y demo con datos ficticios (`npm run demo`, PIN `123456`): [docs/portafolio/](docs/portafolio/README.md)
 
 ## Requisitos
 - Node.js 20 o más nuevo (probado con Node 22) y npm.

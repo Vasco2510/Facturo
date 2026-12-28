@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CloudApp } from './components/CloudApp';
 import { CloudGate } from './components/CloudGate';
-import { backend, cloudClient, initData, repo } from './data';
+import { backend, cloudClient, demoMode, initData, repo } from './data';
+import { DemoBanner } from './components/DemoBanner';
 import { BOLETA_HASH } from './domain/boletaLink';
 import { LIVE_HASH } from './domain/liveCart';
 import type { CloudClient } from './data/cloudAuth';
@@ -40,7 +41,14 @@ if (publicHash) {
       </Suspense>
     </StrictMode>,
   );
-} else void initData().then(async () => {
+} else {
+  // Bloque 218: la demo arma su historia al abrir (unos segundos): se avisa en vez de mostrar la pantalla en blanco.
+  if (demoMode) document.getElementById('root')!.textContent = 'Preparando la tienda demo…';
+  void start();
+}
+
+async function start() {
+  await initData();
   let content: ReactNode;
   if (backend.kind === 'error') {
     content = <CloudGate client={null} configError={backend.message}>{null}</CloudGate>;
@@ -69,5 +77,7 @@ if (publicHash) {
       </SettingsProvider>
     );
   }
-  createRoot(document.getElementById('root')!).render(<StrictMode>{content}</StrictMode>);
-});
+  const root = document.getElementById('root')!;
+  root.textContent = '';
+  createRoot(root).render(<StrictMode>{demoMode && <DemoBanner />}{content}</StrictMode>);
+}

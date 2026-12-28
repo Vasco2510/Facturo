@@ -1,5 +1,6 @@
 import { IdbStore, SwitchableStore, openStorage, type IdbFactoryLike, type OpenedStorage, type StorageKind } from './idbStore';
-import { LocalRepository } from './localRepository';
+import { LocalRepository, MemoryStore } from './localRepository';
+import { createDemoClock } from './demoClock';
 import type { PosRepository } from './repository';
 import { PhotoCache } from '../domain/photoCache';
 import { STORAGE_LIMIT_CHARS, usedChars } from './storageUsage';
@@ -12,15 +13,23 @@ import type { UploadPort } from './cloudUpload';
 // Arranca sobre localStorage; `initData()` lo cambia a IndexedDB antes de mostrar la app (bloque 44).
 const switchable = new SwitchableStore(window.localStorage);
 
+/**
+ * Modo demo (bloque 218): `npm run demo` / `npm run build:demo` (modo de Vite «demo»). Una bodega ficticia con 2 meses
+ * de historia que vive solo en memoria: nunca lee ni escribe lo guardado en este navegador y nunca usa la nube.
+ */
+export const demoMode = import.meta.env.MODE === 'demo';
+const demoClock = createDemoClock();
+const demoStore = new MemoryStore();
+
 /** Backend local. Respaldo y restauración solo existen aquí. */
-export const localRepo = new LocalRepository(switchable);
+export const localRepo = demoMode ? new LocalRepository(demoStore, { now: demoClock.now }) : new LocalRepository(switchable);
 
 /**
  * Backend elegido con VITE_BACKEND (bloque 173): `local` (por defecto, sin variables) o `supabase`. Con Supabase, la
  * app pide correo y contraseña antes del PIN (CloudGate en main.tsx); los datos pasan a la nube con
  * SupabaseRepository (bloques 174 a 176): con backend supabase, `repo` es la nube; con local, el navegador.
  */
-export const backend: BackendChoice = resolveBackend(import.meta.env);
+export const backend: BackendChoice = demoMode ? { kind: 'local' } : resolveBackend(import.meta.env);
 
 /**
  * Datos en la nube: el `PosRepository` completo (174: negocio, apariencia y catálogo; 175: caja; 176: inventario,
@@ -79,6 +88,12 @@ let quotaBytes = STORAGE_LIMIT_CHARS;
 
 /** Abre IndexedDB (con migración desde localStorage) y lo pone detrás de `localRepo`. Nunca rechaza. */
 export async function initData(): Promise<OpenedStorage> {
+  if (demoMode) {
+    const { loadDemoData } = await import('./demo');
+    await loadDemoData(localRepo, demoClock);
+    opened = { store: demoStore, kind: 'localStorage', migrated: false, fallbackReason: 'Demo: los datos viven solo en memoria y se borran al recargar.' };
+    return opened;
+  }
   const factory = (globalThis as { indexedDB?: unknown }).indexedDB as IdbFactoryLike | undefined;
   try {
     opened = await openStorage(factory, window.localStorage);

@@ -11,3 +11,4 @@ coverage/
 .wrangler/
 supabase/.temp/
 .lighthouseci/
+dist-demo/

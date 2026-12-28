@@ -371,6 +371,10 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(BackupView))).toContain('localStorage');
     expect(wrap(createElement(StorageAlert))).toBe('');
     expect(wrap(createElement(ActivityView))).toContain('Exportar CSV');
+    // Bloque 218: la franja de la demo dice que es demo, el PIN y que se borra al recargar.
+    const { DemoBanner } = await import('./components/DemoBanner');
+    const demoBanner = wrap(createElement(DemoBanner)).replace(/<!-- -->/g, '');
+    for (const text of ['Demo', 'datos ficticios', '123456', 'se borra al recargar', 'role="note"']) expect(demoBanner, text).toContain(text);
     // Bloque 213: Configuración por secciones plegables, botón propio para la foto del QR y lo «de este equipo» aparte.
     const { SettingsView } = await import('./components/admin/SettingsView');
     const config213 = wrap(createElement(SettingsView)).replace(/<!-- -->/g, '');

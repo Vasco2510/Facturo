@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dataUsage, localRepo, repo } from '../data';
+import { dataUsage, demoMode, localRepo, repo } from '../data';
 import { DATA_ALERT_HIDDEN_KEY, reviewAlert, showsDataAlert } from '../domain/catalogReview';
 import { localDayKey } from '../domain/closing';
 import { OPEN_REVIEW_KEY } from './admin/CatalogReview';
@@ -62,7 +62,7 @@ export function ModuleView({
   const name = user.name;
   // Aviso de respaldo o de espacio fuera de la Caja (que queda limpia para vender); se recalcula al cambiar de pantalla.
   const reminder = useMemo(() => {
-    if (mod.id === 'caja') return null;
+    if (mod.id === 'caja' || demoMode) return null; // la demo vive en memoria: respaldarla no tiene sentido (bloque 218)
     const sales = localRepo.exportState().sales.length;
     const used = dataUsage();
     const space = usageText(storageUsage(used.total, used.stateChars, sales, used.limit));

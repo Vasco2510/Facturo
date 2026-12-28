@@ -3,6 +3,31 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 218 (Etapa Y): Portafolio y modo demo
+- **Modo demo:** `npm run demo` (y `npm run build:demo` → `dist-demo/`) usa el modo de Vite «demo». `data/index.ts` `demoMode`:
+  - fuerza el backend local aunque `.env.local` diga nube;
+  - `localRepo` va sobre un `MemoryStore` con el reloj del demo: nunca lee ni escribe lo guardado en el navegador;
+  - `initData` carga la historia con `import('./demo')` (chunk propio de 4.7 kB; la app normal no lo baja);
+  - `main.tsx` muestra «Preparando la tienda demo…» y la franja `components/DemoBanner.tsx` (role note, colores de la cabecera): demo, datos ficticios, PIN 123456, se borra al recargar;
+  - el aviso de «descarga un respaldo» se oculta en la demo (`ModuleView`).
+- **La historia:** `data/demo.ts` `loadDemoData(repo, clock, { today, days, seed })` la arma pasando por el repositorio, con un reloj simulado (`data/demoClock.ts`) y azar con semilla (`seededRandom`, mulberry32). Así cumple las mismas reglas que una tienda real. Contenido:
+  - 60 días; con ~6 semanas el análisis comparaba contra un período a medias («sube 138 %»);
+  - 26 productos con costo y categoría, 2 proveedores y 3 clientes con fiado;
+  - el Dueño y Rosa (vendedora) con PIN `123456`;
+  - un turno por día con ventas más fuertes en horas pico y fines de semana, pagados en efectivo, Yape, tarjeta y fiado;
+  - devoluciones, abonos los sábados, reposición lunes y jueves, y cierres que cuadran casi siempre;
+  - hoy, el turno abierto.
+  - Medido: 1 578 ventas, ~3 s de carga en node.
+- **Pruebas:**
+  - `data/demo.test.ts` (6): azar con semilla, 2 meses con ventas cada día, 60 cierres y hoy abierto, medios de pago, devoluciones y abonos, cierres que cuadran, sin stock negativo, PIN de los dos usuarios, análisis con ganancia (100 % con costo) y determinismo.
+  - `e2e/demo.e2e.ts`: un segundo servidor de Vite en modo demo (puerto 5181, en `playwright.config.ts`); franja, entrar con el PIN, Análisis con ventas, fiado, productos y Caja; axe sin hallazgos; capturas `9-demo-*`.
+  - Prueba de humo de la franja.
+- **`docs/portafolio/README.md`:** caso de estudio con el problema, las decisiones (tabla con cómo se verifica cada una), la arquitectura, el proceso con cifras reales del repo y 3 pares antes/después (Movimiento del día, Caja, Cargar mi tienda).
+  - Las capturas son de Playwright con datos de ejemplo, copiadas a `docs/portafolio/img/` (1.2 MB, sin datos reales).
+  - Incluye cómo publicar `dist-demo/` en un hosting estático gratis. No se publicó: es opcional y en un hosting estático `/api/` no existe; no se probó.
+- `eslint.config.js` ignora `dist-demo/` y `.lighthouseci/`. `.gitignore`: `dist-demo/`.
+- Resultados: `npm test` 1732 pasan (2 omitidas), `npm run build` OK (JS 1648.3 KB, 95 % del tope) y `npm run build:demo` OK, lint 0 errores / 80 avisos, Playwright 12/12 (pantallas, demo, entrada × 4 proyectos).
+
 ## 2026-12-28 UTC — Bloque 217 (Etapa Y): Playbook
 - `docs/playbook/` (nuevo), enlazado desde README:
   - [README](docs/playbook/README.md): las cinco ideas y el orden para empezar de cero.

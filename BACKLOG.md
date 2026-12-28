@@ -1094,7 +1094,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 217. [hecho 2026-12-28] **Playbook.** `docs/playbook/`: cómo se construye una plataforma así (etapas, plantillas de CLAUDE.md, BACKLOG y
     PROGRESS, scheduler, reglas de datos y migraciones, checklist de diseño) y la lista para poner Facturo en un negocio
     nuevo (datos, marca, equipo, catálogo, capacitación). Terminado: el playbook, enlazado desde README.
-218. [todo] **Portafolio.** Caso de estudio (problema, decisiones, arquitectura, antes/después con capturas automáticas) y
+218. [hecho 2026-12-28] **Portafolio.** Caso de estudio (problema, decisiones, arquitectura, antes/después con capturas automáticas) y
     modo demo con datos de ejemplo. Se puede publicar (plan gratis). Terminado: `docs/portafolio/` y la demo local.
 219. [todo] **Investigación: turno de noche.** Cómo avanzar bloques de noche sin quedarse sin tokens: tamaño de bloque,
     modelos por tipo de tarea, contexto mínimo por agente, tareas programadas en la nube, presupuesto y corte seguro.

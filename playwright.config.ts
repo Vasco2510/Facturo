@@ -31,11 +31,21 @@ export default defineConfig({
     { name: 'celular-claro', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'light' } },
     { name: 'celular-oscuro', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'dark' } },
   ],
-  webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-    env: { VITE_BACKEND: 'local', VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' },
-  },
+  webServer: [
+    {
+      command: `npx vite --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { VITE_BACKEND: 'local', VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' },
+    },
+    // Bloque 218: la demo (modo «demo», datos ficticios en memoria) para e2e/demo.e2e.ts.
+    {
+      command: `npx vite --mode demo --port ${PORT + 1} --strictPort`,
+      url: `http://localhost:${PORT + 1}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { VITE_BACKEND: 'local', VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' },
+    },
+  ],
 });

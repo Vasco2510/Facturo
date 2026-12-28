@@ -42,7 +42,7 @@ const debt = {
 };
 
 export default [
-  { ignores: ['.github/**', 'dist/**', '.cache/**', 'node_modules/**', '.wrangler/**', 'public/**', 'coverage/**'] },
+  { ignores: ['.github/**', 'dist/**', 'dist-demo/**', '.lighthouseci/**', '.cache/**', 'node_modules/**', '.wrangler/**', 'public/**', 'coverage/**'] },
   js.configs.recommended,
   {
     files: ['**/*.ts', '**/*.mts'],

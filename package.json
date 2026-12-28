@@ -16,7 +16,9 @@
     "bebidas:mercado": "vitest run --config scripts/vitest.bebidas.config.ts",
     "typecheck": "tsc",
     "e2e": "playwright test",
-    "deps:check": "vitest run src/tooling/depsPolicy.test.ts && npm audit --omit=dev --audit-level=high"
+    "deps:check": "vitest run src/tooling/depsPolicy.test.ts && npm audit --omit=dev --audit-level=high",
+    "demo": "vite --mode demo",
+    "build:demo": "tsc && vite build --mode demo --outDir dist-demo"
   },
   "license": "UNLICENSED",
   "dependencies": {

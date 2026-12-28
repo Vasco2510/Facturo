@@ -16,6 +16,7 @@ state, next blocks, environment quirks. `AGENTS.md` points other agents here.
 ```bash
 npm install                 # first time only
 npm run dev                 # http://localhost:5173
+npm run demo                # block 218: demo store with 2 months of fictional history, in memory only (PIN 123456); build:demo → dist-demo/
 npm run dev:phone           # HTTPS on the LAN (phone camera needs HTTPS)
 npm test                    # vitest run (all tests, node environment)
 npx vitest run src/domain/csv.test.ts      # one file
