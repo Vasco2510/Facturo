@@ -15,7 +15,7 @@ describe('módulos de la cabecera', () => {
     vitrina: ['productos', 'registrar', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'importar', 'plantilla', 'cargar', 'catalogo', 'ordenar', 'registros', 'mercado', 'apariencia'],
     almacen: ['resumen', 'pedidos', 'inventario', 'estadisticas', 'semana', 'ofertas'],
     cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'comprobantes', 'porpagar', 'clientes'],
-    finanzas: ['reportes', 'analisis', 'contador'],
+    finanzas: ['reportes', 'analisis', 'contador', 'libro'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
   };
   const tree = (u: User | null) => Object.fromEntries(visibleModules(u).map((m) => [m.id, ids(m.sections)]));
@@ -48,8 +48,8 @@ describe('módulos de la cabecera', () => {
     expect(tree(user('vendedor', ['importar_lote']))).toEqual({ vitrina: ['importar'] });
     // Bloque 183: Registrar pide lo mismo que crear productos.
     expect(tree(user('vendedor', ['productos']))).toEqual({ vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'ordenar'] });
-    expect(tree(user('vendedor', ['ver_finanzas']))).toEqual({ cuentas: ['porpagar', 'clientes'], finanzas: ['contador'] });
-    expect(tree(user('vendedor', ['registrar_finanzas']))).toEqual({ cuentas: ['porpagar'] }); // bloque 212: sin «Flujo de caja» hasta la Etapa E
+    expect(tree(user('vendedor', ['ver_finanzas']))).toEqual({ cuentas: ['porpagar', 'clientes'], finanzas: ['contador', 'libro'] });
+    expect(tree(user('vendedor', ['registrar_finanzas']))).toEqual({ cuentas: ['porpagar'], finanzas: ['libro'] }); // bloque 131: Ingresos y gastos
     expect(tree(user('vendedor', ['gestionar_equipo']))).toEqual({ equipo: ['usuarios'] });
     expect(tree(user('admin', defaultPermissions('admin').filter((p) => p !== 'gestionar_equipo'))).equipo).not.toContain('usuarios');
   });

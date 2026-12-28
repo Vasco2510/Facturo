@@ -312,6 +312,17 @@ describe('pantallas (render en servidor)', () => {
     const analysis = wrap(createElement(AnalyticsReport, { a: demo })).replace(/<!-- -->/g, '');
     for (const text of ['Ticket promedio', 'Ganancia bruta', 'Plata parada en productos', 'Ventas por día', 'Productos que más ganancia dejan', 'Horas pico', 'Cómo te pagan', 'Yape', 'Vino Tabernero', 'compras vistas por'])
       expect(analysis, text).toContain(text);
+    // Bloque 131: Finanzas › Ingresos y gastos (carga diferida; el reporte con un registro, un automático y un anulado).
+    const { FinanceReport } = await import('./components/admin/FinanceView');
+    const fin = await import('./domain/finance');
+    const rent = fin.newFinanceEntry({ day: '2026-12-01', kind: 'egreso', category: 'alquiler', amountCents: 80_000, account: 'banco', note: 'Local' }, { id: 'f1', at: '2026-12-01T10:00:00Z', user: 'Dueña' });
+    const gone = fin.voidFinanceEntry(fin.newFinanceEntry({ day: '2026-12-02', kind: 'egreso', category: 'servicios', amountCents: 9_000, account: 'caja' }, { id: 'f2', at: '2026-12-02T10:00:00Z', user: 'Dueña' }), 'repetido', { at: '2026-12-02T11:00:00Z', user: 'Dueña' });
+    const book = fin.financeLedger([rent, gone], fin.autoFinanceEntries({ sales: [{ id: 's1', number: 1, createdAt: '2026-12-05T15:00:00Z', cashier: 'Ana', customer: null, status: 'completed', subtotalCents: 0, taxCents: 0, totalCents: 1400, payments: [{ method: 'efectivo', amountCents: 1400 }], lines: [] }] }));
+    const finProps = { ledger: book, filter: { month: '2026-12', showVoided: true }, onFilter: () => {}, months: ['2026-12'], today: '2026-12-10', onSave: async () => true, onVoid: async () => true };
+    const finHtml = wrap(createElement(FinanceReport, { ...finProps, canEdit: true })).replace(/<!-- -->/g, '');
+    for (const text of ['Ingresos y gastos', 'Totales de', 'Alquiler del local', 'Entró solo: Ventas del día en efectivo', 'anulado por Dueña: repetido', 'Añadir registro', 'Corregir', 'Ver anulados'])
+      expect(finHtml, text).toContain(text);
+    expect(wrap(createElement(FinanceReport, { ...finProps, canEdit: false }))).not.toContain('Añadir registro');
     expect(screen(byId('equipo'), 'configuracion')).toContain('Vitrina › Apariencia');
     expect(screen(byId('equipo'), 'configuracion')).not.toContain('Restaurar colores');
     // Bloque 140: Vitrina › Apariencia por secciones, con vista previa de Caja, ticket y tarjeta, y sus tres botones.

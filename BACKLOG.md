@@ -1176,8 +1176,9 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     opcional; corregir guarda el antes; anular, nunca borrar. Ventas y compras aplicadas entran solas sin duplicarse.
     Terminado: pruebas.
     Hecho: `domain/finance.ts` + `State.financeEntries` (SCHEMA_VERSION 24) en el repositorio local; en la nube, con el bloque 137.
-131. [todo] **Pantalla Finanzas.** Lista por mes con filtros, añadir, corregir y anular registros, totales por categoría.
+131. [hecho 2026-12-28] **Pantalla Finanzas.** Lista por mes con filtros, añadir, corregir y anular registros, totales por categoría.
     Terminado: prueba de humo y pruebas de los totales.
+    Hecho: Finanzas › Ingresos y gastos (`admin/FinanceView.tsx`, sección `libro`), lógica en `domain/financeView.ts`.
 132. [todo] **Flujo de caja mensual.** Saldo inicial, entradas y salidas por categoría, saldo final, del mes y los últimos
     6 meses, con barras y CSV. Terminado: pruebas del encadenado de saldos.
 133. [todo] **Pagos que se repiten.** Alquiler, sueldos (mensual o quincenal), servicios: calendario de lo que toca pagar,

@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 131 (Etapa E): pantalla Finanzas › Ingresos y gastos
+- Nueva sección `libro` en Finanzas (permiso «ver finanzas» o «registrar finanzas»; añadir/corregir/anular solo con «registrar»).
+  Lista del mes con filtros (mes, tipo, categoría, cuenta, origen, ver anulados), totales del mes por categoría y neto por cuenta.
+- Corregir un registro guarda el antes; corregir uno que entró solo (ventas, compras) guarda un registro a mano que lo reemplaza;
+  anular pide motivo y deja el registro tachado. Lógica pura en `domain/financeView.ts`.
+- Pruebas: `domain/financeView.test.ts` (5), humo (`FinanceReport`), access. `npm test` 1822 pasan · tsc ok · lint 0 errores
+  (81 avisos) · build ok (JS 97 %). Sin e2e local (V45C0 pidió apagar la PC al terminar; el CI corre Playwright).
+
 ## 2026-12-28 UTC — Bloque 130 (Etapa E): registros financieros (modelo)
 - `domain/finance.ts` (nuevo, puro): registro con fecha, ingreso o egreso, categoría (ventas, otros ingresos, préstamos, compras de
   mercadería, sueldos, alquiler, servicios, IGV, renta, otros tributos, extraordinarios, retiro del dueño; cada una con su tipo),

@@ -34,6 +34,7 @@ const WeeklyOrderView = lazy(() => import('./almacen/WeeklyOrderView').then((m) 
 const WarehouseSummaryView = lazy(() => import('./almacen/WarehouseSummaryView').then((m) => ({ default: m.WarehouseSummaryView })));
 const OffersView = lazy(() => import('./almacen/OffersView').then((m) => ({ default: m.OffersView })));
 const CatalogTidyView = lazy(() => import('./admin/CatalogTidyView').then((m) => ({ default: m.CatalogTidyView })));
+const FinanceView = lazy(() => import('./admin/FinanceView').then((m) => ({ default: m.FinanceView })));
 const lazyFallback = <p className="muted" role="status">Cargando…</p>;
 import { ProductRegistryView } from './admin/ProductRegistryView';
 import { CatalogBaseView } from './admin/CatalogBaseView';
@@ -193,6 +194,7 @@ export function ModuleView({
       {section === 'porpagar' && <PayablesView user={name} />}
       {section === 'clientes' && <CustomersView user={name} />}
       {section === 'analisis' && <AnalyticsView />}
+      {section === 'libro' && <Suspense fallback={lazyFallback}><FinanceView user={name} /></Suspense>}
       {section === 'reportes' && <ReportsView />}
       {section === 'contador' && <AccountingReport />}
       {section === 'usuarios' && <TeamView actorId={user.id} onChanged={onTeamChanged} />}

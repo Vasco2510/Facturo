@@ -1440,3 +1440,15 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .tidy-fields div { display: flex; gap: 0.3rem; }
 .tidy-fields dt { color: var(--muted); }
 .tidy-fields dd { margin: 0; }
+
+/* Bloque 131: Finanzas › Ingresos y gastos */
+.finance-filters label, .finance-form label { display: inline-flex; flex-direction: column; gap: 0.2rem; }
+.finance-filters label.row { flex-direction: row; align-items: center; }
+.finance-list { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.finance-list li { padding: 0.6rem 0.8rem; }
+.finance-list li p { margin: 0.25rem 0 0; }
+.finance-line { gap: 0.4rem 1rem; align-items: baseline; }
+.finance-line .finance-in, .finance-line .finance-out { margin-left: auto; }
+
+
+.finance-list li.voided { border-style: dashed; }
