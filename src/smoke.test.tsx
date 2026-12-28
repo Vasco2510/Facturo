@@ -341,7 +341,7 @@ describe('pantallas (render en servidor)', () => {
     expect(wrap(createElement(InventoryReport))).toBe('');
     expect(wrap(createElement(PurchasesView))).toContain('Exportar CSV');
     expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Vencimientos');
-    expect(wrap(createElement(ExpiryView))).toContain('Avisar con');
+    expect(wrap(createElement(ExpiryView, { user: 'Admin' }))).toContain('lote que vence primero');
     expect(wrap(createElement(InventoryView, { user: 'Admin' }))).toContain('Mermas');
     expect(wrap(createElement(WasteReport, { refresh: 0 }))).toContain('Cargando');
     const { BulkShrinkReport } = await import('./components/admin/BulkShrinkReport');

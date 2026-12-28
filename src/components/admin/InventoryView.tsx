@@ -35,7 +35,7 @@ type Mode = InventoryMode;
  * Admin › Inventario: recepción de mercadería por escaneo y ajuste por conteo físico.
  * Cada pestaña aparece según los permisos (bloque 109): compras o ajustar stock.
  */
-export function InventoryView({ user }: { user: string }) {
+export function InventoryView({ user, onOffer }: { user: string; onOffer?: () => void }) {
   const modes = visibleInventoryModes(useSubject());
   const [chosen, setMode] = useState<Mode>(modes[0]?.id ?? 'recepcion');
   const mode: Mode | null = modes.some((m) => m.id === chosen) ? chosen : modes[0]?.id ?? null;
@@ -50,7 +50,7 @@ export function InventoryView({ user }: { user: string }) {
       {mode === 'mermas' && <Waste user={user} />}
       {mode === 'devolucion' && <SupplierReturn user={user} />}
       {mode === 'reponer' && <Restock />}
-      {mode === 'vencimientos' && <ExpiryView />}
+      {mode === 'vencimientos' && <ExpiryView user={user} onOffer={onOffer} />}
       {mode === 'compras' && <PurchasesView />}
       {mode === 'proveedores' && <SuppliersView user={user} />}
     </section>

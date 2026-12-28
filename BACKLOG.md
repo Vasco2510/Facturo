@@ -1110,11 +1110,15 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     pantallas Resumen/Vencimientos/Estadísticas/Ofertas/Pedido llegan con 161–166 (sin pantallas «Pronto» vacías) y los
     permisos nuevos se agregan en el bloque que los use (166 «ver el almacén», 164 «armar pedidos», K «usar el asistente»;
     la nube también necesita su migración en `permission_catalog()`).
-161. [todo] **Vencimientos por lote.** Lotes explícitos (`StockLot`: producto, vence, cantidad que queda, de qué recepción o
+161. [hecho 2026-12-28] **Vencimientos por lote.** Lotes explícitos (`StockLot`: producto, vence, cantidad que queda, de qué recepción o
     comprobante); la venta descuenta del lote que vence primero; el conteo y la merma ajustan lotes; la fecha de
     vencimiento se pide al recibir y en las líneas del comprobante si el producto es perecible. Pantalla: vencidos, vence
     en 7/15/30 días, valor en riesgo (a costo), «retirar vencido» (merma con motivo) y «poner en oferta». Aviso en el
     Resumen. Migración desde las fechas actuales de recepción. Terminado: pruebas del FIFO por lote y de la migración.
+    Nota (agente, 2026-12-28): los lotes se reconstruyen de los movimientos (`domain/stockLots.ts`, FEFO), no se guardan
+    aparte: sirve igual en los dos backends y con los datos viejos. La fecha en las líneas del comprobante de compra y la
+    vista SQL de lotes quedan para el 167 (necesitan columna y migración); el aviso en el Resumen, para el 166
+    (`expirySummary`).
 162. [todo] **Estadísticas de productos.** Más vendidos y menos vendidos (unidades, monto y ganancia), sin venta en N días,
     ABC, por categoría y período; CSV. Reusa reportes existentes. Terminado: pruebas de los rankings.
 163. [todo] **Proyecciones.** Venta diaria esperada por producto (promedio de las últimas semanas con más peso a lo reciente
@@ -1133,7 +1137,8 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     No conviene y la cantidad que sí conviene. Terminado: pruebas del evaluador con casos claros en cada veredicto.
 166. [todo] **Resumen del Almacén.** Inicio del módulo: valor del stock, por agotarse, vencidos y por vencer, sobrestock,
     pedido sugerido de la semana (monto) y lo más vendido. Terminado: pruebas del resumen.
-167. [todo] **SQL Etapa J.** Siguiente migración libre (prevista `0023_*.sql`): lotes con FIFO en `register_sale`, vistas
+167. [todo] **SQL Etapa J.** Siguiente migración libre (`0044_*.sql`): vencimiento en `purchase_doc_lines` (y en el
+    formulario del comprobante, que pasa la fecha a la recepción al aplicar), vista de lotes con el mismo repaso FEFO de `domain/stockLots.ts`, vistas
     de vencimientos, sobrestock y proyección simple, permisos nuevos. Pruebas en el siguiente `tests/NN_*.sql`.
 
 ### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)

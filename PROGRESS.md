@@ -3,6 +3,33 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 161 (Etapa J): Vencimientos por lote
+- `domain/stockLots.ts` (nuevo, puro): `productLots`/`stockLots` reconstruyen los lotes repasando los movimientos del más antiguo al más nuevo.
+  - Lo que había antes del primer movimiento es el lote «anterior» (sin fecha) y sale primero. Así migran los datos viejos sin tocar nada.
+  - Cada recepción abre un lote con su vencimiento.
+  - Las salidas (venta, merma, conteo a la baja, devolución a proveedor) descuentan del lote que vence primero (FEFO). La merma «vencido» saca primero de los lotes con fecha.
+  - Una anulación o devolución vuelve a los lotes de esa venta (primero al de fecha más lejana).
+  - Otro ingreso (conteo al alza) abre un lote «ajuste».
+  - Al final se cuadra con el stock real del producto.
+  - `lotValueCents` da el valor a costo, combos incluidos.
+- `domain/expiry.ts`:
+  - `expiringLots` usa los lotes: antes suponía que se vendía lo más antiguo con el stock de hoy.
+  - Nuevos `expirySummary` (vencidos / 7 / 15 / 30 días, unidades, valor en riesgo, lotes sin costo) y `retireExpiredInput` (merma «vencido» con nota).
+- Pantalla Almacén › Inventario › Vencimientos (`ExpiryView`):
+  - Muestra el valor en riesgo, los grupos y el proveedor o documento de cada lote.
+  - «Retirar vencido» (con `ConfirmDialog`, permiso `ajustar_stock`) y «Poner en oferta» (lleva a Vitrina › Precios y ofertas si se tiene acceso).
+  - CSS: `tr.warn .muted` usa `--text`, porque axe encontró falta de contraste sobre el fondo de aviso.
+- Decisión del agente (RETOMAR §7, nota en BACKLOG):
+  - Los lotes no se guardan aparte: sirve en los dos backends sin migración y con los datos viejos.
+  - Quedan para el 167: la fecha en las líneas del comprobante de compra y la vista SQL de lotes, que necesitan columna y migración.
+  - El aviso del Resumen queda para el 166 (`expirySummary`).
+- Pruebas:
+  - `src/domain/stockLots.test.ts`: FEFO, migración, anulación y devolución, merma vencido, ajuste, cuadre y resumen.
+  - `src/data/stockLotsJourney.test.ts`: recepción → venta → anulación → retirar vencido, en Local y en Supabase con base falsa.
+  - `e2e/vencimientos.e2e.ts`: recepción con un lote vencido y otro que vence en 10 días → grupos → retirar. Pasa en los 4 proyectos con axe en cero, junto con finanzas y pantallas (12 pasan).
+- `npm test`: 1741 pasan, 2 omitidas (213 archivos). Build OK (JS 1652 KB, 96 % del tope). Lint: 0 errores, 80 avisos.
+- La CI del bloque 160 (commit 277c266) quedó toda en verde.
+
 ## 2026-12-28 UTC — Bloque 160 (Etapa J): Módulo Almacén — Inventario pasa a Almacén
 - El módulo Almacén ya existía (bloque 254, Pedidos). Ahora tiene Pedidos · Inventario; Cuentas queda con Comprobantes, Por pagar, Historial y Cierre.
 - `domain/access.ts`: Inventario (recepción, conteos, mermas; permiso `ajustar_stock` o `registrar_compras`) pasa a Almacén.

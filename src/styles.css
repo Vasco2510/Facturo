@@ -84,6 +84,8 @@ header:where(:not([data-slot])) { display: flex; justify-content: space-between;
 .cart { list-style: none; padding: 0; margin: 0.5rem 0; }
 .cart li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 0.5rem; align-items: center; background: var(--card); padding: 0.5rem; border-radius: 8px; margin-bottom: 0.35rem; }
 .cart li.warn, tr.warn { background: var(--warn); }
+/* El gris secundario no llega a 4.5:1 sobre el fondo de aviso (bloque 161, Vencimientos). */
+tr.warn .muted { color: var(--text); }
 .cart .name small { display: block; color: var(--muted); }
 .cart li > .name { display: flex; gap: 0.5rem; align-items: flex-start; }
 .cart .name-text { min-width: 0; flex: 1; }

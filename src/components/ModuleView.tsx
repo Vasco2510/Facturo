@@ -162,7 +162,12 @@ export function ModuleView({
       {section === 'historial' && <HistoryView />}
       {section === 'cierre' && <ClosingView cashier={name} showDay={can(user, 'ver_movimiento_dia')} />}
       {section === 'turnos' && <ShiftsReport />}
-      {section === 'inventario' && <InventoryView user={name} />}
+      {section === 'inventario' && (
+        <InventoryView
+          user={name}
+          onOffer={visibleModules(user).some((m) => m.sections.some((s) => s.id === 'estrategia')) ? () => onGo(moduleOf('estrategia'), 'estrategia') : undefined}
+        />
+      )}
       {section === 'comprobantes' && <PurchaseDocsView user={name} />}
       {section === 'pedidos' && <OrdersView user={name} />}
       {section === 'porpagar' && <PayablesView user={name} />}
