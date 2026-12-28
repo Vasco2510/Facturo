@@ -1091,7 +1091,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     pasan en CI.
 
 #### Etapa Y — Proceso replicable y portafolio
-217. [todo] **Playbook.** `docs/playbook/`: cómo se construye una plataforma así (etapas, plantillas de CLAUDE.md, BACKLOG y
+217. [hecho 2026-12-28] **Playbook.** `docs/playbook/`: cómo se construye una plataforma así (etapas, plantillas de CLAUDE.md, BACKLOG y
     PROGRESS, scheduler, reglas de datos y migraciones, checklist de diseño) y la lista para poner Facturo en un negocio
     nuevo (datos, marca, equipo, catálogo, capacitación). Terminado: el playbook, enlazado desde README.
 218. [todo] **Portafolio.** Caso de estudio (problema, decisiones, arquitectura, antes/después con capturas automáticas) y

@@ -3,6 +3,19 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 217 (Etapa Y): Playbook
+- `docs/playbook/` (nuevo), enlazado desde README:
+  - [README](docs/playbook/README.md): las cinco ideas y el orden para empezar de cero.
+  - [1. Etapas y bloques](docs/playbook/01-etapas.md): MVP primero, bloque SQL por etapa, cómo escribir un «Terminado:» y qué tamaño.
+  - [2. Plantillas](docs/playbook/02-plantillas.md): CLAUDE.md, BACKLOG.md, PROGRESS.md y RETOMAR.md.
+  - [3. Scheduler](docs/playbook/03-scheduler.md): el ciclo de 10 minutos, un agente por bloque, por qué así y lo aprendido.
+  - [4. Datos y migraciones](docs/playbook/04-datos-y-migraciones.md): solo agregar, respaldo antes, inventario de objetos, secretos.
+  - [5. Diseño y calidad](docs/playbook/05-diseno-y-calidad.md): checklist por pantalla y tabla de barreras automáticas.
+  - [6. Facturo en un negocio nuevo](docs/playbook/06-negocio-nuevo.md): antes de la visita, datos, marca, equipo, catálogo, capacitación por rol y primera semana.
+- Todos los enlaces relativos del playbook se revisaron: existen.
+- `docs/RETOMAR.md` § 4 decía «Nunca: merge del PR… publicar la app», contra los permisos del 2026-12-25. Ahora dice lo vigente: todo menos pagar.
+- Solo documentación: no cambia código; no se corrieron pruebas nuevas.
+
 ## 2026-12-28 UTC — Bloque 216 (Etapa X): Dependencias y calidad continua
 - `.github/dependabot.yml`: npm y GitHub Actions, cada lunes a las 06:00 (hora de Lima), contra `desarrollo`.
   - npm va en dos grupos (desarrollo y producción, solo minor/patch) y Actions en uno; máximo 5 PR abiertos.

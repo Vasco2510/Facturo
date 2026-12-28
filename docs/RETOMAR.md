@@ -122,8 +122,10 @@ Siempre manda el BACKLOG: se toma el **primer** bloque `[todo]` en el orden del 
 - Al terminar: marcar `[hecho AAAA-MM-DD]` en BACKLOG, entrada nueva arriba en PROGRESS, un commit
   `Bloque N: título` en `desarrollo` y `git push origin desarrollo`.
 - **Paquetes npm:** permitidos desde el 2026-12-21 si cumplen [`docs/PAQUETES.md`](PAQUETES.md).
-- **Nunca:** commit a `main`, `--force`, merge del PR, crear cuentas, poner claves en el
-  repo (es **público**), pagar servicios, publicar la app. Lo que necesite eso se marca `[necesita a V45C0: motivo]` y se salta.
+- **Permisos (V45C0, 2026-12-25): todo está permitido menos pagar servicios.** Se puede publicar, cargar secretos desde
+  `.env.local`, aplicar migraciones (con respaldo) y unir el PR `desarrollo → main` cuando pasan pruebas, build y CI.
+  **Nunca:** commit directo a `main`, `--force`, claves en el repo (es **público**) ni nada que cueste dinero. Lo que
+  necesite pago o una decisión real del dueño se marca `[necesita a V45C0: motivo]` y se salta.
 - Cada dato persistido nuevo necesita migración de los datos guardados (con prueba). Dinero en céntimos enteros, precios
   con IGV, días de Lima (`localDayKey`).
 - **Los datos del dueño no se pierden:** las migraciones solo agregan (lo vigila `migrationSafety.test.ts`) y
