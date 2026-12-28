@@ -33,6 +33,7 @@ const ProductStatsView = lazy(() => import('./almacen/ProductStatsView').then((m
 const WeeklyOrderView = lazy(() => import('./almacen/WeeklyOrderView').then((m) => ({ default: m.WeeklyOrderView })));
 const WarehouseSummaryView = lazy(() => import('./almacen/WarehouseSummaryView').then((m) => ({ default: m.WarehouseSummaryView })));
 const OffersView = lazy(() => import('./almacen/OffersView').then((m) => ({ default: m.OffersView })));
+const CatalogTidyView = lazy(() => import('./admin/CatalogTidyView').then((m) => ({ default: m.CatalogTidyView })));
 const lazyFallback = <p className="muted" role="status">Cargando…</p>;
 import { ProductRegistryView } from './admin/ProductRegistryView';
 import { CatalogBaseView } from './admin/CatalogBaseView';
@@ -161,6 +162,7 @@ export function ModuleView({
         />
       )}
       {section === 'catalogo' && <CatalogBaseView user={name} />}
+      {section === 'ordenar' && <Suspense fallback={lazyFallback}><CatalogTidyView user={name} /></Suspense>}
       {section === 'registros' && <ProductRegistryView />}
       {section === 'mercado' && <MarketView />}
       {section === 'apariencia' && <AppearanceView />}

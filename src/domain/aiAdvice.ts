@@ -215,24 +215,10 @@ export function rulesAdvice(summary: AdviceSummary): AdviceItem[] {
 
 // ───────────── Proveedores, tope y respaldo ─────────────
 
-export { AdviceError, DEFAULT_ADVICE_BUDGET, usageFor, type AdviceAnswer, type AdviceBudget, type AdviceFailure, type AdviceProvider, type AdviceUsage } from './aiBudget';
-import { AdviceError, type AdviceAnswer, type AdviceBudget, type AdviceFailure, type AdviceProvider, type AdviceUsage } from './aiBudget';
+export { AdviceError, answerCostMicroUsd, budgetProblem, DEFAULT_ADVICE_BUDGET, usageFor, type AdviceAnswer, type AdviceBudget, type AdviceFailure, type AdviceProvider, type AdviceUsage } from './aiBudget';
+import { AdviceError, answerCostMicroUsd, budgetProblem, type AdviceBudget, type AdviceFailure, type AdviceProvider, type AdviceUsage } from './aiBudget';
 
 /** ¿Queda para otra consulta? Devuelve el motivo si no. */
-export function budgetProblem(usage: AdviceUsage, budget: AdviceBudget): string | null {
-  if (usage.queries >= budget.maxQueries) return `Se llegó al tope de ${budget.maxQueries} consultas de IA este mes`;
-  // Con tope 0 solo pasan los proveedores gratis (los que no suman gasto).
-  if (usage.spentMicroUsd > 0 && usage.spentMicroUsd >= Math.round(budget.monthlyCapUsd * 1_000_000)) {
-    return `Se llegó al tope de gasto de US$ ${budget.monthlyCapUsd.toFixed(2)} este mes`;
-  }
-  return null;
-}
-
-/** Gasto estimado de una respuesta, en micro dólares. */
-export function answerCostMicroUsd(answer: AdviceAnswer, price: AdviceProvider['pricePerMTok']): number {
-  return Math.round((answer.tokensIn ?? 0) * price.input + (answer.tokensOut ?? 0) * price.output);
-}
-
 export function adviceFallbackNotice(kind: AdviceFailure): string {
   switch (kind) {
     case 'sin_internet': return 'No hay internet para la IA: se ordenó con las reglas de siempre («Sin IA»).';

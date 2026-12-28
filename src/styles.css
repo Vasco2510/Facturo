@@ -1432,3 +1432,11 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 /* Bloque 218: franja del modo demo (arriba de todo, no tapa la app: ocupa su propio renglón). */
 .demo-banner { margin: 0; padding: 0.4rem 0.75rem; background: var(--header); color: var(--on-header); font-size: 0.95rem; text-align: center; }
 .demo-pin { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; }
+
+/* Bloque 170: Vitrina › Ordenar catálogo */
+.tidy-list { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.tidy-list li { padding: 0.6rem 0.8rem; }
+.tidy-fields { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.4rem 0 0; }
+.tidy-fields div { display: flex; gap: 0.3rem; }
+.tidy-fields dt { color: var(--muted); }
+.tidy-fields dd { margin: 0; }

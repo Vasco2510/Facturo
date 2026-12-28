@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADVICE_PROMPT, MAX_ADVICE_CHARS, buildAdviceRequest, parseAdviceRequest, parseAdviceResponse } from '../../supabase/functions/ai-proxy/logic';
+import { ADVICE_PROMPT, CATALOG_PROMPT, MAX_ADVICE_CHARS, buildAdviceRequest, parseAdviceRequest, parseAdviceResponse } from '../../supabase/functions/ai-proxy/logic';
 import {
   INVOICE_SCHEMA,
   ANTHROPIC_URL,
@@ -444,5 +444,27 @@ describe('bloque 168: tarea «consejo» (hechos → orden y porqué)', () => {
     expect(seen).toEqual([RESUMEN]);
     const sinClave = await handleAiProxy(post(JSON.stringify({ task: 'consejo', resumen: RESUMEN })), { ...deps, keys: { fireworks: 'f' } });
     expect(sinClave).toMatchObject({ status: 503, body: { code: 'sin_clave' } });
+  });
+});
+
+describe('bloque 170: tarea «catalogo» (nombres importados → ficha)', () => {
+  const LISTA = 'Categorías: Bebidas\nProductos (id | nombre):\np1 | GASEOSA INCAKOLA 500ML';
+
+  it('usa su propia instrucción y lee {productos}', async () => {
+    const body = buildAdviceRequest({ model: 'openai/gpt-oss-20b', format: 'json', provider: 'groq' }, LISTA, 'catalogo') as { messages: { content: string }[]; max_tokens: number };
+    expect(body.messages[0].content).toBe(CATALOG_PROMPT);
+    expect(body.max_tokens).toBe(4096);
+    expect(parseAdviceResponse({ format: 'json' }, chatOk({ productos: [{ id: 'p1' }] }), 'catalogo')).toEqual({ ok: true, value: { productos: [{ id: 'p1' }] } });
+    expect(parseAdviceResponse({ format: 'json' }, chatOk({ consejos: [{ id: 'f1' }] }), 'catalogo')).toMatchObject({ ok: false });
+    const sent: string[] = [];
+    const f = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('ai_consume_query')) return new Response(JSON.stringify({ allowed: true, used: 1, limit: 300, month: '2026-12' }), { status: 200 });
+      sent.push((JSON.parse(String(init?.body)) as { messages: { content: string }[] }).messages[0].content);
+      return new Response(JSON.stringify(chatOk({ productos: [{ id: 'p1', nombre: 'Gaseosa' }] })), { status: 200 });
+    }) as typeof fetch;
+    const r = await handleAiProxy(post(JSON.stringify({ task: 'catalogo', resumen: LISTA })), { keys: { groq: 'g' }, supabaseUrl: 'https://p.supabase.co', anonKey: 'k', fetch: f, pauses: new Map() });
+    expect(r).toMatchObject({ status: 200, body: { consejo: { productos: [{ id: 'p1' }] } } });
+    expect(sent).toEqual([CATALOG_PROMPT]);
   });
 });

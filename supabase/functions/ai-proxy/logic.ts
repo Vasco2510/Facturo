@@ -831,6 +831,22 @@ export const ADVICE_PROMPT = [
   'Responde SOLO un JSON: {"consejos": [{"id": "f1", "porque": "…"}]}.',
 ].join(' ');
 
+/** Bloque 170: ordenar nombres importados del catálogo. Misma cadena de texto que el consejo, otra instrucción. */
+export const MAX_CATALOG_ITEMS = 60;
+export const CATALOG_PROMPT = [
+  'Eres el asistente de una bodega peruana. Te paso nombres de productos importados de una lista (id | nombre).',
+  'Para cada uno devuelve el nombre genérico corto en español (sin marca ni contenido, con mayúscula inicial), la marca',
+  'bien escrita, el contenido («500 ml», «1 L», «400 g», «6 und») y la categoría, eligiendo SOLO de la lista de categorías que te paso.',
+  'No inventes cifras: el contenido solo con números que estén en el nombre. Lo que no sepas va en null.',
+  'Responde SOLO un JSON: {"productos": [{"id": "p1", "nombre": "…", "marca": "…", "contenido": "…", "categoria": "…"}]}.',
+].join(' ');
+
+export type AdviceKind = 'consejo' | 'catalogo';
+const ADVICE_KINDS: Record<AdviceKind, { prompt: string; key: string; max: number; tokens: number; empty: string }> = {
+  consejo: { prompt: ADVICE_PROMPT, key: 'consejos', max: MAX_ADVICE_ITEMS, tokens: 1024, empty: 'sin consejos' },
+  catalogo: { prompt: CATALOG_PROMPT, key: 'productos', max: MAX_CATALOG_ITEMS, tokens: 4096, empty: 'sin productos' },
+};
+
 export function parseAdviceRequest(o: Record<string, unknown>): Checked<{ text: string }> {
   if (typeof o.resumen !== 'string' || !o.resumen.trim()) return fail(400, 'Faltan los hechos del resumen');
   if (o.resumen.length > MAX_ADVICE_CHARS) return fail(413, 'El resumen es demasiado largo');
@@ -838,16 +854,17 @@ export function parseAdviceRequest(o: Record<string, unknown>): Checked<{ text: 
 }
 
 /** Cuerpo del consejo (formato OpenAI o Anthropic): JSON corto, sin razonar de más. */
-export function buildAdviceRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, text: string): Record<string, unknown> {
+export function buildAdviceRequest(step: Pick<ChainStep, 'model' | 'format'> & { provider?: ProviderId }, text: string, kind: AdviceKind = 'consejo'): Record<string, unknown> {
+  const { prompt, tokens } = ADVICE_KINDS[kind];
   if (step.format === 'anthropic') {
-    return { model: step.model, max_tokens: 1024, system: ADVICE_PROMPT, messages: [{ role: 'user', content: text }] };
+    return { model: step.model, max_tokens: tokens, system: prompt, messages: [{ role: 'user', content: text }] };
   }
   return {
     model: step.model,
-    max_tokens: 1024,
+    max_tokens: tokens,
     temperature: 0,
     messages: [
-      { role: 'system', content: ADVICE_PROMPT },
+      { role: 'system', content: prompt },
       { role: 'user', content: text },
     ],
     response_format: { type: 'json_object' },
@@ -856,7 +873,8 @@ export function buildAdviceRequest(step: Pick<ChainStep, 'model' | 'format'> & {
 }
 
 /** Solo revisa la forma {consejos: [...]}: la app valida cada id contra sus hechos (`checkAdvice`). */
-export function parseAdviceResponse(step: Pick<ChainStep, 'format'>, json: unknown): { ok: true; value: Record<string, unknown> } | { ok: false; reason: string } {
+export function parseAdviceResponse(step: Pick<ChainStep, 'format'>, json: unknown, kind: AdviceKind = 'consejo'): { ok: true; value: Record<string, unknown> } | { ok: false; reason: string } {
+  const { key, max, empty } = ADVICE_KINDS[kind];
   const a = answerText(step, json);
   if (!a.ok) return a;
   let parsed: unknown;
@@ -865,13 +883,13 @@ export function parseAdviceResponse(step: Pick<ChainStep, 'format'>, json: unkno
   } catch {
     return { ok: false, reason: 'la respuesta no es JSON' };
   }
-  const list = (parsed as { consejos?: unknown } | null)?.consejos;
-  if (!Array.isArray(list) || !list.length) return { ok: false, reason: 'sin consejos' };
-  return { ok: true, value: { consejos: list.slice(0, MAX_ADVICE_ITEMS) } };
+  const list = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>)[key] : undefined;
+  if (!Array.isArray(list) || !list.length) return { ok: false, reason: empty };
+  return { ok: true, value: { [key]: list.slice(0, max) } };
 }
 
-export function runAdviceChain(steps: readonly ChainStep[], text: string, deps: ChainDeps): Promise<StepsResult<Record<string, unknown>>> {
-  return runSteps(steps, deps, (step) => buildAdviceRequest(step, text), parseAdviceResponse);
+export function runAdviceChain(steps: readonly ChainStep[], text: string, deps: ChainDeps, kind: AdviceKind = 'consejo'): Promise<StepsResult<Record<string, unknown>>> {
+  return runSteps(steps, deps, (step) => buildAdviceRequest(step, text, kind), (step, json) => parseAdviceResponse(step, json, kind));
 }
 
 /** Recorre la cadena: salta los pasos en pausa, pausa los que fallan y devuelve el primero que respondió algo usable. */
@@ -1009,6 +1027,7 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
   let image: VisionRequest | null = null;
   let orderText: string | null = null;
   let adviceText: string | null = null;
+  let adviceKind: AdviceKind = 'consejo';
   let input: AiRequest | null = null;
   let model = deps.defaultModel || DEFAULT_MODEL;
   if (req.bodyText.length > Math.max(MAX_AUDIO_CHARS, MAX_IMAGE_CHARS) + 1000) return reply(413, { error: 'El pedido es demasiado grande' });
@@ -1022,7 +1041,8 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
     }
     const task = !!raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { task?: unknown }).task : undefined;
     const isOrder = task === 'ordenar';
-    const isAdvice = task === 'consejo';
+    const isAdvice = task === 'consejo' || task === 'catalogo';
+    if (task === 'catalogo') adviceKind = 'catalogo';
     if (!isOrder && !isAdvice && (!raw || typeof raw !== 'object' || Array.isArray(raw) || !('audio' in raw || 'image' in raw))) return reply(413, { error: 'El pedido es demasiado grande' });
     if (isAdvice) {
       const o = parseAdviceRequest(raw as Record<string, unknown>);
@@ -1092,7 +1112,7 @@ export async function handleAiProxy(req: ProxyRequest, deps: ProxyDeps): Promise
   }
 
   if (adviceText != null) {
-    const r = await runAdviceChain(textChain(keys, model, deps.openrouterModel), adviceText, chainDeps);
+    const r = await runAdviceChain(textChain(keys, model, deps.openrouterModel), adviceText, chainDeps, adviceKind);
     if (!r.ok) {
       await release();
       return chainFailure(r.attempts);

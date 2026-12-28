@@ -49,3 +49,18 @@ export interface AdviceProvider {
   readonly pricePerMTok: { input: number; output: number };
   advise(system: string, prompt: string): Promise<AdviceAnswer>;
 }
+
+/** ¿Se puede hacer otra consulta este mes? Texto del tope alcanzado o null. */
+export function budgetProblem(usage: AdviceUsage, budget: AdviceBudget): string | null {
+  if (usage.queries >= budget.maxQueries) return `Se llegó al tope de ${budget.maxQueries} consultas de IA este mes`;
+  // Con tope 0 solo pasan los proveedores gratis (los que no suman gasto).
+  if (usage.spentMicroUsd > 0 && usage.spentMicroUsd >= Math.round(budget.monthlyCapUsd * 1_000_000)) {
+    return `Se llegó al tope de gasto de US$ ${budget.monthlyCapUsd.toFixed(2)} este mes`;
+  }
+  return null;
+}
+
+/** Gasto estimado de una respuesta, en micro dólares. */
+export function answerCostMicroUsd(answer: AdviceAnswer, price: AdviceProvider['pricePerMTok']): number {
+  return Math.round((answer.tokensIn ?? 0) * price.input + (answer.tokensOut ?? 0) * price.output);
+}

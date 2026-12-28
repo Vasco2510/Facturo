@@ -398,6 +398,19 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 189: catálogo base (con el backend local avisa que vive en la nube).
     const { CatalogBaseView } = await import('./components/admin/CatalogBaseView');
     expect(wrap(createElement(CatalogBaseView, { user: 'Dueño' }))).toContain('vive en la nube');
+    // Bloque 170: ordenar catálogo (la pantalla carga; la lista muestra propuestas, duplicados y el botón de aplicar).
+    const { CatalogTidyView, CatalogTidyList } = await import('./components/admin/CatalogTidyView');
+    expect(wrap(createElement(CatalogTidyView, { user: 'Dueño' }))).toContain('Ordenar catálogo');
+    const { tidyPlan } = await import('./domain/catalogTidy');
+    const raw = [
+      { id: 't1', barcode: '7750000000011', name: 'GASEOSA INCAKOLA 500ML', priceCents: 250, stock: 1, minStock: 0, unit: 'und', active: true },
+      { id: 't2', barcode: '7750000000012', name: 'Gaseosa', brand: 'Inca Kola', content: '500 ml', category: 'Bebidas', priceCents: 250, stock: 1, minStock: 0, unit: 'und', active: true },
+    ] as import('./domain/types').Product[];
+    const tidy = wrap(createElement(CatalogTidyList, { proposals: tidyPlan(raw, { categories: ['Bebidas'] }), products: raw, onApply: () => {} }));
+    expect(tidy).toContain('Gaseosa Inca Kola 500 ml');
+    expect(tidy).toContain('Posible duplicado de');
+    expect(tidy).toContain('Aplicar 1 marcada');
+    expect(wrap(createElement(CatalogTidyList, { proposals: [], products: [], onApply: () => {} }))).toContain('ya está ordenado');
     // Bloque 152: guía de porciones (sin productos a granel aún, avisa cómo crearlos).
     const { PortionGuideView } = await import('./components/admin/PortionGuideView');
     expect(wrap(createElement(PortionGuideView))).toContain('Guía de porciones');
@@ -587,7 +600,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], almacen: ['estadisticas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'ordenar', 'registros', 'mercado'], almacen: ['estadisticas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

@@ -7,6 +7,8 @@ import { AiAssistant } from '../domain/aiAssistant';
 import { anthropicProvider, cloudAdviceProvider, type AiInvokeResult } from '../domain/aiAnthropic';
 import type { AdviceResult, AdviceSummary } from '../domain/aiAdvice';
 import type { AdviceProvider } from '../domain/aiBudget';
+import type { TidyProposal, TidyResult } from '../domain/catalogTidy';
+import type { Product } from '../domain/types';
 import { compatAdviceProvider, compatProductProvider } from '../domain/aiCompatible';
 import { readAiSettings, readAiUsage, writeAiUsage, type AiSettings } from '../domain/aiSettings';
 import { backend } from './index';
@@ -147,8 +149,8 @@ export function createAssistant(settings: AiSettings = readAiSettings(safeStorag
 }
 
 /** Bloque 168: quién da los consejos según lo elegido (null = «Sin IA»). */
-export function createAdviceProvider(settings: AiSettings = readAiSettings(safeStorage())): AdviceProvider | null {
-  if (settings.provider === 'anthropic' && aiAvailable()) return cloudAdviceProvider(invokeAiProxy);
+export function createAdviceProvider(settings: AiSettings = readAiSettings(safeStorage()), task: 'consejo' | 'catalogo' = 'consejo'): AdviceProvider | null {
+  if (settings.provider === 'anthropic' && aiAvailable()) return cloudAdviceProvider(invokeAiProxy, task);
   if (settings.provider === 'compatible') return compatAdviceProvider(settings.compatible, browserFetch);
   return null;
 }
@@ -159,6 +161,15 @@ export async function askAdvice(summary: AdviceSummary, month: string): Promise<
   // La lógica del Almacén se carga recién aquí (no en la carga inicial de la app).
   const { runAdvice } = await import('../domain/aiAdvice');
   const r = await runAdvice(summary, createAdviceProvider(settings), { usage: readAiUsage(safeStorage(), month), budget: settings.budget });
+  writeAiUsage(safeStorage(), r.usage);
+  return r;
+}
+
+/** Bloque 170: la IA mejora las propuestas de «Ordenar catálogo» (mismo contador y tope del mes que los consejos). */
+export async function askTidy(proposals: TidyProposal[], ctx: { categories: readonly string[]; active: readonly Product[] }, month: string): Promise<TidyResult> {
+  const settings = readAiSettings(safeStorage());
+  const { aiTidy } = await import('../domain/catalogTidy');
+  const r = await aiTidy(proposals, createAdviceProvider(settings, 'catalogo'), { ...ctx, usage: readAiUsage(safeStorage(), month), budget: settings.budget });
   writeAiUsage(safeStorage(), r.usage);
   return r;
 }

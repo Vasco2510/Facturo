@@ -57,12 +57,12 @@ export function anthropicProvider(invoke: AiInvoke, model: string = AI_DEFAULT_M
  * Consejos con la cadena de la nube (bloque 168, tarea «consejo» de `ai-proxy`): solo viajan los hechos ya armados; la
  * instrucción vive en el servidor. El servidor cuenta la consulta en su tope mensual; aquí no suma gasto.
  */
-export function cloudAdviceProvider(invoke: AiInvoke): AdviceProvider {
+export function cloudAdviceProvider(invoke: AiInvoke, task: 'consejo' | 'catalogo' = 'consejo'): AdviceProvider {
   return {
     label: 'IA en la nube',
     pricePerMTok: { input: 0, output: 0 },
     async advise(_system, prompt) {
-      const r = await invoke({ task: 'consejo', resumen: prompt });
+      const r = await invoke({ task, resumen: prompt });
       if (!r.ok) {
         const kind = failureKind(r);
         throw new AdviceError(kind === 'sin_migracion' ? 'error' : kind, r.message);

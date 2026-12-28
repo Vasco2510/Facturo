@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 170 (Etapa K): IA para ordenar el catálogo
+- `domain/catalogTidy.ts` (nuevo, puro): propone nombre, marca, contenido y categoría para nombres importados («GASEOSA INCAKOLA
+  500ML» → «Gaseosa» · Inca Kola · 500 ml · Bebidas) con las reglas del dictado, separando marcas pegadas; no pisa lo ya cargado y a un
+  nombre escrito a mano solo le propone la categoría. Marca posibles duplicados (mismo nombre completo y unidad entre activos).
+- Con un asistente elegido, «Mejorar con la IA» manda el lote en un pedido (solo nombres y categorías, ≤ 60); se valida cada valor
+  (contenido con cifras que no estaban en el nombre o categoría ajena → queda el de las reglas) y usa el mismo tope y contador del mes
+  que los consejos. Cualquier falla → propuestas de las reglas con aviso.
+- Pantalla Vitrina › Ordenar catálogo (permiso «productos», carga diferida): casillas por propuesta, «Aplicar N marcadas» guarda con
+  `repo.saveProduct` (los dos backends). `ai-proxy`: tarea `catalogo` con su instrucción (`CATALOG_PROMPT`), desplegada.
+- Pruebas: `catalogTidy.test.ts` (8), `aiProxyLogic` (+1), humo, access; e2e `e2e/ordenar.e2e.ts` (4 proyectos, axe limpio).
+- `npm test` 1808 pasan · tsc ok · lint 0 errores (80 avisos de antes) · build ok (JS 96 % del tope). Sin SQL nuevo (no hay datos nuevos).
+
 ## 2026-12-28 UTC — Bloque 169 (Etapa K): recomendación de la semana
 - Cada hecho del asistente trae ahora su acción con cifras de las reglas: «Pedir 2 cajas (24 und.) de …» (cantidad del pedido de la
   semana, `orderQtyText` exportado de `weeklyOrder.ts`), «Retirar 6 de … vencido», «Poner en oferta … antes del …», «Enviar el pedido a …».

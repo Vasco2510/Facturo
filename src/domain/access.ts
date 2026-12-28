@@ -31,6 +31,7 @@ export type ModuleSection =
   | 'plantilla'
   | 'cargar'
   | 'catalogo'
+  | 'ordenar'
   | 'registros'
   | 'mercado'
   | 'estrategia'
@@ -98,6 +99,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'cargar', label: 'Cargar mi tienda', anyOf: ['productos'] },
       // Catálogo base (bloque 189): lo ve quien maneja productos; corregirlo es solo del dueño (catalogEdit.canEditCatalog).
       { id: 'catalogo', label: 'Catálogo base', anyOf: ['productos'] },
+      // Ordenar nombres importados (bloque 170): propuesta en lote de nombre, marca, contenido y categoría.
+      { id: 'ordenar', label: 'Ordenar catálogo', anyOf: ['productos'] },
       // Quién registró cada producto y cuándo (bloque 193): trazabilidad para quien ve los reportes (admin y dueño).
       { id: 'registros', label: 'Registros', anyOf: ['ver_reportes'] },
       // Precios de la competencia (bloque 228): para decidir precios; lo ve quien los cambia o ve los reportes.

@@ -1160,9 +1160,11 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Terminado: pruebas con el proveedor falso y con «Sin IA».
     Hecho: en Almacén › Resumen (`components/almacen/WeeklyAdvice.tsx`, `domain/weeklyAdvice.ts`); cada hecho trae su acción con las
     cantidades del pedido de la semana; la IA solo ordena y explica.
-170. [todo] **IA para ordenar el catálogo.** Con el asistente activo: normalizar nombres importados («GASEOSA INCAKOLA
+170. [hecho 2026-12-28] **IA para ordenar el catálogo.** Con el asistente activo: normalizar nombres importados («GASEOSA INCAKOLA
     500ML» → «Inca Kola 500 ml»), proponer categoría, marca y contenido, y detectar duplicados; siempre como propuesta en
     lote para revisar. Terminado: pruebas del flujo de propuestas.
+    Hecho: `domain/catalogTidy.ts` (reglas del dictado + marcas pegadas, IA opcional en un pedido validado, duplicados) y
+    Vitrina › Ordenar catálogo (`admin/CatalogTidyView.tsx`, permiso «productos»); tarea `catalogo` en `ai-proxy` (desplegada).
 171. [necesita a V45C0: elegir proveedor de IA y crear su clave] **Conectar la IA real.** Clave guardada en el servidor
     (función de Supabase que hace de intermediario), nunca en el navegador ni en el repo; con Supabase listo (bloque 27).
     También sirve para el bloque 139 (leer la foto de la boleta).
