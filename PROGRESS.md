@@ -3,6 +3,36 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 216 (Etapa X): Dependencias y calidad continua
+- `.github/dependabot.yml`: npm y GitHub Actions, cada lunes a las 06:00 (hora de Lima), contra `desarrollo`.
+  - npm va en dos grupos (desarrollo y producción, solo minor/patch) y Actions en uno; máximo 5 PR abiertos.
+  - `wrangler` queda fuera: va fijo a propósito (bloque 239).
+- CI: un paso `npm audit --omit=dev --audit-level=high` (hoy 0 vulnerabilidades) y un trabajo nuevo, «Lighthouse (presupuestos)», que corre `npx -y @lhci/cli@0.18.0 autorun` sobre `dist`.
+  - Simula un celular y toma la mediana de 3 corridas. Los informes quedan como artefacto.
+  - Se usa por npx con versión fija: es herramienta solo de CI y no entra al package-lock.
+- Presupuestos (`lighthouserc.json`):
+
+  | Medida | Tipo | Tope |
+  |---|---|---|
+  | Rendimiento | error | ≥ 0.6 |
+  | Accesibilidad | error | ≥ 0.95 |
+  | Buenas prácticas | error | ≥ 0.95 |
+  | SEO | error | ≥ 0.9 |
+  | CLS | error | ≤ 0.1 |
+  | FCP | error | ≤ 2 s |
+  | Peso transferido | error | ≤ 600 KB |
+  | LCP | aviso | ≤ 2.5 s |
+  | TBT | aviso | ≤ 300 ms |
+
+  - Medido en la PC: rendimiento 0.66–0.69, accesibilidad 1, buenas prácticas 1. SEO pasó de 0.82 a ≥ 0.9 con una `meta description` en `index.html` y `public/robots.txt`.
+  - El rendimiento lo frenan unos 372 KiB de JS de la carga inicial que no se usan en la entrada (LCP 3.8 s, TBT 0.8 s). Mejorarlo es partir el bundle con `import()` por módulo; queda como mejora siguiente, y el presupuesto del bloque 214 impide que empeore.
+  - Lighthouse 13 ya no tiene la categoría PWA: el manifest y el service worker siguen cubiertos por sus pruebas.
+- Arreglos que encontró CI:
+  - **Turno de caja.** Un turno nuevo abierto en el mismo milisegundo del cierre del anterior heredaba el reembolso y la salida de ese turno: `shiftCash` cuenta por intervalo de tiempo. Ahora `shiftOpeningAt` (`domain/shifts.ts`, con pruebas en `shifts.test.ts`) abre 1 ms después del último cierre si hace falta, también si el reloj del equipo retrocedió. Lo usa `LocalRepository.openShift`. La nube usa `now()` de Postgres, con microsegundos.
+  - **Tooltip de las primitivas.** La prueba de `primitivas.e2e.ts` reintenta el foco con `toPass`.
+  - **Reintento en CI.** `playwright.config.ts` hace 1 reintento solo en CI: lo intermitente sale como «flaky» en el informe sin tumbar la corrida.
+- Resultados: corrida en verde https://github.com/Vasco2510/Facturo/actions/runs/52194754637 (los 4 trabajos). `npm test` y `npm run build` en verde.
+
 ## 2026-12-28 UTC — Bloque 215 (Etapa X): Integración continua
 - `.github/workflows/ci.yml`: corre en cada push a `desarrollo` / `main` / `ci-*`, en cada PR y a mano. Tiene permisos de solo lectura y no usa secretos: siempre backend local y datos de ejemplo. Hay tres trabajos en paralelo:
   - **Lint, pruebas y compilación:** `npm ci`, lint, `npm test`, `npm run build` (con el presupuesto del bloque 214) y la política de licencias.

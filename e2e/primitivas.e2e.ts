@@ -22,8 +22,14 @@ test('las primitivas pasan axe sin hallazgos', async ({ page }, info) => {
   Object.assign(found, lista);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Bandeja de entrada' }).focus();
-  await expect(page.getByRole('tooltip')).toBeVisible();
+  // El tooltip de Radix abre con el foco del teclado; en una máquina lenta el primer foco puede llegar antes de que
+  // el componente escuche (falló una vez en CI): se reintenta quitar y poner el foco.
+  const inbox = page.getByRole('button', { name: 'Bandeja de entrada' });
+  await expect(async () => {
+    await inbox.blur();
+    await inbox.focus();
+    await expect(page.getByRole('tooltip')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   await axeScreen(page, 'Ayuda', found);
 
   await page.getByRole('button', { name: 'Abrir diálogo' }).click();

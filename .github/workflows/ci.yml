@@ -39,6 +39,33 @@ jobs:
         run: npm run build
       - name: Licencias de paquetes (docs/PAQUETES.md)
         run: npx vitest run src/tooling/depsPolicy.test.ts
+      - name: Vulnerabilidades altas en paquetes de producción (bloque 216)
+        run: npm audit --omit=dev --audit-level=high
+
+  lighthouse:
+    name: Lighthouse (presupuestos)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Presupuestos en lighthouserc.json (bloque 216). @lhci/cli con versión fija y por npx: herramienta solo de CI,
+      # no entra al package-lock. Usa el Chrome que trae la imagen de Ubuntu.
+      - name: Lighthouse CI (celular simulado, mediana de 3)
+        run: npx -y @lhci/cli@0.18.0 autorun
+      - name: Informes de Lighthouse
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lighthouse
+          path: .cache/lighthouse/
+          retention-days: 14
+          if-no-files-found: ignore
 
   sql:
     name: Pruebas SQL (Postgres 16)

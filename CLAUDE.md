@@ -45,7 +45,9 @@ its objects to the lists in `scripts/db-check.sql` (run_local.sh runs it strict 
 `npm test` and `npm run build` must both pass before a change is considered done.
 CI (block 215): `.github/workflows/ci.yml` runs on every push to desarrollo/main/`ci-*` and every PR — lint + tests + build +
 licenses, SQL tests (`scripts/sql-test.sh` on the Postgres 16 of ubuntu-24.04, `PGTEST_OPTS` puts the socket in /tmp) and
-the whole Playwright suite with axe (screenshots and report as artifacts). No secrets. Try workflow changes on a `ci-*` branch.
+the whole Playwright suite with axe (screenshots and report as artifacts; 1 retry only in CI). No secrets. Try workflow changes on a `ci-*` branch.
+Block 216: `npm audit --omit=dev --audit-level=high` in CI, Lighthouse CI (`npx @lhci/cli@0.18.0`, budgets in `lighthouserc.json`,
+phone emulation, median of 3; Lighthouse 13 has no PWA category) and `.github/dependabot.yml` (weekly, grouped, target `desarrollo`).
 
 ## Work process (BACKLOG.md / PROGRESS.md)
 Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. In short:

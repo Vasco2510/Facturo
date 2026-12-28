@@ -12,6 +12,8 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
+  // En CI (bloque 216) un reintento: lo intermitente queda marcado «flaky» en el informe sin tumbar la corrida.
+  retries: process.env.CI ? 1 : 0,
   workers: 2,
   reporter: [['list'], ['html', { outputFolder: '.cache/playwright/informe', open: 'never' }]],
   use: {

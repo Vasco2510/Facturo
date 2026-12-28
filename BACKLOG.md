@@ -1086,7 +1086,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
 215. [hecho 2026-12-28] **Integración continua.** `.github/workflows/ci.yml` en cada push y PR: `npm ci`, lint, pruebas, compilación,
     pruebas SQL (Postgres de servicio), Playwright + axe; capturas como artefacto. Sin secretos. Terminado: el workflow
     pasa en GitHub (anotar el enlace de la ejecución).
-216. [todo] **Dependencias y calidad continua.** `.github/dependabot.yml` (npm y Actions, semanal, agrupado), `npm audit` en
+216. [hecho 2026-12-28] **Dependencias y calidad continua.** `.github/dependabot.yml` (npm y Actions, semanal, agrupado), `npm audit` en
     CI y Lighthouse CI con presupuestos (rendimiento, accesibilidad, buenas prácticas, PWA). Terminado: los presupuestos
     pasan en CI.
 

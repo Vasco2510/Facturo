@@ -11,7 +11,7 @@ import { receiptNote, receiptProblem } from '../domain/inventory';
 import { paymentsCover } from '../domain/payment';
 import { planReturn, returnableQty } from '../domain/returns';
 import { roundQty } from '../domain/scale';
-import { shiftCash, type CashShift } from '../domain/shifts';
+import { shiftCash, shiftOpeningAt, type CashShift } from '../domain/shifts';
 import { localDayKey } from '../domain/closing';
 import { promotionProblem, withPromotions, type Promotion, type PromotionInput } from '../domain/promotions';
 import { DEFAULT_SETTINGS, normalizeSettings, settingsProblem, trimSettings, type Settings } from '../domain/settings';
@@ -1608,7 +1608,7 @@ export class LocalRepository implements PosRepository {
     if (!Number.isInteger(input.openingFloatCents) || input.openingFloatCents < 0) throw new PosError('Fondo inicial inválido');
     const s = this.load();
     if (s.shifts.some((x) => !x.closed)) throw new PosError('Ya hay un turno abierto: ciérralo primero');
-    const shift: CashShift = { id: this.opts.newId(), openedAt: this.opts.now().toISOString(), openedBy: input.user, openingFloatCents: input.openingFloatCents };
+    const shift: CashShift = { id: this.opts.newId(), openedAt: shiftOpeningAt(this.opts.now(), s.shifts), openedBy: input.user, openingFloatCents: input.openingFloatCents };
     s.shifts.push(shift);
     this.save(s);
     return shift;

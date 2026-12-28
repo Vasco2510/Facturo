@@ -10,3 +10,4 @@ coverage/
 .cache/
 .wrangler/
 supabase/.temp/
+.lighthouseci/
