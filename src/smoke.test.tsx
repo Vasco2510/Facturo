@@ -201,6 +201,13 @@ describe('pantallas (render en servidor)', () => {
     const dayView = screen(byId('cuentas'), 'movimiento');
     for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
     expect(screen(byId('almacen'), 'inventario')).toContain('Proveedores');
+    // Bloque 162: Almacén › Estadísticas (el reporte ya calculado, sin esperar al repositorio).
+    expect(screen(byId('almacen'), 'estadisticas')).toContain('Calculando');
+    {
+      const { ProductStatsReport } = await import('./components/almacen/ProductStatsView');
+      const html = wrap(createElement(ProductStatsReport, { sales: [], products: [{ id: 'p', barcode: 'p', name: 'Fideos', priceCents: 100, stock: 3, unit: 'und', active: true, minStock: 0 }], today: '2026-12-15' }));
+      for (const text of ['Ranking', 'Más vendidos', 'Sin venta', 'Fideos', 'nunca', 'Exportar CSV']) expect(html).toContain(text);
+    }
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
     expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
@@ -542,11 +549,11 @@ describe('pantallas (render en servidor)', () => {
     // Administrador sin configuración, respaldo ni equipo: entra a Admin y ve solo lo suyo.
     team = await repo.listUsers();
     const admin = asUser(mia.id);
-    for (const label of ['Caja', 'Vitrina', 'Cuentas', 'Finanzas', 'Equipo']) expect(admin).toContain(`<span>${label}</span></button>`);
+    for (const label of ['Caja', 'Vitrina', 'Almacén', 'Cuentas', 'Finanzas', 'Equipo']) expect(admin).toContain(`<span>${label}</span></button>`);
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], almacen: ['estadisticas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;

@@ -28,6 +28,7 @@ import { PromotionsView } from './admin/PromotionsView';
 import { RegisterProductsView } from './admin/RegisterProductsView';
 import { PantryTemplateView } from './admin/PantryTemplateView';
 import { StoreSetupView } from './admin/StoreSetupView';
+import { ProductStatsView } from './almacen/ProductStatsView';
 import { ProductRegistryView } from './admin/ProductRegistryView';
 import { CatalogBaseView } from './admin/CatalogBaseView';
 import { MarketView } from './admin/MarketView';
@@ -170,6 +171,7 @@ export function ModuleView({
       )}
       {section === 'comprobantes' && <PurchaseDocsView user={name} />}
       {section === 'pedidos' && <OrdersView user={name} />}
+      {section === 'estadisticas' && <ProductStatsView />}
       {section === 'porpagar' && <PayablesView user={name} />}
       {section === 'clientes' && <CustomersView user={name} />}
       {section === 'analisis' && <AnalyticsView />}

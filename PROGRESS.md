@@ -3,6 +3,22 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 162 (Etapa J): Estadísticas de productos
+- `domain/productStats.ts` (nuevo, puro). Reusa `salesReport` (lo cobrado menos lo devuelto, ganancia con el costo al vender) y `abcAnalysis`.
+  - `productStats` agrega los productos activos sin venta en el período (combos aparte), con clase C.
+  - Cada producto lleva su última venta de todo el historial y los días desde entonces. Filtra por categoría y suma totales.
+  - `rankProducts`: más o menos vendidos por unidades, monto o ganancia. «Menos» incluye lo que vendió cero; por ganancia quedan fuera los productos sin costo.
+  - `unsoldFor(rows, días)`: solo lo que tiene stock, primero lo que nunca se vendió.
+  - `statsToCsv`: `;` y BOM.
+- Pantalla Almacén › Estadísticas (sección `estadisticas`, permiso `ver_reportes`): período (7/30/90 días o fechas), categoría, cifras, ranking top 10, «Sin venta» con 7–90 días y CSV.
+  - Las tablas van en una región `table-scroll` enfocable, como en Pedidos: axe pedía poder deslizarlas con teclado en el celular.
+- Arreglo de la CI del bloque 161: `e2e/vencimientos.e2e.ts` calculaba las fechas con la hora de la máquina (UTC en la CI) y el navegador corre en hora de Lima. Ahora el día se calcula en Lima.
+- Pruebas:
+  - `src/domain/productStats.test.ts` (5): rankings en las 3 métricas y los 2 órdenes, filtro por categoría, sin venta en N días, CSV.
+  - Prueba de humo de la pantalla; árboles de acceso con `estadisticas`.
+  - `e2e/estadisticas.e2e.ts`: se vende un arroz → primero en «Más vendidos»; «Menos vendidos» empieza en 0. Pasa junto con pantallas y vencimientos (12 pasan, axe sin hallazgos nuevos).
+- `npm test`: 1746 pasan, 2 omitidas (214 archivos). Build OK (JS 1659 KB, 96 % del tope). Lint: 0 errores, 80 avisos.
+
 ## 2026-12-28 UTC — Bloque 161 (Etapa J): Vencimientos por lote
 - `domain/stockLots.ts` (nuevo, puro): `productLots`/`stockLots` reconstruyen los lotes repasando los movimientos del más antiguo al más nuevo.
   - Lo que había antes del primer movimiento es el lote «anterior» (sin fecha) y sale primero. Así migran los datos viejos sin tocar nada.

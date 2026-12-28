@@ -41,6 +41,7 @@ export type ModuleSection =
   | 'cierre'
   | 'turnos'
   | 'inventario'
+  | 'estadisticas'
   | 'comprobantes'
   | 'porpagar'
   | 'clientes'
@@ -111,8 +112,11 @@ export const APP_MODULES: readonly ModuleDef[] = [
     sections: [
       { id: 'pedidos', label: 'Pedidos', anyOf: ['registrar_compras'] },
       // Bloque 160: el inventario (recepción, conteos, mermas, proveedores, por reponer) pasa de Cuentas al Almacén. Las
-      // demás pantallas de la Etapa J (resumen, vencimientos por lote, estadísticas…) llegan con sus bloques 161–166.
+      // demás pantallas de la Etapa J (resumen, proyecciones, pedido de la semana…) llegan con sus bloques 163–166; los
+      // vencimientos por lote (161) están dentro de Inventario.
       { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
+      // Bloque 162: más y menos vendidos, sin venta en N días, ABC; mismo permiso que los reportes.
+      { id: 'estadisticas', label: 'Estadísticas', anyOf: ['ver_reportes'] },
     ],
   },
   {

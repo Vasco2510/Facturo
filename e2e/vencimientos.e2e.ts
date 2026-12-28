@@ -3,11 +3,11 @@
 // Axe sin hallazgos; captura 3-almacen-vencimientos.
 import { expect, test, type Page } from '@playwright/test';
 import { internalEAN13 } from '../src/domain/barcode';
-import { localDayKey } from '../src/domain/closing';
 import { axeScreen, type AxeFindings } from './axe';
 import { collectPageErrors, enterAsOwner, goTo } from './helpers';
 
-const shift = (days: number) => localDayKey(new Date(Date.now() + days * 86_400_000).toISOString());
+// El navegador corre con hora de Lima (playwright.config) y la CI en UTC: el día se calcula en Lima (UTC−5).
+const shift = (days: number) => new Date(Date.now() - 5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
 
 async function task(page: Page, mobile: boolean, label: string) {
   if (mobile) await page.getByRole('combobox', { name: 'Tarea' }).selectOption({ label });

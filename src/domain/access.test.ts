@@ -13,7 +13,7 @@ describe('módulos de la cabecera', () => {
   const all = {
     caja: ['vender'],
     vitrina: ['productos', 'registrar', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'importar', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado', 'apariencia'],
-    almacen: ['pedidos', 'inventario'],
+    almacen: ['pedidos', 'inventario', 'estadisticas'],
     cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'comprobantes', 'porpagar', 'clientes'],
     finanzas: ['reportes', 'analisis', 'contador'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
@@ -37,7 +37,7 @@ describe('módulos de la cabecera', () => {
   });
 
   it('cada permiso abre solo sus pantallas; un módulo sin pantallas no aparece', () => {
-    expect(tree(user('vendedor', ['ver_reportes']))).toEqual({ vitrina: ['registros', 'mercado'], cuentas: ['turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'] });
+    expect(tree(user('vendedor', ['ver_reportes']))).toEqual({ vitrina: ['registros', 'mercado'], almacen: ['estadisticas'], cuentas: ['turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'] });
     expect(tree(user('vendedor', ['configuracion']))).toEqual({ vitrina: ['apariencia'], equipo: ['configuracion'] });
     expect(tree(user('vendedor', ['respaldo']))).toEqual({ equipo: ['respaldo'] });
     expect(tree(user('vendedor', ['ajustar_stock']))).toEqual({ almacen: ['inventario'] });

@@ -1119,7 +1119,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     aparte: sirve igual en los dos backends y con los datos viejos. La fecha en las líneas del comprobante de compra y la
     vista SQL de lotes quedan para el 167 (necesitan columna y migración); el aviso en el Resumen, para el 166
     (`expirySummary`).
-162. [todo] **Estadísticas de productos.** Más vendidos y menos vendidos (unidades, monto y ganancia), sin venta en N días,
+162. [hecho 2026-12-28] **Estadísticas de productos.** Más vendidos y menos vendidos (unidades, monto y ganancia), sin venta en N días,
     ABC, por categoría y período; CSV. Reusa reportes existentes. Terminado: pruebas de los rankings.
 163. [todo] **Proyecciones.** Venta diaria esperada por producto (promedio de las últimas semanas con más peso a lo reciente
     y ajuste por día de la semana), días hasta agotar el stock y fecha estimada, ganancia esperada diaria, semanal y
