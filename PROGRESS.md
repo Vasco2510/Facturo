@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 271: Registrar con borradores y «Guardar producto» junto al precio (pedido de V45C0)
+- Problema: al llenar un producto en Vitrina › Registrar y tocar otra opción del menú, se perdía lo escrito.
+- `domain/registerDrafts.ts` (nuevo, puro): el producto a medio llenar se guarda como borrador en el equipo mientras se escribe
+  (pausa de 400 ms y al salir de la pantalla); se quita al guardar o al «Descartar». La foto no se guarda en el borrador.
+- Pantalla: lista «Borradores» en el paso de escanear (título, código, precio, paso, hace cuánto; Seguir / Borrar con confirmación);
+  «Cancelar» pasó a «Descartar» y hay «Dejar en borrador». «Guardar producto» es ahora un botón chico en la fila del
+  «Precio de venta S/» (antes «Guardar y siguiente», grande en la barra de abajo).
+- Pruebas: `registerDrafts.test.ts` (5), humo, e2e `e2e/borradores.e2e.ts` (4 proyectos, axe limpio) + `nombre.e2e.ts`.
+  `npm test` 1827 pasan · tsc ok · lint 0 errores (82 avisos) · build ok (JS 97 %).
+
 ## 2026-12-28 UTC — Bloque 131 (Etapa E): pantalla Finanzas › Ingresos y gastos
 - Nueva sección `libro` en Finanzas (permiso «ver finanzas» o «registrar finanzas»; añadir/corregir/anular solo con «registrar»).
   Lista del mes con filtros (mes, tipo, categoría, cuenta, origen, ver anulados), totales del mes por categoría y neto por cuenta.

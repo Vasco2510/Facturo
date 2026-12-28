@@ -1452,3 +1452,11 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 
 
 .finance-list li.voided { border-style: dashed; }
+
+/* Bloque 271: Registrar — «Guardar producto» chico al lado del precio de venta, y la lista de borradores */
+.reg-price-row { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: var(--gap); flex-wrap: wrap; }
+.reg-price-row > label { flex: 1 1 9rem; }
+.reg-price-row .reg-save { flex: 0 0 auto; min-height: calc(var(--tap) + 6px); padding: 0 1rem; white-space: nowrap; }
+.reg-drafts ul { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.5rem; }
+.reg-drafts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
+.reg-drafts li > div:first-child { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }

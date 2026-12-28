@@ -46,6 +46,8 @@ import { applyLookupInfo, associateProduct, fromTemplateItem, MODE_TEXT, queryFr
 import type { LookupInfo } from '../../domain/productLookup';
 import type { PantryItem } from '../../domain/pantryTemplate';
 import { Ico } from '../Ico';
+import { safeStorage } from '../../data/aiClient';
+import { draftDetail, draftItemOf, draftTitle, draftWorthKeeping, readDrafts, removeDraft, restoreDraft, upsertDraft, writeDrafts, type RegisterDraft } from '../../domain/registerDrafts';
 
 const MARK_LABEL: Record<FieldMark, string> = { alta: 'seguro', media: 'revisa', baja: 'dudoso', editado: 'corregido' };
 
@@ -100,6 +102,45 @@ export function RegisterProductsView({
   const canRecord = useMemo(() => recordingSupported(), []);
   const mode = voiceMode({ usesAi: assistant.usesAi, canRecord, hasSpeech, recordFailed });
   const discard = useRef(false);
+  // Bloque 271: lo que se está llenando queda como borrador en el equipo mientras se escribe (salir no lo pierde).
+  const [drafts, setDrafts] = useState<RegisterDraft[]>(() => readDrafts(safeStorage()));
+  const draftId = useRef<string | null>(null);
+  const pending = useRef<RegisterDraft | null>(null);
+  const flushDraft = () => {
+    const d = pending.current;
+    if (!d) return;
+    pending.current = null;
+    const next = upsertDraft(readDrafts(safeStorage()), d);
+    writeDrafts(safeStorage(), next);
+    setDrafts(next);
+  };
+  const dropDraft = (id: string | null) => {
+    pending.current = null;
+    if (!id) return;
+    const next = removeDraft(readDrafts(safeStorage()), id);
+    writeDrafts(safeStorage(), next);
+    setDrafts(next);
+  };
+  useEffect(() => {
+    if (!draftWorthKeeping(state)) return;
+    draftId.current ??= typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `b-${Date.now()}`;
+    pending.current = { id: draftId.current, updatedAt: new Date().toISOString(), user, item: draftItemOf(state) };
+    const t = setTimeout(flushDraft, 400);
+    return () => clearTimeout(t);
+  }, [state]);
+  // Al salir de la pantalla se guarda lo último escrito (sin esperar la pausa).
+  useEffect(() => () => flushDraft(), []);
+  function discardItem() {
+    dropDraft(draftId.current);
+    draftId.current = null;
+    setState(resetItem);
+  }
+  function resume(d: RegisterDraft) {
+    stopListening();
+    setLastSaved(null);
+    draftId.current = d.id;
+    setState((s) => restoreDraft(s, d));
+  }
 
   async function load() {
     setLoading(true);
@@ -294,6 +335,8 @@ export function RegisterProductsView({
         }
       }
       setLastSaved({ text: `${plan.kind === 'create' ? 'Guardado' : 'Actualizado'}: ${productLabel(saved)} · ${formatPEN(saved.priceCents)}`, notices });
+      dropDraft(draftId.current);
+      draftId.current = null;
       setState((s) => afterSave(s, { id: saved.id, name: productLabel(saved) }));
       setProducts(await target.listProducts());
     } catch (e) {
@@ -338,6 +381,7 @@ export function RegisterProductsView({
           <ScanInput onCode={onCode} />
           {state.error && <p className="error">{state.error}</p>}
           {loading && <small className="muted">Cargando el catálogo…</small>}
+          <RegisterDraftList drafts={drafts} onResume={resume} onDiscard={(d) => dropDraft(d.id)} />
           <div className="reg-actions">
             <button type="button" className="big" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Abrir cámara</>}</button>
             <button type="button" className="big primary" onClick={() => setState((s) => withoutCode(s, products))} disabled={loading}>
@@ -387,7 +431,7 @@ export function RegisterProductsView({
           {speechError && <p className="error">{speechError}</p>}
           {state.error && <p className="error">{state.error}</p>}
           <div className="reg-actions">
-            <button type="button" className="big" onClick={() => { discard.current = listening; stopListening(); setState(resetItem); }}>Cancelar</button>
+            <button type="button" className="big" onClick={() => { discard.current = listening; stopListening(); discardItem(); }}>Descartar</button>
             <button type="button" className="big" onClick={() => { stopListening(); setState(skipDictation); }}>Escribir a mano</button>
             {mode !== 'ninguno' && (
               <button type="button" className={`big reg-mic${listening ? ' listening' : ''}`} onClick={listen} disabled={transcribing}>
@@ -452,10 +496,15 @@ export function RegisterProductsView({
             <input value={state.form.note} maxLength={200} placeholder="opcional: lo trae el de los lunes…" onChange={(e) => field('note', e.target.value)} />
           </label>
           <div className="reg-grid">
-            <label className={cls('price')}>
-              <span>Precio S/ <Mark f="price" /></span>
-              <input inputMode="decimal" value={state.form.price} placeholder="0.00" disabled={!!editing && !canChangePrice} onChange={(e) => field('price', e.target.value)} />
-            </label>
+            <div className="reg-price-row">
+              <label className={cls('price')}>
+                <span>Precio de venta S/ <Mark f="price" /></span>
+                <input inputMode="decimal" value={state.form.price} placeholder="0.00" disabled={!!editing && !canChangePrice} onChange={(e) => field('price', e.target.value)} />
+              </label>
+              <button type="button" className="primary reg-save" onClick={save} disabled={busy || loading}>
+                {busy ? 'Guardando…' : 'Guardar producto'}
+              </button>
+            </div>
             <label className={cls('cost')}>
               <span>Costo S/ <Mark f="cost" /></span>
               <input inputMode="decimal" value={state.form.cost} placeholder="opcional" onChange={(e) => field('cost', e.target.value)} />
@@ -499,11 +548,9 @@ export function RegisterProductsView({
           <ProductPhotoField draft={photo} onChange={setPhoto} />
           {state.error && <p className="error">{state.error}</p>}
           <div className="reg-actions">
-            <button type="button" className="big" onClick={() => setState(resetItem)} disabled={busy}>Cancelar</button>
+            <button type="button" className="big" onClick={discardItem} disabled={busy}>Descartar</button>
             <button type="button" className="big" onClick={() => setState(backToDictation)} disabled={busy}><Ico name="microfono" /> Volver a dictar</button>
-            <button type="button" className="big primary reg-save" onClick={save} disabled={busy || loading}>
-              {busy ? 'Guardando…' : 'Guardar y siguiente'}
-            </button>
+            <button type="button" className="big" onClick={() => { flushDraft(); draftId.current = null; setState(resetItem); }} disabled={busy}>Dejar en borrador</button>
           </div>
         </div>
       )}
@@ -514,6 +561,41 @@ export function RegisterProductsView({
           <ul>{[...state.saved].reverse().map((s) => <li key={s.id}>{s.name}{s.isNew ? '' : ' (completado)'}</li>)}</ul>
         </details>
       )}
+    </section>
+  );
+}
+
+/** Bloque 271: los productos a medio llenar que quedaron en este equipo (separado para la prueba de humo). */
+export function RegisterDraftList({ drafts, onResume, onDiscard, now = new Date() }: { drafts: readonly RegisterDraft[]; onResume: (d: RegisterDraft) => void; onDiscard: (d: RegisterDraft) => void; now?: Date }) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  if (!drafts.length) return null;
+  return (
+    <section className="card reg-drafts" aria-label="Borradores">
+      <h2>Borradores ({drafts.length})</h2>
+      <p className="muted">Productos que quedaron a medio llenar en este equipo. Se guardan solos mientras escribes.</p>
+      <ul>
+        {drafts.map((d) => (
+          <li key={d.id}>
+            <div>
+              <strong>{draftTitle(d)}</strong>
+              <small className="muted">{draftDetail(d, now)}</small>
+            </div>
+            <div className="row">
+              {confirm === d.id ? (
+                <>
+                  <button type="button" className="danger" onClick={() => { setConfirm(null); onDiscard(d); }}>Sí, borrar</button>
+                  <button type="button" onClick={() => setConfirm(null)}>No</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="primary" onClick={() => onResume(d)}>Seguir</button>
+                  <button type="button" onClick={() => setConfirm(d.id)} aria-label={`Borrar el borrador ${draftTitle(d)}`}>Borrar</button>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -178,7 +178,14 @@ describe('pantallas (render en servidor)', () => {
     expect(speechSupported({ webkitSpeechRecognition: class {} as never })).toBe(true);
     const filled = reg0.applyDictation(dictStep, { categories: ['Bebidas'], suppliers: [], today: '2026-12-18' });
     const review = wrap(createElement(RegisterProductsView, { user: 'Dueño', initial: { ...filled, saved: [{ id: 'x', name: 'Pan', isNew: true }] }, speech: false, inCloud: true }));
-    for (const text of ['3. Revisa y guarda', 'Guardar y siguiente', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', 'Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
+    for (const text of ['3. Revisa y guarda', 'Guardar producto', 'Dejar en borrador', 'Descartar', 'Volver a dictar', 'mark-alta', 'seguro', 'Precio de venta S/', '3.50', 'Subir foto', 'Tomar foto', '1 producto registrado', 'Se guarda en la nube', 'Vence', 'Proveedor']) expect(review, text).toContain(text);
+    // Bloque 271: «Guardar producto» va en la fila del precio de venta, y los borradores tienen su lista.
+    expect(review).toMatch(/class="reg-price-row".*Precio de venta S\/.*Guardar producto/s);
+    const { RegisterDraftList } = await import('./components/admin/RegisterProductsView');
+    const { draftItemOf } = await import('./domain/registerDrafts');
+    const draftList = wrap(createElement(RegisterDraftList, { drafts: [{ id: 'b1', updatedAt: '2026-12-28T15:00:00Z', user: 'Dueño', item: draftItemOf(filled) }], onResume: () => {}, onDiscard: () => {}, now: new Date('2026-12-28T15:10:00Z') })).replace(/<!-- -->/g, '');
+    for (const text of ['Borradores (1)', 'Seguir', 'Borrar', 'hace 10 min', 'por revisar']) expect(draftList, text).toContain(text);
+    expect(wrap(createElement(RegisterDraftList, { drafts: [], onResume: () => {}, onDiscard: () => {} }))).toBe('');
     // Bloque 264: el nombre es un campo que busca fichas (sin abrir la lista hasta que se escribe).
     expect(review).toContain('class="reg-name"');
     // Bloque 184: el asistente por defecto es «Sin IA» y su elección vive en Equipo › Configuración › Asistente.
