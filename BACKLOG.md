@@ -1170,11 +1170,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     También sirve para el bloque 139 (leer la foto de la boleta).
 
 ### Sprint 5 — Etapa E: Finanzas
-130. [todo] **Registros financieros (modelo).** `FinanceEntry`: fecha, ingreso o egreso, categoría (ventas, otros ingresos,
+130. [hecho 2026-12-28] **Registros financieros (modelo).** `FinanceEntry`: fecha, ingreso o egreso, categoría (ventas, otros ingresos,
     compras de mercadería, sueldos y pagos a empleados, alquiler del local, servicios, IGV, impuesto a la renta, otros
     tributos, pagos extraordinarios, préstamos, retiro del dueño), monto, cuenta (caja o banco), nota, comprobante
     opcional; corregir guarda el antes; anular, nunca borrar. Ventas y compras aplicadas entran solas sin duplicarse.
     Terminado: pruebas.
+    Hecho: `domain/finance.ts` + `State.financeEntries` (SCHEMA_VERSION 24) en el repositorio local; en la nube, con el bloque 137.
 131. [todo] **Pantalla Finanzas.** Lista por mes con filtros, añadir, corregir y anular registros, totales por categoría.
     Terminado: prueba de humo y pruebas de los totales.
 132. [todo] **Flujo de caja mensual.** Saldo inicial, entradas y salidas por categoría, saldo final, del mes y los últimos

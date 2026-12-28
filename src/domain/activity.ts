@@ -18,7 +18,7 @@ import type { Settings } from './settings';
 import type { PriceChange, Product, Sale, StockMovement } from './types';
 import { productLabel, profileChangeParts } from './productProfile';
 
-export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
+export type ActivityKind = 'precio' | 'stock' | 'anulacion' | 'devolucion' | 'descuento' | 'promocion' | 'turno' | 'producto' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo' | 'finanzas';
 
 export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   precio: 'Precio',
@@ -34,6 +34,7 @@ export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
   respaldo: 'Restauración',
   fiado: 'Fiado',
   equipo: 'Equipo',
+  finanzas: 'Finanzas',
 };
 
 /** Lo que se anota cuando no hay otro registro de donde sacarlo. */
@@ -41,7 +42,7 @@ export interface ActivityRecord {
   id: string;
   at: string; // ISO
   user: string;
-  kind: 'producto' | 'promocion' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo';
+  kind: 'producto' | 'promocion' | 'configuracion' | 'seguridad' | 'respaldo' | 'fiado' | 'equipo' | 'finanzas';
   detail: string;
 }
 

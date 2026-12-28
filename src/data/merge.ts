@@ -115,6 +115,8 @@ export function mergeStates(main: State, other: State, opts: { now: Date; newId:
   addById(s.purchaseDocs, other.purchaseDocs ?? [], (d) => ({ ...d, lines: d.lines.map((l) => ({ ...l, productId: mapProduct(l.productId) })) }));
   // Pagos a proveedores (bloque 127): por id.
   addById(s.supplierPayments, other.supplierPayments ?? []);
+  // Registros financieros (bloque 130): por id.
+  addById(s.financeEntries, other.financeEntries ?? []);
   const mainHasOpen = s.shifts.some((x) => !x.closed);
   addById(s.shifts, other.shifts ?? [], undefined, (x) => {
     if (!x.closed && mainHasOpen) {

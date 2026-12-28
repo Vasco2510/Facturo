@@ -33,6 +33,10 @@ import { importMovementNote, importPlanProblem, importSummaryText, planImport, t
 import { receiptProblem } from '../domain/inventory';
 import type { LoginResult } from '../domain/login';
 import type { SupplierPayment } from '../domain/payables';
+import type { FinanceEntry } from '../domain/finance';
+
+/** Hasta el bloque 137 los registros financieros solo se guardan en el equipo (backend local). */
+export const FINANCE_CLOUD_PENDING = 'Los registros financieros todavía no se guardan en la nube: llegan con la próxima actualización';
 import type { PermissionId } from '../domain/permissions';
 import { pinProblem } from '../domain/pin';
 import { cleanPurchaseDoc, normalizePurchasePhoto, purchaseDocProblem, voidPurchaseProblem, type PurchaseDoc, type PurchaseDocInput } from '../domain/purchaseDocs';
@@ -878,6 +882,19 @@ export class SupabaseRepository implements PosRepository {
     if (problem) throw new PosError(problem);
     await this.rpc('void_purchase_doc', { p_id: input.id, p_reason: input.reason.trim() });
     return this.mustDoc(input.id);
+  }
+
+  // Registros financieros (bloque 130): la tabla de la nube llega con la migración del bloque 137 (SQL Etapa E).
+  async listFinanceEntries(): Promise<FinanceEntry[]> {
+    return [];
+  }
+
+  async saveFinanceEntry(): Promise<FinanceEntry> {
+    throw new PosError(FINANCE_CLOUD_PENDING);
+  }
+
+  async voidFinanceEntry(): Promise<FinanceEntry> {
+    throw new PosError(FINANCE_CLOUD_PENDING);
   }
 
   async listSupplierPayments(): Promise<SupplierPayment[]> {

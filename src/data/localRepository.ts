@@ -57,6 +57,7 @@ import {
   type PurchaseDoc,
   type PurchaseDocInput,
 } from '../domain/purchaseDocs';
+import { correctFinanceEntry, financeEntryText, newFinanceEntry, normalizeFinanceEntries, voidFinanceEntry, type FinanceEntry, type FinanceInput } from '../domain/finance';
 import { docBalance, normalizeSupplierPayments, supplierCashMoveReason, supplierPaymentProblem, supplierPaymentText, type SupplierPayment } from '../domain/payables';
 import { auditOnCreate, auditOnUpdate, backfillAudit, cleanAudit, type ProductVia } from '../domain/productAudit';
 import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChangeText, settingsChangeText, type ActivityRecord } from '../domain/activity';
@@ -64,7 +65,7 @@ import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChange
 /** Bloque 228: precios del mercado importados en este equipo (fuera del estado de la app). */
 const MARKET_PRICES_KEY = 'pos-app/market-prices';
 
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 export interface State {
   version: number;
@@ -91,6 +92,8 @@ export interface State {
   purchaseDocs: PurchaseDoc[];
   /** Pagos a proveedores de los comprobantes a crédito (bloque 127). */
   supplierPayments: SupplierPayment[];
+  /** Registros financieros a mano (bloque 130): corregir guarda el antes, anular nunca borra. */
+  financeEntries: FinanceEntry[];
 }
 
 /**
@@ -207,6 +210,11 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
     }
     v = 23;
   }
+  if (v < 24) {
+    // Bloque 130: registros financieros (empieza vacío; ventas y compras entran solas, sin guardarse).
+    v = 24;
+  }
+  s.financeEntries = normalizeFinanceEntries(s.financeEntries);
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
   s.appearanceVersions = normalizeAppearanceVersions(s.appearanceVersions);
@@ -377,6 +385,7 @@ export class LocalRepository implements PosRepository {
       appearanceVersions: [],
       purchaseDocs: [],
       supplierPayments: [],
+      financeEntries: [],
     };
     this.save(fresh);
     return fresh;
@@ -759,6 +768,51 @@ export class LocalRepository implements PosRepository {
     this.note(s, 'producto', input.user, supplierPaymentText(doc, p, balance - p.amountCents));
     this.save(s);
     return structuredClone(p);
+  }
+
+  async listFinanceEntries(): Promise<FinanceEntry[]> {
+    return structuredClone(this.load().financeEntries).sort((a, b) => a.day.localeCompare(b.day) || a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async saveFinanceEntry(input: FinanceInput & { id?: string }, user: string): Promise<FinanceEntry> {
+    const s = this.load();
+    const at = this.opts.now().toISOString();
+    const { id, ...fields } = input;
+    let entry: FinanceEntry;
+    try {
+      if (id) {
+        const i = s.financeEntries.findIndex((e) => e.id === id);
+        if (i < 0) throw new Error('Registro no encontrado');
+        entry = correctFinanceEntry(s.financeEntries[i], fields, { at, user });
+        s.financeEntries[i] = entry;
+        this.note(s, 'finanzas', user, `Corrigió ${financeEntryText(entry)}`);
+      } else {
+        if (fields.source && s.financeEntries.some((e) => e.source === fields.source)) throw new Error('Ese registro automático ya fue corregido: edita el registro guardado');
+        entry = newFinanceEntry(fields, { id: this.opts.newId(), at, user });
+        s.financeEntries.push(entry);
+        this.note(s, 'finanzas', user, `Registró ${financeEntryText(entry)}`);
+      }
+    } catch (e) {
+      throw new PosError((e as Error).message);
+    }
+    this.save(s);
+    return structuredClone(entry);
+  }
+
+  async voidFinanceEntry(input: { id: string; reason: string; user: string }): Promise<FinanceEntry> {
+    const s = this.load();
+    const i = s.financeEntries.findIndex((e) => e.id === input.id);
+    if (i < 0) throw new PosError('Registro no encontrado');
+    let entry: FinanceEntry;
+    try {
+      entry = voidFinanceEntry(s.financeEntries[i], input.reason, { at: this.opts.now().toISOString(), user: input.user });
+    } catch (e) {
+      throw new PosError((e as Error).message);
+    }
+    s.financeEntries[i] = entry;
+    this.note(s, 'finanzas', input.user, `Anuló ${financeEntryText(entry)}: ${entry.voided!.reason}`);
+    this.save(s);
+    return structuredClone(entry);
   }
 
   /** Bitácora de actividad: quién hizo qué y cuándo, lo más reciente primero. */

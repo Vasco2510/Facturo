@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 130 (Etapa E): registros financieros (modelo)
+- `domain/finance.ts` (nuevo, puro): registro con fecha, ingreso o egreso, categoría (ventas, otros ingresos, préstamos, compras de
+  mercadería, sueldos, alquiler, servicios, IGV, renta, otros tributos, extraordinarios, retiro del dueño; cada una con su tipo),
+  monto, caja o banco, nota y comprobante. Corregir guarda el antes en `history`; anular deja el registro marcado, nunca se borra.
+- Ventas (por día y cuenta, menos devoluciones; las anuladas no; lo fiado entra al abonarse), abonos, compras al contado aplicadas y
+  pagos a proveedores entran solos con un id fijo (`auto:…`): no se guardan ni se duplican; corregir uno crea un registro con
+  `source` que lo reemplaza. `financeLedger` y `financeTotals` (mes por categoría) para las pantallas 131–136.
+- Repositorio local: `State.financeEntries`, SCHEMA_VERSION 24 (paso de migración con prueba), unión de respaldos por id, bitácora
+  «Finanzas». En la nube la lista sale vacía y guardar avisa que llega con el bloque 137 (SQL Etapa E); «Subir a la nube» aún no los lleva.
+- Pruebas: `domain/finance.test.ts` (5), `data/financeEntries.test.ts` (4). `npm test` 1817 pasan · tsc ok · lint 0 errores ·
+  build ok (JS 97 % del tope).
+
 ## 2026-12-28 UTC — Bloque 170 (Etapa K): IA para ordenar el catálogo
 - `domain/catalogTidy.ts` (nuevo, puro): propone nombre, marca, contenido y categoría para nombres importados («GASEOSA INCAKOLA
   500ML» → «Gaseosa» · Inca Kola · 500 ml · Bebidas) con las reglas del dictado, separando marcas pegadas; no pisa lo ya cargado y a un

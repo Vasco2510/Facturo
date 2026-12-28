@@ -10,6 +10,7 @@ import type { Settings } from '../domain/settings';
 import type { AppearanceSaveOptions, AppearanceVersion } from '../domain/appearanceVersions';
 import type { PurchaseDoc, PurchaseDocInput } from '../domain/purchaseDocs';
 import type { SupplierPayment } from '../domain/payables';
+import type { FinanceEntry, FinanceInput } from '../domain/finance';
 import type { Promotion, PromotionInput } from '../domain/promotions';
 import type { Supplier, SupplierInput } from '../domain/suppliers';
 import type { CreditAccount, CreditPayment, StatementEntry } from '../domain/credit';
@@ -75,6 +76,12 @@ export interface PosRepository {
    * suficiente y deja la salida de caja en ese turno; todo en una sola escritura. No paga más que el saldo.
    */
   registerSupplierPayment(input: { docId: string; amountCents: number; method: string; reference?: string; note?: string; user: string }): Promise<SupplierPayment>;
+  /** Registros financieros guardados (bloque 130), también los anulados; los automáticos los arma `autoFinanceEntries`. */
+  listFinanceEntries(): Promise<FinanceEntry[]>;
+  /** Crea un registro, o lo corrige si trae `id` (guarda el antes en `history`). */
+  saveFinanceEntry(input: FinanceInput & { id?: string }, user: string): Promise<FinanceEntry>;
+  /** Anula un registro con su motivo: nunca se borra. */
+  voidFinanceEntry(input: { id: string; reason: string; user: string }): Promise<FinanceEntry>;
   /** Cambios de precio, el más reciente primero. */
   listPriceChanges(productId: string): Promise<PriceChange[]>;
   /** Todos los cambios de precio, el más nuevo primero (bloque 83). */
