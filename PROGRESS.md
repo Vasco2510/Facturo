@@ -3,6 +3,24 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 166 (Etapa J): Resumen del Almacén
+- `domain/warehouseSummary.ts` (nuevo, puro) junta los bloques 161–165 en cifras cortas:
+  - valor del stock a costo y a precio (sin costo / stock negativo);
+  - lo que se acaba en 7 días (con los primeros nombres);
+  - vencidos y por vencer con el valor en riesgo;
+  - sobrestock (más de 60 días o sin ventas) con la plata parada;
+  - el monto, proveedores y productos del pedido de la semana;
+  - los 5 más vendidos por monto en 30 días y la confianza de la proyección.
+- Pantalla Almacén › Resumen (sección `resumen`, ahora la PRIMERA del módulo, lazy). Cada cifra con su atajo a la pantalla de detalle (pedido de la semana, vencimientos, ofertas, estadísticas), solo si la persona la puede abrir.
+- Permiso: cualquiera de los del Almacén (registrar compras, ajustar stock, ver reportes, cambiar precios) hasta que el 167 agregue «ver el almacén» (BACKLOG 167 y RETOMAR §7).
+- README: navegación del Almacén, pedido de la semana, estadísticas/ofertas y vencimientos por lote, al día.
+- Pruebas:
+  - `src/domain/warehouseSummary.test.ts` (2): tienda fija con cada cifra calculada a mano, y tienda vacía.
+  - Humo: primera sección, cifras y un atajo oculto sin permiso. Árboles de acceso con `resumen`.
+  - `e2e/almacen-resumen.e2e.ts` (cifras, atajo al pedido de la semana): 4 pasan. Pantallas, pedidos y finanzas también.
+- `npm test`: 1771 pasan, 2 omitidas (219 archivos). Build OK (JS 1650 KB, 95 %). Lint: 0 errores, 80 avisos.
+- Con este bloque queda la Etapa J de pantallas (160–166); sigue el 167 (SQL de la etapa).
+
 ## 2026-12-28 UTC — Bloque 165 (Etapa J): Ofertas y sobrestock — ¿conviene la promoción?
 - `domain/supplierDeal.ts` (nuevo, puro): evaluador de promociones del proveedor, con dos formas:
   - «gratis»: N cajas al precio de M, se puede tomar varias veces;

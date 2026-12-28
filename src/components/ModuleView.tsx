@@ -31,6 +31,7 @@ import { StoreSetupView } from './admin/StoreSetupView';
 // Bloques 162–165: las pantallas de análisis del Almacén se cargan al abrirlas (la carga inicial está cerca del tope).
 const ProductStatsView = lazy(() => import('./almacen/ProductStatsView').then((m) => ({ default: m.ProductStatsView })));
 const WeeklyOrderView = lazy(() => import('./almacen/WeeklyOrderView').then((m) => ({ default: m.WeeklyOrderView })));
+const WarehouseSummaryView = lazy(() => import('./almacen/WarehouseSummaryView').then((m) => ({ default: m.WarehouseSummaryView })));
 const OffersView = lazy(() => import('./almacen/OffersView').then((m) => ({ default: m.OffersView })));
 const lazyFallback = <p className="muted" role="status">Cargando…</p>;
 import { ProductRegistryView } from './admin/ProductRegistryView';
@@ -175,6 +176,11 @@ export function ModuleView({
       )}
       {section === 'comprobantes' && <PurchaseDocsView user={name} />}
       {section === 'pedidos' && <OrdersView user={name} />}
+      {section === 'resumen' && (
+        <Suspense fallback={lazyFallback}>
+          <WarehouseSummaryView onGo={(s) => onGo(moduleOf(s), s)} allowed={visibleModules(user).flatMap((m) => m.sections.map((s) => s.id))} />
+        </Suspense>
+      )}
       {section === 'estadisticas' && <Suspense fallback={lazyFallback}><ProductStatsView /></Suspense>}
       {section === 'semana' && <Suspense fallback={lazyFallback}><WeeklyOrderView /></Suspense>}
       {section === 'ofertas' && (

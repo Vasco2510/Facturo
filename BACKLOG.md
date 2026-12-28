@@ -1135,12 +1135,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     proveedor: «3 cajas al precio de 2», «10 % comprando 20 cajas»… → días que toma venderlo, riesgo de vencimiento,
     dinero inmovilizado (costo mensual configurable), ahorro neto y ganancia extra; veredicto Conviene / Con cuidado /
     No conviene y la cantidad que sí conviene. Terminado: pruebas del evaluador con casos claros en cada veredicto.
-166. [todo] **Resumen del Almacén.** Inicio del módulo: valor del stock, por agotarse, vencidos y por vencer, sobrestock,
+166. [hecho 2026-12-28] **Resumen del Almacén.** Inicio del módulo: valor del stock, por agotarse, vencidos y por vencer, sobrestock,
     pedido sugerido de la semana (monto) y lo más vendido. Terminado: pruebas del resumen.
 167. [todo] **SQL Etapa J.** Siguiente migración libre (`0044_*.sql`): vencimiento en `purchase_doc_lines` (y en el
     formulario del comprobante, que pasa la fecha a la recepción al aplicar), vista de lotes con el mismo repaso FEFO de `domain/stockLots.ts`, vistas
-    de vencimientos, sobrestock y proyección simple, permisos nuevos (casilla «armar pedidos»: el bloque 164 usa «registrar
-    compras» hasta entonces; `permission_catalog()` + ADMIN marcado + la sección `semana`). Pruebas en el siguiente `tests/NN_*.sql`.
+    de vencimientos, sobrestock y proyección simple, permisos nuevos (casillas «armar pedidos» y «ver el almacén»: los bloques 164 y 166 usan «registrar
+    compras» / cualquier permiso del Almacén hasta entonces; `permission_catalog()` + ADMIN marcado + la sección `semana`). Pruebas en el siguiente `tests/NN_*.sql`.
 
 ### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
 168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:

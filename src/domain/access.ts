@@ -44,6 +44,7 @@ export type ModuleSection =
   | 'estadisticas'
   | 'semana'
   | 'ofertas'
+  | 'resumen'
   | 'comprobantes'
   | 'porpagar'
   | 'clientes'
@@ -112,6 +113,9 @@ export const APP_MODULES: readonly ModuleDef[] = [
     label: 'Almacén',
     icon: 'paquete',
     sections: [
+      // Bloque 166: la primera pantalla del módulo, para quien vea cualquier otra del Almacén. La casilla «ver el almacén»
+      // queda para el bloque 167 (con su migración en la nube).
+      { id: 'resumen', label: 'Resumen', anyOf: ['registrar_compras', 'ajustar_stock', 'ver_reportes', 'cambiar_precios'] },
       { id: 'pedidos', label: 'Pedidos', anyOf: ['registrar_compras'] },
       // Bloque 160: el inventario (recepción, conteos, mermas, proveedores, por reponer) pasa de Cuentas al Almacén. Las
       // demás pantallas de la Etapa J (resumen, proyecciones, pedido de la semana…) llegan con sus bloques 163–166; los

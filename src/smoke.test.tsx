@@ -201,6 +201,16 @@ describe('pantallas (render en servidor)', () => {
     const dayView = screen(byId('cuentas'), 'movimiento');
     for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
     expect(screen(byId('almacen'), 'inventario')).toContain('Proveedores');
+    // Bloque 166: Almacén › Resumen (primera pantalla del módulo).
+    expect(byId('almacen').sections[0].id).toBe('resumen');
+    expect(screen(byId('almacen'), 'resumen')).toMatch(/Cargando|Calculando/);
+    {
+      const { WarehouseSummaryReport } = await import('./components/almacen/WarehouseSummaryView');
+      const s = { stock: { atCostCents: 4400, atPriceCents: 6000, withoutCost: 1, negative: 0 }, runningOut: { count: 1, names: ['Leche'] }, expiry: { expired: 1, soon: 2, atRiskCents: 1200 }, overstock: { count: 1, valueCents: 4000 }, order: { costCents: 2400, suppliers: 1, lines: 2 }, top: [{ productId: 'l', name: 'Leche', quantity: 28, netCents: 11200 }], confidence: 'media' as const };
+      const html = wrap(createElement(WarehouseSummaryReport, { s, onGo: () => {}, allowed: ['semana', 'ofertas'] }));
+      for (const text of ['Valor del stock', 'Se acaba en 7 días', 'Vencidos y por vencer', 'Sobrestock', 'Pedido de la semana', 'Ver el pedido de la semana', 'Lo más vendido', 'Leche']) expect(html).toContain(text);
+      expect(html).not.toContain('Ver estadísticas'); // sin permiso para esa pantalla
+    }
     // Bloque 165: Almacén › Ofertas (vigentes, sobrestock, evaluador).
     expect(screen(byId('almacen'), 'ofertas')).toMatch(/Cargando|Calculando/);
     {
@@ -570,7 +580,7 @@ describe('pantallas (render en servidor)', () => {
     const miaUser = team.find((u) => u.id === mia.id)!;
     const miaMods = visibleModules(miaUser);
     expect(Object.fromEntries(miaMods.map((m) => [m.id, m.sections.map((s) => s.id)]))).toEqual({
-      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], almacen: ['estadisticas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
+      caja: ['vender'], vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado'], almacen: ['resumen', 'estadisticas'], cuentas: ['historial', 'cierre', 'turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'],
     });
     const asMia = (el: ReturnType<typeof createElement>) => wrap(createElement(SessionProvider, { value: { user: miaUser, users: team } }, el));
     const vitrina = resolveNav(miaUser, 'vitrina')!;
