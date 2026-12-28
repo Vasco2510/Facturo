@@ -1121,7 +1121,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     (`expirySummary`).
 162. [hecho 2026-12-28] **Estadísticas de productos.** Más vendidos y menos vendidos (unidades, monto y ganancia), sin venta en N días,
     ABC, por categoría y período; CSV. Reusa reportes existentes. Terminado: pruebas de los rankings.
-163. [todo] **Proyecciones.** Venta diaria esperada por producto (promedio de las últimas semanas con más peso a lo reciente
+163. [hecho 2026-12-28] **Proyecciones.** Venta diaria esperada por producto (promedio de las últimas semanas con más peso a lo reciente
     y ajuste por día de la semana), días hasta agotar el stock y fecha estimada, ganancia esperada diaria, semanal y
     mensual (venta proyectada × margen), con nivel de confianza («poco historial» si hay pocas semanas). Funciona sin IA.
     Terminado: pruebas con historiales fijos.

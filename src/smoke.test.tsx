@@ -206,7 +206,7 @@ describe('pantallas (render en servidor)', () => {
     {
       const { ProductStatsReport } = await import('./components/almacen/ProductStatsView');
       const html = wrap(createElement(ProductStatsReport, { sales: [], products: [{ id: 'p', barcode: 'p', name: 'Fideos', priceCents: 100, stock: 3, unit: 'und', active: true, minStock: 0 }], today: '2026-12-15' }));
-      for (const text of ['Ranking', 'Más vendidos', 'Sin venta', 'Fideos', 'nunca', 'Exportar CSV']) expect(html).toContain(text);
+      for (const text of ['Ranking', 'Más vendidos', 'Sin venta', 'Fideos', 'nunca', 'Exportar CSV', 'Proyección', 'Poco historial', 'nada se acaba']) expect(html).toContain(text);
     }
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.

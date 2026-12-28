@@ -6,6 +6,8 @@ import {
   DEFAULT_UNSOLD_DAYS, productStats, rankProducts, STAT_METRICS, statsToCsv, UNSOLD_DAYS, unsoldFor,
   type ProductStat, type StatMetric, type StatOrder,
 } from '../../domain/productStats';
+import { productLabel } from '../../domain/productProfile';
+import { CONFIDENCE_LABEL, projectSales, runningOut } from '../../domain/projection';
 import type { Product, Sale } from '../../domain/types';
 import { downloadText } from '../../export/download';
 import { PageHeader, StatCard } from '../facturo';
@@ -59,6 +61,11 @@ export function ProductStatsReport({ sales, products, today }: { sales: Sale[]; 
   );
   const ranking = stats ? rankProducts(stats.rows, metric, order, 10) : [];
   const unsold = stats ? unsoldFor(stats.rows, unsoldDays) : [];
+  // Bloque 163: la proyección usa siempre las últimas semanas completas (no depende del período elegido).
+  const proj = useMemo(() => projectSales({ sales, products, today }), [sales, products, today]);
+  const soon = runningOut(proj, 14);
+  const names = useMemo(() => new Map(products.map((p) => [p.id, productLabel(p)])), [products]);
+  const stockOf = useMemo(() => new Map(products.map((p) => [p.id, p.stock])), [products]);
 
   return (
     <div className="product-stats">
@@ -114,6 +121,41 @@ export function ProductStatsReport({ sales, products, today }: { sales: Sale[]; 
             <p className="muted">Todo lo que tiene stock se vendió en los últimos {unsoldDays} días.</p>
           ) : (
             <StatTable rows={unsold} caption={`Con stock y sin vender hace ${unsoldDays} días o más`} />
+          )}
+
+          <h2>Proyección</h2>
+          <p className="muted">
+            {CONFIDENCE_LABEL[proj.confidence]}: {proj.weeks ? `promedio de las últimas ${proj.weeks} semanas, con más peso a lo reciente y ajustado por día de la semana.` : 'menos de una semana de ventas, es solo una idea.'}
+          </p>
+          <div className="stat-cards">
+            <StatCard label="Ganancia esperada hoy" value={formatPEN(proj.profit.day)} />
+            <StatCard label="En la semana" value={formatPEN(proj.profit.week)} />
+            <StatCard
+              label="En el mes"
+              value={formatPEN(proj.profit.month)}
+              hint={proj.withoutCost ? `${proj.withoutCost} producto${proj.withoutCost === 1 ? '' : 's'} sin costo no entra${proj.withoutCost === 1 ? '' : 'n'}` : undefined}
+            />
+          </div>
+          {soon.length === 0 ? (
+            <p className="muted">Al ritmo de venta esperado, nada se acaba en los próximos 14 días.</p>
+          ) : (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tabla con scroll en pantallas angostas (axe scrollable-region-focusable), como en Pedidos
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Se acaba en 14 días">
+              <table>
+                <caption className="muted">Se acaba en 14 días o menos</caption>
+                <thead><tr><th>Producto</th><th>Venta esperada</th><th>Stock</th><th>Se acaba</th></tr></thead>
+                <tbody>
+                  {soon.map((x) => (
+                    <tr key={x.productId} className={x.daysToStockout === 0 ? 'warn' : ''}>
+                      <td>{names.get(x.productId) ?? x.productId}</td>
+                      <td>{qty(x.perDay)} por día<small className="muted block">{qty(x.week)} en la semana</small></td>
+                      <td>{qty(stockOf.get(x.productId) ?? 0)}</td>
+                      <td>{x.daysToStockout === 0 ? 'ya no hay' : x.daysToStockout === 1 ? 'mañana' : `en ${x.daysToStockout} días`}<small className="muted block">{x.stockoutOn}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
           <div className="row end">

@@ -1,5 +1,5 @@
 // Bloque 162: Almacén › Estadísticas. Se vende un arroz en la caja y la pantalla lo pone primero en «Más vendidos»;
-// «Menos vendidos» empieza por lo que no se vendió. Axe sin hallazgos; captura 3-almacen-estadisticas.
+// «Menos vendidos» empieza por lo que no se vendió; la proyección (bloque 163) se ve abajo. Axe sin hallazgos; captura 3-almacen-estadisticas.
 import { expect, test } from '@playwright/test';
 import { internalEAN13 } from '../src/domain/barcode';
 import { axeScreen, type AxeFindings } from './axe';
@@ -24,6 +24,9 @@ test('Estadísticas: más y menos vendidos', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'Estadísticas', level: 1 })).toBeVisible();
   const ranking = page.locator('table', { has: page.locator('caption', { hasText: 'Más vendidos por unidades' }) });
   await expect(ranking.getByRole('row').nth(1)).toContainText('Arroz extra 1 kg');
+  // Bloque 163: la proyección (con poco historial en la tienda de prueba).
+  await expect(page.getByRole('heading', { name: 'Proyección', level: 2 })).toBeVisible();
+  await expect(page.getByText(/^Poco historial|^Confianza/)).toBeVisible();
   await axeScreen(page, 'Estadísticas', found);
   await page.screenshot({ path: `.cache/capturas/${info.project.name}/3-almacen-estadisticas.png`, fullPage: true, animations: 'disabled' });
 

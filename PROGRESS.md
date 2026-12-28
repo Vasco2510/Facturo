@@ -3,6 +3,21 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 163 (Etapa J): Proyecciones
+- `domain/projection.ts` (nuevo, puro, sin IA): `projectSales({ sales, products, today })`.
+  - Venta diaria esperada por producto: semanas completas hasta ayer (hasta 8), con pesos N…1 hacia lo reciente, ÷ 7. Con menos de una semana, el promedio simple de los días que hay.
+  - Índice por día de la semana de toda la tienda (`weekdayFactors`: entre 0.5 y 1.5, la semana suma 7; sin ajuste si falta algún día).
+  - Días y fecha en que se acaba el stock, consumiendo día a día con el índice; tope de 1 año.
+  - Ganancia esperada del día, la semana y el mes = venta esperada × (precio − costo) actual. Sin costo = null; también la suma de la tienda.
+  - Confianza: ≥ 4 semanas alta, 2–3 media, menos «poco historial».
+  - Anuladas fuera, devoluciones restadas y combos contados en sus partes (`unitsByProduct`). `runningOut(proj, días)` ordena lo más urgente primero.
+- Pantalla: sección «Proyección» en Almacén › Estadísticas, con la confianza explicada, la ganancia esperada de hoy, la semana y el mes, y la tabla «Se acaba en 14 días o menos».
+- Decisión del agente (RETOMAR §7): el índice semanal es de la tienda, no por producto, y la ganancia usa el precio y el costo actuales.
+- Pruebas:
+  - `src/domain/projection.test.ts` (6, historiales fijos): venta pareja, peso de lo reciente en los dos sentidos, sábado fuerte, poco historial y sin ventas, anuladas/devoluciones/combos con ganancia, y lo que se acaba primero.
+  - Humo y `e2e/estadisticas.e2e.ts` ampliados (4 pasan).
+- `npm test`: 1752 pasan, 2 omitidas (215 archivos). Build OK (JS 1663 KB, 96 %). Lint: 0 errores, 80 avisos.
+
 ## 2026-12-28 UTC — Bloque 162 (Etapa J): Estadísticas de productos
 - `domain/productStats.ts` (nuevo, puro). Reusa `salesReport` (lo cobrado menos lo devuelto, ganancia con el costo al vender) y `abcAnalysis`.
   - `productStats` agrega los productos activos sin venta en el período (combos aparte), con clase C.
