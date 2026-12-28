@@ -1460,3 +1460,8 @@ ul.analytics-list { list-style: none; padding-left: 0; }
 .reg-drafts ul { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.5rem; }
 .reg-drafts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
 .reg-drafts li > div:first-child { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+
+/* Bloque 272: alta rápida de la Caja — guardar con un ícono, a la altura del precio */
+.quick-price-row { display: flex; align-items: flex-end; gap: var(--gap); }
+.quick-price-row > .field { flex: 1 1 auto; margin: 0; }
+.quick-price-row .quick-save { flex: 0 0 auto; width: calc(var(--tap) + 10px); min-height: calc(var(--tap) + 6px); padding: 0; display: inline-flex; align-items: center; justify-content: center; }

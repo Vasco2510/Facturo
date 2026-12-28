@@ -532,6 +532,15 @@ describe('pantallas (render en servidor)', () => {
     for (const t of ['Ficha completada con lo encontrado', 'S/ 2.27', 'promedio de 3 precios', 'Presentación', 'value="30 g"', 'value="2.27"', 'value="Chocolate Sublime"']) expect(quick, t).toContain(t);
     const quickEmpty = wrap(createElement(QuickRegister, { barcode: '7750885012345', onSaved: () => {}, onCancel: () => {} })).replace(/<!-- -->/g, '');
     expect(quickEmpty).toContain('Falta: nombre, precio de venta y presentación.');
+    // Bloque 272: guardar es un ícono a la altura del precio, y un código con borrador se sigue desde donde quedó.
+    expect(quickEmpty).toMatch(/class="quick-price-row".*Precio \(S\/\).*aria-label="Guardar y agregar"/s);
+    expect(quickEmpty).not.toContain('>Guardar y agregar<');
+    const drafts = await import('./domain/registerDrafts');
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } as unknown as Storage;
+    drafts.writeDrafts(store, [drafts.quickDraft('7751234567895', { name: 'Jabón Dove original', content: 'Caja 90g', price: '', stock: '', category: '' }, { at: new Date(Date.now() - 6 * 86_400_000).toISOString(), user: 'Escobar' })]);
+    const resumed = wrap(createElement(QuickRegister, { barcode: '7751234567895', storage: store, onSaved: () => {}, onCancel: () => {} })).replace(/<!-- -->/g, '');
+    for (const t of ['Se recuperó lo que dejaste hace 6 días', 'value="Jabón Dove original"', 'value="Caja 90g"', 'Borrar borrador']) expect(resumed, t).toContain(t);
     expect(renderToString(createElement(LivePrices, { ...liveBase, code: '2000000000015' } as never))).toBe('');
     // Bloque 223: pantalla Escanear: franja de cámara, Vender/Consultar y la lista de lo leído (con «Registrar» si falta).
     const log = [

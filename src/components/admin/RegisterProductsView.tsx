@@ -47,7 +47,7 @@ import type { LookupInfo } from '../../domain/productLookup';
 import type { PantryItem } from '../../domain/pantryTemplate';
 import { Ico } from '../Ico';
 import { safeStorage } from '../../data/aiClient';
-import { draftDetail, draftItemOf, draftTitle, draftWorthKeeping, readDrafts, removeDraft, restoreDraft, upsertDraft, writeDrafts, type RegisterDraft } from '../../domain/registerDrafts';
+import { draftDetail, draftForCode, draftOf, draftTitle, draftWorthKeeping, readDrafts, recoveredText, removeDraft, restoreDraft, upsertDraft, writeDrafts, type RegisterDraft } from '../../domain/registerDrafts';
 
 const MARK_LABEL: Record<FieldMark, string> = { alta: 'seguro', media: 'revisa', baja: 'dudoso', editado: 'corregido' };
 
@@ -104,7 +104,6 @@ export function RegisterProductsView({
   const discard = useRef(false);
   // Bloque 271: lo que se está llenando queda como borrador en el equipo mientras se escribe (salir no lo pierde).
   const [drafts, setDrafts] = useState<RegisterDraft[]>(() => readDrafts(safeStorage()));
-  const draftId = useRef<string | null>(null);
   const pending = useRef<RegisterDraft | null>(null);
   const flushDraft = () => {
     const d = pending.current;
@@ -121,24 +120,22 @@ export function RegisterProductsView({
     writeDrafts(safeStorage(), next);
     setDrafts(next);
   };
+  // Bloque 272: un borrador por código (su id es el código); volver a escanearlo recupera lo avanzado.
   useEffect(() => {
     if (!draftWorthKeeping(state)) return;
-    draftId.current ??= typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `b-${Date.now()}`;
-    pending.current = { id: draftId.current, updatedAt: new Date().toISOString(), user, item: draftItemOf(state) };
+    pending.current = draftOf(state, { at: new Date().toISOString(), user });
     const t = setTimeout(flushDraft, 400);
     return () => clearTimeout(t);
   }, [state]);
   // Al salir de la pantalla se guarda lo último escrito (sin esperar la pausa).
   useEffect(() => () => flushDraft(), []);
   function discardItem() {
-    dropDraft(draftId.current);
-    draftId.current = null;
+    dropDraft(state.barcode);
     setState(resetItem);
   }
   function resume(d: RegisterDraft) {
     stopListening();
     setLastSaved(null);
-    draftId.current = d.id;
     setState((s) => restoreDraft(s, d));
   }
 
@@ -205,6 +202,12 @@ export function RegisterProductsView({
     setAiNotice(null);
     const next = scanCode(state, code, products, suppliers);
     scanFeedback(!next.error);
+    // Bloque 272: si ese código quedó a medio registrar (aquí o en la Caja), se sigue desde donde quedó.
+    const d = next.error ? undefined : draftForCode(readDrafts(safeStorage()), next.barcode);
+    if (d) {
+      setLastSaved({ text: recoveredText(d, new Date()), notices: [] });
+      return setState(restoreDraft(next, d));
+    }
     setState(next);
   }
 
@@ -335,8 +338,7 @@ export function RegisterProductsView({
         }
       }
       setLastSaved({ text: `${plan.kind === 'create' ? 'Guardado' : 'Actualizado'}: ${productLabel(saved)} · ${formatPEN(saved.priceCents)}`, notices });
-      dropDraft(draftId.current);
-      draftId.current = null;
+      dropDraft(state.barcode);
       setState((s) => afterSave(s, { id: saved.id, name: productLabel(saved) }));
       setProducts(await target.listProducts());
     } catch (e) {
@@ -550,7 +552,7 @@ export function RegisterProductsView({
           <div className="reg-actions">
             <button type="button" className="big" onClick={discardItem} disabled={busy}>Descartar</button>
             <button type="button" className="big" onClick={() => setState(backToDictation)} disabled={busy}><Ico name="microfono" /> Volver a dictar</button>
-            <button type="button" className="big" onClick={() => { flushDraft(); draftId.current = null; setState(resetItem); }} disabled={busy}>Dejar en borrador</button>
+            <button type="button" className="big" onClick={() => { flushDraft(); setState(resetItem); }} disabled={busy}>Dejar en borrador</button>
           </div>
         </div>
       )}

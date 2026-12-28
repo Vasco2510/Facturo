@@ -37,6 +37,7 @@ import { BulkCash } from './BulkCash';
 import { CashSearch } from './CashSearch';
 import { OpenSalesBar } from './OpenSalesBar';
 import { QuickRegister } from './QuickRegister';
+import { deviceStorage, draftForCode, readDrafts } from '../domain/registerDrafts';
 import { canBeAuthorized } from '../domain/authorize';
 import { can } from '../domain/permissions';
 import { priceCard, type PriceCard } from '../domain/priceCheck';
@@ -602,7 +603,9 @@ export function CheckoutView({ cashier }: { cashier: string }) {
         <p className={message.kind === 'error' ? 'error' : 'ok'}>
           {message.text}
           {unknown && message.kind === 'error' && !registering && mayRegister && (
-            <button type="button" className="link" onClick={() => setRegistering(true)}>Registrarlo ahora</button>
+            <button type="button" className="link" onClick={() => setRegistering(true)}>
+              {draftForCode(readDrafts(deviceStorage()), unknown) ? 'Seguir registrándolo (tiene borrador)' : 'Registrarlo ahora'}
+            </button>
           )}
           {(unknown ?? priceCode) && message.kind === 'error' && !registering && (
             <button type="button" className="discard" onClick={() => discardCode((unknown ?? priceCode)!)} title="No registrar este código: se leyó por casualidad">

@@ -3,6 +3,16 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 272: borrador por código y «Guardar y agregar» como ícono (pedido de V45C0)
+- Un solo borrador por código de barras (el id del borrador es el código). Si se escanea un código nuevo, se empieza a
+  llenar y no se guarda, al volver a escanearlo —ese día o semanas después, en la Caja o en Vitrina › Registrar— se recupera
+  lo escrito con el aviso «Se recuperó lo que dejaste hace N días con este código». Se olvidan a los 90 días sin tocarlos.
+- Alta rápida de la Caja (`QuickRegister`): guarda en el mismo lugar que Registrar mientras se escribe; «Cancelar» lo
+  conserva; guardar o «Borrar borrador» lo quita; el enlace dice «Seguir registrándolo (tiene borrador)». «Guardar y
+  agregar» pasó a ser un ícono ✓ a la altura del campo Precio (con su nombre para lectores de pantalla).
+- Pruebas: `registerDrafts.test.ts` (8), humo, e2e `borrador-caja.e2e.ts` + `borradores.e2e.ts` (4 proyectos, axe limpio).
+  `npm test` 1830 pasan · tsc ok · lint 0 errores (83 avisos) · build ok (JS 97 %).
+
 ## 2026-12-28 UTC — Bloque 271: Registrar con borradores y «Guardar producto» junto al precio (pedido de V45C0)
 - Problema: al llenar un producto en Vitrina › Registrar y tocar otra opción del menú, se perdía lo escrito.
 - `domain/registerDrafts.ts` (nuevo, puro): el producto a medio llenar se guarda como borrador en el equipo mientras se escribe

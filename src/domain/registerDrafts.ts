@@ -11,6 +11,8 @@ import { productLabel } from './productProfile';
 
 export const REGISTER_DRAFTS_KEY = 'pos-app/register-drafts';
 export const MAX_REGISTER_DRAFTS = 30;
+/** Un borrador sin tocar por más de 90 días se olvida. */
+export const DRAFT_KEEP_DAYS = 90;
 
 /** Lo del producto en curso (sin el contador de la sesión ni el error del momento). */
 export type DraftItem = Pick<
@@ -19,6 +21,7 @@ export type DraftItem = Pick<
 >;
 
 export interface RegisterDraft {
+  /** El código de barras: un solo borrador por código (volver a escanearlo recupera lo avanzado). */
   id: string;
   /** ISO: la última vez que se escribió algo. */
   updatedAt: string;
@@ -49,6 +52,42 @@ export function upsertDraft(list: readonly RegisterDraft[], draft: RegisterDraft
 }
 
 export const removeDraft = (list: readonly RegisterDraft[], id: string): RegisterDraft[] => list.filter((d) => d.id !== id);
+
+/** El borrador de un código, si hay (el id del borrador es el código). */
+export const draftForCode = (list: readonly RegisterDraft[], barcode: string): RegisterDraft | undefined => (barcode ? list.find((d) => d.id === barcode) : undefined);
+
+/** Borrador a partir de un estado de Registrar: su id es el código del producto en curso. */
+export function draftOf(state: RegisterState, meta: { at: string; user: string }): RegisterDraft {
+  return { id: state.barcode, updatedAt: meta.at, user: meta.user, item: draftItemOf(state) };
+}
+
+/** Campos del alta rápida de la Caja (QuickRegister). */
+export interface QuickFields {
+  name: string;
+  content: string;
+  price: string;
+  stock: string;
+  category: string;
+  brand?: string;
+  note?: string;
+}
+
+export const quickWorthKeeping = (f: QuickFields): boolean => [f.name, f.content, f.price, f.stock, f.category].some((v) => v.trim() !== '');
+
+/** El alta rápida guarda en el mismo lugar que Registrar: lo empezado en la Caja se sigue en Registrar y al revés. */
+export function quickDraft(barcode: string, f: QuickFields, meta: { at: string; user: string }, prev?: RegisterDraft): RegisterDraft {
+  const base = prev?.item ?? draftItemOf({ ...initialRegisterState(), step: 'revisar', barcode });
+  const form: RegisterForm = { ...base.form, name: f.name, content: f.content, price: f.price, stock: f.stock, category: f.category, brand: f.brand ?? base.form.brand, note: f.note ?? base.form.note };
+  return { id: barcode, updatedAt: meta.at, user: meta.user, item: { ...base, step: 'revisar', barcode, form } };
+}
+
+export function quickFieldsOf(d: RegisterDraft): QuickFields {
+  const f = d.item.form;
+  return { name: f.name, content: f.content, price: f.price, stock: f.stock, category: f.category, ...(f.brand ? { brand: f.brand } : {}), ...(f.note ? { note: f.note } : {}) };
+}
+
+/** «Se recuperó lo que dejaste hace 6 días.» */
+export const recoveredText = (d: RegisterDraft, now: Date): string => `Se recuperó lo que dejaste ${agoText(d.updatedAt, now)} con este código.`;
 
 /** Retoma un borrador en la pantalla, sin perder el contador de lo ya registrado en la sesión. */
 export function restoreDraft(state: RegisterState, draft: RegisterDraft): RegisterState {
@@ -119,12 +158,20 @@ export function normalizeDrafts(raw: unknown): RegisterDraft[] {
       },
     });
   }
-  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_REGISTER_DRAFTS);
+  const seen = new Set<string>();
+  return out
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .filter((d) => !seen.has(d.id) && !!seen.add(d.id))
+    .slice(0, MAX_REGISTER_DRAFTS);
 }
 
-export function readDrafts(storage: Pick<Storage, 'getItem'> | null): RegisterDraft[] {
+/** Sin los borradores que nadie tocó en `DRAFT_KEEP_DAYS` días. */
+export const freshDrafts = (list: readonly RegisterDraft[], now: Date): RegisterDraft[] =>
+  list.filter((d) => now.getTime() - Date.parse(d.updatedAt) <= DRAFT_KEEP_DAYS * 86_400_000);
+
+export function readDrafts(storage: Pick<Storage, 'getItem'> | null, now = new Date()): RegisterDraft[] {
   try {
-    return normalizeDrafts(JSON.parse(storage?.getItem(REGISTER_DRAFTS_KEY) ?? '[]'));
+    return freshDrafts(normalizeDrafts(JSON.parse(storage?.getItem(REGISTER_DRAFTS_KEY) ?? '[]')), now);
   } catch {
     return [];
   }
@@ -139,3 +186,12 @@ export function writeDrafts(storage: Pick<Storage, 'setItem' | 'removeItem'> | n
   }
 }
 
+
+/** El localStorage del equipo, o null (pruebas sin navegador, modo privado estricto). */
+export function deviceStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}

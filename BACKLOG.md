@@ -1073,6 +1073,10 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     llenando en Vitrina › Registrar queda como borrador en el equipo mientras se escribe (salir a otra opción no lo pierde);
     lista «Borradores» con Seguir / Borrar; «Descartar» y «Dejar en borrador». El botón de guardar pasa a ser chico, en la
     fila del precio de venta. Terminado: pruebas de los borradores, humo y e2e `e2e/borradores.e2e.ts`.
+272. [hecho 2026-12-28] **Borrador por código y «Guardar y agregar» como ícono en la Caja** (pedido de V45C0). Un solo
+    borrador por código de barras: volver a escanearlo (en la Caja o en Registrar, días después) recupera lo avanzado; el
+    alta rápida de la Caja guarda en el mismo lugar y su botón de guardar es un ícono ✓ a la altura del precio. Terminado:
+    pruebas, humo y e2e `e2e/borrador-caja.e2e.ts`.
 
 #### Etapa W — Rediseño pantalla por pantalla (cada bloque: docs/UX.md + auditoría, captura antes/después, axe sin errores)
 207. [hecho 2026-12-27] **Vitrina › Productos y Nuevo producto.** Terminado: prueba de humo, e2e de crear y editar un producto, capturas.

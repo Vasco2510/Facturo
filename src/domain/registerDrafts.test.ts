@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { afterSave, editField, initialRegisterState, scanCode, skipDictation } from './productRegister';
 import {
-  agoText, draftDetail, draftItemOf, draftTitle, draftWorthKeeping, MAX_REGISTER_DRAFTS, normalizeDrafts, readDrafts, REGISTER_DRAFTS_KEY,
+  agoText, draftForCode, draftOf, freshDrafts, quickDraft, quickFieldsOf, quickWorthKeeping, recoveredText, draftDetail, draftItemOf, draftTitle, draftWorthKeeping, MAX_REGISTER_DRAFTS, normalizeDrafts, readDrafts, REGISTER_DRAFTS_KEY,
   removeDraft, restoreDraft, upsertDraft, writeDrafts, type RegisterDraft,
 } from './registerDrafts';
 
@@ -58,7 +58,7 @@ describe('borradores de Registrar (bloque 271)', () => {
     const st = memory();
     const d: RegisterDraft = { id: 'b1', updatedAt: '2026-12-28T15:00:00Z', user: 'Ana', item: draftItemOf(halfDone()) };
     writeDrafts(st, [d]);
-    expect(readDrafts(st)).toEqual([d]);
+    expect(readDrafts(st, new Date('2026-12-28T16:00:00Z'))).toEqual([d]);
     writeDrafts(st, []);
     expect(st.m.has(REGISTER_DRAFTS_KEY)).toBe(false);
     st.setItem(REGISTER_DRAFTS_KEY, '{roto');
@@ -67,6 +67,40 @@ describe('borradores de Registrar (bloque 271)', () => {
     expect(odd.map((x) => x.id)).toEqual(['b1', 'b3']);
     expect(odd[1].item.form).toMatchObject({ name: 'Sal', unit: 'und', price: '', brand: '' });
     expect(readDrafts(null)).toEqual([]);
+  });
+
+  it('un borrador por código: el mismo código lo reemplaza y se encuentra al volver a escanearlo', () => {
+    const s = halfDone();
+    const at = (d: string) => ({ at: d, user: 'Ana' });
+    let list = upsertDraft([], draftOf(s, at('2026-12-20T10:00:00Z')));
+    list = upsertDraft(list, draftOf({ ...s, form: { ...s.form, price: '1.70' } }, at('2026-12-21T10:00:00Z')));
+    expect(list).toHaveLength(1);
+    expect(draftForCode(list, '7750885012345')?.item.form.price).toBe('1.70');
+    expect(draftForCode(list, '7750000000000')).toBeUndefined();
+    expect(draftForCode(list, '')).toBeUndefined();
+    expect(recoveredText(list[0], new Date('2026-12-28T10:00:00Z'))).toBe('Se recuperó lo que dejaste hace 7 días con este código.');
+  });
+
+  it('el alta rápida de la Caja usa el mismo borrador que Registrar', () => {
+    const empty = { name: '', content: '', price: '', stock: '', category: '' };
+    expect(quickWorthKeeping(empty)).toBe(false);
+    const q = quickDraft('7751234567895', { ...empty, name: 'Jabón Dove original', content: 'Caja 90g' }, { at: '2026-12-21T17:38:00Z', user: 'Escobar' });
+    expect(q).toMatchObject({ id: '7751234567895', item: { step: 'revisar', barcode: '7751234567895', form: { name: 'Jabón Dove original', content: 'Caja 90g', unit: 'und' } } });
+    expect(quickFieldsOf(q)).toEqual({ name: 'Jabón Dove original', content: 'Caja 90g', price: '', stock: '', category: '' });
+    // Lo que se dictó en Registrar no se pierde al seguir en la Caja.
+    const fromRegister = draftOf(halfDone(), { at: '2026-12-20T10:00:00Z', user: 'Ana' });
+    const merged = quickDraft(fromRegister.id, { ...quickFieldsOf(fromRegister), price: '1.80' }, { at: '2026-12-21T10:00:00Z', user: 'Ana' }, fromRegister);
+    expect(merged.item.form).toMatchObject({ brand: 'Field', price: '1.80' });
+    expect(merged.item.marks.price).toBe('editado');
+    // Al leerlos de nuevo, restoreDraft deja todo listo en Registrar.
+    expect(restoreDraft(initialRegisterState(), merged).form.price).toBe('1.80');
+  });
+
+  it('se olvidan a los 90 días y nunca hay dos con el mismo código', () => {
+    const mk = (id: string, at: string): RegisterDraft => ({ id, updatedAt: at, user: 'A', item: draftItemOf(halfDone()) });
+    const now = new Date('2026-12-28T00:00:00Z');
+    expect(freshDrafts([mk('a', '2026-12-01T00:00:00Z'), mk('b', '2026-08-01T00:00:00Z')], now).map((d) => d.id)).toEqual(['a']);
+    expect(normalizeDrafts([mk('a', '2026-12-01T00:00:00Z'), mk('a', '2026-12-05T00:00:00Z')]).map((d) => d.updatedAt)).toEqual(['2026-12-05T00:00:00Z']);
   });
 
   it('textos de tiempo', () => {

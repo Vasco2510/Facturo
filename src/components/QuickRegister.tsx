@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isValidGS1 } from '../domain/barcode';
 import { parsePEN } from '../domain/money';
 import { useAuthorizer } from './Authorizer';
@@ -15,6 +15,9 @@ import { productLabel } from '../domain/productProfile';
 import type { ProductSaveInput } from '../domain/productSave';
 import { fichaMissing, missingText, type FichaPrefill } from '../domain/fichaFill';
 import { formatPEN } from '../domain/money';
+import { deviceStorage, draftForCode, quickDraft, quickFieldsOf, quickWorthKeeping, readDrafts, recoveredText, removeDraft, upsertDraft, writeDrafts, type RegisterDraft } from '../domain/registerDrafts';
+import { useSession } from '../session/SessionContext';
+import { Ico } from './Ico';
 
 /**
  * Registrar en la misma caja un código que no existe. Lo autoriza un usuario con «Ver y editar productos»
@@ -22,17 +25,23 @@ import { formatPEN } from '../domain/money';
  * Al guardar, el producto entra al carrito. `prefill` (bloque 236, «Completar ficha» del cuadro de precios de mercado)
  * llega con nombre, presentación y el precio promedio. La ficha no se guarda sin nombre, precio y presentación.
  */
-export function QuickRegister({ barcode, prefill, onSaved, onCancel }: { barcode: string; prefill?: FichaPrefill; onSaved: (p: Product) => void; onCancel: () => void }) {
-  const [name, setName] = useState(prefill?.name ?? '');
-  const [price, setPrice] = useState(prefill?.priceCents ? (prefill.priceCents / 100).toFixed(2) : '');
-  const [content, setContent] = useState(prefill?.content ?? '');
-  const [stock, setStock] = useState('');
-  const [category, setCategory] = useState('');
+export function QuickRegister({ barcode, prefill, onSaved, onCancel, storage = deviceStorage() }: { barcode: string; prefill?: FichaPrefill; onSaved: (p: Product) => void; onCancel: () => void; storage?: Storage | null }) {
+  // Bloque 272: si este código quedó a medio registrar (hoy o hace una semana, aquí o en Vitrina › Registrar), se sigue
+  // desde donde quedó. Lo que llega de «Completar ficha» (precios de mercado) gana sobre el borrador.
+  const [recovered] = useState<RegisterDraft | undefined>(() => (prefill ? undefined : draftForCode(readDrafts(storage), barcode)));
+  const from = recovered ? quickFieldsOf(recovered) : undefined;
+  const [name, setName] = useState(prefill?.name ?? from?.name ?? '');
+  const [price, setPrice] = useState(prefill?.priceCents ? (prefill.priceCents / 100).toFixed(2) : (from?.price ?? ''));
+  const [content, setContent] = useState(prefill?.content ?? from?.content ?? '');
+  const [stock, setStock] = useState(from?.stock ?? '');
+  const [category, setCategory] = useState(from?.category ?? '');
+  const session = useSession();
+  const userName = session.user?.name ?? 'Caja';
   const [error, setError] = useState<string | null>(null);
   const { settings } = useSettings();
   const [products, setProducts] = useState<Product[]>([]);
   // Bloque 157: ficha propuesta (plantilla o base pública) y producto de la plantilla al que se asocia el código.
-  const [extra, setExtra] = useState<{ brand?: string; note?: string }>(prefill?.brand ? { brand: prefill.brand } : {});
+  const [extra, setExtra] = useState<{ brand?: string; note?: string }>(prefill?.brand ? { brand: prefill.brand } : from ? { ...(from.brand ? { brand: from.brand } : {}), ...(from.note ? { note: from.note } : {}) } : {});
   const [assoc, setAssoc] = useState<{ product: Product; mode: AssociateMode } | null>(null);
   const [busy, setBusy] = useState(false);
   const authorizer = useAuthorizer('registrar_producto');
@@ -43,6 +52,22 @@ export function QuickRegister({ barcode, prefill, onSaved, onCancel }: { barcode
       alive = false;
     };
   }, []);
+  // Lo escrito se guarda como borrador de este código mientras se escribe (cancelar o salir no lo pierde).
+  const saved = useRef(false);
+  useEffect(() => {
+    const fields = { name, content, price, stock, category, ...extra };
+    if (saved.current || !quickWorthKeeping(fields)) return;
+    const t = setTimeout(() => {
+      if (saved.current) return;
+      const list = readDrafts(storage);
+      writeDrafts(storage, upsertDraft(list, quickDraft(barcode, fields, { at: new Date().toISOString(), user: userName }, draftForCode(list, barcode))));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [name, content, price, stock, category, extra, barcode]);
+  function forgetDraft() {
+    writeDrafts(storage, removeDraft(readDrafts(storage), barcode));
+  }
+
   const looksNumeric = /^\d{8}$|^\d{12,14}$/.test(barcode);
   const missingNow = fichaMissing({ name, priceCents: parsePEN(price), content });
 
@@ -65,6 +90,8 @@ export function QuickRegister({ barcode, prefill, onSaved, onCancel }: { barcode
         input = { barcode, name, priceCents: priceCents!, stock: initial, unit: 'und', active: true, content: content.trim(), ...(category.trim() ? { category } : {}), ...extra };
       }
       const p = await repo.saveProduct(input, auth.by, { authorized: true });
+      saved.current = true;
+      forgetDraft();
       onSaved(p);
     } catch (e) {
       setError((e as Error).message);
@@ -118,6 +145,7 @@ export function QuickRegister({ barcode, prefill, onSaved, onCancel }: { barcode
           <button type="button" className="link" onClick={() => setAssoc(null)}>No, crear uno nuevo</button>
         </p>
       )}
+      {recovered && <p className="ok-text" role="status">{recoveredText(recovered, new Date())}</p>}
       {prefill && (
         <p className="ok-text">
           Ficha completada con lo encontrado{prefill.priceCents ? `: precio ${formatPEN(prefill.priceCents)}${prefill.pricesUsed > 1 ? ` (promedio de ${prefill.pricesUsed} precios)` : ''}` : ''}. Revisa y guarda.
@@ -125,17 +153,29 @@ export function QuickRegister({ barcode, prefill, onSaved, onCancel }: { barcode
       )}
       <label className="field">Nombre <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field">Presentación <input value={content} maxLength={40} onChange={(e) => setContent(e.target.value)} placeholder="botella 500 ml, sachet 50 ml, bolsa 1 kg" /></label>
-      <div className="row wrap">
+      <div className="quick-price-row">
         <label className="field">Precio (S/) <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" /></label>
-        {!assoc && <label className="field">Stock inicial <input inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" /></label>}
+        <button
+          type="button"
+          className="primary quick-save"
+          onClick={save}
+          disabled={busy || !authorizer.available}
+          aria-label={busy ? 'Guardando…' : 'Guardar y agregar'}
+          title="Guardar y agregar al carrito"
+        >
+          <Ico name="check" size={28} />
+        </button>
       </div>
+      {!assoc && <label className="field">Stock inicial <input inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" /></label>}
       <label className="field">Categoría (opcional) <input value={category} onChange={(e) => setCategory(e.target.value)} /></label>
       {authorizer.fields}
       {!error && missingNow.length > 0 && <p className="muted">{missingText(missingNow)}</p>}
       {error && <p className="error">{error}</p>}
       <div className="row end">
+        {recovered && (
+          <button type="button" className="link" onClick={() => { saved.current = true; forgetDraft(); onCancel(); }} disabled={busy}>Borrar borrador</button>
+        )}
         <button type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
-        <button type="button" className="primary" onClick={save} disabled={busy || !authorizer.available}>{busy ? 'Guardando…' : 'Guardar y agregar'}</button>
       </div>
     </div>
   );
