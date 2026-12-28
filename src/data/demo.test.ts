@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { LocalRepository, MemoryStore } from './localRepository';
 import { createDemoClock, DEMO_PIN, loadDemoData, seededRandom } from './demo';
 import { businessAnalytics } from '../domain/analytics';
-import { localDayKey } from '../domain/closing';
 
 const TODAY = new Date('2026-12-28T15:00:00.000Z'); // 10:00 en Lima
+/** Día de Lima (UTC−5) de un instante, sin depender de la zona horaria de la máquina (CI corre en UTC). */
+const limaDay = (iso: string) => new Date(Date.parse(iso) - 5 * 3600_000).toISOString().slice(0, 10);
 
 async function demo(seed?: number) {
   const clock = createDemoClock();
@@ -33,7 +34,7 @@ describe('modo demo (bloque 218)', () => {
     expect(summary.sales).toBeGreaterThan(1300);
     const sales = await repo.listSales(5000);
     expect(sales).toHaveLength(summary.sales);
-    const days = new Set(sales.map((s) => localDayKey(s.createdAt)));
+    const days = new Set(sales.map((s) => limaDay(s.createdAt)));
     expect(days.size).toBe(60);
     expect(days.has('2026-12-28')).toBe(false); // hoy empieza sin ventas
     const shifts = await repo.listShifts(100);
@@ -66,7 +67,7 @@ describe('modo demo (bloque 218)', () => {
 
   it('el análisis tiene qué mostrar: ganancia, horas pico y medios de pago', async () => {
     const { repo } = shared;
-    const a = businessAnalytics({ sales: await repo.listSales(5000), products: await repo.listProducts(), visits: [], today: '2026-12-28' });
+    const a = businessAnalytics({ sales: await repo.listSales(5000), products: await repo.listProducts(), visits: [], today: '2026-12-28', dayOf: limaDay, hourOf: (iso) => new Date(Date.parse(iso) - 5 * 3600_000).getUTCHours() });
     expect(a.count.value).toBeGreaterThan(500);
     expect(a.margin.cents).toBeGreaterThan(0);
     expect(a.margin.coveragePct).toBe(100); // todos los productos del demo tienen costo

@@ -3,6 +3,24 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 219 (Etapa Y): Investigación — turno de noche
+- `docs/TURNO-NOCHE.md` (solo documento, nada implementado): propuesta para avanzar bloques de noche sin agotar el uso de la cuenta.
+- Lo medido:
+  - Cada agente arranca leyendo ~51 000 tokens: CLAUDE.md 58 KB, BACKLOG 123 KB entero, ROADMAP y la última entrada de PROGRESS (que pesa 362 KB).
+  - Ese contexto se reenvía (desde caché) en cada turno.
+  - Estimado por bloque en equivalente de API: Opus ~US$ 4, Sonnet ~US$ 2, Haiku ~US$ 0.2–1 (Haiku cuesta 5× pasando los 100 000 tokens de prompt).
+- Propuesta:
+  - bloques de 20–45 min;
+  - etiqueta `[modelo: haiku|sonnet|opus]` por tipo de tarea;
+  - BACKLOG solo con lo pendiente, PROGRESS por mes y CLAUDE.md corto con la arquitectura aparte (~50 % + ~20 % menos contexto de arranque);
+  - tareas programadas en la nube solo para bloques sin datos reales;
+  - topes de noche: 8 bloques, corte a las 05:00, 60 min o ~200 000 tokens por bloque, 2 fallos = `[necesita a V45C0]`, nada irreversible de noche, CI como puerta y resumen de la mañana;
+  - medir una noche de prueba antes de decidir.
+- Costo estimado de una noche de 8 bloques: ~US$ 30 hoy frente a ~US$ 12–16 con la propuesta. Con suscripción, la misma proporción del límite de uso.
+- Implementarlo queda para V45C0: crear la tarea programada en su cuenta es decisión suya y gasta uso.
+- Arreglo del bloque 218 que encontró CI: `demo.test.ts` contaba días con `localDayKey`, que usa la zona de la máquina. En CI (UTC), las ventas de las 20:00 de Lima caían al día siguiente: 61 días en vez de 60. Ahora la prueba usa el día y la hora de Lima explícitos y pasa con `TZ=UTC` y con `TZ=America/Lima`. La demo no cambia: corre en el navegador, que está en Lima.
+- Fuera de eso, solo documentación.
+
 ## 2026-12-28 UTC — Bloque 218 (Etapa Y): Portafolio y modo demo
 - **Modo demo:** `npm run demo` (y `npm run build:demo` → `dist-demo/`) usa el modo de Vite «demo». `data/index.ts` `demoMode`:
   - fuerza el backend local aunque `.env.local` diga nube;

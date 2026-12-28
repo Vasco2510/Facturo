@@ -1096,7 +1096,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     nuevo (datos, marca, equipo, catálogo, capacitación). Terminado: el playbook, enlazado desde README.
 218. [hecho 2026-12-28] **Portafolio.** Caso de estudio (problema, decisiones, arquitectura, antes/después con capturas automáticas) y
     modo demo con datos de ejemplo. Se puede publicar (plan gratis). Terminado: `docs/portafolio/` y la demo local.
-219. [todo] **Investigación: turno de noche.** Cómo avanzar bloques de noche sin quedarse sin tokens: tamaño de bloque,
+219. [hecho 2026-12-28] **Investigación: turno de noche.** Cómo avanzar bloques de noche sin quedarse sin tokens: tamaño de bloque,
     modelos por tipo de tarea, contexto mínimo por agente, tareas programadas en la nube, presupuesto y corte seguro.
     Solo documento (`docs/TURNO-NOCHE.md`), sin implementar. Terminado: el documento con una propuesta y su costo estimado.
 
