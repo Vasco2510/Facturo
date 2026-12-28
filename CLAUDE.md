@@ -43,6 +43,9 @@ table/column/schema, truncate, delete, update or column type changes unless the 
 `-- aprobado-borra-datos: <motivo>` (allowed since 2026-12-25 when the change needs it: backup first, reason in the line and in PROGRESS). Details: `supabase/README.md` › «Los datos del dueño». A new migration must also add
 its objects to the lists in `scripts/db-check.sql` (run_local.sh runs it strict and fails otherwise).
 `npm test` and `npm run build` must both pass before a change is considered done.
+CI (block 215): `.github/workflows/ci.yml` runs on every push to desarrollo/main/`ci-*` and every PR — lint + tests + build +
+licenses, SQL tests (`scripts/sql-test.sh` on the Postgres 16 of ubuntu-24.04, `PGTEST_OPTS` puts the socket in /tmp) and
+the whole Playwright suite with axe (screenshots and report as artifacts). No secrets. Try workflow changes on a `ci-*` branch.
 
 ## Work process (BACKLOG.md / PROGRESS.md)
 Work is organised in numbered blocks in `BACKLOG.md`; the rules are at its top. In short:

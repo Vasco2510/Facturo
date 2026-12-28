@@ -1,0 +1,90 @@
+# Integración continua (bloque 215): en cada push y PR corre lo mismo que se exige antes de dar un bloque por hecho.
+# Sin secretos: siempre backend local y datos de ejemplo; nunca toca la nube del dueño ni los proveedores pagados.
+name: CI
+
+on:
+  push:
+    branches: [desarrollo, main, 'ci-*'] # ci-*: ramas para probar cambios del propio workflow
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VITE_BACKEND: local
+  VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
+
+jobs:
+  comprobaciones:
+    name: Lint, pruebas y compilación
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint (0 errores; los avisos tienen su tope en eslint.config.js)
+        run: npm run lint
+      - name: Pruebas (vitest)
+        run: npm test
+      - name: Compilación (tsc + vite; incluye el presupuesto de tamaño del bloque 214)
+        run: npm run build
+      - name: Licencias de paquetes (docs/PAQUETES.md)
+        run: npx vitest run src/tooling/depsPolicy.test.ts
+
+  sql:
+    name: Pruebas SQL (Postgres 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      # La imagen de Ubuntu 24.04 trae Postgres 16 (/usr/lib/postgresql/16/bin): scripts/sql-test.sh levanta su propio
+      # servidor temporal con ICU es-PE, igual que en la PC (con locale C falla la prueba 13).
+      - name: Migraciones + pruebas + db-check estricto + respaldo/restauración
+        env:
+          PGTEST_OPTS: -c unix_socket_directories=/tmp
+        run: |
+          sudo systemctl stop postgresql || true
+          bash scripts/sql-test.sh
+
+  navegador:
+    name: Playwright + axe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Recorrido en pc/celular × claro/oscuro
+        run: npx playwright test --timeout=360000
+      - name: Capturas
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: capturas
+          path: .cache/capturas/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Informe de Playwright
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: informe-playwright
+          path: |
+            .cache/playwright/informe/
+            .cache/playwright/resultados/
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1083,7 +1083,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     (prueba que falla si crece más de lo acordado). Terminado: la prueba del presupuesto y capturas sin cambios.
 
 #### Etapa X — Automatización
-215. [todo] **Integración continua.** `.github/workflows/ci.yml` en cada push y PR: `npm ci`, lint, pruebas, compilación,
+215. [hecho 2026-12-28] **Integración continua.** `.github/workflows/ci.yml` en cada push y PR: `npm ci`, lint, pruebas, compilación,
     pruebas SQL (Postgres de servicio), Playwright + axe; capturas como artefacto. Sin secretos. Terminado: el workflow
     pasa en GitHub (anotar el enlace de la ejecución).
 216. [todo] **Dependencias y calidad continua.** `.github/dependabot.yml` (npm y Actions, semanal, agrupado), `npm audit` en

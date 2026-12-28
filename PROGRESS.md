@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 215 (Etapa X): Integración continua
+- `.github/workflows/ci.yml`: corre en cada push a `desarrollo` / `main` / `ci-*`, en cada PR y a mano. Tiene permisos de solo lectura y no usa secretos: siempre backend local y datos de ejemplo. Hay tres trabajos en paralelo:
+  - **Lint, pruebas y compilación:** `npm ci`, lint, `npm test`, `npm run build` (con el presupuesto del bloque 214) y la política de licencias.
+  - **Pruebas SQL:** el mismo `scripts/sql-test.sh` de la PC, sobre el Postgres 16 que trae ubuntu-24.04. Incluye el cluster ICU es-PE, el db-check estricto y el respaldo/restauración. No se usó un Postgres «de servicio»: así CI y la PC corren exactamente el mismo script.
+  - **Playwright + axe:** la suite completa en los 4 proyectos. Las capturas y el informe se suben como artefactos por 14 días.
+- `scripts/sql-test.sh`:
+  - `PGTEST_OPTS` permite pasar opciones extra al servidor. En CI pone el socket Unix en /tmp: la carpeta de siempre no es del usuario del runner, y por eso falló la primera corrida.
+  - Si el servidor no arranca, el script muestra su registro.
+- Acciones en v5 (Node 24).
+- Los cambios del workflow se prueban en una rama `ci-*`. Las dos corridas de prueba fueron en `ci-prueba`, que luego se borró.
+- Resultados: corrida en verde https://github.com/Vasco2510/Facturo/actions/runs/52192410827 (los 3 trabajos). Playwright y axe pasan en Linux sin tocar la línea base. SQL local: TODAS LAS PRUEBAS SQL PASARON.
+
 ## 2026-12-27 UTC — Bloque 214 (Etapa W): Limpieza y presupuesto
 - Presupuesto de la carga inicial: `domain/bundleBudget.ts` (pura, con pruebas).
   - `initialLoad` suma el chunk de entrada, sus imports estáticos en cadena y su CSS. Los `import()` dinámicos no cuentan.
