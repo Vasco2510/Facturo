@@ -53,6 +53,11 @@ describe('armado del resumen (hechos con cifras de las reglas)', () => {
     expect(s.facts[1].text).toBe('Leche Gloria 1 L: quedan 10 y se acaba en 5 días');
     expect(s.facts[2].text).toBe('Pedido a Gloria: 1 producto, S/ 24.00 (Leche Gloria 1 L)');
     expect(s.facts.map((f) => f.screen)).toEqual(['inventario', 'semana', 'semana', 'ofertas', 'ofertas']);
+    // Bloque 169: la acción propuesta lleva las cantidades del pedido de la semana (2 × (7 + 2) − 10 = 8).
+    expect(s.facts.map((f) => f.action)).toEqual([
+      'Retirar 6 de Yogurt Laive 1 L vencido', 'Pedir 8 und. de Leche Gloria 1 L', 'Enviar el pedido a Gloria',
+      'Poner en oferta o en combo Arroz Costeño 5 kg', 'Poner en oferta o en combo Yogurt Laive 1 L',
+    ]);
   });
 
   it('el texto que viaja a la IA no tiene datos de clientes ni ids internos', () => {
@@ -79,9 +84,9 @@ function fakeProvider(answer: (system: string, prompt: string) => { json: unknow
 const SUMMARY: AdviceSummary = {
   today: TODAY,
   facts: [
-    { id: 'f1', kind: 'vencido', productId: 'y', text: 'Yogurt: 6 vencidos desde el 2026-12-26', why: 'Retirar.', score: 100, screen: 'inventario' },
-    { id: 'f2', kind: 'agotarse', productId: 'l', text: 'Leche: quedan 10 y se acaba en 5 días', why: 'Pedir.', score: 65, screen: 'semana' },
-    { id: 'f3', kind: 'sobrestock', productId: 'a', text: 'Arroz: 100 en stock alcanzan para 100 días', why: 'Oferta.', score: 45, screen: 'ofertas' },
+    { id: 'f1', kind: 'vencido', productId: 'y', text: 'Yogurt: 6 vencidos desde el 2026-12-26', why: 'Retirar.', action: 'Retirar 6 de Yogurt vencido', score: 100, screen: 'inventario' },
+    { id: 'f2', kind: 'agotarse', productId: 'l', text: 'Leche: quedan 10 y se acaba en 5 días', why: 'Pedir.', action: 'Pedir 8 und. de Leche', score: 65, screen: 'semana' },
+    { id: 'f3', kind: 'sobrestock', productId: 'a', text: 'Arroz: 100 en stock alcanzan para 100 días', why: 'Oferta.', action: 'Poner en oferta o en combo Arroz', score: 45, screen: 'ofertas' },
   ],
 };
 

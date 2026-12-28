@@ -210,6 +210,13 @@ describe('pantallas (render en servidor)', () => {
       const html = wrap(createElement(WarehouseSummaryReport, { s, onGo: () => {}, allowed: ['semana', 'ofertas'] }));
       for (const text of ['Valor del stock', 'Se acaba en 7 días', 'Vencidos y por vencer', 'Sobrestock', 'Pedido de la semana', 'Ver el pedido de la semana', 'Lo más vendido', 'Leche']) expect(html).toContain(text);
       expect(html).not.toContain('Ver estadísticas'); // sin permiso para esa pantalla
+      // Bloque 169: recomendación de la semana (aceptar abre la pantalla solo si se puede).
+      const { WeeklyAdviceList } = await import('./components/almacen/WeeklyAdvice');
+      const card = (id: string, screen: 'semana' | 'inventario', action: string) => ({ id, kind: 'agotarse' as const, fact: 'Leche: quedan 3 y se acaba en 1 día', action, why: 'Se pierden ventas.', whySource: 'reglas' as const, screen, status: 'pendiente' as const, edited: false });
+      const advice = wrap(createElement(WeeklyAdviceList, { cards: [card('f1', 'semana', 'Pedir 8 und. de Leche'), card('f2', 'inventario', 'Retirar 2 de Yogurt vencido')], dispatch: () => {}, onGo: () => {}, allowed: ['semana'] }));
+      for (const text of ['Pedir 8 und. de Leche', 'Aceptar y abrir el pedido de la semana', 'Editar', 'Descartar', '2 por decidir']) expect(advice).toContain(text);
+      expect(advice).not.toContain('Aceptar y abrir vencimientos');
+      expect(wrap(createElement(WeeklyAdviceList, { cards: [], dispatch: () => {}, allowed: [] }))).toContain('no hay nada urgente');
     }
     // Bloque 165: Almacén › Ofertas (vigentes, sobrestock, evaluador).
     expect(screen(byId('almacen'), 'ofertas')).toMatch(/Cargando|Calculando/);

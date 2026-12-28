@@ -7,7 +7,7 @@
  * equipo (localStorage): nunca en el código, en el repositorio ni en la nube. No sabe de red: recibe `fetch`.
  */
 import { buildOpenAiRequest, parseOpenAiResponse } from '../../supabase/functions/ai-proxy/logic';
-import { AdviceError, type AdviceFailure, type AdviceProvider } from './aiAdvice';
+import { AdviceError, type AdviceFailure, type AdviceProvider } from './aiBudget';
 import { AiError, type AiProvider } from './aiAssistant';
 
 export interface CompatConfig {

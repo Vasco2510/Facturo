@@ -20,7 +20,7 @@ import { projectSales, runningOut } from './projection';
 import type { Promotion } from './promotions';
 import type { Supplier } from './suppliers';
 import type { Product, Sale, StockMovement } from './types';
-import { weeklyOrder } from './weeklyOrder';
+import { orderQtyText, weeklyOrder } from './weeklyOrder';
 
 export type FactKind = 'agotarse' | 'pedido' | 'vencido' | 'por_vencer' | 'sobrestock';
 
@@ -36,6 +36,8 @@ export interface AdviceFact {
   text: string;
   /** Porqué por defecto (el de «Sin IA»). */
   why: string;
+  /** Acción propuesta por las reglas, con sus cifras («Pedir 2 cajas (24 und.) de Leche»); la persona la puede editar (169). */
+  action: string;
   /** Importancia según las reglas (más = antes). */
   score: number;
   screen: AdviceScreen;
@@ -82,11 +84,15 @@ export function almacenSummary(input: AlmacenSummaryInput): AdviceSummary {
   const proj = projectSales({ sales, products, today, ...(dayOf ? { dayOf } : {}) });
   const name = new Map(products.map((p) => [p.id, p.name]));
   const facts: Omit<AdviceFact, 'id'>[] = [];
+  const plan = weeklyOrder({ products, suppliers: input.suppliers, movements: input.movements, sales, today, ...(dayOf ? { dayOf } : {}), projections: proj });
+  const lineOf = new Map(plan.orders.flatMap((o) => o.lines.map((l) => [l.productId, l] as const)));
 
   for (const r of runningOut(proj, 7)) {
     const p = products.find((x) => x.id === r.productId);
     if (!p || r.daysToStockout == null) continue;
+    const line = lineOf.get(p.id);
     facts.push({
+      action: line && line.quantity > 0 ? `Pedir ${orderQtyText(line)} de ${p.name}` : `Pedir ${p.name}`,
       kind: 'agotarse', productId: p.id, screen: 'semana', score: 90 - r.daysToStockout * 5,
       text: r.daysToStockout === 0
         ? `${p.name}: sin stock y se vende ${qtyText(r.perDay)} por día`
@@ -99,12 +105,14 @@ export function almacenSummary(input: AlmacenSummaryInput): AdviceSummary {
     const value = l.valueCents != null ? ` (${formatPEN(l.valueCents)} a costo)` : '';
     if (l.daysLeft < 0) {
       facts.push({
+        action: `Retirar ${qtyText(l.remainingQty)} de ${l.name} vencido`,
         kind: 'vencido', productId: l.productId, screen: 'inventario', score: 100,
         text: `${l.name}: ${qtyText(l.remainingQty)} vencidos desde el ${l.expiresOn}${value}`,
         why: 'Lo vencido no se puede vender: hay que retirarlo del estante.',
       });
     } else {
       facts.push({
+        action: `Poner en oferta ${l.name} antes del ${l.expiresOn}`,
         kind: 'por_vencer', productId: l.productId, screen: 'ofertas', score: 80 - l.daysLeft * 2,
         text: `${l.name}: ${qtyText(l.remainingQty)} vencen en ${daysText(l.daysLeft)}${value}`,
         why: 'Una oferta ahora lo vende antes de que venza.',
@@ -116,6 +124,7 @@ export function almacenSummary(input: AlmacenSummaryInput): AdviceSummary {
     if (r.onOffer) continue;
     const value = r.valueCents != null ? ` (${formatPEN(r.valueCents)} a costo)` : '';
     facts.push({
+      action: `Poner en oferta o en combo ${r.name}`,
       kind: 'sobrestock', productId: r.productId, screen: 'ofertas', score: 40 + Math.min(20, Math.round((r.valueCents ?? 0) / 1000)),
       text: r.coverDays == null
         ? `${r.name}: ${qtyText(r.stock)} en stock sin ventas en las últimas semanas${value}`
@@ -124,13 +133,13 @@ export function almacenSummary(input: AlmacenSummaryInput): AdviceSummary {
     });
   }
 
-  const plan = weeklyOrder({ products, suppliers: input.suppliers, movements: input.movements, sales, today, ...(dayOf ? { dayOf } : {}), projections: proj });
   for (const o of plan.orders) {
     if (!o.lines.length) continue;
     const who = o.supplier?.name ?? 'productos sin proveedor';
     const first = o.lines.slice(0, 3).map((l) => name.get(l.productId) ?? l.name).join(', ');
     const cost = o.costCents > 0 ? `, ${formatPEN(o.costCents)}` : '';
     facts.push({
+      action: `Enviar el pedido a ${who}`,
       kind: 'pedido', screen: 'semana', score: 60 + Math.min(20, o.lines.length),
       text: `Pedido a ${who}: ${o.lines.length} ${o.lines.length === 1 ? 'producto' : 'productos'}${cost} (${first}${o.lines.length > 3 ? '…' : ''})`,
       why: 'Lo que se vende esta semana pide reponerse antes de que se acabe.',
@@ -206,52 +215,8 @@ export function rulesAdvice(summary: AdviceSummary): AdviceItem[] {
 
 // ───────────── Proveedores, tope y respaldo ─────────────
 
-/** Por qué no se pudo usar la IA. */
-export type AdviceFailure = 'sin_internet' | 'tope' | 'sin_clave' | 'sesion' | 'invalida' | 'error';
-
-export class AdviceError extends Error {
-  constructor(public readonly kind: AdviceFailure, message: string) {
-    super(message);
-    this.name = 'AdviceError';
-  }
-}
-
-export interface AdviceAnswer {
-  /** El JSON tal como vino (sin validar). */
-  json: unknown;
-  /** Tokens usados, si el proveedor los dice (para estimar el gasto). */
-  tokensIn?: number;
-  tokensOut?: number;
-}
-
-export interface AdviceProvider {
-  readonly label: string;
-  /** Precio en dólares por millón de tokens (entrada, salida), para el tope de gasto; 0 = gratis o lo cuenta el servidor. */
-  readonly pricePerMTok: { input: number; output: number };
-  advise(system: string, prompt: string): Promise<AdviceAnswer>;
-}
-
-/** Uso del mes en este equipo (contador de consultas y gasto estimado). */
-export interface AdviceUsage {
-  /** AAAA-MM de Lima. */
-  month: string;
-  queries: number;
-  /** Gasto estimado en micro dólares (enteros: sin errores de redondeo). */
-  spentMicroUsd: number;
-}
-
-export interface AdviceBudget {
-  /** Tope de gasto del mes en dólares (0 = sin gasto: solo proveedores gratis). */
-  monthlyCapUsd: number;
-  /** Tope de consultas del mes. */
-  maxQueries: number;
-}
-
-export const DEFAULT_ADVICE_BUDGET: AdviceBudget = { monthlyCapUsd: 1, maxQueries: 200 };
-
-export function usageFor(usage: AdviceUsage | null | undefined, month: string): AdviceUsage {
-  return usage && usage.month === month ? usage : { month, queries: 0, spentMicroUsd: 0 };
-}
+export { AdviceError, DEFAULT_ADVICE_BUDGET, usageFor, type AdviceAnswer, type AdviceBudget, type AdviceFailure, type AdviceProvider, type AdviceUsage } from './aiBudget';
+import { AdviceError, type AdviceAnswer, type AdviceBudget, type AdviceFailure, type AdviceProvider, type AdviceUsage } from './aiBudget';
 
 /** ¿Queda para otra consulta? Devuelve el motivo si no. */
 export function budgetProblem(usage: AdviceUsage, budget: AdviceBudget): string | null {

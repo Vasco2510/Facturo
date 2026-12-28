@@ -1154,10 +1154,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     falso (sin red). Sin claves en el código. Terminado: pruebas del armado del resumen, la validación y el respaldo.
     Hecho: `domain/aiAdvice.ts` (hechos del Almacén + validación + «Sin IA» + tope), `domain/aiCompatible.ts` (API compatible, clave solo
     en el equipo), tarea «consejo» en `ai-proxy` (desplegada), Configuración › Asistente con dirección, modelo, precios, tope y contador.
-169. [todo] **Recomendación de la semana.** En Almacén: el asistente revisa pedido, vencimientos, sobrestock, ofertas y
+169. [hecho 2026-12-28] **Recomendación de la semana.** En Almacén: el asistente revisa pedido, vencimientos, sobrestock, ofertas y
     proyecciones y devuelve una lista corta de acciones («pedir 4 cajas de Inca Kola 500 ml», «poner en oferta el yogur que
     vence el viernes») con el porqué; cada acción se acepta, edita o descarta y al aceptar abre la pantalla que la hace.
     Terminado: pruebas con el proveedor falso y con «Sin IA».
+    Hecho: en Almacén › Resumen (`components/almacen/WeeklyAdvice.tsx`, `domain/weeklyAdvice.ts`); cada hecho trae su acción con las
+    cantidades del pedido de la semana; la IA solo ordena y explica.
 170. [todo] **IA para ordenar el catálogo.** Con el asistente activo: normalizar nombres importados («GASEOSA INCAKOLA
     500ML» → «Inca Kola 500 ml»), proponer categoría, marca y contenido, y detectar duplicados; siempre como propuesta en
     lote para revisar. Terminado: pruebas del flujo de propuestas.

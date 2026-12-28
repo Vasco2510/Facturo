@@ -233,7 +233,8 @@ export function withEdits(plan: WeeklyPlan, edits: ReadonlyMap<string, number>):
   return { ...plan, orders, costCents: orders.reduce((s, o) => s + o.costCents, 0) };
 }
 
-const qtyText = (l: WeeklyLine) => {
+/** «2 cajas (24 und.)», «8 und.» o «1.5 kg» (también lo usa el asistente, bloque 169). */
+export const orderQtyText = (l: Pick<WeeklyLine, 'unit' | 'quantity' | 'caseUnits' | 'cases'>) => {
   if (l.unit === 'kg') return `${l.quantity} kg`;
   if (l.caseUnits && l.cases != null && Number.isInteger(l.cases)) return `${l.cases} ${l.cases === 1 ? 'caja' : 'cajas'} (${l.quantity} und.)`;
   return `${l.quantity} und.`;
@@ -242,7 +243,7 @@ const qtyText = (l: WeeklyLine) => {
 /** El pedido de un proveedor como texto para WhatsApp. No se envía solo. */
 export function weeklyOrderText(order: WeeklyOrder, businessName: string): string {
   const who = order.supplier ? ` para ${order.supplier.name}` : '';
-  return [`Pedido de ${businessName.trim() || 'la tienda'}${who}:`, ...order.lines.map((l) => `- ${qtyText(l)} × ${l.name} (código ${l.barcode})`)].join('\n');
+  return [`Pedido de ${businessName.trim() || 'la tienda'}${who}:`, ...order.lines.map((l) => `- ${orderQtyText(l)} × ${l.name} (código ${l.barcode})`)].join('\n');
 }
 
 export const WEEKLY_HEADER = ['proveedor', 'codigo', 'producto', 'unidad', 'stock', 'venta_dia', 'pedir', 'cajas', 'costo', 'abc', 'reglas'];

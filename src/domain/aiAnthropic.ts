@@ -4,7 +4,7 @@
  * envuelta en `data/aiClient.ts`; en las pruebas, una falsa). Solo manda el dictado, el código y los nombres de
  * categorías y proveedores.
  */
-import { AdviceError, type AdviceProvider } from './aiAdvice';
+import { AdviceError, type AdviceProvider } from './aiBudget';
 import { AiError, AI_DEFAULT_MODEL, type AiFailure, type AiProvider, type AiProviderAnswer } from './aiAssistant';
 
 /** Resultado normalizado de llamar a la función. */

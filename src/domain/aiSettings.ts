@@ -4,7 +4,7 @@
  * estado de la app ni sus migraciones. Sin nada guardado (o con algo ilegible) manda «Sin IA».
  */
 import { AI_DEFAULT_MODEL } from './aiAssistant';
-import { DEFAULT_ADVICE_BUDGET, usageFor, type AdviceBudget, type AdviceUsage } from './aiAdvice';
+import { DEFAULT_ADVICE_BUDGET, usageFor, type AdviceBudget, type AdviceUsage } from './aiBudget';
 import { modelProblem } from './aiAnthropic';
 import { compatProblem, DEFAULT_COMPAT, type CompatConfig } from './aiCompatible';
 

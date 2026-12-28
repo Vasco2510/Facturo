@@ -88,6 +88,12 @@ header:where(:not([data-slot])) { display: flex; justify-content: space-between;
 tr.warn .muted { color: var(--text); }
 /* Almacén › Pedido de la semana (bloque 164). */
 .weekly-lines li { margin-bottom: 0.5rem; }
+/* Bloque 169: recomendación de la semana en Almacén › Resumen. */
+.weekly-advice { margin-top: 1.5rem; }
+.advice-list { padding-left: 1.25rem; }
+.advice-list li { margin-bottom: 0.75rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--accent); }
+.advice-list li.done { border-left-color: var(--ok); }
+.advice-list li p { margin: 0.15rem 0; }
 .weekly-qty { width: 6rem; }
 /* Almacén › Ofertas (bloque 165): el veredicto se marca con el borde, el texto queda en el color normal. */
 .deal-result { border-left: 4px solid var(--border-soft); padding-left: 0.75rem; }

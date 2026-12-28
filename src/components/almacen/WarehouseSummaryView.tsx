@@ -5,7 +5,9 @@ import { localDayKey } from '../../domain/closing';
 import { formatPEN } from '../../domain/money';
 import { CONFIDENCE_LABEL } from '../../domain/projection';
 import { SUMMARY_RUNOUT_DAYS, warehouseSummary, type WarehouseSummary } from '../../domain/warehouseSummary';
+import type { AlmacenSummaryInput } from '../../domain/aiAdvice';
 import { PageHeader, StatCard } from '../facturo';
+import { WeeklyAdvice } from './WeeklyAdvice';
 
 const qty = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(3));
 
@@ -15,13 +17,17 @@ const qty = (q: number) => (Number.isInteger(q) ? String(q) : q.toFixed(3));
  */
 export function WarehouseSummaryView({ onGo, allowed }: { onGo?: (s: ModuleSection) => void; allowed: readonly ModuleSection[] }) {
   const [summary, setSummary] = useState<WarehouseSummary | null>(null);
+  const [input, setInput] = useState<AlmacenSummaryInput | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
     Promise.all([repo.listProducts(), repo.listSales(1_000_000), repo.listMovements(undefined, 1_000_000), repo.listSuppliers(), repo.listPromotions()])
       .then(([products, sales, movements, suppliers, promotions]) => {
         // listMovements trae lo más nuevo primero; los lotes se arman del más antiguo al más nuevo.
-        if (alive) setSummary(warehouseSummary({ products, sales, movements: [...movements].reverse(), suppliers, promotions, today: localDayKey(new Date().toISOString()) }));
+        if (!alive) return;
+        const data: AlmacenSummaryInput = { products, sales, movements: [...movements].reverse(), suppliers, promotions, today: localDayKey(new Date().toISOString()) };
+        setSummary(warehouseSummary(data));
+        setInput(data);
       })
       .catch(() => alive && setFailed(true));
     return () => {
@@ -34,6 +40,7 @@ export function WarehouseSummaryView({ onGo, allowed }: { onGo?: (s: ModuleSecti
       {failed && <p className="error">No se pudieron leer los datos. Revisa la conexión y vuelve a entrar.</p>}
       {!failed && !summary && <p className="muted" role="status">Calculando…</p>}
       {summary && <WarehouseSummaryReport s={summary} onGo={onGo} allowed={allowed} />}
+      {input && <WeeklyAdvice input={input} onGo={onGo} allowed={allowed} />}
     </section>
   );
 }

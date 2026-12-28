@@ -5,7 +5,8 @@
  */
 import { AiAssistant } from '../domain/aiAssistant';
 import { anthropicProvider, cloudAdviceProvider, type AiInvokeResult } from '../domain/aiAnthropic';
-import { runAdvice, type AdviceProvider, type AdviceResult, type AdviceSummary } from '../domain/aiAdvice';
+import type { AdviceResult, AdviceSummary } from '../domain/aiAdvice';
+import type { AdviceProvider } from '../domain/aiBudget';
 import { compatAdviceProvider, compatProductProvider } from '../domain/aiCompatible';
 import { readAiSettings, readAiUsage, writeAiUsage, type AiSettings } from '../domain/aiSettings';
 import { backend } from './index';
@@ -155,6 +156,8 @@ export function createAdviceProvider(settings: AiSettings = readAiSettings(safeS
 /** Pide los consejos con lo elegido y guarda el contador del mes de este equipo. `month` = AAAA-MM de Lima. */
 export async function askAdvice(summary: AdviceSummary, month: string): Promise<AdviceResult> {
   const settings = readAiSettings(safeStorage());
+  // La lógica del Almacén se carga recién aquí (no en la carga inicial de la app).
+  const { runAdvice } = await import('../domain/aiAdvice');
   const r = await runAdvice(summary, createAdviceProvider(settings), { usage: readAiUsage(safeStorage(), month), budget: settings.budget });
   writeAiUsage(safeStorage(), r.usage);
   return r;

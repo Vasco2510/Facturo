@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 169 (Etapa K): recomendación de la semana
+- Cada hecho del asistente trae ahora su acción con cifras de las reglas: «Pedir 2 cajas (24 und.) de …» (cantidad del pedido de la
+  semana, `orderQtyText` exportado de `weeklyOrder.ts`), «Retirar 6 de … vencido», «Poner en oferta … antes del …», «Enviar el pedido a …».
+- `domain/weeklyAdvice.ts` (nuevo, puro): tarjetas, aceptar / editar (texto limpio, hasta 160) / descartar / deshacer, orden visible
+  y conteo. `components/almacen/WeeklyAdvice.tsx` en Almacén › Resumen: empieza con «Sin IA»; «Ordenar con la IA» aparece solo si el
+  equipo eligió un asistente; aceptar abre la pantalla de la acción si la persona puede verla.
+- Carga inicial: el tope, el contador y los tipos de los proveedores pasan a `domain/aiBudget.ts` y `askAdvice` carga `aiAdvice` al
+  usarse (JS 1676 → 1663.6 KB, 96 % del tope).
+- Pruebas: `src/domain/weeklyAdvice.test.ts` («Sin IA», proveedor falso, aceptar/editar/descartar), acciones en `aiAdvice.test.ts`,
+  smoke de `WeeklyAdviceList`, e2e `almacen-resumen` con editar (4 proyectos, axe sin hallazgos).
+- `npm test` 1799 pasan (2 omitidas); lint 0 errores (80 avisos de siempre); build OK.
+
 ## 2026-12-28 UTC — Bloque 168 (Etapa K): capa de IA configurable
 - `domain/aiAdvice.ts` (nuevo, puro): el asistente explica y prioriza, no calcula.
   - `almacenSummary` arma «hechos» con las funciones del Almacén (vencidos, lo que se acaba en 7 días, por vencer en 15,
