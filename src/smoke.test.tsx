@@ -200,7 +200,7 @@ describe('pantallas (render en servidor)', () => {
     expect(byId('cuentas').sections[0].id).toBe('movimiento');
     const dayView = screen(byId('cuentas'), 'movimiento');
     for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
-    expect(screen(byId('cuentas'), 'inventario')).toContain('Proveedores');
+    expect(screen(byId('almacen'), 'inventario')).toContain('Proveedores');
     expect(screen(byId('cuentas'), 'clientes')).toContain('Fiado');
     // Bloque 124: Cuentas › Comprobantes, la lista y el botón para registrar uno nuevo.
     expect(screen(byId('cuentas'), 'comprobantes')).toContain('Nuevo comprobante');
@@ -251,7 +251,7 @@ describe('pantallas (render en servidor)', () => {
     // Bloque 212: Reportes, Inventario y Para el contador con título; vistas con aria-pressed y lista en el celular.
     const reportes = screen(byId('finanzas'), 'reportes');
     for (const text of ['Reportes', 'aria-label="Reporte"', 'aria-pressed="true"']) expect(reportes, text).toContain(text);
-    const inventario = screen(byId('cuentas'), 'inventario');
+    const inventario = screen(byId('almacen'), 'inventario');
     for (const text of ['Inventario', 'aria-label="Tarea"', 'subviews-select', 'Recepción']) expect(inventario, text).toContain(text);
     const contador = screen(byId('finanzas'), 'contador');
     const { monthLabel } = await import('./domain/accounting');

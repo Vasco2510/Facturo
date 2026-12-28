@@ -108,7 +108,12 @@ export const APP_MODULES: readonly ModuleDef[] = [
     id: 'almacen',
     label: 'Almacén',
     icon: 'paquete',
-    sections: [{ id: 'pedidos', label: 'Pedidos', anyOf: ['registrar_compras'] }],
+    sections: [
+      { id: 'pedidos', label: 'Pedidos', anyOf: ['registrar_compras'] },
+      // Bloque 160: el inventario (recepción, conteos, mermas, proveedores, por reponer) pasa de Cuentas al Almacén. Las
+      // demás pantallas de la Etapa J (resumen, vencimientos por lote, estadísticas…) llegan con sus bloques 161–166.
+      { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
+    ],
   },
   {
     id: 'cuentas',
@@ -121,8 +126,6 @@ export const APP_MODULES: readonly ModuleDef[] = [
       // Quien vende abre y cierra su turno; el resumen del día pide «ver el movimiento del día».
       { id: 'cierre', label: 'Cierre', anyOf: ['vender', 'ver_movimiento_dia'] },
       { id: 'turnos', label: 'Turnos', anyOf: ['ver_reportes'] },
-      // Inventario incluye compras y proveedores (sus pestañas dependen de los permisos).
-      { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
       // Boletas y facturas de la mercadería que llega, con su foto (bloques 123–125).
       { id: 'comprobantes', label: 'Comprobantes', anyOf: ['registrar_compras'] },
       // Cuentas por pagar a proveedores (bloque 127): pagar pide registrar compras o registrar finanzas.
@@ -196,13 +199,16 @@ export function resolveNav(
   texts?: Pick<Texts, 'moduleNames'>,
 ): { module: VisibleModule; section: ModuleSection } | null {
   const mods = visibleModules(user, texts);
-  const mod = mods.find((m) => m.id === wanted) ?? mods[0];
+  // Una pantalla que cambió de módulo (bloque 160: Inventario pasó de Cuentas a Almacén) se sigue encontrando.
+  const moved = wantedSection ? mods.find((m) => m.id !== wanted && m.sections.some((s) => s.id === wantedSection)) : undefined;
+  const inWanted = mods.find((m) => m.id === wanted);
+  const mod = (inWanted?.sections.some((s) => s.id === wantedSection) ? inWanted : moved) ?? inWanted ?? mods[0];
   if (!mod) return null;
   const section = mod.sections.find((s) => s.id === wantedSection)?.id ?? mod.sections[0].id;
   return { module: mod, section };
 }
 
-// ---- Cuentas › Inventario ----
+// ---- Almacén › Inventario (en Cuentas hasta el bloque 160) ----
 
 export type InventoryMode =
   | 'recepcion'

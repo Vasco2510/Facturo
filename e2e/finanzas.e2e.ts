@@ -1,4 +1,4 @@
-// Bloque 212: Cuentas › Inventario, Finanzas › Reportes y Para el contador. Con muchas vistas, en el celular se elige
+// Bloque 212: Almacén › Inventario (en Cuentas hasta el bloque 160), Finanzas › Reportes y Para el contador. Con muchas vistas, en el celular se elige
 // de una lista (en la PC, botones con aria-pressed); el mes del contador en español; «Flujo de caja» (Pronto) ya no
 // está en el menú. Axe sin hallazgos; capturas 4-finanzas-*.
 import { expect, test } from '@playwright/test';
@@ -13,7 +13,7 @@ test('Inventario, Reportes y Para el contador', async ({ page }, info) => {
   const mobile = info.project.name.startsWith('celular');
   await enterAsOwner(page);
 
-  await goTo(page, 'Cuentas', 'Inventario');
+  await goTo(page, 'Almacén', 'Inventario');
   await expect(page.getByRole('heading', { name: 'Inventario', level: 1 })).toBeVisible();
   if (mobile) {
     await page.getByRole('combobox', { name: 'Tarea' }).selectOption({ label: 'Mermas' });

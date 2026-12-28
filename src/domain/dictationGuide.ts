@@ -121,9 +121,9 @@ export function formPatchFromDraft(draft: ProductDraft): { patch: FormDictationP
   if (draft.unit.value === 'kg' || draft.unit.confidence === 'alta') patch.unit = draft.unit.value;
   if (draft.supplier) {
     if (draft.supplier.value.id) patch.supplierId = draft.supplier.value.id;
-    else notes.push(`El proveedor «${draft.supplier.value.name}» todavía no existe: créalo en Cuentas › Inventario › Proveedores o elige uno de la lista.`);
+    else notes.push(`El proveedor «${draft.supplier.value.name}» todavía no existe: créalo en Almacén › Inventario › Proveedores o elige uno de la lista.`);
   }
-  if (draft.expiry) notes.push('El vencimiento se anota al recibir la mercadería (Cuentas › Inventario) o en Vitrina › Registrar.');
+  if (draft.expiry) notes.push('El vencimiento se anota al recibir la mercadería (Almacén › Inventario) o en Vitrina › Registrar.');
   notes.push(...draft.warnings);
   return { patch, notes };
 }

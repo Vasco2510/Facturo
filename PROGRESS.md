@@ -3,6 +3,18 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 160 (Etapa J): Módulo Almacén — Inventario pasa a Almacén
+- El módulo Almacén ya existía (bloque 254, Pedidos). Ahora tiene Pedidos · Inventario; Cuentas queda con Comprobantes, Por pagar, Historial y Cierre.
+- `domain/access.ts`: Inventario (recepción, conteos, mermas; permiso `ajustar_stock` o `registrar_compras`) pasa a Almacén.
+- `resolveNav` sigue a una pantalla que cambió de módulo: un `cuentas/inventario` guardado abre `almacen/inventario`.
+- Prueba nueva en `access.test.ts`. También se ajustaron el humo, `e2e/finanzas.e2e.ts`, la guía de dictado y el README.
+- Decisión del agente (anotada en RETOMAR §7):
+  - No hay pantallas «Pronto» vacías: Resumen, Vencimientos, Estadísticas, Ofertas y Pedido llegan con los bloques 161–166.
+  - Los 3 permisos nuevos se agregan con el bloque que los usa. Una casilla sin efecto confunde, y la nube necesitaría su migración en `permission_catalog()`.
+- `npm test`: 1733 pasan, 2 omitidas (211 archivos). Build OK (JS 1648 KB / CSS 123 KB). Lint: 0 errores, 80 avisos.
+- e2e pantallas + finanzas + pedidos + entrada: 20 pasan.
+- La CI del bloque 219 (run 52199177367) quedó toda en verde.
+
 ## 2026-12-28 UTC — Bloque 219 (Etapa Y): Investigación — turno de noche
 - `docs/TURNO-NOCHE.md` (solo documento, nada implementado): propuesta para avanzar bloques de noche sin agotar el uso de la cuenta.
 - Lo medido:

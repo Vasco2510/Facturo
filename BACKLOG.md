@@ -1101,11 +1101,15 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     Solo documento (`docs/TURNO-NOCHE.md`), sin implementar. Terminado: el documento con una propuesta y su costo estimado.
 
 ### Sprint 9 — Etapa J: Almacén
-160. [todo] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con
+160. [hecho 2026-12-28] **Módulo Almacén.** Nuevo módulo en la cabecera (Caja · Vitrina · **Almacén** · Cuentas · Finanzas · Equipo) con
     sus pantallas: Resumen, Stock, Vencimientos, Estadísticas, Ofertas y Pedido de la semana. Inventario (recepción,
     conteos, mermas) pasa de Cuentas a Almacén. Permisos nuevos con su explicación: «ver el almacén», «armar pedidos»,
     «usar el asistente» (el ADMIN los trae marcados; migración de usuarios guardados). Terminado: pruebas de acceso y
     navegación, prueba de humo.
+    Nota (agente, 2026-12-28): el módulo ya existía desde el bloque 254 (Pedidos); aquí solo pasó Inventario. Las
+    pantallas Resumen/Vencimientos/Estadísticas/Ofertas/Pedido llegan con 161–166 (sin pantallas «Pronto» vacías) y los
+    permisos nuevos se agregan en el bloque que los use (166 «ver el almacén», 164 «armar pedidos», K «usar el asistente»;
+    la nube también necesita su migración en `permission_catalog()`).
 161. [todo] **Vencimientos por lote.** Lotes explícitos (`StockLot`: producto, vence, cantidad que queda, de qué recepción o
     comprobante); la venta descuenta del lote que vence primero; el conteo y la merma ajustan lotes; la fecha de
     vencimiento se pide al recibir y en las líneas del comprobante si el producto es perecible. Pantalla: vencidos, vence

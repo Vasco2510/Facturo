@@ -13,8 +13,8 @@ describe('módulos de la cabecera', () => {
   const all = {
     caja: ['vender'],
     vitrina: ['productos', 'registrar', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'importar', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado', 'apariencia'],
-    almacen: ['pedidos'],
-    cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'inventario', 'comprobantes', 'porpagar', 'clientes'],
+    almacen: ['pedidos', 'inventario'],
+    cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'comprobantes', 'porpagar', 'clientes'],
     finanzas: ['reportes', 'analisis', 'contador'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
   };
@@ -40,8 +40,8 @@ describe('módulos de la cabecera', () => {
     expect(tree(user('vendedor', ['ver_reportes']))).toEqual({ vitrina: ['registros', 'mercado'], cuentas: ['turnos'], finanzas: ['reportes', 'analisis', 'contador'], equipo: ['actividad'] });
     expect(tree(user('vendedor', ['configuracion']))).toEqual({ vitrina: ['apariencia'], equipo: ['configuracion'] });
     expect(tree(user('vendedor', ['respaldo']))).toEqual({ equipo: ['respaldo'] });
-    expect(tree(user('vendedor', ['ajustar_stock']))).toEqual({ cuentas: ['inventario'] });
-    expect(tree(user('vendedor', ['registrar_compras']))).toEqual({ almacen: ['pedidos'], cuentas: ['inventario', 'comprobantes', 'porpagar'] });
+    expect(tree(user('vendedor', ['ajustar_stock']))).toEqual({ almacen: ['inventario'] });
+    expect(tree(user('vendedor', ['registrar_compras']))).toEqual({ almacen: ['pedidos', 'inventario'], cuentas: ['comprobantes', 'porpagar'] });
     expect(tree(user('vendedor', ['cambiar_precios']))).toEqual({ vitrina: ['productos', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'mercado'] });
     expect(tree(user('vendedor', ['importar_lote']))).toEqual({ vitrina: ['importar'] });
     // Bloque 183: Registrar pide lo mismo que crear productos.
@@ -90,12 +90,21 @@ describe('qué se muestra (resolveNav)', () => {
     expect(r?.section).toBe('vender');
   });
 
+  it('una pantalla que cambió de módulo se sigue abriendo (bloque 160: Inventario pasó a Almacén)', () => {
+    const r = resolveNav(user('admin'), 'cuentas', 'inventario');
+    expect(r?.module.id).toBe('almacen');
+    expect(r?.section).toBe('inventario');
+    expect(moduleOf('inventario')).toBe('almacen');
+    // Sin permiso para esa pantalla, sigue la regla de siempre.
+    expect(resolveNav(user('vendedor'), 'cuentas', 'inventario')?.section).toBe('historial');
+  });
+
   it('sin ningún módulo, nada', () => {
     expect(resolveNav(user('vendedor', []), 'caja')).toBeNull();
   });
 });
 
-describe('Cuentas › Inventario', () => {
+describe('Almacén › Inventario', () => {
   it('compras y ajustes se reparten por permiso', () => {
     expect(ids(visibleInventoryModes(user('vendedor', ['ajustar_stock'])))).toEqual(['conteo', 'categoria', 'mermas', 'reponer', 'vencimientos']);
     expect(ids(visibleInventoryModes(user('vendedor', ['registrar_compras'])))).toEqual(['recepcion', 'devolucion', 'reponer', 'compras', 'proveedores']);
