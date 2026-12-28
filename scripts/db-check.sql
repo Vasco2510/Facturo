@@ -1,4 +1,4 @@
--- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0041): tablas con RLS, vistas, funciones,
+-- Revisa que la base tenga lo que crean supabase/migrations (0001 a 0044): tablas con RLS, vistas, funciones,
 -- políticas, triggers y buckets, y que anon no tenga permisos sobre nada de public. Solo lee (usa una tabla temporal).
 -- Proyecto real:   bash scripts/db-apply.sh --revisar
 -- Base de prueba:  la corre supabase/tests/run_local.sh con -v estricto=1 (así, además, lo que exista en la base y
@@ -69,6 +69,10 @@ select 'vista', n from (values
   ('daily_payments'),
   ('daily_sales'),
   ('expiring_lots'),
+  ('lot_expiry'),
+  ('overstock'),
+  ('sales_projection'),
+  ('stock_lots'),
   ('inventory_valuation'),
   ('market_prices_latest'),
   ('market_drinks_latest'),
@@ -216,6 +220,15 @@ select 'función', n from (values
   ('save_catalog_base_item(jsonb)'),
   ('pos_lookup_problem(jsonb)'),
   ('pos_yape_problem(jsonb)'),
+  ('pos_with_almacen_permissions(jsonb)'),
+  ('pos_can_see_lots()'),
+  ('pos_lot_rank(jsonb,boolean)'),
+  ('pos_lot_draw(jsonb,numeric,boolean)'),
+  ('pos_product_lots(uuid)'),
+  ('almacen_lots()'),
+  ('pos_expiry_bucket(integer)'),
+  ('almacen_projection(integer)'),
+  ('almacen_overstock(integer)'),
   ('pos_pricing_problem(jsonb)'),
   ('pos_profile_problem(text,text,text,integer,text,boolean,integer,text,numeric,numeric,text[],text,text)'),
   ('pos_valid_bulk(jsonb,text)'),

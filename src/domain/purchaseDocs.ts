@@ -55,6 +55,8 @@ export interface PurchaseDocLine {
    * más de dos decimales (S/ 2.5423) y cantidad × costo redondeado no da el importe exacto.
    */
   amountCents?: Cents;
+  /** Vencimiento AAAA-MM-DD del lote que llega (bloque 167): al aplicar pasa a la recepción y abre el lote con fecha. */
+  expiresOn?: string;
 }
 
 export interface PurchaseDoc {
@@ -167,7 +169,12 @@ export function cleanPurchaseDoc(input: PurchaseDocInput): { error: string } | {
     if (typeof l.quantity !== 'number' || !Number.isFinite(l.quantity) || l.quantity <= 0) return { error: 'La cantidad de cada línea debe ser mayor que cero' };
     if (!isCents(l.unitCostCents)) return { error: 'El costo unitario debe ser cero o más, en céntimos' };
     if (l.amountCents != null && !isCents(l.amountCents)) return { error: 'El importe de la línea debe ser cero o más, en céntimos' };
-    lines.push({ productId: l.productId, quantity: roundQty(l.quantity), unitCostCents: l.unitCostCents, ...(l.amountCents != null ? { amountCents: l.amountCents } : {}) });
+    if (l.expiresOn != null && l.expiresOn !== '' && !isValidDay(l.expiresOn)) return { error: 'Fecha de vencimiento inválida' };
+    lines.push({
+      productId: l.productId, quantity: roundQty(l.quantity), unitCostCents: l.unitCostCents,
+      ...(l.amountCents != null ? { amountCents: l.amountCents } : {}),
+      ...(l.expiresOn ? { expiresOn: l.expiresOn } : {}),
+    });
   }
   if (lines.length > PURCHASE_LINES_MAX) return { error: `Un comprobante puede tener hasta ${PURCHASE_LINES_MAX} líneas` };
   const note = input.note?.trim() || undefined;

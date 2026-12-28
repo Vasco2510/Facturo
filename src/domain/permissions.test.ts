@@ -11,6 +11,7 @@ import {
   isPermissionId,
   permissionsByModule,
   userChangeProblem,
+  withAlmacenPermissions,
   type PermissionId,
   type PermissionSubject,
   type Role,
@@ -26,9 +27,11 @@ const vendedor = user('v1', 'vendedor');
 const equipo = [dueño, admin, vendedor];
 
 describe('catálogo de permisos', () => {
-  it('tiene los 17 permisos, sin repetidos, cada uno con etiqueta y explicación en español', () => {
-    expect(PERMISSIONS).toHaveLength(17);
-    expect(new Set(ALL_PERMISSION_IDS).size).toBe(17);
+  it('tiene los 19 permisos, sin repetidos, cada uno con etiqueta y explicación en español', () => {
+    expect(PERMISSIONS).toHaveLength(19);
+    expect(new Set(ALL_PERMISSION_IDS).size).toBe(19);
+    // Bloque 167: los del Almacén van al final (mismo orden que permission_catalog() de la 0044).
+    expect(ALL_PERMISSION_IDS.slice(-2)).toEqual(['ver_almacen', 'armar_pedidos']);
     for (const p of PERMISSIONS) {
       expect(p.label.length).toBeGreaterThan(0);
       expect(p.help.length).toBeGreaterThan(10);
@@ -38,9 +41,18 @@ describe('catálogo de permisos', () => {
   it('agrupa por módulo sin perder ninguno', () => {
     const grupos = permissionsByModule();
     expect(grupos.map((g) => g.module)).toEqual([
-      'caja', 'vitrina', 'cuentas', 'finanzas', 'reportes', 'negocio', 'equipo',
+      'caja', 'vitrina', 'almacen', 'cuentas', 'finanzas', 'reportes', 'negocio', 'equipo',
     ]);
     expect(grupos.flatMap((g) => g.permissions.map((p) => p.id)).sort()).toEqual([...ALL_PERMISSION_IDS].sort());
+    expect(grupos.find((g) => g.module === 'almacen')!.permissions.map((p) => p.label)).toEqual(['Ver el almacén', 'Armar pedidos']);
+  });
+
+  it('bloque 167: quien ya veía el Almacén recibe sus casillas nuevas, una sola vez y en orden', () => {
+    expect(withAlmacenPermissions(['vender', 'registrar_compras'])).toEqual(['vender', 'registrar_compras', 'ver_almacen', 'armar_pedidos']);
+    expect(withAlmacenPermissions(['ajustar_stock'])).toEqual(['ajustar_stock', 'ver_almacen']);
+    expect(withAlmacenPermissions(['cambiar_precios', 'ver_reportes'])).toEqual(['cambiar_precios', 'ver_reportes', 'ver_almacen']);
+    expect(withAlmacenPermissions(['vender', 'consultar_precios', 'ver_historial'])).toEqual(['vender', 'consultar_precios', 'ver_historial']);
+    expect(withAlmacenPermissions(['registrar_compras', 'armar_pedidos', 'ver_almacen'])).toEqual(['registrar_compras', 'ver_almacen', 'armar_pedidos']);
   });
 
   it('reconoce ids válidos', () => {

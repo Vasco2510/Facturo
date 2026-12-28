@@ -67,7 +67,7 @@ select t.eq((select r->>'role' || ':' || (r->>'active') || ':' || (r->>'became_o
             'owner:true:true', 'la primera queda como dueña');
 select t.eq((select r->>'became_owner' from claim_business_owner() r), 'false', 'la segunda vez no cambia nada');
 reset role;
-select t.eq((select jsonb_array_length(permissions) from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 17, 'con todos los permisos');
+select t.eq((select jsonb_array_length(permissions) from profiles where id = '00000000-0000-0000-0000-0000000000e1'), 19, 'con todos los permisos');
 select t.eq((select count(*) from activity_log where kind = 'equipo' and detail = 'primera quedó como dueño del negocio (primer usuario)'
                and user_id = '00000000-0000-0000-0000-0000000000e1'), 1::bigint, 'anotado en la bitácora');
 -- Quien llega después nace vendedor desactivado (handle_new_user) y no reclama nada.

@@ -10,6 +10,7 @@ import { productLabel } from './productProfile';
 import { IGV_RATE, parsePEN } from './money';
 import { defaultLinesIncludeIgv, type PurchaseCondition, type PurchaseDoc, type PurchaseDocInput, type PurchaseDocLine, type PurchaseDocType } from './purchaseDocs';
 import { roundQty } from './scale';
+import { isValidDay } from './expiry';
 import type { Cents, Product, Unit } from './types';
 
 export interface PurchaseFormLine {
@@ -22,6 +23,8 @@ export interface PurchaseFormLine {
   unitCost: string;
   /** Importe impreso de la línea (opcional). */
   amount: string;
+  /** Vencimiento AAAA-MM-DD del lote (opcional, bloque 167). */
+  expiresOn?: string;
 }
 
 export interface PurchaseForm {
@@ -105,6 +108,7 @@ export function formFromDoc(doc: PurchaseDoc, products: Product[]): PurchaseForm
         quantity: String(l.quantity),
         unitCost: centsText(l.unitCostCents, true),
         amount: centsText(l.amountCents, true),
+        ...(l.expiresOn ? { expiresOn: l.expiresOn } : {}),
       };
     }),
     note: doc.note ?? '',
@@ -136,7 +140,7 @@ export function addProductLine(form: PurchaseForm, p: Product, qty = 1): Purchas
   return { ...form, lines: [...form.lines, line] };
 }
 
-export function updateLine(form: PurchaseForm, index: number, patch: Partial<Pick<PurchaseFormLine, 'quantity' | 'unitCost' | 'amount'>>): PurchaseForm {
+export function updateLine(form: PurchaseForm, index: number, patch: Partial<Pick<PurchaseFormLine, 'quantity' | 'unitCost' | 'amount' | 'expiresOn'>>): PurchaseForm {
   if (!form.lines[index]) return form;
   const lines = form.lines.slice();
   lines[index] = { ...lines[index], ...patch };
@@ -205,7 +209,9 @@ export function buildPurchaseDraft(form: PurchaseForm): { input: PurchaseDocInpu
     } else if (!Number.isInteger(cost)) {
       amountCents = Math.round(quantity * cost);
     }
-    lines.push({ productId: l.productId, quantity, unitCostCents: Math.round(cost), ...(amountCents != null ? { amountCents } : {}) });
+    const expiresOn = (l.expiresOn ?? '').trim();
+    if (expiresOn && !isValidDay(expiresOn)) return { error: `${n}: la fecha de vencimiento «${expiresOn}» no es válida` };
+    lines.push({ productId: l.productId, quantity, unitCostCents: Math.round(cost), ...(amountCents != null ? { amountCents } : {}), ...(expiresOn ? { expiresOn } : {}) });
   }
 
   const input: PurchaseDocInput = {

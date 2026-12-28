@@ -79,7 +79,7 @@ describe('Pantalla Equipo: qué casillas puede tocar cada rol', () => {
   it('las casillas van agrupadas por módulo y cada una trae su explicación', () => {
     const groups = permissionGroups(owner, null, newDraft(owner));
     expect(groups.map((g) => g.label)).toEqual(Object.values(MODULE_LABELS));
-    expect(groups.flatMap((g) => g.boxes.map((b) => b.permission.id))).toEqual(ALL_PERMISSION_IDS);
+    expect(groups.flatMap((g) => g.boxes.map((b) => b.permission.id)).sort()).toEqual([...ALL_PERMISSION_IDS].sort());
     expect(groups.flatMap((g) => g.boxes).every((b) => b.permission.help.length > 10)).toBe(true);
     expect(groups.find((g) => g.module === 'caja')!.checkedCount).toBe(3);
   });

@@ -682,7 +682,7 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
             <div className="table-scroll">
               <table className="purchase-lines">
                 <thead>
-                  <tr><th>Producto</th><th>Cantidad</th><th>Costo unit. S/</th>{amounts && <th>Importe S/</th>}<th></th></tr>
+                  <tr><th>Producto</th><th>Cantidad</th><th>Costo unit. S/</th>{amounts && <th>Importe S/</th>}<th>Vence</th><th></th></tr>
                 </thead>
                 <tbody>
                   {form.lines.map((l, i) => (
@@ -691,6 +691,7 @@ export function PurchaseDocEditor({ user, initial, initialPhoto, onClose, photoR
                       <td><input inputMode="decimal" aria-label={`Cantidad de ${l.name}`} value={l.quantity} onChange={(e) => setForm((f) => updateLine(f, i, { quantity: e.target.value }))} /></td>
                       <td><input inputMode="decimal" aria-label={`Costo unitario de ${l.name}`} value={l.unitCost} onChange={(e) => setForm((f) => updateLine(f, i, { unitCost: e.target.value }))} /></td>
                       {amounts && <td><input inputMode="decimal" aria-label={`Importe de ${l.name}`} placeholder="opcional" value={l.amount} onChange={(e) => setForm((f) => updateLine(f, i, { amount: e.target.value }))} /></td>}
+                      <td><input type="date" aria-label={`Vencimiento de ${l.name}`} value={l.expiresOn ?? ''} onChange={(e) => setForm((f) => updateLine(f, i, { expiresOn: e.target.value }))} /></td>
                       <td><button type="button" aria-label={`Quitar ${l.name}`} onClick={() => setForm((f) => removeLine(f, i))}>✕</button></td>
                     </tr>
                   ))}

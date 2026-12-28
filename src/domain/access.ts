@@ -113,9 +113,9 @@ export const APP_MODULES: readonly ModuleDef[] = [
     label: 'Almacén',
     icon: 'paquete',
     sections: [
-      // Bloque 166: la primera pantalla del módulo, para quien vea cualquier otra del Almacén. La casilla «ver el almacén»
-      // queda para el bloque 167 (con su migración en la nube).
-      { id: 'resumen', label: 'Resumen', anyOf: ['registrar_compras', 'ajustar_stock', 'ver_reportes', 'cambiar_precios'] },
+      // Bloque 166: la primera pantalla del módulo; desde el 167 tiene su casilla «ver el almacén» (quien ya veía alguna
+      // pantalla del Almacén la recibió con la migración de datos).
+      { id: 'resumen', label: 'Resumen', anyOf: ['ver_almacen'] },
       { id: 'pedidos', label: 'Pedidos', anyOf: ['registrar_compras'] },
       // Bloque 160: el inventario (recepción, conteos, mermas, proveedores, por reponer) pasa de Cuentas al Almacén. Las
       // demás pantallas de la Etapa J (resumen, proyecciones, pedido de la semana…) llegan con sus bloques 163–166; los
@@ -123,9 +123,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       { id: 'inventario', label: 'Inventario', anyOf: ['ajustar_stock', 'registrar_compras'] },
       // Bloque 162: más y menos vendidos, sin venta en N días, ABC; mismo permiso que los reportes.
       { id: 'estadisticas', label: 'Estadísticas', anyOf: ['ver_reportes'] },
-      // Bloque 164: el pedido de la semana (une «por mínimo» y «por ventas»). Con «registrar compras» hasta que el
-      // bloque 167 agregue la casilla «armar pedidos» (en la nube necesita su migración).
-      { id: 'semana', label: 'Pedido de la semana', anyOf: ['registrar_compras'] },
+      // Bloque 164: el pedido de la semana (une «por mínimo» y «por ventas»); casilla «armar pedidos» desde el 167.
+      { id: 'semana', label: 'Pedido de la semana', anyOf: ['armar_pedidos'] },
       // Bloque 165: ofertas vigentes, sobrestock y el evaluador de promociones del proveedor.
       { id: 'ofertas', label: 'Ofertas', anyOf: ['registrar_compras', 'cambiar_precios'] },
     ],

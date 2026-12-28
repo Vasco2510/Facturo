@@ -311,6 +311,7 @@ export class FakeStock {
     this.db.tables.purchase_doc_lines = this.t('purchase_doc_lines').filter((l) => l.doc_id !== d.id);
     ((x.lines as CloudRow[]) ?? []).forEach((l, i) => this.t('purchase_doc_lines').push({
       doc_id: d.id, position: i + 1, product_id: l.product_id, quantity: l.quantity, unit_cost_cents: l.unit_cost_cents, amount_cents: l.amount_cents ?? null,
+      expires_on: l.expires_on ?? null,
     }));
     return d;
   }
@@ -359,7 +360,7 @@ export class FakeStock {
     const receipt = this.db.nextId();
     const ref = purchaseDocReference(doc);
     const note = receiptNote(doc.supplierName, ref);
-    for (const l of doc.lines) this.move(l.productId, 'purchase', l.quantity, note, { receipt_id: receipt, supplier: doc.supplierName || null, document: ref, purchase_doc_id: d.id });
+    for (const l of doc.lines) this.move(l.productId, 'purchase', l.quantity, note, { receipt_id: receipt, supplier: doc.supplierName || null, document: ref, purchase_doc_id: d.id, expires_on: l.expiresOn ?? null });
     const wanted = new Set((a.p_update_costs as string[]) ?? []);
     for (const o of costUpdateOffers(doc, products)) if (wanted.has(o.productId) && o.changed) this.product(o.productId).cost_cents = o.newCents;
     Object.assign(d, { status: 'aplicado', applied_at: this.db.nowIso(), applied_by_name: this.who(), receipt_id: receipt, updated_at: this.db.nowIso() });

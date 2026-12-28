@@ -3,6 +3,29 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 167 (Etapa J): SQL del Almacén
+- Permisos nuevos «Ver el almacén» (`ver_almacen`, pantalla Resumen) y «Armar pedidos» (`armar_pedidos`, Pedido de la semana),
+  módulo «Almacén» en la pantalla Equipo. Van al final del catálogo (ord 18 y 19 en la nube) para no mover el orden de los demás.
+  - Quien ya veía esas pantallas los recibe una sola vez: `withAlmacenPermissions` (registrar compras → las dos; ajustar stock,
+    ver reportes o cambiar precios → ver el almacén). Local: SCHEMA_VERSION 23 (con prueba). Nube: `pos_with_almacen_permissions`
+    sobre `profiles` y `team_invites` (dos `update` marcados `-- aprobado-borra-datos:` con su motivo: no borran nada, solo agregan;
+    db-apply respaldó antes en `.cache/respaldos/2026-12-28_023916_antes-0044`).
+- Vencimiento por línea del comprobante: campo «Vence» en el editor, `PurchaseDocLine.expiresOn` (validado), `applyPurchaseDoc` lo
+  pasa a la recepción en los dos backends y abre el lote con fecha. Nube: `purchase_doc_lines.expires_on`; `save_purchase_draft` y
+  `apply_purchase_doc` redefinidos igual que en la 0021 más la fecha.
+- Migración `0044_almacen_etapa_j.sql` (aplicada al proyecto real; `--revisar`: SIN FALTANTES):
+  - `almacen_lots()` + vista `stock_lots`: el mismo repaso FEFO de `domain/stockLots.ts` (lote «anterior», recepciones con fecha,
+    venta FEFO, merma «vencido» primero de lo fechado, anulación vuelve a sus lotes, cuadre con el stock), con valor a costo;
+  - `lot_expiry` (vencidos / 7 / 15 / 30 días), `almacen_projection(semanas)` + `sales_projection` (proyección simple: semanas
+    completas ponderadas N…1, sin índice por día de la semana), `almacen_overstock(días)` + `overstock` (cobertura > 60 días o sin venta);
+  - todo con `revoke execute … from public, anon`; lo interno (`pos_product_lots`, `pos_lot_draw`) tampoco para authenticated.
+- Pruebas: `supabase/tests/44_almacen_etapa_j.sql` (permisos, fecha en el borrador y en la recepción, recorrido de lotes igual al de
+  `stockLotsJourney`, tramos, proyección 14 × 1 ÷ 3 ÷ 7 = 0.667, sobrestock, sin permiso); las de 16 y 21 cuentan ahora 19 permisos.
+  `src/data/almacenEtapaJ.test.ts` (los dos backends + migración de datos), `permissions`/`access`/`team`/smoke actualizados.
+- Fuera de alcance: «Subir a la nube» (`import_history`) no lleva el vencimiento de las líneas de borradores.
+- `npm test` 1778 pasan (2 omitidas, 220 archivos); `bash scripts/sql-test.sh`: TODAS LAS PRUEBAS SQL PASARON; lint 0 errores
+  (80 avisos de siempre); build OK (JS 1651.5 KB, 96 %); Playwright equipo/almacén/pedidos/vencimientos (pc-claro y celular-oscuro) 12 pasan.
+
 ## 2026-12-28 UTC — Bloque 166 (Etapa J): Resumen del Almacén
 - `domain/warehouseSummary.ts` (nuevo, puro) junta los bloques 161–165 en cifras cortas:
   - valor del stock a costo y a precio (sin costo / stock negativo);

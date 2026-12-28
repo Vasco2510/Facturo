@@ -36,7 +36,7 @@ import { suggestedPlan, suggestedPriceText, suggestedProblem, type SuggestedPlan
 import { bulkPricePlan, bulkPriceProblem, bulkPriceText, type BulkPriceInput, type BulkPricePlan } from '../domain/bulkPrice';
 import { wasteNote, wasteProblem, type WasteReason } from '../domain/waste';
 import { categoryCountNote, categoryCountPlan, categoryCountProblem, type CategoryCountEntry, type CategoryCountPlan } from '../domain/categoryCount';
-import { deactivateProblem, userChangeProblem, type PermissionId } from '../domain/permissions';
+import { deactivateProblem, isPermissionId, userChangeProblem, withAlmacenPermissions, type PermissionId } from '../domain/permissions';
 import { authorize, authorizedByText } from '../domain/authorize';
 import { tryLogin, type LoginResult } from '../domain/login';
 import { hashPin, pinProblem } from '../domain/pin';
@@ -64,7 +64,7 @@ import { MAX_ACTIVITY_RECORDS, buildActivity, productChangeText, promotionChange
 /** Bloque 228: precios del mercado importados en este equipo (fuera del estado de la app). */
 const MARKET_PRICES_KEY = 'pos-app/market-prices';
 
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export interface State {
   version: number;
@@ -197,6 +197,15 @@ export function migrateState(raw: Record<string, unknown>, now = new Date().toIS
   if (v < 22) {
     // Bloque 266: QR de Yape de la tienda (vacío); normalizeSettings lo completa en los datos de antes.
     v = 22;
+  }
+  if (v < 23) {
+    // Bloque 167: casillas «ver el almacén» y «armar pedidos» para quien ya veía esas pantallas (una sola vez).
+    if (Array.isArray(s.users)) {
+      s.users = (s.users as Record<string, unknown>[]).map((u) =>
+        Array.isArray(u.permissions) ? { ...u, permissions: withAlmacenPermissions((u.permissions as unknown[]).filter((p): p is PermissionId => typeof p === 'string' && isPermissionId(p))) } : u,
+      );
+    }
+    v = 23;
   }
   s.supplierPayments = normalizeSupplierPayments(s.supplierPayments);
   s.purchaseDocs = normalizePurchaseDocs(s.purchaseDocs);
@@ -666,7 +675,7 @@ export class LocalRepository implements PosRepository {
     if (problem) throw new PosError(`No se puede aplicar: ${problem}`);
     const text = purchaseDocText(doc);
     const movements = this.receive(s, {
-      lines: doc.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+      lines: doc.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.expiresOn ? { expiresOn: l.expiresOn } : {}) })),
       supplier: doc.supplierName,
       document: purchaseDocReference(doc),
       user: input.user,

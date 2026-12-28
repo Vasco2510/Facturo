@@ -16,11 +16,12 @@ export const ROLE_LABELS: Record<Role, string> = {
   vendedor: 'Vendedor',
 };
 
-export type PermissionModule = 'caja' | 'vitrina' | 'cuentas' | 'finanzas' | 'reportes' | 'negocio' | 'equipo';
+export type PermissionModule = 'caja' | 'vitrina' | 'almacen' | 'cuentas' | 'finanzas' | 'reportes' | 'negocio' | 'equipo';
 
 export const MODULE_LABELS: Record<PermissionModule, string> = {
   caja: 'Caja',
   vitrina: 'Vitrina',
+  almacen: 'Almacén',
   cuentas: 'Cuentas',
   finanzas: 'Finanzas',
   reportes: 'Reportes',
@@ -45,7 +46,9 @@ export type PermissionId =
   | 'ver_reportes'
   | 'configuracion'
   | 'respaldo'
-  | 'gestionar_equipo';
+  | 'gestionar_equipo'
+  | 'ver_almacen'
+  | 'armar_pedidos';
 
 export interface Permission {
   id: PermissionId;
@@ -75,7 +78,23 @@ export const PERMISSIONS: readonly Permission[] = [
   { id: 'configuracion', module: 'negocio', label: 'Configuración del negocio', help: 'Cambiar los datos del negocio, el ticket, los colores y las opciones de la caja.' },
   { id: 'respaldo', module: 'negocio', label: 'Respaldo y restauración', help: 'Bajar una copia de todos los datos o restaurarla; restaurar reemplaza lo guardado.' },
   { id: 'gestionar_equipo', module: 'equipo', label: 'Gestionar el equipo', help: 'Crear vendedores, cambiar sus permisos y su PIN, y desactivarlos.' },
+  // Bloque 167: al final del catálogo para no mover el orden (ord) de la nube; la pantalla Equipo los agrupa por módulo.
+  { id: 'ver_almacen', module: 'almacen', label: 'Ver el almacén', help: 'Ver el resumen del almacén: valor del stock, lo que se acaba, lo que vence y el sobrestock.' },
+  { id: 'armar_pedidos', module: 'almacen', label: 'Armar pedidos', help: 'Armar el pedido de la semana a los proveedores según lo que se vende, el stock y el presupuesto.' },
 ];
+
+/**
+ * Bloque 167: los usuarios guardados antes de las casillas del Almacén reciben las que equivalen a lo que ya veían
+ * («armar pedidos» quien registraba compras; «ver el almacén» quien tenía cualquier permiso del Almacén). Se aplica
+ * una sola vez (migración de datos local y 0044 en la nube), así que después el dueño puede desmarcarlas.
+ */
+export function withAlmacenPermissions(perms: readonly PermissionId[]): PermissionId[] {
+  const out = [...perms];
+  if (perms.includes('registrar_compras') && !out.includes('armar_pedidos')) out.push('armar_pedidos');
+  const almacen: PermissionId[] = ['registrar_compras', 'ajustar_stock', 'ver_reportes', 'cambiar_precios'];
+  if (almacen.some((p) => perms.includes(p)) && !out.includes('ver_almacen')) out.push('ver_almacen');
+  return ALL_PERMISSION_IDS.filter((p) => out.includes(p));
+}
 
 export const ALL_PERMISSION_IDS: readonly PermissionId[] = PERMISSIONS.map((p) => p.id);
 

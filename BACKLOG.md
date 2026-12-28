@@ -1137,10 +1137,12 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     No conviene y la cantidad que sí conviene. Terminado: pruebas del evaluador con casos claros en cada veredicto.
 166. [hecho 2026-12-28] **Resumen del Almacén.** Inicio del módulo: valor del stock, por agotarse, vencidos y por vencer, sobrestock,
     pedido sugerido de la semana (monto) y lo más vendido. Terminado: pruebas del resumen.
-167. [todo] **SQL Etapa J.** Siguiente migración libre (`0044_*.sql`): vencimiento en `purchase_doc_lines` (y en el
+167. [hecho 2026-12-28] **SQL Etapa J.** Siguiente migración libre (`0044_*.sql`): vencimiento en `purchase_doc_lines` (y en el
     formulario del comprobante, que pasa la fecha a la recepción al aplicar), vista de lotes con el mismo repaso FEFO de `domain/stockLots.ts`, vistas
     de vencimientos, sobrestock y proyección simple, permisos nuevos (casillas «armar pedidos» y «ver el almacén»: los bloques 164 y 166 usan «registrar
     compras» / cualquier permiso del Almacén hasta entonces; `permission_catalog()` + ADMIN marcado + la sección `semana`). Pruebas en el siguiente `tests/NN_*.sql`.
+    Hecho: migración `0044_almacen_etapa_j.sql` (aplicada al proyecto real con respaldo), `tests/44_almacen_etapa_j.sql`, app con
+    `ver_almacen`/`armar_pedidos` (SCHEMA_VERSION 23 los da a quien ya veía esas pantallas) y la fecha «Vence» en cada línea del comprobante.
 
 ### Sprint 10 — Etapa K: Asistente con IA (configurable y barato)
 168. [todo] **Capa de IA configurable.** `AiAssistant` con proveedores intercambiables desde Configuración › Asistente:

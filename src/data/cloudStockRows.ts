@@ -94,7 +94,8 @@ export function purchaseDocFromRows(d: CloudRow, lines: CloudRow[], movementIds:
       .sort((a, b) => num(a.position) - num(b.position))
       .map((l): PurchaseDocLine => {
         const amount = numOrUndef(l.amount_cents);
-        return { productId: String(l.product_id), quantity: num(l.quantity), unitCostCents: num(l.unit_cost_cents), ...(amount != null ? { amountCents: amount } : {}) };
+        const exp = dayOf(l.expires_on);
+        return { productId: String(l.product_id), quantity: num(l.quantity), unitCostCents: num(l.unit_cost_cents), ...(amount != null ? { amountCents: amount } : {}), ...(exp ? { expiresOn: exp } : {}) };
       }),
     hasPhoto: typeof d.photo_path === 'string' && d.photo_path !== '',
     status: String(d.status ?? 'borrador') as PurchaseDocStatus,
@@ -131,7 +132,7 @@ export function purchaseDraftArg(id: string | undefined, doc: Omit<PurchaseDocIn
     igv_cents: doc.igvCents ?? 0,
     total_cents: doc.totalCents ?? 0,
     lines_include_igv: doc.linesIncludeIgv ?? null,
-    lines: (doc.lines ?? []).map((l) => ({ product_id: l.productId, quantity: l.quantity, unit_cost_cents: l.unitCostCents, amount_cents: l.amountCents ?? null })),
+    lines: (doc.lines ?? []).map((l) => ({ product_id: l.productId, quantity: l.quantity, unit_cost_cents: l.unitCostCents, amount_cents: l.amountCents ?? null, expires_on: l.expiresOn ?? null })),
     note: doc.note ?? null,
   };
 }

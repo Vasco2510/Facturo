@@ -4,12 +4,12 @@
 set client_min_messages = warning;
 
 -- ── Catálogo y valores por defecto ──
-select t.eq((select count(*) from permission_catalog()), 17::bigint, 'catálogo de 17 permisos');
+select t.eq((select count(*) from permission_catalog()), 19::bigint, 'catálogo de 19 permisos');
 select t.eq((select string_agg(id, ',' order by ord) from permission_catalog() where module = 'caja'),
             'vender,consultar_precios,ver_historial,anular_devolver,descuentos', 'permisos de la caja en orden');
 select t.eq((select permissions from profiles where id = '00000000-0000-0000-0000-00000000000c'),
             '["vender", "consultar_precios", "ver_historial"]'::jsonb, 'el cajero de antes queda con lo del vendedor');
-select t.eq((select jsonb_array_length(permissions) from profiles where id = '00000000-0000-0000-0000-00000000000a'), 17, 'el admin nace con todos');
+select t.eq((select jsonb_array_length(permissions) from profiles where id = '00000000-0000-0000-0000-00000000000a'), 19, 'el admin nace con todos');
 
 -- ── Base de antes (sin dueño): un usuario nuevo sigue naciendo cajero y activo ──
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000d3', 'beto@tienda.test');
@@ -26,7 +26,7 @@ reset role;
 -- ── Se nombra a la dueña (editor SQL, como en supabase/README.md) ──
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000d0', 'duena@tienda.test');
 update profiles set role = 'owner', display_name = 'Dueña' where id = '00000000-0000-0000-0000-0000000000d0';
-select t.eq((select jsonb_array_length(permissions) from profiles where id = '00000000-0000-0000-0000-0000000000d0'), 17, 'la dueña tiene todos');
+select t.eq((select jsonb_array_length(permissions) from profiles where id = '00000000-0000-0000-0000-0000000000d0'), 19, 'la dueña tiene todos');
 select t.fails($$update profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000d0'$$, 'al menos un dueño activo');
 
 -- Con dueña, un usuario nuevo nace vendedor y desactivado hasta que el equipo lo active.
