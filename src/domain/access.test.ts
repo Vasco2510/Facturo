@@ -13,7 +13,7 @@ describe('módulos de la cabecera', () => {
   const all = {
     caja: ['vender'],
     vitrina: ['productos', 'registrar', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'importar', 'plantilla', 'cargar', 'catalogo', 'registros', 'mercado', 'apariencia'],
-    almacen: ['pedidos', 'inventario', 'estadisticas', 'semana'],
+    almacen: ['pedidos', 'inventario', 'estadisticas', 'semana', 'ofertas'],
     cuentas: ['movimiento', 'historial', 'cierre', 'turnos', 'comprobantes', 'porpagar', 'clientes'],
     finanzas: ['reportes', 'analisis', 'contador'],
     equipo: ['usuarios', 'actividad', 'configuracion', 'respaldo'],
@@ -41,8 +41,8 @@ describe('módulos de la cabecera', () => {
     expect(tree(user('vendedor', ['configuracion']))).toEqual({ vitrina: ['apariencia'], equipo: ['configuracion'] });
     expect(tree(user('vendedor', ['respaldo']))).toEqual({ equipo: ['respaldo'] });
     expect(tree(user('vendedor', ['ajustar_stock']))).toEqual({ almacen: ['inventario'] });
-    expect(tree(user('vendedor', ['registrar_compras']))).toEqual({ almacen: ['pedidos', 'inventario', 'semana'], cuentas: ['comprobantes', 'porpagar'] });
-    expect(tree(user('vendedor', ['cambiar_precios']))).toEqual({ vitrina: ['productos', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'mercado'] });
+    expect(tree(user('vendedor', ['registrar_compras']))).toEqual({ almacen: ['pedidos', 'inventario', 'semana', 'ofertas'], cuentas: ['comprobantes', 'porpagar'] });
+    expect(tree(user('vendedor', ['cambiar_precios']))).toEqual({ vitrina: ['productos', 'promociones', 'estrategia', 'etiquetas', 'porciones', 'mercado'], almacen: ['ofertas'] });
     expect(tree(user('vendedor', ['importar_lote']))).toEqual({ vitrina: ['importar'] });
     // Bloque 183: Registrar pide lo mismo que crear productos.
     expect(tree(user('vendedor', ['productos']))).toEqual({ vitrina: ['productos', 'registrar', 'etiquetas', 'porciones', 'plantilla', 'cargar', 'catalogo'] });

@@ -201,8 +201,17 @@ describe('pantallas (render en servidor)', () => {
     const dayView = screen(byId('cuentas'), 'movimiento');
     for (const text of ['Movimiento del día', 'Cobrado', 'Compras', 'Gastos', 'Contra ayer y', 'pasado']) expect(dayView).toContain(text);
     expect(screen(byId('almacen'), 'inventario')).toContain('Proveedores');
+    // Bloque 165: Almacén › Ofertas (vigentes, sobrestock, evaluador).
+    expect(screen(byId('almacen'), 'ofertas')).toMatch(/Cargando|Calculando/);
+    {
+      const { OffersReport } = await import('./components/almacen/OffersView');
+      const p = { id: 'p', barcode: '775', name: 'Gaseosa', priceCents: 300, costCents: 200, stock: 50, minStock: 0, caseUnits: 12, unit: 'und' as const, active: true };
+      const html = wrap(createElement(OffersReport, { data: { products: [p], sales: [], promotions: [] }, today: '2026-12-28', onOffer: () => {} }));
+      for (const text of ['Ofertas vigentes', 'No hay ofertas vigentes', 'Sobrestock', 'no se vende', 'Poner en oferta', '¿Conviene la promoción del proveedor?', 'Gaseosa']) expect(html).toContain(text);
+    }
     // Bloque 164: Almacén › Pedido de la semana.
-    expect(screen(byId('almacen'), 'semana')).toContain('Calculando');
+    // Se cargan con lazy: el render del servidor muestra el «Cargando…» del Suspense o, si el módulo ya llegó, «Calculando…».
+    expect(screen(byId('almacen'), 'semana')).toMatch(/Cargando|Calculando/);
     {
       const { WeeklyOrderPlanner } = await import('./components/almacen/WeeklyOrderView');
       const p = { id: 'p', barcode: '775', name: 'Leche', priceCents: 400, costCents: 300, stock: 0, minStock: 6, caseUnits: 6, unit: 'und' as const, active: true };
@@ -210,7 +219,7 @@ describe('pantallas (render en servidor)', () => {
       for (const text of ['Días a cubrir', 'Presupuesto', 'Sin proveedor', 'Copiar para WhatsApp', 'llega al mínimo', 'Exportar CSV']) expect(html).toContain(text);
     }
     // Bloque 162: Almacén › Estadísticas (el reporte ya calculado, sin esperar al repositorio).
-    expect(screen(byId('almacen'), 'estadisticas')).toContain('Calculando');
+    expect(screen(byId('almacen'), 'estadisticas')).toMatch(/Cargando|Calculando/);
     {
       const { ProductStatsReport } = await import('./components/almacen/ProductStatsView');
       const html = wrap(createElement(ProductStatsReport, { sales: [], products: [{ id: 'p', barcode: 'p', name: 'Fideos', priceCents: 100, stock: 3, unit: 'und', active: true, minStock: 0 }], today: '2026-12-15' }));

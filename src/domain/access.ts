@@ -43,6 +43,7 @@ export type ModuleSection =
   | 'inventario'
   | 'estadisticas'
   | 'semana'
+  | 'ofertas'
   | 'comprobantes'
   | 'porpagar'
   | 'clientes'
@@ -121,6 +122,8 @@ export const APP_MODULES: readonly ModuleDef[] = [
       // Bloque 164: el pedido de la semana (une «por mínimo» y «por ventas»). Con «registrar compras» hasta que el
       // bloque 167 agregue la casilla «armar pedidos» (en la nube necesita su migración).
       { id: 'semana', label: 'Pedido de la semana', anyOf: ['registrar_compras'] },
+      // Bloque 165: ofertas vigentes, sobrestock y el evaluador de promociones del proveedor.
+      { id: 'ofertas', label: 'Ofertas', anyOf: ['registrar_compras', 'cambiar_precios'] },
     ],
   },
   {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { dataUsage, demoMode, localRepo, repo } from '../data';
 import { DATA_ALERT_HIDDEN_KEY, reviewAlert, showsDataAlert } from '../domain/catalogReview';
 import { localDayKey } from '../domain/closing';
@@ -28,8 +28,11 @@ import { PromotionsView } from './admin/PromotionsView';
 import { RegisterProductsView } from './admin/RegisterProductsView';
 import { PantryTemplateView } from './admin/PantryTemplateView';
 import { StoreSetupView } from './admin/StoreSetupView';
-import { ProductStatsView } from './almacen/ProductStatsView';
-import { WeeklyOrderView } from './almacen/WeeklyOrderView';
+// Bloques 162–165: las pantallas de análisis del Almacén se cargan al abrirlas (la carga inicial está cerca del tope).
+const ProductStatsView = lazy(() => import('./almacen/ProductStatsView').then((m) => ({ default: m.ProductStatsView })));
+const WeeklyOrderView = lazy(() => import('./almacen/WeeklyOrderView').then((m) => ({ default: m.WeeklyOrderView })));
+const OffersView = lazy(() => import('./almacen/OffersView').then((m) => ({ default: m.OffersView })));
+const lazyFallback = <p className="muted" role="status">Cargando…</p>;
 import { ProductRegistryView } from './admin/ProductRegistryView';
 import { CatalogBaseView } from './admin/CatalogBaseView';
 import { MarketView } from './admin/MarketView';
@@ -172,8 +175,13 @@ export function ModuleView({
       )}
       {section === 'comprobantes' && <PurchaseDocsView user={name} />}
       {section === 'pedidos' && <OrdersView user={name} />}
-      {section === 'estadisticas' && <ProductStatsView />}
-      {section === 'semana' && <WeeklyOrderView />}
+      {section === 'estadisticas' && <Suspense fallback={lazyFallback}><ProductStatsView /></Suspense>}
+      {section === 'semana' && <Suspense fallback={lazyFallback}><WeeklyOrderView /></Suspense>}
+      {section === 'ofertas' && (
+        <Suspense fallback={lazyFallback}>
+          <OffersView onOffer={visibleModules(user).some((m) => m.sections.some((s) => s.id === 'estrategia')) ? () => onGo(moduleOf('estrategia'), 'estrategia') : undefined} />
+        </Suspense>
+      )}
       {section === 'porpagar' && <PayablesView user={name} />}
       {section === 'clientes' && <CustomersView user={name} />}
       {section === 'analisis' && <AnalyticsView />}

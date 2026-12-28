@@ -1130,7 +1130,7 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     de lo que se vende antes de vencer) y por stock máximo; presupuesto opcional que prioriza lo que más vende (ABC);
     agrupado por proveedor, editable y copiable para WhatsApp. Reemplaza/une los pedidos sugeridos de `restock` y
     `velocity`. Terminado: pruebas de cada regla (cajas, vida útil, tope, presupuesto).
-165. [todo] **Ofertas y sobrestock: ¿conviene la promoción?** Lista de ofertas vigentes de la tienda (promociones ya
+165. [hecho 2026-12-28] **Ofertas y sobrestock: ¿conviene la promoción?** Lista de ofertas vigentes de la tienda (promociones ya
     existentes) y sobrestock (cobertura mayor a N días, con sugerencia de ponerlo en oferta). Evaluador de promociones del
     proveedor: «3 cajas al precio de 2», «10 % comprando 20 cajas»… → días que toma venderlo, riesgo de vencimiento,
     dinero inmovilizado (costo mensual configurable), ahorro neto y ganancia extra; veredicto Conviene / Con cuidado /

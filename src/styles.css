@@ -89,6 +89,11 @@ tr.warn .muted { color: var(--text); }
 /* Almacén › Pedido de la semana (bloque 164). */
 .weekly-lines li { margin-bottom: 0.5rem; }
 .weekly-qty { width: 6rem; }
+/* Almacén › Ofertas (bloque 165): el veredicto se marca con el borde, el texto queda en el color normal. */
+.deal-result { border-left: 4px solid var(--border-soft); padding-left: 0.75rem; }
+.deal-result.deal-conviene { border-left-color: var(--ok); }
+.deal-result.deal-cuidado { border-left-color: var(--warn-strong); }
+.deal-result.deal-no-conviene { border-left-color: var(--err); }
 .cart .name small { display: block; color: var(--muted); }
 .cart li > .name { display: flex; gap: 0.5rem; align-items: flex-start; }
 .cart .name-text { min-width: 0; flex: 1; }

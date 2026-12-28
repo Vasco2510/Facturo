@@ -3,6 +3,30 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-28 UTC — Bloque 165 (Etapa J): Ofertas y sobrestock — ¿conviene la promoción?
+- `domain/supplierDeal.ts` (nuevo, puro): evaluador de promociones del proveedor, con dos formas:
+  - «gratis»: N cajas al precio de M, se puede tomar varias veces;
+  - «descuento»: % comprando N cajas.
+- Con la venta esperada por día (bloque 163), `evaluateDeal` calcula:
+  - lo que se paga contra el precio normal;
+  - los días para venderlo (lo que hay + lo que llega);
+  - lo que vencería, si es perecible (lo que llega se vende después del stock actual);
+  - el costo de la plata parada más allá de un pedido normal de 7 días (costo mensual del dinero, 2 % por defecto, editable);
+  - el ahorro neto y la ganancia extra.
+- Veredicto Conviene / Con cuidado (algo vence o más de 30 días) / No conviene (no se vende o el ahorro no cubre), con sus razones. `bestDealAmount` da la cantidad que sí conviene (la de más ahorro neto). `dealProblem` y `dealLabel`.
+- `domain/overstock.ts`: `overstockList` (cobertura de más de N días o sin ventas, valor a costo, si ya está en oferta) y `storeOffers` (promociones vigentes hoy).
+- Pantalla Almacén › Ofertas (sección `ofertas`, permiso `registrar_compras` o `cambiar_precios`):
+  - ofertas vigentes;
+  - sobrestock con 30/60/90/180 días y «Poner en oferta», que lleva a Vitrina › Precios y ofertas;
+  - el evaluador, con producto, tipo, cajas, costo por unidad editable (viene del producto; la promoción puede traer otro), unidades por caja y costo del dinero.
+- Tamaño de la carga inicial: Estadísticas, Pedido de la semana y Ofertas ahora se cargan al abrirlas (`lazy` + `Suspense` en `ModuleView`). La carga inicial bajó de 97 % a 95 % (JS 1650 KB).
+- Pruebas:
+  - `src/domain/supplierDeal.test.ts` (8): casos claros de cada veredicto (rápido = conviene; lento = cuidado; algo vence = cuidado; vence mucho = no; sin ventas = no), descuento por volumen, cantidad que conviene y validación.
+  - `src/domain/overstock.test.ts` (2). Humo de la pantalla (las lazy aceptan «Cargando»/«Calculando») y acceso.
+  - `e2e/ofertas.e2e.ts`: sin costo lo pide; con costo y sin ventas, «No conviene»; validación. Pasa en 4 proyectos, más pantallas, estadísticas y pedido de la semana.
+- `npm test`: 1769 pasan, 2 omitidas (218 archivos). Build OK. Lint: 0 errores, 80 avisos.
+- La CI del bloque 164 quedó toda en verde.
+
 ## 2026-12-28 UTC — Bloque 164 (Etapa J): Pedido de la semana equilibrado
 - `domain/weeklyOrder.ts` (nuevo, puro), sobre la proyección del bloque 163.
   - `orderQuantity`: meta = venta esperada por día × (días de entrega del proveedor + días a cubrir + días de seguridad), nunca menos que el mínimo, menos el stock. Luego:
