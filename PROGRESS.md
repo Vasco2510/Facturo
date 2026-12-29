@@ -3,6 +3,14 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-29 18:40 UTC — Bloque 273: productos de bodega del mercado (fichas con código y precios)
+
+- Pedido de V45C0: aprovechar los catálogos públicos de los supermercados para el inventario maestro y guardar sus precios.
+- `src/domain/groceryCatalog.ts` (puro): `groceryCategory`/`groceryPaths` eligen del árbol VTEX las subcategorías de bodega (abarrotes, lácteos, bebidas sin alcohol, limpieza, cuidado personal, snacks, galletas, golosinas, embutidos, panadería envasada, comida de mascotas; fuera canastas, accesorios, pan del día, licores —esos son del 263—), `parseVtexGroceries`, `dedupeGroceries`, `groceriesToCatalog` (una ficha «mercado» por EAN, sin packs, nombre más corto, categoría más votada), `groceriesToMarketPrices` (Plaza Vea/Metro/Wong, las de `market_prices`) y `ownMarketPricesSql` (carga solo los códigos que la bodega tiene en `products`/`product_codes`: la app baja esa vista entera). Reusa `gtinValid`/`isPack`/`brandName` del 263.
+- Recolector `npm run mercado:productos` (`scripts/mercado-productos.ts`, robots.txt, `MARKET_AGENT`, 1 consulta cada 2 s por tienda) → `.cache/mercado/` (nunca al repo); `bash scripts/db-apply.sh --mercado` respalda y carga. Sin migración.
+- Corrida real (20 min): 46 635 lecturas (Plaza Vea 22 301, Wong 9 534, Metro 9 029, Makro 5 771), 13 929 códigos distintos. Cargado en el proyecto real (respaldo `.cache/respaldos/2026-12-29_183338_antes-de-mercado`): fichas «mercado» en catalog_base 17 856 (15 134 con código; las bebidas del 263 incluidas; los códigos que ya tenía OFF no se pisan); productos de la bodega con precio de mercado: 26. Repetible: al registrar más productos, `db-apply.sh --mercado` otra vez y entran sus precios desde el archivo de .cache.
+- Pruebas: `groceryCatalog.test.ts` (10). `npm test`: 1839 pasan; `smoke.test.tsx` «la caja, el historial…» se pasa de sus 20 s en la suite completa EN ESTA PC (también sin este cambio; sola pasa en 7 s; en CI pasa). Lint 0 errores / 83 avisos; build ok, JS 97 %.
+
 ## 2026-12-29 15:25 UTC — Productos de la lista Gloria (pedido de V45C0)
 
 - 351 productos de la lista de productos Gloria (PDF que V45C0 dejó en docs/, NO subido al repo: trae nombres y teléfonos de contacto) cargados en el proyecto real con `db-apply.sh --productos` (respaldo previo `.cache/respaldos/2026-12-29_152439_antes-de-productos`).

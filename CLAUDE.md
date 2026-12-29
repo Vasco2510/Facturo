@@ -27,6 +27,7 @@ npm run e2e                 # Playwright (block 197): real Chromium, local backe
 npm run deps:check          # license policy over package-lock (docs/PAQUETES.md) + npm audit
 npm run build               # tsc + vite build (also emits dist/sw.js)
 WRITE_SEED=1 npm test       # regenerate supabase/seed.sql from src/data/seed.ts
+npm run mercado:productos   # block 273: grocery products (abarrotes, lácteos, limpieza…) with EAN + price from Plaza Vea/Makro/Wong/Metro → .cache/mercado/; load with db-apply.sh --mercado (catalog_base «mercado» fichas + market_prices only for barcodes the store has)
 npm run bebidas:mercado     # block 263: alcoholic drinks with prices from Plaza Vea/Makro/Wong/Metro (categories) and Tottus (terms) → .cache/bebidas/; load with db-apply.sh --bebidas
 npm run precios:mercado     # block 227: competitor prices (Plaza Vea/Metro/Wong by EAN, Tottus by name) from the last db-backup products.csv → .cache/precios/ (robots.txt, 1 req/2 s; never commit)
 npm run smoke:supabase      # real-project test (block 174): needs 0023 applied + FACTURO_SMOKE_EMAIL/PASSWORD in .env.local; not part of npm test

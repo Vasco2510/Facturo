@@ -9,6 +9,9 @@
 #   bash scripts/db-apply.sh --catalogo  carga el catálogo base (bloque 187): corre .cache/off/catalog-base-*.sql, que
 #                                        arma `npm run catalog:build`; cada parte es import_catalog_base (repetible)
 #   bash scripts/db-apply.sh --bebidas   carga las bebidas del mercado (bloque 263): .cache/bebidas/carga-*.sql (repetible).
+#   bash scripts/db-apply.sh --mercado   carga los productos de bodega del mercado (bloque 273): .cache/mercado/carga-catalogo.sql
+#                                       (fichas «mercado» del catálogo base) y carga-precios.sql (precios solo de los
+#                                       códigos que la bodega ya tiene). Repetible.
 #   bash scripts/db-apply.sh --productos carga productos sueltos (p. ej. una lista de precios): .cache/productos/carga.sql
 #                                       (respalda antes, una sola transacción; el archivo debe ser repetible).
 #   bash scripts/db-apply.sh --precios   carga los precios del mercado (bloque 228): corre .cache/precios/carga.sql, que
@@ -26,7 +29,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-aplicar}"
-case "$MODE" in aplicar|--estado|--revisar|--catalogo|--precios|--bebidas|--productos) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo|--precios|--bebidas|--productos]" >&2; exit 2;; esac
+case "$MODE" in aplicar|--estado|--revisar|--catalogo|--precios|--bebidas|--productos|--mercado) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo|--precios|--bebidas|--productos|--mercado]" >&2; exit 2;; esac
 
 source "$ROOT/scripts/db-env.sh"
 
@@ -43,6 +46,21 @@ if [ "$MODE" = "--precios" ]; then
   echo "Cargando precios del mercado…"
   "${PSQL[@]}" -At -1 -f "$f" || { echo "Falló la carga (se revirtió entera)." >&2; exit 1; }
   "${PSQL[@]}" -At -c "select 'Última lectura por tienda: ' || coalesce(string_agg(store || ' ' || n, ', ' order by store), 'ninguna') from (select store, count(*) n from public.market_prices_latest group by store) s" || true
+  exit 0
+fi
+
+if [ "$MODE" = "--mercado" ]; then
+  d="$ROOT/.cache/mercado"
+  [ -s "$d/carga-catalogo.sql" ] || { echo "No hay .cache/mercado/carga-catalogo.sql: corre antes npm run mercado:productos" >&2; exit 1; }
+  bash "$ROOT/scripts/db-backup.sh" antes-de-mercado || { echo "Sin respaldo no cargo nada." >&2; exit 1; }
+  echo "Cargando las fichas del mercado en el catálogo base…"
+  "${PSQL[@]}" -At -1 -f "$d/carga-catalogo.sql" | tail -1 || { echo "Falló la carga del catálogo (se revirtió entera)." >&2; exit 1; }
+  if [ -s "$d/carga-precios.sql" ]; then
+    echo "Cargando los precios de los productos que la bodega ya tiene…"
+    "${PSQL[@]}" -At -1 -f "$d/carga-precios.sql" | tail -1 || { echo "Falló la carga de precios (se revirtió entera)." >&2; exit 1; }
+  fi
+  "${PSQL[@]}" -At -c "select 'Fichas de mercado en el catalogo base: ' || count(*) || ' (con codigo ' || count(barcode) || ')' from public.catalog_base where source = 'mercado'" || true
+  "${PSQL[@]}" -At -c "select 'Productos de la bodega con precio de mercado: ' || count(distinct barcode) from public.market_prices_latest" || true
   exit 0
 fi
 

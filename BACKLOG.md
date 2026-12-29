@@ -1077,6 +1077,13 @@ Criterio de diseño de la etapa: `docs/UX.md` (Norman, Nielsen, Shneiderman). Ca
     borrador por código de barras: volver a escanearlo (en la Caja o en Registrar, días después) recupera lo avanzado; el
     alta rápida de la Caja guarda en el mismo lugar y su botón de guardar es un ícono ✓ a la altura del precio. Terminado:
     pruebas, humo y e2e `e2e/borrador-caja.e2e.ts`.
+273. [hecho 2026-12-29] **Productos de bodega del mercado: fichas con código y precios** (pedido de V45C0).
+    Recolector `npm run mercado:productos` (como el de bebidas del 263): árbol de categorías público de Plaza Vea, Makro, Wong y
+    Metro → abarrotes, lácteos, bebidas sin alcohol, limpieza, cuidado personal, snacks, galletas, golosinas, embutidos,
+    panadería envasada y comida de mascotas, con EAN y precio → `.cache/mercado/`; `db-apply.sh --mercado` carga una ficha
+    «mercado» por código en el catálogo base y los precios en `market_prices` solo para los códigos que la bodega ya tiene
+    (repetible: tras registrar productos entran sus precios). Sin migración. Terminado: pruebas `groceryCatalog.test.ts`,
+    recolección real y carga.
 
 #### Etapa W — Rediseño pantalla por pantalla (cada bloque: docs/UX.md + auditoría, captura antes/después, axe sin errores)
 207. [hecho 2026-12-27] **Vitrina › Productos y Nuevo producto.** Terminado: prueba de humo, e2e de crear y editar un producto, capturas.
