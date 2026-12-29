@@ -33,6 +33,7 @@ npm run smoke:supabase      # real-project test (block 174): needs 0023 applied 
 bash scripts/sql-test.sh   # SQL tests on a throwaway Postgres 16 (port 5439, data in .cache/pgtest); prints 'TODAS LAS PRUEBAS SQL PASARON'
 # (wraps supabase/tests/run_local.sh; the cluster must use a real UTF-8 locale such as ICU es-PE: with locale C test 13 fails)
 bash scripts/db-apply.sh             # apply pending supabase/migrations to the REAL project (SUPABASE_DB_URL in .env.local)
+bash scripts/db-apply.sh --productos  # load .cache/productos/carga.sql (loose products, e.g. a supplier price list; backs up, one transaction, file must be repeatable)
 bash scripts/db-apply.sh --estado    # applied / pending (public.schema_migrations); --revisar runs scripts/db-check.sql
 bash scripts/db-backup.sh [etiqueta]  # CSV snapshot of every public table → .cache/respaldos/ (real business data: never commit/share)
 bash scripts/db-restore.sh <carpeta> --confirmo-reemplazar   # one transaction; backs up the current state first

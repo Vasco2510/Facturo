@@ -3,6 +3,13 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-29 15:15 UTC — Productos de la lista MAKESA (pedido de V45C0)
+
+- 50 productos de la lista de precios MAKESA (azúcar, arroz, menestras, fideos, leches, atún, detergentes, jabones) cargados en el proyecto real con precio de venta, sin costo ni stock, activos.
+- Sin código de barras: código interno 2000000000015… (EAN-13 200…, seguidos); el código de la lista (01AB01…) va como alias (se busca en Caja) y en la nota «Lista MAKESA …». Marca y contenido en sus campos; categorías Abarrotes / Lácteos / Limpieza; `created_via` importación, creado a nombre de la cuenta dueña.
+- Cuando llegue el producto con su código real: escanearlo en Registrar y asociarlo (reemplaza el 200…).
+- Nuevo modo `bash scripts/db-apply.sh --productos` (respalda antes, una transacción, corre `.cache/productos/carga.sql`; la carga es repetible: no duplica código ni nombre+contenido). Respaldo previo: `.cache/respaldos/2026-12-29_151303_antes-de-productos`. Base: 68 productos.
+
 ## 2026-12-28 UTC — Bloque 272: borrador por código y «Guardar y agregar» como ícono (pedido de V45C0)
 - Un solo borrador por código de barras (el id del borrador es el código). Si se escanea un código nuevo, se empieza a
   llenar y no se guarda, al volver a escanearlo —ese día o semanas después, en la Caja o en Vitrina › Registrar— se recupera

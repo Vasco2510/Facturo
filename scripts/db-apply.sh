@@ -9,6 +9,8 @@
 #   bash scripts/db-apply.sh --catalogo  carga el catálogo base (bloque 187): corre .cache/off/catalog-base-*.sql, que
 #                                        arma `npm run catalog:build`; cada parte es import_catalog_base (repetible)
 #   bash scripts/db-apply.sh --bebidas   carga las bebidas del mercado (bloque 263): .cache/bebidas/carga-*.sql (repetible).
+#   bash scripts/db-apply.sh --productos carga productos sueltos (p. ej. una lista de precios): .cache/productos/carga.sql
+#                                       (respalda antes, una sola transacción; el archivo debe ser repetible).
 #   bash scripts/db-apply.sh --precios   carga los precios del mercado (bloque 228): corre .cache/precios/carga.sql, que
 #                                        arma `npm run precios:mercado` (import_market_prices, repetible)
 #
@@ -24,7 +26,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-aplicar}"
-case "$MODE" in aplicar|--estado|--revisar|--catalogo|--precios|--bebidas) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo|--precios|--bebidas]" >&2; exit 2;; esac
+case "$MODE" in aplicar|--estado|--revisar|--catalogo|--precios|--bebidas|--productos) ;; *) echo "Uso: bash scripts/db-apply.sh [--estado|--revisar|--catalogo|--precios|--bebidas|--productos]" >&2; exit 2;; esac
 
 source "$ROOT/scripts/db-env.sh"
 
@@ -41,6 +43,16 @@ if [ "$MODE" = "--precios" ]; then
   echo "Cargando precios del mercado…"
   "${PSQL[@]}" -At -1 -f "$f" || { echo "Falló la carga (se revirtió entera)." >&2; exit 1; }
   "${PSQL[@]}" -At -c "select 'Última lectura por tienda: ' || coalesce(string_agg(store || ' ' || n, ', ' order by store), 'ninguna') from (select store, count(*) n from public.market_prices_latest group by store) s" || true
+  exit 0
+fi
+
+if [ "$MODE" = "--productos" ]; then
+  f="$ROOT/.cache/productos/carga.sql"
+  [ -s "$f" ] || { echo "No hay .cache/productos/carga.sql" >&2; exit 1; }
+  bash "$ROOT/scripts/db-backup.sh" antes-de-productos || { echo "Sin respaldo no cargo nada." >&2; exit 1; }
+  echo "Cargando productos…"
+  "${PSQL[@]}" -At -1 -f "$f" || { echo "Falló la carga (se revirtió entera)." >&2; exit 1; }
+  "${PSQL[@]}" -At -c "select 'Productos en la base: ' || count(*) || ' (activos ' || count(*) filter (where active) || ')' from public.products" || true
   exit 0
 fi
 
