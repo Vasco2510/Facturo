@@ -3,6 +3,12 @@
 Una entrada por sesión, la más nueva arriba. Formato: fecha y hora UTC, bloque(s), qué se hizo, estado de
 `npm test` / `npm run build`, y qué quedó pendiente o bloqueado.
 
+## 2026-12-29 15:25 UTC — Productos de la lista Gloria (pedido de V45C0)
+
+- 351 productos de la lista de productos Gloria (PDF que V45C0 dejó en docs/, NO subido al repo: trae nombres y teléfonos de contacto) cargados en el proyecto real con `db-apply.sh --productos` (respaldo previo `.cache/respaldos/2026-12-29_152439_antes-de-productos`).
+- El PDF no trae precios ni códigos de barras: entran INACTIVOS, precio 0, código interno 2000000000510… y nota «De la plantilla: lista Gloria <código> (<descripción original>)», así salen en Vitrina › Cargar mi tienda (sin precio / sin código) y se activan desde ahí al tener precio. Código Gloria como alias.
+- Nombres armados de la descripción del distribuidor (abreviaturas expandidas: YOG. PAR. DESC. → Yogurt Parcialmente Descremado…; tamaño al campo contenido; quesos «X KG» por peso); categorías Lácteos 266, Bebidas 52, Abarrotes 28, Panadería 5. Para pulir nombres: Vitrina › Ordenar catálogo. Base: 419 productos (68 activos).
+
 ## 2026-12-29 15:15 UTC — Productos de la lista MAKESA (pedido de V45C0)
 
 - 50 productos de la lista de precios MAKESA (azúcar, arroz, menestras, fideos, leches, atún, detergentes, jabones) cargados en el proyecto real con precio de venta, sin costo ni stock, activos.
