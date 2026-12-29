@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creditAccounts, creditToCsv, debtAgeDays, oldestUnpaid, type CreditPayment } from './credit';
+import { creditAccounts, creditStatement, creditToCsv, debtAgeDays, oldestUnpaid, type CreditPayment } from './credit';
 import type { Sale } from './types';
 
 const ana = { docType: 'DNI' as const, docNumber: '12345678', name: 'Ana' };
@@ -37,5 +37,15 @@ describe('antigüedad de lo fiado (bloque 61)', () => {
     expect(creditToCsv([acc], '2026-12-16').split('\r\n')[1].split(';').at(-1)).toBe('45');
     const [paidUp] = creditAccounts(sales, [pay('2026-12-02T00:00:00Z', 2200)], []);
     expect([paidUp.balanceCents, paidUp.oldestUnpaidAt, debtAgeDays(paidUp, '2026-12-16', day)]).toEqual([0, undefined, null]);
+  });
+});
+
+describe('estado de cuenta con marcas de tiempo iguales (bloque 178)', () => {
+  it('en el mismo instante: primero la venta, luego el abono y al final la devolución, en cualquier orden de entrada', () => {
+    const at = '2026-12-01T10:00:00.000Z';
+    const s = sale('a', at, 2000, { returns: [{ id: 'r', at, user: 'x', reason: 'x', lines: [], refundCents: 1000, refundMethod: 'fiado' }] });
+    const ab = pay(at, 500);
+    const st = creditStatement([s], [ab], { docType: 'DNI', docNumber: '12345678' });
+    expect(st.map((e) => [e.kind, e.balanceCents])).toEqual([['venta', 2000], ['abono', 1500], ['devolucion', 500]]);
   });
 });

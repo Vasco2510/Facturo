@@ -7,8 +7,9 @@ interface Form {
   name: string;
   phone: string;
   note: string;
+  leadDays: string;
 }
-const empty: Form = { id: '', name: '', phone: '', note: '' };
+const empty: Form = { id: '', name: '', phone: '', note: '', leadDays: '' };
 
 /** Admin › Inventario › Proveedores: lista editable, con sugerencias sacadas de las recepciones. */
 export function SuppliersView({ user }: { user: string }) {
@@ -29,8 +30,10 @@ export function SuppliersView({ user }: { user: string }) {
 
   async function save(input: Partial<Form> & { name: string }) {
     setError(null);
+    const days = input.leadDays?.trim();
+    if (days && !/^\d+$/.test(days)) return setError('Los días de entrega son un número entero');
     try {
-      const saved = await repo.saveSupplier({ ...(input.id ? { id: input.id } : {}), name: input.name, phone: input.phone, note: input.note }, user);
+      const saved = await repo.saveSupplier({ ...(input.id ? { id: input.id } : {}), name: input.name, phone: input.phone, note: input.note, ...(days ? { leadDays: Number(days) } : {}) }, user);
       setNotice(`${input.id ? 'Actualizado' : 'Agregado'}: ${saved.name}`);
       setForm(empty);
       await reload();
@@ -59,6 +62,7 @@ export function SuppliersView({ user }: { user: string }) {
         <input aria-label="Nombre del proveedor" placeholder="Nombre del proveedor" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <input aria-label="Teléfono (opcional)" placeholder="Teléfono (opcional)" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
         <input aria-label="Nota (opcional)" placeholder="Nota (opcional): días de visita, contacto…" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+        <input aria-label="Días que tarda en entregar (opcional)" placeholder="Días que tarda en entregar (opcional)" inputMode="numeric" value={form.leadDays} onChange={(e) => setForm({ ...form, leadDays: e.target.value })} />
         {form.id && <button type="button" onClick={() => setForm(empty)}>Cancelar</button>}
         <button type="submit" className="primary">{form.id ? 'Guardar cambios' : 'Agregar proveedor'}</button>
       </form>
@@ -81,15 +85,16 @@ export function SuppliersView({ user }: { user: string }) {
         <p className="muted">Aún no hay proveedores. Con ellos, "Por reponer" arma un pedido para cada uno.</p>
       ) : (
         <table>
-          <thead><tr><th>Proveedor</th><th>Teléfono</th><th>Nota</th><th /></tr></thead>
+          <thead><tr><th>Proveedor</th><th>Teléfono</th><th>Entrega</th><th>Nota</th><th /></tr></thead>
           <tbody>
             {suppliers.map((s) => (
               <tr key={s.id}>
                 <td>{s.name}</td>
                 <td>{s.phone ?? ''}</td>
+                <td>{s.leadDays != null ? `${s.leadDays} ${s.leadDays === 1 ? 'día' : 'días'}` : ''}</td>
                 <td><small>{s.note ?? ''}</small></td>
                 <td className="row end">
-                  <button type="button" onClick={() => setForm({ id: s.id, name: s.name, phone: s.phone ?? '', note: s.note ?? '' })}>Editar</button>
+                  <button type="button" onClick={() => setForm({ id: s.id, name: s.name, phone: s.phone ?? '', note: s.note ?? '', leadDays: s.leadDays != null ? String(s.leadDays) : '' })}>Editar</button>
                   <button type="button" onClick={() => remove(s)} aria-label={`Quitar ${s.name}`}>✕</button>
                 </td>
               </tr>

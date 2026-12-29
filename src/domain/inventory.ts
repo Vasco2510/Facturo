@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { isValidDay } from './expiry';
 import { isValidQty, roundQty } from './scale';
 import type { Product, Unit } from './types';
@@ -30,7 +31,7 @@ export function receiptReducer(lines: ReceiptLine[], action: ReceiptAction): Rec
         return [updated, ...lines.slice(0, i), ...lines.slice(i + 1)];
       }
       const p = action.product;
-      return [{ productId: p.id, barcode: p.barcode, name: p.name, quantity: qty, stockBefore: p.stock, ...(p.unit === 'kg' ? { unit: 'kg' as const } : {}) }, ...lines];
+      return [{ productId: p.id, barcode: p.barcode, name: productLabel(p), quantity: qty, stockBefore: p.stock, ...(p.unit === 'kg' ? { unit: 'kg' as const } : {}) }, ...lines];
     }
     case 'setExpiry':
       return lines.map((l) => {

@@ -1,3 +1,4 @@
+import { productLabel, labelOrId } from '../../domain/productProfile';
 import { useEffect, useMemo, useState } from 'react';
 import { localDayKey } from '../../domain/closing';
 import { formatPEN, parsePEN } from '../../domain/money';
@@ -27,7 +28,7 @@ export function PromotionsView({ user }: { user: string }) {
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const units = products.filter((p) => p.active && p.unit === 'und').sort((a, b) => a.name.localeCompare(b.name));
   const q = filter.trim().toLowerCase();
-  const options = q ? units.filter((p) => p.name.toLowerCase().includes(q) || p.barcode.includes(q) || p.id === form.productId) : units;
+  const options = q ? units.filter((p) => productLabel(p).toLowerCase().includes(q) || p.barcode.includes(q) || p.id === form.productId) : units;
   const today = localDayKey(new Date().toISOString());
 
   function toInput(): PromotionInput | string {
@@ -77,7 +78,7 @@ export function PromotionsView({ user }: { user: string }) {
           <select aria-label="Producto" value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value })}>
             <option value="">Elige un producto por unidad…</option>
             {options.map((p) => (
-              <option key={p.id} value={p.id}>{p.name} ({formatPEN(p.priceCents)})</option>
+              <option key={p.id} value={p.id}>{productLabel(p)} ({formatPEN(p.priceCents)})</option>
             ))}
           </select>
         </div>
@@ -96,7 +97,7 @@ export function PromotionsView({ user }: { user: string }) {
           <label className="field">Hasta <input type="date" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} /></label>
         </div>
         {product && form.kind === 'nxm' && Number(form.n) > Number(form.m) && (
-          <p className="muted">Ejemplo: {form.n} × {product.name} cuestan {formatPEN(product.priceCents * Number(form.m))} en vez de {formatPEN(product.priceCents * Number(form.n))}.</p>
+          <p className="muted">Ejemplo: {form.n} × {productLabel(product)} cuestan {formatPEN(product.priceCents * Number(form.m))} en vez de {formatPEN(product.priceCents * Number(form.n))}.</p>
         )}
         <p className="muted">Sin fechas, rige desde hoy y hasta que la desactives. No se suma a un descuento manual.</p>
         {msg && <p className={msg.kind}>{msg.text}</p>}
@@ -114,7 +115,7 @@ export function PromotionsView({ user }: { user: string }) {
           return (
             <li key={p.id} className={on ? '' : 'muted'}>
               <span>
-                <strong>{byId.get(p.productId)?.name ?? 'Producto'}</strong>: {promotionLabel(p)}
+                <strong>{labelOrId(byId.get(p.productId), 'Producto')}</strong>: {promotionLabel(p)}
                 <small> · {p.from || p.to ? `${p.from ?? '…'} a ${p.to ?? '…'}` : 'sin fechas'} · {on ? 'vigente hoy' : p.active ? 'fuera de fecha' : 'desactivada'}</small>
               </span>
               <span className="row">

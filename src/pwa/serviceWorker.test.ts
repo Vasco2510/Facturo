@@ -79,6 +79,14 @@ describe('service worker sin conexión', () => {
     expect(sw.skipped()).toBe(true);
   });
 
+  it('bloque 255: las rutas /api/ (precios y carrito en vivo) nunca se sirven de la caché', async () => {
+    const sw = runWorker(files, () => true);
+    await sw.lifecycle('install');
+    expect(await sw.request('/api/vivo/abcdefghijklmnopqrstuv?v=0', 'cors')).toBe('sin tocar');
+    expect(await sw.request('/api/precios?ean=775', 'cors')).toBe('sin tocar');
+    expect([...sw.stores.values()].some((m) => [...m.keys()].some((k) => k.includes('/api/')))).toBe(false);
+  });
+
   it('lo que no estaba guardado se pide a la red y queda guardado', async () => {
     let online = true;
     const sw = runWorker(files, () => online);

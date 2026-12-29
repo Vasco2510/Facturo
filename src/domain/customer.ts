@@ -31,6 +31,17 @@ export function validateDoc(docType: DocType, docNumber: string): string | null 
   }
 }
 
+/**
+ * Cliente de la venta a partir del formulario de cobro. Sin número escrito no hay cliente aunque el selector diga DNI
+ * (encontrado por la prueba en navegador del bloque 197: con DNI por defecto y vacío no se podía cobrar nada).
+ * La regla de SUNAT para más de S/ 700 la sigue pidiendo `validateCustomer`.
+ */
+export function customerFromForm(docType: DocType, docNumber: string, name: string): Customer | null {
+  const n = docNumber.trim();
+  if (docType === 'NONE' || !n) return null;
+  return { docType, docNumber: n, ...(name.trim() ? { name: name.trim() } : {}) };
+}
+
 /** Devuelve un mensaje de error o null si el cliente es válido para este total. */
 export function validateCustomer(customer: Customer | null, totalCents: Cents): string | null {
   const docType = customer?.docType ?? 'NONE';

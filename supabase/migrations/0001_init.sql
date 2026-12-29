@@ -2,7 +2,16 @@
 -- Estado: BORRADOR, aún no ejecutado contra una base real (ver BACKLOG, bloque de Supabase).
 -- Montos en céntimos (integer). Precios con IGV incluido.
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto; -- en Supabase ya existe en el esquema extensions: no hace nada
+
+-- Supabase trae privilegios por defecto que dan TODO a anon y authenticated sobre cada tabla, secuencia y función
+-- nueva de public (para que la API las vea apenas se crean). Estas migraciones dan los permisos a mano, tabla por
+-- tabla y función por función (un `revoke ... from public` no quita esos grants explícitos), así que se quitan aquí:
+-- desde ahora lo nuevo nace cerrado, como en el Postgres de las pruebas. service_role (solo servidor) los conserva.
+-- tests/00_supabase_stub.sql imita esos privilegios para que las pruebas lo comprueben.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
 
 create type user_role as enum ('admin', 'cajero');
 create type doc_type as enum ('DNI', 'CE', 'RUC');

@@ -1,3 +1,4 @@
+import { PageHeader } from '../facturo';
 import { useEffect, useMemo, useState } from 'react';
 import { ACTIVITY_KIND_LABEL, activityToCsv, activityUsers, filterActivity, type ActivityEntry, type ActivityKind } from '../../domain/activity';
 import { localDayKey } from '../../domain/closing';
@@ -30,8 +31,7 @@ export function ActivityView() {
 
   return (
     <section>
-      <h2>Actividad</h2>
-      <p className="muted">Cambios de precio, stock, anulaciones, devoluciones, descuentos, promociones, turnos, productos, configuración, PIN y restauraciones.</p>
+      <PageHeader title="Actividad" description="Quién cambió qué y cuándo: precios, stock, anulaciones, devoluciones, descuentos, promociones, turnos, productos, configuración, PIN y restauraciones." />
       <div className="row wrap">
         <label className="field">Desde <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="field">Hasta <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>

@@ -12,6 +12,12 @@ export const SW_FILE = 'sw.js';
 export const CACHE_PREFIX = 'pos-app-';
 
 /** Archivos que se guardan al instalar: todo lo del build salvo mapas y el propio service worker. */
+/**
+ * Archivos de `public/` que también se guardan para usar sin internet (bloque 220: el pitido de caja). Los nombres no
+ * llevan hash: si uno cambia de contenido, cambiarle el nombre para que los equipos lo descarguen de nuevo.
+ */
+export const PUBLIC_PRECACHE = ['index.html', 'manifest.webmanifest', 'icon.svg', 'sounds/pitido-caja.wav'];
+
 export function precacheList(fileNames: string[], base = '/'): string[] {
   const files = fileNames.filter((f) => !f.endsWith('.map') && f !== SW_FILE).map((f) => base + f.replace(/^\//, ''));
   return [...new Set([base, ...files])].sort();
@@ -56,6 +62,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  // Las rutas del servidor (precios en vivo, carrito en vivo: bloque 255) nunca salen de la caché: siempre a la red.
+  if (url.pathname.startsWith(BASE + 'api/')) return;
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).catch(() => caches.open(CACHE).then((c) => c.match(INDEX).then((r) => r || c.match(BASE)))),

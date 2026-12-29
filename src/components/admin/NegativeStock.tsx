@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useState } from 'react';
 import { repo } from '../../data';
 import { negativeStock, type NegativeStockRow } from '../../domain/negativeStock';
@@ -25,7 +26,7 @@ export function NegativeStock({ onPick, refresh }: { onPick: (p: Product) => voi
       <ul className="plain">
         {rows.map((r) => (
           <li key={r.product.id}>
-            <button type="button" className="link" onClick={() => onPick(r.product)}>{r.product.name}</button>
+            <button type="button" className="link" onClick={() => onPick(r.product)}>{productLabel(r.product)}</button>
             <small className="muted">
               {' '}· faltan {r.missing} {r.product.unit}
               {r.since ? ` · desde ${new Date(r.since).toLocaleDateString('es-PE')} (${r.movementsSince} mov.)` : ' · sin movimientos que lo expliquen'}

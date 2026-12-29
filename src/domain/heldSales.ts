@@ -19,6 +19,8 @@ export interface HeldSale {
   note: string;
   lines: CartLine[];
   saleDiscount?: DiscountInput;
+  /** Bloque 259: cuándo empezó la venta (ISO), para el orden fijo de la barrita de clientes. Sin él, vale `at`. */
+  openedAt?: string;
 }
 
 function isDiscount(x: unknown): x is DiscountInput {
@@ -45,6 +47,7 @@ export function parseHeld(raw: string | null): HeldSale[] {
         note: typeof h.note === 'string' ? h.note.slice(0, NOTE_MAX) : '',
         lines,
         ...(isDiscount(h.saleDiscount) ? { saleDiscount: h.saleDiscount } : {}),
+        ...(typeof h.openedAt === 'string' && Number.isFinite(Date.parse(h.openedAt)) ? { openedAt: h.openedAt } : {}),
       });
     }
     return out;
@@ -68,7 +71,7 @@ export type HoldResult = { held: HeldSale[]; item: HeldSale } | { error: string 
 export function holdSale(
   held: HeldSale[],
   lines: CartLine[],
-  opts: { note?: string; cashier: string; saleDiscount?: DiscountInput | null; now?: Date; id?: string },
+  opts: { note?: string; cashier: string; saleDiscount?: DiscountInput | null; now?: Date; id?: string; openedAt?: string },
 ): HoldResult {
   if (!lines.length) return { error: 'No hay nada que poner en espera.' };
   if (held.length >= MAX_HELD) return { error: `Ya hay ${MAX_HELD} ventas en espera. Cobra o descarta alguna primero.` };
@@ -81,6 +84,7 @@ export function holdSale(
     note: (opts.note ?? '').trim().slice(0, NOTE_MAX),
     lines: copy,
     ...(opts.saleDiscount ? { saleDiscount: opts.saleDiscount } : {}),
+    ...(opts.openedAt ? { openedAt: opts.openedAt } : {}),
   };
   return { held: [item, ...held], item };
 }
@@ -96,6 +100,11 @@ export function heldSubtotal(h: HeldSale): number {
   return h.lines.reduce((a, l) => a + lineTotal(l), 0);
 }
 
-export function heldItems(h: HeldSale): number {
+export function heldItems(h: Pick<HeldSale, 'lines'>): number {
   return h.lines.reduce((a, l) => a + (l.unit === 'kg' ? 1 : l.quantity), 0);
+}
+
+/** Bloque 259: cambia el nombre o nota de una venta en espera (vacío = se nombra por su producto más raro). */
+export function renameHeld(held: HeldSale[], id: string, note: string): HeldSale[] {
+  return held.map((h) => (h.id === id ? { ...h, note: note.trim().slice(0, NOTE_MAX) } : h));
 }

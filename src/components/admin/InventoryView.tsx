@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { productLabel } from '../../domain/productProfile';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { countAdjustment, receiptProblem, receiptReducer, receiptUnits } from '../../domain/inventory';
 import { restockList } from '../../domain/restock';
 import { orderText, ordersToCsv, suggestedOrders, type SuggestedOrder, type Supplier } from '../../domain/suppliers';
 import { downloadText } from '../../export/download';
 import { localDayKey } from '../../domain/closing';
 import { parseQty } from '../../domain/scale';
-import type { Product, Sale, StockMovement } from '../../domain/types';
-import { coverDaysProblem, DEFAULT_COVER_DAYS, DEFAULT_WINDOW_DAYS, MAX_COVER_DAYS, velocityOrders, type VelocityOrder } from '../../domain/velocity';
-import { printElement } from '../../print/printElement';
+import type { Product, StockMovement } from '../../domain/types';
 import { repo } from '../../data';
 import { CameraScanner } from '../../scanner/CameraScanner';
 import { ScanInput } from '../../scanner/ScanInput';
 import { scanFeedback } from '../../scanner/feedback';
 import { ExpiryView } from './ExpiryView';
+import { BulkShrinkReport } from './BulkShrinkReport';
 import { WasteReport } from './WasteReport';
 import { WASTE_REASONS, wasteLabel, wasteProblem, type WasteReason } from '../../domain/waste';
 import { PurchasesView } from './PurchasesView';
@@ -21,32 +21,34 @@ import { formatPEN } from '../../domain/money';
 import { SuppliersView } from './SuppliersView';
 import { CategoryCount } from './CategoryCount';
 import { NegativeStock } from './NegativeStock';
+import { visibleInventoryModes, type InventoryMode } from '../../domain/access';
+import { useSubject } from '../../session/SessionContext';
+import { PageHeader } from '../facturo';
+import { Ico } from '../Ico';
+import { SubViews } from '../SubViews';
 
-type Mode = 'recepcion' | 'conteo' | 'categoria' | 'mermas' | 'devolucion' | 'reponer' | 'vencimientos' | 'compras' | 'proveedores';
+type Mode = InventoryMode;
 
-/** Admin › Inventario: recepción de mercadería por escaneo y ajuste por conteo físico. */
-export function InventoryView({ user }: { user: string }) {
-  const [mode, setMode] = useState<Mode>('recepcion');
+/**
+ * Admin › Inventario: recepción de mercadería por escaneo y ajuste por conteo físico.
+ * Cada pestaña aparece según los permisos (bloque 109): compras o ajustar stock.
+ */
+export function InventoryView({ user, onOffer }: { user: string; onOffer?: () => void }) {
+  const modes = visibleInventoryModes(useSubject());
+  const [chosen, setMode] = useState<Mode>(modes[0]?.id ?? 'recepcion');
+  const mode: Mode | null = modes.some((m) => m.id === chosen) ? chosen : modes[0]?.id ?? null;
   return (
     <section>
-      <div className="tabs small">
-        <button className={mode === 'recepcion' ? 'selected' : ''} onClick={() => setMode('recepcion')}>Recepción</button>
-        <button className={mode === 'conteo' ? 'selected' : ''} onClick={() => setMode('conteo')}>Conteo / ajuste</button>
-        <button className={mode === 'categoria' ? 'selected' : ''} onClick={() => setMode('categoria')}>Conteo por categoría</button>
-        <button className={mode === 'mermas' ? 'selected' : ''} onClick={() => setMode('mermas')}>Mermas</button>
-        <button className={mode === 'devolucion' ? 'selected' : ''} onClick={() => setMode('devolucion')}>Devolver a proveedor</button>
-        <button className={mode === 'reponer' ? 'selected' : ''} onClick={() => setMode('reponer')}>Por reponer</button>
-        <button className={mode === 'vencimientos' ? 'selected' : ''} onClick={() => setMode('vencimientos')}>Vencimientos</button>
-        <button className={mode === 'compras' ? 'selected' : ''} onClick={() => setMode('compras')}>Compras</button>
-        <button className={mode === 'proveedores' ? 'selected' : ''} onClick={() => setMode('proveedores')}>Proveedores</button>
-      </div>
+      <PageHeader title="Inventario" description="Recibir mercadería, contar, mermas, devoluciones al proveedor, qué reponer y qué vence." />
+      {mode !== null && <SubViews label="Tarea" options={modes} value={mode} onChange={setMode} />}
+      {mode === null && <p className="muted">No tienes permisos de inventario.</p>}
       {mode === 'recepcion' && <Receipt user={user} />}
       {mode === 'conteo' && <Count user={user} />}
       {mode === 'categoria' && <CategoryCount user={user} />}
       {mode === 'mermas' && <Waste user={user} />}
       {mode === 'devolucion' && <SupplierReturn user={user} />}
       {mode === 'reponer' && <Restock />}
-      {mode === 'vencimientos' && <ExpiryView />}
+      {mode === 'vencimientos' && <ExpiryView user={user} onOffer={onOffer} />}
       {mode === 'compras' && <PurchasesView />}
       {mode === 'proveedores' && <SuppliersView user={user} />}
     </section>
@@ -64,7 +66,7 @@ function useScanner(onProduct: (p: Product, qty: number) => void) {
         return;
       }
       scanFeedback(true);
-      setMessage({ text: `${qty > 1 ? qty + ' × ' : ''}${p.name}`, kind: 'ok' });
+      setMessage({ text: `${qty > 1 ? qty + ' × ' : ''}${productLabel(p)}`, kind: 'ok' });
       onProduct(p, qty);
     },
     [onProduct],
@@ -78,7 +80,7 @@ function ScanBar({ onCode, inputRef }: { onCode: (code: string, qty?: number) =>
     <>
       <div className="scan-bar">
         <ScanInput ref={inputRef} onCode={onCode} />
-        <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : '📷 Cámara'}</button>
+        <button type="button" onClick={() => setCamera((c) => !c)}>{camera ? 'Cerrar cámara' : <><Ico name="camara" /> Cámara</>}</button>
       </div>
       {camera && <CameraScanner onCode={(c) => onCode(c, 1)} />}
     </>
@@ -212,7 +214,7 @@ function Count({ user }: { user: string }) {
       {message && <p className={message.kind === 'error' ? 'error' : 'ok'}>{message.text}</p>}
       {product && (
         <form onSubmit={save} className="card inset">
-          <strong>{product.name}</strong>
+          <strong>{productLabel(product)}</strong>
           <span className="muted">Stock en sistema: {product.stock}</span>
           <input autoFocus inputMode="numeric" placeholder="Unidades contadas" aria-label="Unidades contadas" value={counted} onChange={(e) => setCounted(e.target.value)} />
           <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Motivo">
@@ -256,7 +258,7 @@ function Waste({ user }: { user: string }) {
     if (problem) return setMessage({ text: problem, kind: 'error' });
     try {
       const m = await repo.registerWaste({ productId: product.id, quantity, reason: reason as WasteReason, note, user });
-      setMessage({ text: `Merma guardada: ${product.name} −${quantity} (${wasteLabel(reason as WasteReason).toLowerCase()}), queda ${m.stockAfter}.`, kind: 'ok' });
+      setMessage({ text: `Merma guardada: ${productLabel(product)} −${quantity} (${wasteLabel(reason as WasteReason).toLowerCase()}), queda ${m.stockAfter}.`, kind: 'ok' });
       setProduct(null);
       setQty('');
       setNote('');
@@ -275,7 +277,7 @@ function Waste({ user }: { user: string }) {
         {message && <p className={message.kind === 'error' ? 'error' : 'ok'}>{message.text}</p>}
         {product && (
           <form onSubmit={save} className="card inset">
-            <strong>{product.name}</strong>
+            <strong>{productLabel(product)}</strong>
             <span className="muted">Stock en sistema: {product.stock}</span>
             <input autoFocus inputMode="decimal" placeholder={product.unit === 'kg' ? 'Kilos que salen' : 'Unidades que salen'} aria-label="Cantidad de merma" value={qty} onChange={(e) => setQty(e.target.value)} />
             <select value={reason} onChange={(e) => setReason(e.target.value as WasteReason | '')} aria-label="Motivo de la merma">
@@ -291,6 +293,7 @@ function Waste({ user }: { user: string }) {
         )}
       </div>
       <WasteReport refresh={refresh} />
+      <BulkShrinkReport refresh={refresh} />
     </>
   );
 }
@@ -346,17 +349,17 @@ function SupplierReturn({ user }: { user: string }) {
           <tbody>
             {lines.map((l, i) => (
               <tr key={l.product.id} className={l.quantity > l.product.stock ? 'warn' : undefined}>
-                <td>{l.product.name}</td>
+                <td>{productLabel(l.product)}</td>
                 <td>
                   <input
                     inputMode="decimal"
-                    aria-label={`Cantidad de ${l.product.name}`}
+                    aria-label={`Cantidad de ${productLabel(l.product)}`}
                     value={String(l.quantity)}
                     onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: parseQty(e.target.value) } : x)))}
                   />
                 </td>
                 <td>{l.product.stock}</td>
-                <td><button type="button" aria-label={`Quitar ${l.product.name}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button></td>
+                <td><button type="button" aria-label={`Quitar ${productLabel(l.product)}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button></td>
               </tr>
             ))}
           </tbody>
@@ -384,21 +387,14 @@ function SupplierReturn({ user }: { user: string }) {
 
 /** Productos en su stock mínimo o debajo, con una cantidad sugerida para pedir; también agrupados por proveedor. */
 function Restock() {
-  const [data, setData] = useState<{ products: Product[]; orders: SuggestedOrder[]; suppliers: Supplier[]; movements: StockMovement[]; sales: Sale[]; business: string } | null>(null);
-  const [view, setView] = useState<'lista' | 'pedidos' | 'ventas'>('lista');
+  const [data, setData] = useState<{ products: Product[]; orders: SuggestedOrder[]; suppliers: Supplier[]; movements: StockMovement[]; business: string } | null>(null);
+  const [view, setView] = useState<'lista' | 'pedidos'>('lista');
   const [copied, setCopied] = useState<string | null>(null);
-  const [cover, setCover] = useState(String(DEFAULT_COVER_DAYS));
   useEffect(() => {
-    Promise.all([repo.listProducts(), repo.listSuppliers(), repo.listMovements(undefined, 1_000_000), repo.getSettings(), repo.listSales(1_000_000)]).then(([products, suppliers, movements, settings, sales]) =>
-      setData({ products, suppliers, movements, sales, orders: suggestedOrders(products, suppliers, movements), business: settings.businessName }),
+    Promise.all([repo.listProducts(), repo.listSuppliers(), repo.listMovements(undefined, 1_000_000), repo.getSettings()]).then(([products, suppliers, movements, settings]) =>
+      setData({ products, suppliers, movements, orders: suggestedOrders(products, suppliers, movements), business: settings.businessName }),
     );
   }, []);
-  const coverDays = Number(cover);
-  const coverError = coverDaysProblem(coverDays);
-  const byVelocity = useMemo(
-    () => (data && !coverError ? velocityOrders(data.products, data.suppliers, data.movements, data.sales, { coverDays, windowDays: DEFAULT_WINDOW_DAYS, today: localDayKey(new Date().toISOString()) }) : []),
-    [data, coverDays, coverError],
-  );
   if (!data) return <p className="muted">Cargando…</p>;
   const list = restockList(data.products);
 
@@ -418,52 +414,14 @@ function Restock() {
         <nav className="tabs small">
           <button className={view === 'lista' ? 'selected' : ''} onClick={() => setView('lista')}>Lista</button>
           <button className={view === 'pedidos' ? 'selected' : ''} onClick={() => setView('pedidos')}>Pedido por proveedor</button>
-          <button className={view === 'ventas' ? 'selected' : ''} onClick={() => setView('ventas')}>Pedido por ventas</button>
         </nav>
         {view === 'pedidos' && list.length > 0 && (
           <button type="button" onClick={() => downloadText(`pedido_${localDayKey(new Date().toISOString())}.csv`, ordersToCsv(data.orders))}>Exportar CSV</button>
         )}
-        {view === 'ventas' && byVelocity.length > 0 && (
-          <>
-            <button type="button" onClick={() => downloadText(`pedido_ventas_${localDayKey(new Date().toISOString())}.csv`, ordersToCsv(byVelocity))}>Exportar CSV</button>
-            <button type="button" onClick={() => printElement(<VelocitySheet orders={byVelocity} business={data.business} coverDays={coverDays} />, { pageCss: 'size: A4; margin: 12mm;' })}>🖨 Imprimir</button>
-          </>
-        )}
       </div>
-      {view !== 'ventas' && !list.length && <p className="muted">Nada por reponer. Define el stock mínimo de cada producto en Admin › Productos.</p>}
-      {view === 'ventas' && (
-        <>
-          <label className="field">
-            Días a cubrir <input type="number" min={1} max={MAX_COVER_DAYS} value={cover} onChange={(e) => setCover(e.target.value)} />
-          </label>
-          {coverError && <p className="error">{coverError}</p>}
-          {!coverError && byVelocity.length === 0 && <p className="muted">Con lo que se vendió en los últimos {DEFAULT_WINDOW_DAYS} días, el stock alcanza para {coverDays} días.</p>}
-          {byVelocity.map((o) => {
-            const k = 'v' + (o.supplier?.id ?? 'none');
-            return (
-              <div key={k} className="card order">
-                <div className="row">
-                  <strong>{o.supplier?.name ?? 'Sin proveedor'}</strong>
-                  {o.supplier?.phone && <small className="muted">{o.supplier.phone}</small>}
-                  <button type="button" onClick={() => copy(o, k)}>{copied === k ? 'Copiado' : 'Copiar pedido'}</button>
-                </div>
-                <ul className="plain">
-                  {o.lines.map((l) => (
-                    <li key={l.productId}>
-                      {l.quantity}{l.unit === 'kg' ? ' kg' : ''} × {l.name}{' '}
-                      <small className="muted">(hay {l.stock}, se venden {l.dailyAvg} al día{l.minStock > 0 ? `, mínimo ${l.minStock}` : ''})</small>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-          <p className="muted">
-            Calcula la venta diaria promedio de los últimos {DEFAULT_WINDOW_DAYS} días (sin anuladas ni devoluciones; los combos cuentan como sus partes) y
-            sugiere lo que falta para {coverDays || 'N'} días, sin bajar del mínimo. El pedido no se envía solo.
-          </p>
-        </>
-      )}
+      {/* Bloque 164: el «pedido por ventas» pasó a Almacén › Pedido de la semana (días de entrega, cajas, vida útil, presupuesto). */}
+      <p className="muted">Para pedir según lo que se va a vender (con días de entrega, cajas, vida útil y presupuesto) usa Almacén › Pedido de la semana.</p>
+      {!list.length && <p className="muted">Nada por reponer. Define el stock mínimo de cada producto en Vitrina › Productos.</p>}
       {view === 'lista' && list.length > 0 && (
         <table>
           <thead>
@@ -472,7 +430,7 @@ function Restock() {
           <tbody>
             {list.map(({ product, suggested }) => (
               <tr key={product.id} className={product.stock <= 0 ? 'warn' : ''}>
-                <td>{product.name}<br /><small className="muted">{product.barcode}</small></td>
+                <td>{productLabel(product)}<br /><small className="muted">{product.barcode}</small></td>
                 <td>{product.stock}</td>
                 <td>{product.minStock}</td>
                 <td><strong>{suggested}</strong></td>
@@ -505,34 +463,5 @@ function Restock() {
         </>
       )}
     </>
-  );
-}
-
-/** Hoja para imprimir el pedido por ventas (bloque 80). */
-function VelocitySheet({ orders, business, coverDays }: { orders: VelocityOrder[]; business: string; coverDays: number }) {
-  return (
-    <div className="price-list">
-      <h1>{business || 'Mi Tienda'}</h1>
-      <p>Pedido sugerido para {coverDays} días · {localDayKey(new Date().toISOString())}</p>
-      {orders.map((o) => (
-        <section key={o.supplier?.id ?? 'none'}>
-          <h2>{o.supplier?.name ?? 'Sin proveedor'}{o.supplier?.phone ? ` · ${o.supplier.phone}` : ''}</h2>
-          <table>
-            <thead><tr><th>Producto</th><th>Código</th><th>Stock</th><th>Al día</th><th>Pedir</th></tr></thead>
-            <tbody>
-              {o.lines.map((l) => (
-                <tr key={l.productId}>
-                  <td>{l.name}</td>
-                  <td className="code">{l.barcode}</td>
-                  <td>{l.stock}</td>
-                  <td>{l.dailyAvg}</td>
-                  <td className="price">{l.quantity}{l.unit === 'kg' ? ' kg' : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
-    </div>
   );
 }

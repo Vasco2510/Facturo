@@ -16,7 +16,7 @@ reset role;
 -- ── Mermas ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails($$select register_waste((select id from products where barcode = '7000000000001'), 1, 'roto')$$, 'Solo un administrador');
+select t.fails($$select register_waste((select id from products where barcode = '7000000000001'), 1, 'roto')$$, 'No tienes permiso para registrar mermas');
 select t.eq((select count(*) from waste_report), 0::bigint, 'el cajero no ve las mermas');
 reset role;
 
@@ -67,7 +67,7 @@ reset role;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails($$select bulk_change_prices('all', 'percent', 5)$$, 'Solo un administrador');
+select t.fails($$select bulk_change_prices('all', 'percent', 5)$$, 'No tienes permiso para cambiar precios en lote');
 
 -- ── Antigüedad del fiado (cajero) ──
 do $$ begin

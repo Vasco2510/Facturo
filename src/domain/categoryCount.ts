@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import type { Cents, Product } from './types';
 import { isValidQty, roundQty } from './scale';
 
@@ -68,7 +69,7 @@ export function categoryCountPlan(products: Product[], category: string, entries
     if (!e) continue;
     const row: CategoryCountRow = {
       productId: p.id,
-      name: p.name,
+      name: productLabel(p),
       unit: p.unit,
       system: p.stock,
       counted: e.counted,

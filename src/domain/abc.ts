@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { amount, BOM, csvRow } from './csv';
 import type { ProductRow } from './reports';
 import type { Cents } from './types';
@@ -45,7 +46,7 @@ export function abcAnalysis(byProduct: ProductRow[]): { rows: AbcRow[]; summary:
     const cls: AbcClass = net <= 0 ? 'C' : before < ABC_LIMITS.A ? 'A' : before < ABC_LIMITS.B ? 'B' : 'C';
     return {
       productId: p.productId,
-      name: p.name,
+      name: productLabel(p),
       category: p.category,
       netCents: p.netCents,
       marginCents: p.marginCents,

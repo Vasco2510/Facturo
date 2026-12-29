@@ -1,3 +1,4 @@
+import { labelOrId } from './productProfile';
 import { amount, BOM, csvRow } from './csv';
 import type { Cents, Product, StockMovement } from './types';
 
@@ -76,7 +77,7 @@ export function wasteReport(movements: StockMovement[], products: Product[], fro
     const qty = -m.quantity;
     const cost = m.waste.unitCostCents != null ? Math.round(m.waste.unitCostCents * qty) : null;
     const k = `${m.productId}|${m.waste.reason}`;
-    const row = rows.get(k) ?? { productId: m.productId, name: products.find((p) => p.id === m.productId)?.name ?? 'Producto borrado', reason: m.waste.reason, quantity: 0, costCents: 0, count: 0 };
+    const row = rows.get(k) ?? { productId: m.productId, name: labelOrId(products.find((p) => p.id === m.productId), 'Producto borrado'), reason: m.waste.reason, quantity: 0, costCents: 0, count: 0 };
     row.quantity = round3(row.quantity + qty);
     row.count++;
     row.costCents = row.costCents == null || cost == null ? null : row.costCents + cost;

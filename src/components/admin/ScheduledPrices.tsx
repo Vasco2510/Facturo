@@ -1,3 +1,4 @@
+import { productLabel, labelOrId } from '../../domain/productProfile';
 import { useEffect, useState } from 'react';
 import { formatPEN, parsePEN } from '../../domain/money';
 import type { ScheduledPrice } from '../../domain/scheduledPrices';
@@ -19,7 +20,7 @@ export function ScheduledPrices(props: { products: Product[]; user: string; onDo
     void load();
   }, []);
 
-  const name = (id: string) => props.products.find((p) => p.id === id)?.name ?? 'Producto borrado';
+  const name = (id: string) => labelOrId(props.products.find((p) => p.id === id), 'Producto borrado');
   const active = [...props.products].filter((p) => p.active).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const current = props.products.find((p) => p.id === productId);
 
@@ -60,7 +61,7 @@ export function ScheduledPrices(props: { products: Product[]; user: string; onDo
           <option value="">Producto…</option>
           {active.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name} ({formatPEN(p.priceCents)})
+              {productLabel(p)} ({formatPEN(p.priceCents)})
             </option>
           ))}
         </select>

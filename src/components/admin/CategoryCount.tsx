@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useMemo, useState } from 'react';
 import { categoryCountPlan, categoryCountProblem, categoryProducts, countCategories, type CategoryCountEntry } from '../../domain/categoryCount';
 import { formatPEN } from '../../domain/money';
@@ -91,7 +92,7 @@ export function CategoryCount({ user }: { user: string }) {
                 return (
                   <tr key={p.id}>
                     <td>
-                      {p.name}
+                      {productLabel(p)}
                       {r?.error && <div className="error small">{r.error}</div>}
                     </td>
                     <td className="num">{p.stock}</td>
@@ -99,7 +100,7 @@ export function CategoryCount({ user }: { user: string }) {
                       <input
                         inputMode="decimal"
                         style={{ width: '6em' }}
-                        aria-label={`Contado de ${p.name}`}
+                        aria-label={`Contado de ${productLabel(p)}`}
                         value={counts[p.id] ?? ''}
                         onChange={(e) => setCount(p, e.target.value)}
                       />

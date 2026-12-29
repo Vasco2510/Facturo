@@ -1,3 +1,4 @@
+import { productLabel, labelOrId } from '../../domain/productProfile';
 import { useEffect, useState } from 'react';
 import { MAX_QUICK_KEYS, MAX_QUICK_LABEL, moveQuickKey, type QuickKey } from '../../domain/quickKeys';
 import { formatPEN } from '../../domain/money';
@@ -11,7 +12,7 @@ export function QuickKeysEditor({ value, onChange }: { value: QuickKey[]; onChan
   useEffect(() => {
     repo.listProducts().then((list) => setProducts(list.filter((p) => p.active).sort((a, b) => a.name.localeCompare(b.name, 'es'))));
   }, []);
-  const name = (id: string) => products.find((p) => p.id === id)?.name ?? 'Producto inactivo o borrado';
+  const name = (id: string) => labelOrId(products.find((p) => p.id === id), 'Producto inactivo o borrado');
   const free = products.filter((p) => !value.some((k) => k.productId === p.id));
 
   return (
@@ -47,7 +48,7 @@ export function QuickKeysEditor({ value, onChange }: { value: QuickKey[]; onChan
             <option value="">Agregar producto…</option>
             {free.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({formatPEN(p.priceCents)}
+                {productLabel(p)} ({formatPEN(p.priceCents)}
                 {p.unit === 'kg' ? ' el kg' : ''})
               </option>
             ))}

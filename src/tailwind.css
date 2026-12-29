@@ -1,0 +1,135 @@
+/*
+ * Tailwind v4 (bloque 200), SIN preflight: no se importa `tailwindcss/preflight.css`, así los estilos de siempre
+ * (styles.css) no cambian. Solo tema + utilidades, en sus capas: styles.css va sin capa y por eso gana si una regla
+ * de siempre y una utilidad chocan en el mismo elemento.
+ * Los colores salen del tema del dueño por el puente `domain/shadcnBridge.ts` (variables `--sh-*` que pone applyTheme).
+ * `inline` hace que cada utilidad use directamente `var(--sh-…)`, sin publicar `--color-*` ni pisar `--radius-lg`.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+/*
+ * Solo se buscan clases en las carpetas que ya usan Tailwind: si se escaneara todo src, nombres de siempre como
+ * `table`, `hidden`, `border`, `ring` o `sticky` generarían utilidades y cambiarían pantallas que no las piden.
+ * Al pasar una pantalla a Tailwind (Etapa V) se agrega su carpeta o archivo aquí.
+ */
+@source './components/ui';
+@source './components/facturo';
+@source './diseno.tsx';
+@source './lib';
+
+/* `dark:` sigue al modo de Facturo (Vitrina › Apariencia: claro / oscuro / automático), no solo al del equipo. */
+@custom-variant dark (&:where([data-color-mode='oscuro'], [data-color-mode='oscuro'] *));
+
+@theme inline {
+  --color-background: var(--sh-background);
+  --color-foreground: var(--sh-foreground);
+  --color-card: var(--sh-card);
+  --color-card-foreground: var(--sh-card-foreground);
+  --color-popover: var(--sh-popover);
+  --color-popover-foreground: var(--sh-popover-foreground);
+  --color-primary: var(--sh-primary);
+  --color-primary-foreground: var(--sh-primary-foreground);
+  --color-secondary: var(--sh-secondary);
+  --color-secondary-foreground: var(--sh-secondary-foreground);
+  --color-muted: var(--sh-muted);
+  --color-muted-foreground: var(--sh-muted-foreground);
+  --color-accent: var(--sh-accent);
+  --color-accent-foreground: var(--sh-accent-foreground);
+  --color-destructive: var(--sh-destructive);
+  --color-destructive-foreground: var(--sh-destructive-foreground);
+  --color-success: var(--sh-success);
+  --color-success-foreground: var(--sh-success-foreground);
+  --color-warning: var(--sh-warning);
+  --color-warning-foreground: var(--sh-warning-foreground);
+  --color-border: var(--sh-border);
+  --color-input: var(--sh-input);
+  --color-ring: var(--sh-ring);
+  /* Radios del estilo elegido (Vitrina › Apariencia › Estilo). */
+  --radius-sm: calc(var(--radius) * 0.75);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-dialog, var(--radius-card));
+  --font-sans: var(--font);
+
+  /* Bloque 205 (domain/designTokens.ts, TYPE_SCALE): la letra sigue al tamaño del dueño (--font-size) y nunca baja de
+     12 px; con 16 px es la escala de siempre de Tailwind. La prueba de designTokens compara estas líneas. */
+  --text-xs: max(12px, calc(var(--font-size, 16px) * 0.75));
+  --text-xs--line-height: 1.4;
+  --text-sm: max(12px, calc(var(--font-size, 16px) * 0.875));
+  --text-sm--line-height: 1.45;
+  --text-base: max(12px, calc(var(--font-size, 16px) * 1));
+  --text-base--line-height: 1.5;
+  --text-lg: max(12px, calc(var(--font-size, 16px) * 1.125));
+  --text-lg--line-height: 1.45;
+  --text-xl: max(12px, calc(var(--font-size, 16px) * 1.25));
+  --text-xl--line-height: 1.4;
+  --text-2xl: max(12px, calc(var(--font-size, 16px) * 1.5));
+  --text-2xl--line-height: 1.3;
+  --text-3xl: max(12px, calc(var(--font-size, 16px) * 1.875));
+  --text-3xl--line-height: 1.2;
+  /* Colores de estado (stateCssVars, los pone applyTheme): bg-st-error, text-st-error-text, border-st-foco-border… */
+  --color-st-hover-bg: var(--st-hover-bg);
+  --color-st-hover-text: var(--st-hover-text);
+  --color-st-hover-border: var(--st-hover-border);
+  --color-st-activo-bg: var(--st-activo-bg);
+  --color-st-activo-text: var(--st-activo-text);
+  --color-st-activo-border: var(--st-activo-border);
+  --color-st-foco-bg: var(--st-foco-bg);
+  --color-st-foco-text: var(--st-foco-text);
+  --color-st-foco-border: var(--st-foco-border);
+  --color-st-deshabilitado-bg: var(--st-deshabilitado-bg);
+  --color-st-deshabilitado-text: var(--st-deshabilitado-text);
+  --color-st-deshabilitado-border: var(--st-deshabilitado-border);
+  --color-st-cargando-bg: var(--st-cargando-bg);
+  --color-st-cargando-text: var(--st-cargando-text);
+  --color-st-cargando-border: var(--st-cargando-border);
+  --color-st-error-bg: var(--st-error-bg);
+  --color-st-error-text: var(--st-error-text);
+  --color-st-error-border: var(--st-error-border);
+  --color-st-exito-bg: var(--st-exito-bg);
+  --color-st-exito-text: var(--st-exito-text);
+  --color-st-exito-border: var(--st-exito-border);
+  --color-st-aviso-bg: var(--st-aviso-bg);
+  --color-st-aviso-text: var(--st-aviso-text);
+  --color-st-aviso-border: var(--st-aviso-border);
+  --color-st-vacio-bg: var(--st-vacio-bg);
+  --color-st-vacio-text: var(--st-vacio-text);
+  --color-st-vacio-border: var(--st-vacio-border);
+}
+
+/* Primitivas shadcn (bloque 201): sin animaciones ni transiciones si el equipo pide menos movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot],
+  [data-slot] *,
+  [data-sonner-toaster] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/*
+ * Bloque 202: como no hay preflight y las reglas de siempre de styles.css ya no tocan los `[data-slot]`, un botón o
+ * campo de las primitivas que no pone fondo quedaba con el gris del navegador (#6b6b6b en oscuro). Este mínimo
+ * reinicio, en la capa `base`, lo deja transparente y con la letra del tema; cualquier utilidad (`bg-primary`…) gana.
+ * Solo toca `[data-slot]` y lo que va dentro: las pantallas de siempre no cambian.
+ */
+@layer base {
+  [data-slot]:where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--sh-border);
+    margin: 0;
+  }
+  [data-slot]:where(button) { cursor: pointer; }
+  [data-slot]:where(button:disabled) { cursor: not-allowed; }
+  [data-slot]:where(table) { border-collapse: collapse; }
+  /* Sin preflight el borde de `border`, `border-b`… salía con el color de la letra: dentro de las primitivas es el del tema. */
+  [data-slot], [data-slot] * { border-color: var(--sh-border); }
+  /* Y sin los márgenes del navegador en títulos y párrafos: el espacio lo ponen los `gap-*` de cada componente. */
+  [data-slot]:where(h1, h2, h3, h4, p, figure), [data-slot] :where(h1, h2, h3, h4, p, figure) { margin: 0; }
+}

@@ -62,6 +62,17 @@ export function shiftCash(sales: Sale[], openingFloatCents: Cents, fromIso: stri
   };
 }
 
+/**
+ * Instante de apertura de un turno nuevo (bloque 216). El efectivo de un turno se cuenta por intervalo [apertura, …):
+ * si el turno anterior se cerró en el mismo milisegundo (o el reloj del equipo retrocedió), lo de ese turno
+ * (reembolsos, salidas) caería dentro del nuevo. Se abre 1 ms después del último cierre si hace falta.
+ */
+export function shiftOpeningAt(now: Date, shifts: readonly CashShift[]): string {
+  let at = now.getTime();
+  for (const s of shifts) if (s.closed) at = Math.max(at, Date.parse(s.closed.at) + 1);
+  return new Date(at).toISOString();
+}
+
 export function differenceLabel(diff: Cents, fmt: (c: Cents) => string): string {
   return diff === 0 ? 'Cuadra exacto' : diff > 0 ? `Sobra ${fmt(diff)}` : `Falta ${fmt(-diff)}`;
 }

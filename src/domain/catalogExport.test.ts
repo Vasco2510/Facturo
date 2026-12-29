@@ -22,15 +22,15 @@ describe('exportar catálogo', () => {
 
   it('ordena por categoría y nombre, sin categoría al final, y escapa celdas', () => {
     expect(lines.slice(1)).toEqual([
-      "c4;'=Combo;9.00;0;Abarrotes;7.80;0;und;si;;;;si;13.3",
-      'c2;Arroz;4.80;20;Abarrotes;3.90;5;und;si;"Mayorista; Lima";111 222;;no;18.8',
-      'c1;Zanahoria;2.50;3.5;Verduras;2.00;0;kg;si;;;12;no;20',
-      'c3;Vela;0.50;0;;;0;und;no;;;;no;',
+      "c4;'=Combo;9.00;0;Abarrotes;7.80;0;und;si;;;;si;13.3;;;;gravado;no;;;;;NIU;",
+      'c2;Arroz;4.80;20;Abarrotes;3.90;5;und;si;"Mayorista; Lima";111 222;;no;18.8;;;;gravado;no;;;;;NIU;',
+      'c1;Zanahoria;2.50;3.5;Verduras;2.00;0;kg;si;;;12;no;20;;;;gravado;no;;;;;KGM;',
+      'c3;Vela;0.50;0;;;0;und;no;;;;no;;;;;gravado;no;;;;;NIU;',
     ]);
   });
 
   it('se puede volver a importar en una tienda vacía', () => {
-    const r = parseProductCsv(catalogToCsv([products[1], products[2]], []), new Set());
+    const r = parseProductCsv(catalogToCsv([products[1], products[2]], []));
     if ('error' in r) throw new Error(r.error);
     expect(r.rows.map((x) => [x.barcode, x.priceCents, x.stock, x.errors.length])).toEqual([
       ['c2', 480, 20, 0],

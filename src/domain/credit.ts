@@ -156,7 +156,9 @@ export function creditStatement(sales: Sale[], payments: CreditPayment[], c: { d
     if (custKey(p) !== k) continue;
     rows.push({ at: p.at, kind: 'abono', detail: `Abono (${p.method}${p.reference ? ` ${p.reference}` : ''})${p.note ? ` · ${p.note}` : ''}`, chargeCents: 0, creditCents: p.amountCents });
   }
-  rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  // Empate de marca de tiempo (mismo milisegundo): primero el cargo, luego el abono y al final la devolución, siempre igual.
+  const rank = { venta: 0, abono: 1, devolucion: 2 } as const;
+  rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : rank[a.kind] - rank[b.kind]));
   let bal = 0;
   return rows.map((r) => ({ ...r, balanceCents: (bal += r.chargeCents - r.creditCents) }));
 }

@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import type { Cents, Product } from './types';
 
 /**
@@ -54,7 +55,7 @@ export function quickButtons(keys: QuickKey[], products: Product[]): QuickButton
   for (const k of keys) {
     const p = products.find((x) => x.id === k.productId);
     if (!p || !p.active) continue;
-    out.push({ productId: p.id, barcode: p.barcode, text: k.label?.trim() || p.name, priceCents: p.priceCents, unit: p.unit });
+    out.push({ productId: p.id, barcode: p.barcode, text: k.label?.trim() || productLabel(p), priceCents: p.priceCents, unit: p.unit });
   }
   return out;
 }

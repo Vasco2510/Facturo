@@ -1,3 +1,4 @@
+import { labelOrId } from './productProfile';
 import { localDayKey } from './closing';
 import { paymentLabel } from './payment';
 import { linePaidCents } from './returns';
@@ -79,7 +80,7 @@ export function movementsToCsv(movements: StockMovement[], products: Product[], 
   for (const m of chosen) {
     const [fecha, hora] = parts(m.createdAt);
     const p = prod.get(m.productId);
-    rows.push(csvRow([fecha, hora, p?.barcode ?? '', p?.name ?? m.productId, TYPE[m.type], m.quantity, m.stockAfter, m.user, m.saleId ? saleNo.get(m.saleId) ?? '' : '', m.note ?? '']));
+    rows.push(csvRow([fecha, hora, p?.barcode ?? '', labelOrId(p, m.productId), TYPE[m.type], m.quantity, m.stockAfter, m.user, m.saleId ? saleNo.get(m.saleId) ?? '' : '', m.note ?? '']));
   }
   return BOM + rows.join('\r\n') + '\r\n';
 }

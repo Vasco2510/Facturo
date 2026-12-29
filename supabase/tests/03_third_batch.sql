@@ -93,7 +93,7 @@ reset role;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 set role authenticated;
-select t.fails($$select register_receipt('[{"product_id": "00000000-0000-0000-0000-000000000000", "quantity": 1}]')$$, 'Solo un administrador');
+select t.fails($$select register_receipt('[{"product_id": "00000000-0000-0000-0000-000000000000", "quantity": 1}]')$$, 'No tienes permiso para registrar recepciones');
 select t.eq((select count(*) from inventory_valuation), 0::bigint, 'el cajero no ve el inventario valorizado');
 select t.eq((select count(*) from purchases_by_receipt), 0::bigint, 'el cajero no ve compras');
 reset role;

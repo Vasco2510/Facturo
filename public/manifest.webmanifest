@@ -1,9 +1,9 @@
 {
-  "name": "Caja POS",
-  "short_name": "Caja",
+  "name": "Facturo",
+  "short_name": "Facturo",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#0f766e",
+  "theme_color": "#16213e",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

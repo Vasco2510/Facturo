@@ -1,9 +1,12 @@
-import type { Product, StockMovement } from './types';
+import { productLabel } from './productProfile';
+import { lotValueCents, stockLots } from './stockLots';
+import type { Cents, Product, StockMovement } from './types';
 
 /** Vencimientos (bloque 57): fecha opcional por línea de recepción y avisos de lo que vence pronto. */
 
 export const EXPIRY_WARN_DAYS = [7, 15, 30, 60, 90] as const;
 export const DEFAULT_WARN_DAYS = 30;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** ¿Es una fecha real AAAA-MM-DD (entre 2000 y 2099)? */
 export function isValidDay(day: string): boolean {
@@ -18,52 +21,104 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export interface ExpiringLot {
+  /** Id del lote (bloque 161): el de la recepción. */
+  lotId: string;
   productId: string;
   name: string;
   expiresOn: string;
   receivedAt: string; // ISO de la recepción
   receivedQty: number;
-  /** Lo que podría quedar de esa recepción: se supone que se vende primero lo más antiguo. */
+  /** Lo que queda de ese lote según el repaso FEFO de los movimientos (`stockLots.ts`). */
   remainingQty: number;
   daysLeft: number; // negativo = vencido hace tantos días
   status: 'vencido' | 'pronto';
+  /** Lo que queda a costo; sin costo conocido = undefined. */
+  valueCents?: Cents;
+  supplier?: string;
+  document?: string;
 }
 
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
 /**
- * Lotes con fecha de vencimiento que vencen dentro de `warnDays` días (o ya vencieron) y de los que
- * podría quedar stock. Como no se registra de qué lote sale cada venta, se supone que sale primero lo
- * más antiguo: el stock de hoy se reparte desde la recepción más nueva hacia atrás. Es un aviso aproximado.
+ * Lotes con fecha de vencimiento que vencen dentro de `warnDays` días (o ya vencieron) y de los que queda stock.
+ * Desde el bloque 161 lo que queda de cada lote sale del repaso de movimientos: cada venta descuenta del lote que
+ * vence primero (FEFO), la merma «vencido» de los lotes con fecha y el conteo cuadra con el stock real.
  */
 export function expiringLots(products: Product[], movements: StockMovement[], today: string, warnDays = DEFAULT_WARN_DAYS): ExpiringLot[] {
-  const byProduct = new Map<string, StockMovement[]>();
-  for (const m of movements) {
-    if (m.type !== 'purchase' || m.quantity <= 0) continue;
-    const list = byProduct.get(m.productId);
-    if (list) list.push(m);
-    else byProduct.set(m.productId, [m]);
-  }
   const out: ExpiringLot[] = [];
-  for (const p of products) {
-    const lots = byProduct.get(p.id);
-    if (!p.active || !lots?.some((m) => m.expiresOn)) continue;
-    let left = Math.max(0, p.stock);
-    // De la más nueva a la más antigua.
-    for (const m of [...lots].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))) {
-      if (left <= 0) break;
-      const remaining = round3(Math.min(m.quantity, left));
-      left = round3(left - remaining);
-      if (!m.expiresOn) continue;
-      const daysLeft = daysBetween(today, m.expiresOn);
-      if (daysLeft > warnDays) continue;
-      out.push({
-        productId: p.id, name: p.name, expiresOn: m.expiresOn, receivedAt: m.createdAt, receivedQty: m.quantity,
-        remainingQty: remaining, daysLeft, status: daysLeft < 0 ? 'vencido' : 'pronto',
-      });
-    }
+  const names = new Map(products.map((p) => [p.id, productLabel(p)]));
+  for (const lot of stockLots(products, movements)) {
+    if (!lot.expiresOn) continue;
+    const daysLeft = daysBetween(today, lot.expiresOn);
+    if (daysLeft > warnDays) continue;
+    const valueCents = lotValueCents(lot, products);
+    out.push({
+      lotId: lot.id, productId: lot.productId, name: names.get(lot.productId) ?? lot.productId, expiresOn: lot.expiresOn,
+      receivedAt: lot.receivedAt, receivedQty: lot.receivedQty, remainingQty: lot.remainingQty, daysLeft,
+      status: daysLeft < 0 ? 'vencido' : 'pronto',
+      ...(valueCents != null ? { valueCents } : {}),
+      ...(lot.supplier ? { supplier: lot.supplier } : {}),
+      ...(lot.document ? { document: lot.document } : {}),
+    });
   }
   return out.sort((a, b) => (a.expiresOn < b.expiresOn ? -1 : a.expiresOn > b.expiresOn ? 1 : a.name.localeCompare(b.name, 'es')));
+}
+
+/** Grupos de la pantalla (bloque 161): vencido, vence en 7, en 15 y en 30 días. */
+export const EXPIRY_BUCKETS = [
+  { id: 'vencido', label: 'Vencidos', maxDays: -1 },
+  { id: 'd7', label: 'Vence en 7 días', maxDays: 7 },
+  { id: 'd15', label: 'Vence en 15 días', maxDays: 15 },
+  { id: 'd30', label: 'Vence en 30 días', maxDays: 30 },
+] as const;
+export type ExpiryBucketId = (typeof EXPIRY_BUCKETS)[number]['id'];
+
+export interface ExpiryBucket {
+  id: ExpiryBucketId;
+  label: string;
+  lots: ExpiringLot[];
+  units: number;
+  /** Valor en riesgo a costo de los lotes con costo conocido. */
+  valueCents: Cents;
+  /** Lotes sin costo: su valor no entra en `valueCents`. */
+  noCost: number;
+}
+
+export function bucketOf(daysLeft: number): ExpiryBucketId | null {
+  if (daysLeft < 0) return 'vencido';
+  if (daysLeft <= 7) return 'd7';
+  if (daysLeft <= 15) return 'd15';
+  if (daysLeft <= 30) return 'd30';
+  return null;
+}
+
+export interface ExpirySummary {
+  buckets: ExpiryBucket[];
+  /** Valor en riesgo de lo vencido + lo que vence en 30 días. */
+  atRiskCents: Cents;
+  expiredCount: number;
+  soonCount: number;
+}
+
+/** Resumen de vencimientos a 30 días (para la pantalla y el Resumen del Almacén). */
+export function expirySummary(products: Product[], movements: StockMovement[], today: string): ExpirySummary {
+  const lots = expiringLots(products, movements, today, 30);
+  const buckets: ExpiryBucket[] = EXPIRY_BUCKETS.map((b) => ({ id: b.id, label: b.label, lots: [], units: 0, valueCents: 0, noCost: 0 }));
+  for (const l of lots) {
+    const id = bucketOf(l.daysLeft);
+    const b = buckets.find((x) => x.id === id);
+    if (!b) continue;
+    b.lots.push(l);
+    b.units = round3(b.units + l.remainingQty);
+    if (l.valueCents == null) b.noCost++;
+    else b.valueCents += l.valueCents;
+  }
+  const expired = buckets[0].lots.length;
+  return { buckets, atRiskCents: buckets.reduce((s, b) => s + b.valueCents, 0), expiredCount: expired, soonCount: lots.length - expired };
+}
+
+/** Lo que se manda a `registerWaste` al «retirar vencido» un lote. */
+export function retireExpiredInput(lot: ExpiringLot, user: string): { productId: string; quantity: number; reason: 'vencido'; note: string; user: string } {
+  return { productId: lot.productId, quantity: lot.remainingQty, reason: 'vencido', note: `Retirado: venció el ${lot.expiresOn}${lot.document ? ` (${lot.document})` : ''}`, user };
 }
 
 export function daysLeftLabel(daysLeft: number): string {

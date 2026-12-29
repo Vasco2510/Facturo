@@ -1,0 +1,17 @@
+{
+  "Vitrina › Apariencia › color-contrast": {
+    "impact": "serious",
+    "nodes": 1,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  },
+  "Vitrina › Importar › color-contrast": {
+    "impact": "serious",
+    "nodes": 2,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  },
+  "Vitrina › Porciones › color-contrast": {
+    "impact": "serious",
+    "nodes": 5,
+    "help": "Elements must meet minimum color contrast ratio thresholds"
+  }
+}

@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useState } from 'react';
 import { localDayKey } from '../../domain/closing';
 import { formatPEN } from '../../domain/money';
@@ -32,7 +33,7 @@ export function PriceChangesReport({ products }: { products: Product[] }) {
         <label>Hasta <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <select aria-label="Producto" value={productId} onChange={(e) => setProductId(e.target.value)}>
           <option value="">Todos los productos</option>
-          {sorted.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {sorted.map((p) => <option key={p.id} value={p.id}>{productLabel(p)}</option>)}
         </select>
         <button type="button" disabled={!rows.length} onClick={() => downloadText(`cambios_precio_${from}_${to}.csv`, priceChangesToCsv(rows))}>Exportar CSV</button>
       </div>

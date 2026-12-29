@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ALT_CODES, cleanAltCodes, codeClash, findByCode, hasCode, parseAltCodes } from './productCodes';
+import { MAX_ALT_CODES, barcodeFieldEnter, cleanAltCodes, codeClash, findByCode, hasCode, parseAltCodes } from './productCodes';
 import type { Product } from './types';
 import { LocalRepository, MemoryStore } from '../data/localRepository';
 import { searchProducts } from './search';
@@ -63,5 +63,25 @@ describe('LocalRepository con códigos extra', () => {
     expect(await r.findProductByBarcode('200')).toBeNull();
     // Ahora el 200 quedó libre para otro producto.
     await expect(r.saveProduct({ ...base, name: 'Otro', barcode: '200' }, 'Admin')).resolves.toMatchObject({ barcode: '200' });
+  });
+});
+
+describe('barcodeFieldEnter (bloque 191)', () => {
+  const products = [
+    { id: 'a', barcode: '7750182000123', altBarcodes: ['7750182999991'], name: 'Leche Gloria' },
+  ] as unknown as Product[];
+  it('código nuevo y válido: pasa al siguiente campo', () => {
+    expect(barcodeFieldEnter(' 7751271001342 ', products)).toEqual({ ok: true, code: '7751271001342' });
+  });
+  it('código de otro producto: avisa y ofrece editarlo; el mismo producto en edición no', () => {
+    const r = barcodeFieldEnter('7750182999991', products);
+    expect(r.ok).toBe(false);
+    expect(r.owner?.id).toBe('a');
+    expect(r.message).toContain('Leche Gloria');
+    expect(barcodeFieldEnter('7750182999991', products, 'a').ok).toBe(true);
+  });
+  it('EAN con dígito mal o vacío: error con qué hacer', () => {
+    expect(barcodeFieldEnter('7751271001343', products).message).toMatch(/dígito de control/);
+    expect(barcodeFieldEnter('   ', products).ok).toBe(false);
   });
 });

@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { keyContext, shortcutFor } from '../domain/shortcuts';
-import { idRequired, validateCustomer } from '../domain/customer';
+import { customerFromForm, idRequired, validateCustomer } from '../domain/customer';
 import { formatPEN, parsePEN } from '../domain/money';
 import { PAYMENT_METHODS, buildPayments, quickCashOptions, type PaymentDraft } from '../domain/payment';
 import type { Cents, Customer, DocType, Payment, PaymentMethod } from '../domain/types';
 import { repo } from '../data';
 import { customerVisit, type CustomerVisit } from '../domain/customers';
+import { yapeReady } from '../domain/yapeQr';
+import { useSettings } from '../settings/SettingsContext';
+import { useScanTarget } from '../scanner/ScannerContext';
+
+const YapePanel = lazy(() => import('./YapePanel'));
 
 interface Props {
   totalCents: Cents;
@@ -14,6 +19,7 @@ interface Props {
 }
 
 export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
+  const { settings } = useSettings();
   const [docType, setDocType] = useState<DocType>('DNI');
   const [docNumber, setDocNumber] = useState('');
   const [name, setName] = useState('');
@@ -23,6 +29,8 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
   const mustId = idRequired(totalCents) || usesCredit;
   const [debt, setDebt] = useState<{ balanceCents: Cents; limitCents?: Cents } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bloque 268: un código leído durante el cobro no entra a esta venta (ni su Enter confirma el cobro): se avisa.
+  useScanTarget(() => setError('Termina o cancela el cobro antes de leer otro producto.'));
   const [busy, setBusy] = useState(false);
   // Cliente conocido (bloque 85): sus compras previas, para atenderlo mejor.
   const [visit, setVisit] = useState<CustomerVisit | null>(null);
@@ -64,10 +72,7 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
   const restCents = totalCents - fixedSum;
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const usedCash = rows.some((r) => r.method === 'efectivo');
-  const customer: Customer | null = useMemo(
-    () => (docType === 'NONE' ? null : { docType, docNumber: docNumber.trim(), ...(name.trim() ? { name: name.trim() } : {}) }),
-    [docType, docNumber, name],
-  );
+  const customer: Customer | null = useMemo(() => customerFromForm(docType, docNumber, name), [docType, docNumber, name]);
 
   async function confirm() {
     setError(null);
@@ -106,13 +111,14 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
 
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true">
-      <div className="dialog">
+      {/* En el celular (bloque 119) el cobro ocupa toda la pantalla y Confirmar queda siempre a la vista abajo. */}
+      <div className="dialog dialog-full">
         <h2>Cobrar {formatPEN(totalCents)}</h2>
 
         <fieldset>
           <legend>Cliente {usesCredit ? '(obligatorio para fiar)' : mustId ? '(obligatorio: venta mayor a S/ 700)' : ''}</legend>
           <div className="row">
-            <select value={docType} onChange={(e) => setDocType(e.target.value as DocType)}>
+            <select aria-label="Tipo de documento" value={docType} onChange={(e) => setDocType(e.target.value as DocType)}>
               <option value="DNI">DNI</option>
               <option value="CE">Carné ext.</option>
               <option value="RUC">RUC</option>
@@ -184,7 +190,15 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
                     {change != null && change >= 0 && <p className="change">Vuelto: {formatPEN(change)}</p>}
                   </>
                 ) : (
+                  <>
+                  {row.method === 'yape' && !yapeReady(settings.yape) && <small className="muted">Para mostrar tu QR de Yape aquí, súbelo en Equipo › Configuración.</small>}
+                  {row.method === 'yape' && yapeReady(settings.yape) && due != null && due > 0 && (
+                    <Suspense fallback={<p className="muted">Cargando el QR de Yape…</p>}>
+                      <YapePanel yape={settings.yape} amountText={formatPEN(due)} amountCents={due} onMatch={(_, reference) => setRows((rs) => rs.map((x) => (x.key === row.key && !x.reference ? { ...x, reference } : x)))} />
+                    </Suspense>
+                  )}
                   <input aria-label="Número de operación" placeholder={needsRef ? 'N° de operación (recomendado)' : 'Referencia (opcional)'} value={row.reference} onChange={(e) => update(i, { reference: e.target.value })} />
+                  </>
                 )}
               </div>
             );
@@ -196,7 +210,7 @@ export function CheckoutDialog({ totalCents, onCancel, onConfirm }: Props) {
         </fieldset>
 
         {error && <p className="error">{error}</p>}
-        <div className="row end">
+        <div className="row end dialog-actions">
           <button type="button" onClick={onCancel} disabled={busy}>
             Volver
           </button>

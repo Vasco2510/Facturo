@@ -8,13 +8,15 @@ import { downloadText } from '../../export/download';
 import { repo } from '../../data';
 import { printCreditReceipt } from '../../print/printCreditReceipt';
 import { useSettings } from '../../settings/SettingsContext';
+import { EmptyState, StatCard } from '../facturo';
+import { Ico } from '../Ico';
 
 const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
 const keyOf = (a: { docType: string; docNumber: string }) => `${a.docType}:${a.docNumber}`;
 
 /** Admin › Clientes › Fiado (bloque 58): quién debe y cuánto, abonos, tope y estado de cuenta. */
 export function CreditView({ user }: { user: string }) {
-  const [accounts, setAccounts] = useState<CreditAccount[]>([]);
+  const [accounts, setAccounts] = useState<CreditAccount[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   // Antigüedad (bloque 61): filtro por días de la deuda más vieja y orden.
@@ -28,6 +30,7 @@ export function CreditView({ user }: { user: string }) {
     void reload();
   }, []);
 
+  if (!accounts) return <p className="muted" role="status">Cargando…</p>;
   const owing = accounts.filter((a) => a.balanceCents !== 0);
   const shown = (all ? accounts : owing)
     .filter((a) => !minDays || (age(a) ?? -1) > minDays)
@@ -36,9 +39,14 @@ export function CreditView({ user }: { user: string }) {
 
   return (
     <section className="credit">
-      <p>
-        {owing.length === 0 ? 'Nadie debe nada.' : <>Por cobrar: <strong>{formatPEN(totalOwed)}</strong> de {owing.length} cliente{owing.length === 1 ? '' : 's'}.</>}
-      </p>
+      {accounts.length === 0 ? (
+        // Bloque 211: sin cuentas, qué hacer para fiar en vez de filtros vacíos.
+        <EmptyState title="Nadie fía todavía" text="Para fiar, cobra con el medio «Fiado» en la Caja. Aquí verás quién debe, desde cuándo, sus abonos y su tope." />
+      ) : (
+      <>
+      <div className="stat-cards">
+        <StatCard label="Por cobrar" value={formatPEN(totalOwed)} hint={owing.length === 0 ? 'Nadie debe nada' : `${owing.length} cliente${owing.length === 1 ? '' : 's'}`} />
+      </div>
       <div className="row wrap">
         <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Mostrar también a quien ya pagó o tiene tope</label>
         <label className="field">Deuda con más de
@@ -70,6 +78,8 @@ export function CreditView({ user }: { user: string }) {
         })}
       </ul>
       {minDays > 0 && shown.length === 0 && <p className="muted">Nadie tiene deuda con más de {minDays} días.</p>}
+      </>
+      )}
     </section>
   );
 }
@@ -155,7 +165,7 @@ function AccountDetail({ account, user, onChange }: { account: CreditAccount; us
       </form>
       {msg && <p className={msg.kind}>{msg.text}</p>}
       {last && (
-        <button type="button" onClick={() => printCreditReceipt(last.p, account, last.after, settings)}>🖨 Imprimir comprobante del abono</button>
+        <button type="button" onClick={() => printCreditReceipt(last.p, account, last.after, settings)}><Ico name="imprimir" /> Imprimir comprobante del abono</button>
       )}
       <table>
         <thead>

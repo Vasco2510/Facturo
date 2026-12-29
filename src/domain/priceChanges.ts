@@ -1,3 +1,4 @@
+import { labelOrId } from './productProfile';
 import { localDayKey } from './closing';
 import { amount, BOM, csvRow } from './csv';
 import type { Cents, PriceChange, Product } from './types';
@@ -46,7 +47,7 @@ export function priceChangeReport(changes: PriceChange[], products: Product[], f
       return {
         id: c.id,
         productId: c.productId,
-        name: p?.name ?? 'Producto borrado',
+        name: labelOrId(p, 'Producto borrado'),
         barcode: p?.barcode ?? '',
         oldPriceCents: c.oldPriceCents,
         newPriceCents: c.newPriceCents,

@@ -1,3 +1,4 @@
+import { productLabel } from '../../domain/productProfile';
 import { useEffect, useMemo, useState } from 'react';
 import { localDayKey } from '../../domain/closing';
 import { changedSince, LABELS_PER_PAGE, shelfLabel } from '../../domain/labels';
@@ -5,6 +6,7 @@ import type { PriceChange, Product } from '../../domain/types';
 import { repo } from '../../data';
 import { LabelsSheet } from '../../print/LabelsSheet';
 import { printElement } from '../../print/printElement';
+import { Ico } from '../Ico';
 
 const today = () => localDayKey(new Date().toISOString());
 
@@ -41,7 +43,7 @@ export function LabelsView() {
   const labels = chosen.flatMap((p) => Array.from({ length: copies }, () => shelfLabel(p)));
   const noBars = chosen.filter((p) => !shelfLabel(p).ean13).length;
   const q = filter.trim().toLowerCase();
-  const visible = q ? products.filter((p) => p.name.toLowerCase().includes(q) || p.barcode.includes(q)) : products;
+  const visible = q ? products.filter((p) => productLabel(p).toLowerCase().includes(q) || p.barcode.includes(q)) : products;
 
   const toggle = (id: string) =>
     setPicked((prev) => {
@@ -69,7 +71,7 @@ export function LabelsView() {
           <ul className="scroll pick-list">
             {visible.map((p) => (
               <li key={p.id}>
-                <label><input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} /> {p.name} <small className="muted">{p.barcode}</small></label>
+                <label><input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} /> {productLabel(p)} <small className="muted">{p.barcode}</small></label>
               </li>
             ))}
           </ul>
@@ -86,7 +88,7 @@ export function LabelsView() {
         {noBars > 0 && ` ${noBars} sin código EAN-13: se imprime solo el número.`}
       </p>
       <button type="button" className="primary" disabled={labels.length === 0} onClick={() => printElement(<LabelsSheet labels={labels} businessName={businessName} />, { pageCss: 'size: A4; margin: 8mm;' })}>
-        🖨 Imprimir etiquetas
+        <Ico name="imprimir" /> Imprimir etiquetas
       </button>
       {labels.length > 0 && (
         <div className="labels-preview" aria-label="Vista previa">

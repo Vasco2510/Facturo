@@ -464,3 +464,27 @@ describe('turnos de caja (esquema v6)', () => {
     expect(m.shifts).toEqual([]);
   });
 });
+
+describe('migración a la versión 21 (bloque 193: quién registró cada producto)', () => {
+  it('recupera quién y cuándo de la nota «Creó…»; los demás quedan sin dato; lo raro guardado se descarta', () => {
+    const base = { customers: [], sales: [], movements: [], nextSaleNumber: 1, adminPinHash: null, priceChanges: [] };
+    const p = (id: string, barcode: string, extra: Record<string, unknown> = {}) => ({ id, barcode, name: `P${id}`, priceCents: 100, stock: 0, unit: 'und', active: true, minStock: 0, ...extra });
+    const m = migrateState({
+      version: 20,
+      ...base,
+      products: [p('1', '7750000000011'), p('2', '7750000000028'), p('3', '7750000000035', { audit: { createdBy: '', createdVia: 'magia' } })],
+      activity: [{ id: 'a', at: '2026-12-10T15:00:00.000Z', user: 'Ana', kind: 'producto', detail: 'Creó P1 (código 7750000000011, S/ 1.00)' }],
+    });
+    expect(m.version).toBe(SCHEMA_VERSION);
+    expect(m.products[0].audit).toEqual({ createdAt: '2026-12-10T15:00:00.000Z', createdBy: 'Ana' });
+    expect(m.products[1]).not.toHaveProperty('audit');
+    expect(m.products[2]).not.toHaveProperty('audit');
+  });
+
+  it('un producto nuevo después de migrar ya nace con su registro', async () => {
+    const r = new LocalRepository(new MemoryStore());
+    const created = await r.saveProduct({ barcode: '7751271001342', name: 'Nuevo', priceCents: 200, unit: 'und', active: true }, 'Luis', { via: 'voz' });
+    expect(created.audit).toMatchObject({ createdBy: 'Luis', createdVia: 'voz' });
+    expect(r.exportState().products.find((x) => x.id === created.id)?.audit?.createdBy).toBe('Luis');
+  });
+});

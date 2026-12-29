@@ -3,7 +3,7 @@
  * códigos extra (el empaque con otro código, el código viejo del proveedor). Escanear cualquiera
  * encuentra el producto. Ningún código puede ser de dos productos.
  */
-import { normalizeBarcode } from './barcode';
+import { isValidGS1, normalizeBarcode } from './barcode';
 import type { Product } from './types';
 
 export const MAX_ALT_CODES = 5;
@@ -59,4 +59,22 @@ export function codeClash(products: readonly Product[], codes: readonly string[]
 export function findByCode(products: readonly Product[], code: string): Product | null {
   const active = products.filter((p) => p.active);
   return active.find((p) => p.barcode === code) ?? active.find((p) => p.altBarcodes?.includes(code)) ?? null;
+}
+
+/**
+ * Lector USB en el campo «Código de barras» de un formulario (bloque 191): el lector escribe el código y manda Enter.
+ * Ese Enter no debe guardar el formulario a medio llenar: se revisa el código, suena el pitido (`ok`) y se pasa al
+ * siguiente campo. Avisa si el código ya es de otro producto (para editarlo en vez de duplicarlo) o si un EAN/UPC tiene
+ * el dígito de control mal (suele ser una lectura o un tipeo errado).
+ */
+export function barcodeFieldEnter(raw: string, products: readonly Product[], editingId?: string):
+  { ok: boolean; code: string; owner?: Product; message?: string } {
+  const code = normalizeBarcode(raw);
+  if (!code) return { ok: false, code, message: 'No llegó ningún código. Vuelve a escanearlo.' };
+  if (/^\d{8}$|^\d{12,14}$/.test(code) && !isValidGS1(code)) {
+    return { ok: false, code, message: `El código ${code} tiene el dígito de control mal: vuelve a escanearlo o revisa lo tipeado.` };
+  }
+  const owner = codeOwner(products, code, editingId || undefined);
+  if (owner) return { ok: false, code, owner, message: `Ese código ya es de «${owner.name}».` };
+  return { ok: true, code };
 }

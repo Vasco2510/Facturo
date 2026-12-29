@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { accountingSummary, accountingToCsv, shiftMonth, type AccountingRow, type AccountingSummary } from '../../domain/accounting';
+import { accountingSummary, accountingToCsv, monthLabel, recentMonths, shiftMonth, type AccountingRow, type AccountingSummary } from '../../domain/accounting';
 import { localDayKey } from '../../domain/closing';
 import { formatPEN } from '../../domain/money';
 import { PAYMENT_METHODS } from '../../domain/payment';
 import { repo } from '../../data';
 import { downloadText } from '../../export/download';
+import { PageHeader } from '../facturo';
 
 const thisMonth = () => localDayKey(new Date().toISOString()).slice(0, 7);
 const dayLabel = (d: string) => (d === 'TOTAL' ? 'Total del mes' : d.slice(8, 10));
@@ -42,9 +43,17 @@ export function AccountingReport() {
 
   return (
     <section className="reports accounting">
+      <PageHeader title="Para el contador" description="Un mes, una fila por día: base, IGV, anuladas y devoluciones. Descárgalo en CSV para tu contador." />
       <div className="row wrap">
         <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Mes anterior">‹</button>
-        <label className="field">Mes <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+        {/* Bloque 212 (T7): lista con los meses en español; <input type="month"> salía en el idioma del navegador. */}
+        <label className="field">Mes
+          <select value={month} onChange={(e) => setMonth(e.target.value)}>
+            {(recentMonths(thisMonth()).includes(month) ? recentMonths(thisMonth()) : [month, ...recentMonths(thisMonth())]).map((m) => (
+              <option key={m} value={m}>{monthLabel(m)}</option>
+            ))}
+          </select>
+        </label>
         <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Mes siguiente">›</button>
         <button type="button" disabled={!summary?.days.length} onClick={() => summary && downloadText(`contador_${summary.month}.csv`, accountingToCsv(summary))}>
           Exportar CSV

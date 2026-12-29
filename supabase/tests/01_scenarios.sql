@@ -26,6 +26,8 @@ insert into auth.users (id, email) values
 update profiles set role = 'admin', display_name = 'Admin' where id = '00000000-0000-0000-0000-00000000000a';
 update profiles set display_name = 'Caja 1' where id = '00000000-0000-0000-0000-00000000000c';
 update settings set allow_negative_stock = false;
+-- Las pruebas de antes de 0038 corren con el acceso abierto apagado (como era); 38_acceso_abierto lo prende.
+update settings set open_access = false;
 
 -- ── Admin: PIN y stock ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);

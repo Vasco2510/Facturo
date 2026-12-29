@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import { BOM, csvRow } from './csv';
 import { receiptInfo } from './purchases';
 import { restockList } from './restock';
@@ -9,12 +10,15 @@ export interface Supplier {
   name: string;
   phone?: string;
   note?: string;
+  /** Días que tarda en entregar un pedido (bloque 154); sin valor = no se sabe. */
+  leadDays?: number;
 }
 
 export type SupplierInput = Omit<Supplier, 'id'> & { id?: string };
 
 export const SUPPLIER_NAME_MAX = 60;
 export const SUPPLIER_NOTE_MAX = 120;
+export const SUPPLIER_LEAD_DAYS_MAX = 365;
 export const NO_SUPPLIER_ORDER = 'Sin proveedor';
 
 const key = (name: string) => name.trim().toLocaleLowerCase('es').replace(/\s+/g, ' ');
@@ -30,7 +34,9 @@ export function cleanSupplier(input: SupplierInput, existing: Supplier[]): { err
   if (phone && !/^\+?[\d ]{6,20}$/.test(phone)) return { error: 'El teléfono solo lleva números, espacios y un + al inicio' };
   const note = input.note?.trim() || undefined;
   if (note && note.length > SUPPLIER_NOTE_MAX) return { error: `La nota puede tener hasta ${SUPPLIER_NOTE_MAX} caracteres` };
-  return { supplier: { name, ...(phone ? { phone } : {}), ...(note ? { note } : {}) } };
+  const lead = input.leadDays;
+  if (lead != null && (!Number.isInteger(lead) || lead < 0 || lead > SUPPLIER_LEAD_DAYS_MAX)) return { error: `Los días de entrega son un entero de 0 a ${SUPPLIER_LEAD_DAYS_MAX}` };
+  return { supplier: { name, ...(phone ? { phone } : {}), ...(note ? { note } : {}), ...(lead != null ? { leadDays: lead } : {}) } };
 }
 
 /** Busca un proveedor por nombre, sin importar mayúsculas ni espacios de más. */
@@ -101,7 +107,7 @@ export function suggestedOrders(products: Product[], suppliers: Supplier[], move
   for (const { product: p, suggested } of restockList(products)) {
     const sid = of.get(p.id) ?? '';
     const g = groups.get(sid) ?? { supplier: byId.get(sid) ?? null, lines: [] };
-    g.lines.push({ productId: p.id, barcode: p.barcode, name: p.name, unit: p.unit, stock: p.stock, minStock: p.minStock, quantity: suggested });
+    g.lines.push({ productId: p.id, barcode: p.barcode, name: productLabel(p), unit: p.unit, stock: p.stock, minStock: p.minStock, quantity: suggested });
     groups.set(sid, g);
   }
   return [...groups.values()].sort((a, b) => {

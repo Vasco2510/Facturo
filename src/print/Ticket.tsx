@@ -27,7 +27,7 @@ export function Ticket({ t }: { t: TicketModel }) {
       {t.payments.map((p, i) => <div key={i} className="pre">{p}</div>)}
       {t.notes.map((n) => <div key={n} className="center strong">{n}</div>)}
       <hr />
-      {t.footer.map((f) => <div key={f} className="center">{f}</div>)}
+      {t.footer.map((f, i) => <div key={i} className="center">{f}</div>)}
     </div>
   );
 }

@@ -1,0 +1,3 @@
+# Facturo: la app de cada negocio. Solo la pantalla de entrada es pública; los datos nunca se sirven sin sesión.
+User-agent: *
+Allow: /

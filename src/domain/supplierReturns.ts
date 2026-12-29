@@ -1,3 +1,4 @@
+import { productLabel } from './productProfile';
 import type { Product } from './types';
 
 /** Devolución de mercadería a un proveedor (bloque 66): sale del stock con su costo y queda en las compras del proveedor. */
@@ -32,13 +33,13 @@ export function supplierReturnProblem(input: SupplierReturnInput, products: Prod
   for (const l of input.lines) {
     const p = products.find((x) => x.id === l.productId);
     if (!p) return 'Producto no encontrado';
-    if (!Number.isFinite(l.quantity) || l.quantity <= 0 || Math.round(l.quantity * 1000) !== l.quantity * 1000) return `Cantidad inválida de ${p.name}`;
-    if (p.unit === 'und' && !Number.isInteger(l.quantity)) return `${p.name} se cuenta en unidades enteras`;
+    if (!Number.isFinite(l.quantity) || l.quantity <= 0 || Math.round(l.quantity * 1000) !== l.quantity * 1000) return `Cantidad inválida de ${productLabel(p)}`;
+    if (p.unit === 'und' && !Number.isInteger(l.quantity)) return `${productLabel(p)} se cuenta en unidades enteras`;
     totals.set(p.id, (totals.get(p.id) ?? 0) + l.quantity);
   }
   for (const [id, q] of totals) {
     const p = products.find((x) => x.id === id)!;
-    if (q > p.stock + 1e-9) return `Solo hay ${p.stock} de ${p.name} en el sistema`;
+    if (q > p.stock + 1e-9) return `Solo hay ${p.stock} de ${productLabel(p)} en el sistema`;
   }
   return null;
 }
